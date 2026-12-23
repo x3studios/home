@@ -1,0 +1,1302 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="color-scheme" content="dark" />
+  <title>Turbo Sparx — Automatic AI Sparx Maths Completer (.zip)</title>
+  <style>
+    :root {
+      --bg: #070708;
+      --surface: #0b0b0d;
+      --surface-elevated: #101013;
+      --surface-hover: #141418;
+      --border: #1e1e22;
+      --border-strong: #2e2e34;
+
+      --text: #f4f4f5;
+      --text-secondary: #a1a1aa;
+      --text-muted: #71717a;
+
+      --green: #4ade80;
+      --cyan: #22d3ee;
+      --blue: #60a5fa;
+      --red: #f87171;
+
+      --sans: -apple-system, BlinkMacSystemFont, "Segoe UI Variable", "Segoe UI", system-ui, sans-serif;
+      --mono: "Cascadia Mono", "SF Mono", "Consolas", ui-monospace, monospace;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html {
+      height: 100%;
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--sans);
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+    }
+
+    body {
+      min-height: 100%;
+      min-height: 100dvh;
+      background: var(--bg);
+      color: var(--text);
+      overflow-x: hidden;
+    }
+
+    /* Full-bleed ASCII canvas with symmetric spacing */
+    #ascii-field {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 0;
+      pointer-events: none;
+      display: block;
+    }
+
+    /* Page container with uniform edge padding */
+    .page {
+      position: relative;
+      z-index: 1;
+      min-height: 100vh;
+      min-height: 100dvh;
+      width: 100%;
+      padding: clamp(20px, 2.8vh, 32px) clamp(20px, 2.8vw, 44px);
+      display: flex;
+      flex-direction: column;
+      gap: clamp(22px, 3vh, 36px);
+    }
+
+    /* Top bar anchored evenly to opposite corners */
+    .header {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 12px 16px;
+      font-size: clamp(14px, 1vw, 16px);
+      flex-shrink: 0;
+    }
+
+    .brand {
+      display: inline-flex;
+      align-items: center;
+      gap: 12px;
+      min-height: 34px;
+      font-weight: 600;
+      letter-spacing: -0.02em;
+      color: var(--text);
+      flex-shrink: 0;
+    }
+
+    .brand-mark {
+      width: 30px;
+      height: 30px;
+      border: 1px solid var(--border-strong);
+      background: var(--surface);
+      display: grid;
+      place-items: center;
+      font-family: var(--mono);
+      font-size: 12px;
+      color: var(--cyan);
+      flex-shrink: 0;
+    }
+
+    .header-right {
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      flex-wrap: wrap;
+      gap: 10px;
+      max-width: 100%;
+    }
+
+    /* Whitish outlined Buy Me a Coffee Support button */
+    .header-support {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      min-height: 34px;
+      padding: 6px 14px;
+      background: rgba(244, 244, 245, 0.11);
+      border: 1px solid rgba(244, 244, 245, 0.32);
+      backdrop-filter: blur(8px);
+      color: var(--text);
+      font-family: var(--sans);
+      font-size: clamp(12px, 0.85vw, 13.5px);
+      font-weight: 500;
+      letter-spacing: -0.01em;
+      text-decoration: none;
+      white-space: nowrap;
+      transition: background-color 0.15s ease, border-color 0.15s ease;
+    }
+
+    .header-support:hover {
+      background: rgba(244, 244, 245, 0.18);
+      border-color: rgba(244, 244, 245, 0.55);
+    }
+
+    .header-support svg {
+      width: 15px;
+      height: 15px;
+      flex-shrink: 0;
+    }
+
+    .status-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 9px;
+      min-height: 34px;
+      padding: 6px 14px;
+      background: rgba(11, 11, 13, 0.92);
+      border: 1px solid var(--border);
+      backdrop-filter: blur(8px);
+      font-family: var(--mono);
+      font-size: clamp(11px, 0.82vw, 13px);
+      color: var(--text-secondary);
+      letter-spacing: 0.02em;
+      white-space: nowrap;
+      max-width: 100%;
+    }
+
+    .dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--red);
+      flex-shrink: 0;
+    }
+
+    .dot.live {
+      background: var(--green);
+    }
+
+    /* Main content area centered cleanly between header and bottom feature strip */
+    .main {
+      margin: auto;
+      display: grid;
+      grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.25fr);
+      align-items: center;
+      gap: clamp(32px, 4vw, 64px);
+      width: 100%;
+      max-width: 1832px;
+    }
+
+    .hero-col {
+      display: flex;
+      flex-direction: column;
+      gap: clamp(20px, 2.8vh, 30px);
+      min-width: 0;
+    }
+
+    .hero {
+      display: flex;
+      flex-direction: column;
+      gap: clamp(12px, 1.6vh, 18px);
+    }
+
+    .eyebrow {
+      font-family: var(--mono);
+      font-size: clamp(11px, 0.82vw, 13px);
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--text-secondary);
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px 10px;
+    }
+
+    .eyebrow .sep {
+      color: var(--text-muted);
+    }
+
+    .eyebrow .arch {
+      color: var(--blue);
+    }
+
+    .eyebrow .oss {
+      color: var(--green);
+    }
+
+    h1 {
+      font-size: clamp(36px, 4.4vw, 72px);
+      font-weight: 600;
+      letter-spacing: -0.04em;
+      line-height: 1.04;
+      color: var(--text);
+    }
+
+    .lead {
+      font-size: clamp(15px, 1.15vw, 18.5px);
+      line-height: 1.62;
+      color: var(--text-secondary);
+      max-width: 54ch;
+    }
+
+    .lead strong {
+      color: var(--text);
+      font-weight: 500;
+    }
+
+    .lead code {
+      font-family: var(--mono);
+      font-size: 0.9em;
+      color: var(--text);
+      background: var(--surface-elevated);
+      border: 1px solid var(--border);
+      padding: 2px 7px;
+      white-space: nowrap;
+    }
+
+    /* Countdown & specs panel */
+    .panel {
+      background: rgba(10, 10, 12, 0.92);
+      border: 1px solid var(--border);
+      backdrop-filter: blur(8px);
+      min-width: 0;
+      width: 100%;
+      container-type: inline-size;
+      container-name: panel;
+    }
+
+    .panel-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 10px 14px;
+      padding: clamp(12px, 1.5vh, 16px) clamp(16px, 2vw, 24px);
+      border-bottom: 1px solid var(--border);
+      font-family: var(--mono);
+      font-size: clamp(11.5px, 0.85vw, 13.5px);
+      color: var(--text-secondary);
+    }
+
+    .tz-switch {
+      background: transparent;
+      border: 1px solid var(--border);
+      color: var(--text-secondary);
+      font-family: var(--mono);
+      font-size: clamp(11px, 0.82vw, 13px);
+      padding: 5px 12px;
+      cursor: pointer;
+      transition: border-color 0.15s ease, color 0.15s ease;
+      flex-shrink: 0;
+    }
+
+    .tz-switch:hover {
+      border-color: var(--border-strong);
+      color: var(--text);
+    }
+
+    .countdown-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
+
+    .cd-cell {
+      padding: clamp(20px, 3vh, 38px) 12px;
+      text-align: center;
+      border-right: 1px solid var(--border);
+    }
+
+    .cd-cell:last-child {
+      border-right: none;
+    }
+
+    .cd-num {
+      display: block;
+      font-family: var(--mono);
+      font-size: clamp(32px, 4vw, 64px);
+      font-weight: 500;
+      letter-spacing: -0.03em;
+      line-height: 1;
+      color: var(--text);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .cd-label {
+      display: block;
+      margin-top: 10px;
+      font-family: var(--mono);
+      font-size: clamp(10px, 0.78vw, 12px);
+      letter-spacing: 0.12em;
+      color: var(--text-muted);
+      text-transform: uppercase;
+    }
+
+    /* Spec strip */
+    .specs {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      border-top: 1px solid var(--border);
+    }
+
+    .spec {
+      padding: clamp(13px, 1.6vh, 18px) clamp(14px, 1.6vw, 24px);
+      border-right: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      min-width: 0;
+    }
+
+    .spec:last-child {
+      border-right: none;
+    }
+
+    .spec-k {
+      font-family: var(--mono);
+      font-size: clamp(10px, 0.78vw, 11.5px);
+      text-transform: uppercase;
+      letter-spacing: 0.07em;
+      color: var(--text-muted);
+    }
+
+    .spec-v {
+      font-size: clamp(13.5px, 1vw, 16px);
+      font-weight: 500;
+      color: var(--text);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .spec-v.mono {
+      font-family: var(--mono);
+      font-size: clamp(12.5px, 0.95vw, 15px);
+    }
+
+    /* Shared chip bars (Platforms & AI Models) */
+    .meta-bar {
+      border-top: 1px solid var(--border);
+      padding: clamp(13px, 1.6vh, 18px) clamp(16px, 2vw, 24px);
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px 20px;
+    }
+
+    .chip-group {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px 12px;
+    }
+
+    .chip-list {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .chip-heading {
+      font-family: var(--mono);
+      font-size: clamp(10px, 0.78vw, 11.5px);
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--text-muted);
+      flex-shrink: 0;
+    }
+
+    .meta-bar > .chip-group:first-child .chip-heading {
+      min-width: 72px;
+    }
+
+    .chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      min-height: 32px;
+      padding: 6px 12px;
+      border: 1px solid var(--border-strong);
+      background: var(--surface);
+      font-size: clamp(12.5px, 0.9vw, 14px);
+      font-weight: 500;
+      color: var(--text);
+      line-height: 1;
+      white-space: nowrap;
+    }
+
+    .chip svg {
+      width: 15px;
+      height: 15px;
+      flex-shrink: 0;
+    }
+
+    .chip.windows svg { color: var(--blue); }
+    .chip.gemini svg { color: var(--blue); }
+    .chip.openai svg { color: var(--green); }
+    .chip.deepseek svg { color: var(--cyan); }
+
+    .chip.upcoming {
+      border-style: dashed;
+      border-color: var(--border);
+      background: rgba(11, 11, 13, 0.55);
+      color: var(--text-secondary);
+    }
+
+    .chip.claude svg { color: #d97757; }
+    .chip.grok svg { color: var(--text-secondary); }
+    .chip.macos svg { color: var(--text-secondary); }
+    .chip.android svg { color: var(--green); opacity: 0.8; }
+
+    .soon-tag {
+      font-family: var(--mono);
+      font-size: 10px;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+      color: var(--text-muted);
+      border-left: 1px solid var(--border);
+      padding-left: 7px;
+      margin-left: 1px;
+      line-height: 1;
+    }
+
+    /* Actions */
+    .actions {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .btn-primary,
+    .btn-github {
+      min-height: clamp(46px, 4.4vh, 52px);
+      padding: 12px 22px;
+      font-family: var(--sans);
+      font-size: clamp(14px, 1vw, 15.5px);
+      font-weight: 500;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease, opacity 0.15s ease;
+    }
+
+    .btn-primary {
+      border: 1px solid var(--border-strong);
+      background: var(--surface);
+      color: var(--text-secondary);
+    }
+
+    .btn-primary:disabled {
+      background: #0e0e11;
+      border-color: #1f1f24;
+      color: #71717a;
+      opacity: 0.72;
+      cursor: not-allowed;
+    }
+
+    .btn-primary:not(:disabled).unlocked {
+      background: #fafafa;
+      color: #09090b;
+      border-color: #fafafa;
+    }
+
+    .btn-primary:not(:disabled).unlocked:hover {
+      background: #e4e4e7;
+      border-color: #e4e4e7;
+    }
+
+    .btn-github {
+      border: 1px solid var(--border-strong);
+      background: rgba(11, 11, 13, 0.82);
+      color: var(--text);
+      text-decoration: none;
+    }
+
+    .btn-github:hover {
+      border-color: #52525b;
+      background: var(--surface-hover);
+    }
+
+    /* =========================================================
+       4-CARD BOTTOM FEATURE STRIP
+       ========================================================= */
+    .features-strip {
+      width: 100%;
+      max-width: 1832px;
+      margin: 0 auto;
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      background: rgba(10, 10, 12, 0.92);
+      border: 1px solid var(--border);
+      backdrop-filter: blur(8px);
+      flex-shrink: 0;
+    }
+
+    .feature-card {
+      padding: clamp(16px, 2vh, 22px) clamp(16px, 1.8vw, 24px);
+      border-right: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+      min-width: 0;
+    }
+
+    .feature-card:last-child {
+      border-right: none;
+    }
+
+    .feature-meta {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .feature-num {
+      font-family: var(--mono);
+      font-size: 11px;
+      letter-spacing: 0.1em;
+      color: var(--text-muted);
+    }
+
+    .feature-icon {
+      width: 16px;
+      height: 16px;
+      flex-shrink: 0;
+    }
+
+    .feature-card.ai .feature-icon { color: var(--blue); }
+    .feature-card.updater .feature-icon { color: var(--cyan); }
+    .feature-card.bookwork .feature-icon { color: var(--green); }
+    .feature-card.oss .feature-icon { color: var(--text-secondary); }
+
+    .feature-title {
+      font-size: clamp(14px, 1.02vw, 15.5px);
+      font-weight: 600;
+      letter-spacing: -0.015em;
+      color: var(--text);
+      line-height: 1.3;
+    }
+
+    .feature-desc {
+      font-size: clamp(12.5px, 0.9vw, 13.8px);
+      line-height: 1.52;
+      color: var(--text-secondary);
+    }
+
+    .feature-desc code {
+      font-family: var(--mono);
+      font-size: 0.9em;
+      color: var(--text);
+      background: var(--surface-elevated);
+      border: 1px solid var(--border);
+      padding: 1px 5px;
+      white-space: nowrap;
+    }
+
+    /* =========================================================
+       PANEL CONTAINER QUERIES
+       ========================================================= */
+    @container panel (max-width: 680px) {
+      .specs {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+      .spec:nth-child(2) {
+        border-right: none;
+      }
+      .spec:nth-child(1),
+      .spec:nth-child(2) {
+        border-bottom: 1px solid var(--border);
+      }
+    }
+
+    @container panel (max-width: 580px) {
+      .meta-bar {
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 14px;
+      }
+      .chip-group {
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 8px;
+        width: 100%;
+      }
+      .meta-bar > .chip-group:first-child .chip-heading {
+        min-width: 0;
+      }
+    }
+
+    @container panel (max-width: 440px) {
+      .countdown-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+      .cd-cell:nth-child(2) {
+        border-right: none;
+      }
+      .cd-cell:nth-child(1),
+      .cd-cell:nth-child(2) {
+        border-bottom: 1px solid var(--border);
+      }
+    }
+
+    /* =========================================================
+       VIEWPORT BREAKPOINTS (Tablets, Portrait, Mobile, Short)
+       ========================================================= */
+    @media (max-width: 1120px) {
+      .main {
+        grid-template-columns: 1fr;
+        align-items: stretch;
+        max-width: 860px;
+        gap: clamp(24px, 3.2vh, 34px);
+      }
+
+      .lead {
+        max-width: 68ch;
+      }
+
+      .features-strip {
+        max-width: 860px;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+
+      .feature-card:nth-child(2) {
+        border-right: none;
+      }
+
+      .feature-card:nth-child(1),
+      .feature-card:nth-child(2) {
+        border-bottom: 1px solid var(--border);
+      }
+    }
+
+    @media (max-width: 780px) {
+      .specs {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+      .spec:nth-child(2) {
+        border-right: none;
+      }
+      .spec:nth-child(1),
+      .spec:nth-child(2) {
+        border-bottom: 1px solid var(--border);
+      }
+    }
+
+    @media (max-width: 600px) {
+      .header-right {
+        width: 100%;
+        justify-content: flex-start;
+      }
+      .meta-bar {
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 14px;
+      }
+      .chip-group {
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 8px;
+        width: 100%;
+      }
+      .meta-bar > .chip-group:first-child .chip-heading {
+        min-width: 0;
+      }
+      .countdown-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+      .cd-cell:nth-child(2) {
+        border-right: none;
+      }
+      .cd-cell:nth-child(1),
+      .cd-cell:nth-child(2) {
+        border-bottom: 1px solid var(--border);
+      }
+    }
+
+    @media (max-width: 560px) {
+      .features-strip {
+        grid-template-columns: 1fr;
+      }
+      .feature-card {
+        border-right: none;
+        border-bottom: 1px solid var(--border);
+      }
+      .feature-card:last-child {
+        border-bottom: none;
+      }
+    }
+
+    @media (max-width: 520px) {
+      .actions {
+        display: grid;
+        grid-template-columns: 1fr;
+        width: 100%;
+      }
+      .btn-primary,
+      .btn-github {
+        width: 100%;
+      }
+    }
+
+    @media (max-width: 430px) {
+      .header-support,
+      .status-pill {
+        width: 100%;
+        justify-content: center;
+        white-space: normal;
+      }
+    }
+
+    /* Compact height desktop/laptop screens (e.g. 1366x768, 1080p at 125%/150% DPI) */
+    @media (max-height: 820px) and (min-width: 1121px) {
+      .page {
+        padding-top: 16px;
+        padding-bottom: 16px;
+        gap: 16px;
+      }
+      .cd-cell {
+        padding: 16px 12px;
+      }
+      .spec {
+        padding-top: 11px;
+        padding-bottom: 11px;
+      }
+      .meta-bar {
+        padding-top: 11px;
+        padding-bottom: 11px;
+      }
+      .feature-card {
+        padding: 14px clamp(14px, 1.6vw, 20px);
+        gap: 6px;
+      }
+    }
+
+    /* Short landscape screens (phones rotated sideways) */
+    @media (max-height: 540px) {
+      .page {
+        gap: 20px;
+      }
+      .main {
+        margin-top: 0;
+        margin-bottom: 0;
+      }
+      .cd-cell {
+        padding: 16px 10px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <canvas id="ascii-field" aria-hidden="true"></canvas>
+
+  <div class="page">
+    <header class="header">
+      <div class="brand">
+        <span class="brand-mark">TS</span>
+        <span>Turbo Sparx</span>
+      </div>
+
+      <div class="header-right">
+        <!-- Replace href with your live Buy Me a Coffee URL -->
+        <a id="support-btn" class="header-support" href="https://www.buymeacoffee.com/yourname" target="_blank" rel="noopener noreferrer">
+          <svg viewBox="0 0 32 32" fill="currentColor" aria-hidden="true">
+            <path d="M9.197 0L7.578 3.735H5.171v3.359h.921l.943 5.975H5.562L7.51 24.042l1.249-.015L10.015 32h11.891l.083-.531l1.172-7.443l1.188.015l1.943-10.973h-1.407l.937-5.975h1.011V3.734h-2.557L22.651-.001zm.704 1.073h12.057l1.025 2.375H8.868zm-3.666 3.73H25.76v1.228H6.235zm.604 9.333h18.183l-1.568 8.823l-7.536-.079l-7.511.079z"/>
+          </svg>
+          <span>Support Me</span>
+        </a>
+
+        <div class="status-pill">
+          <span id="status-dot" class="dot"></span>
+          <span id="status-text">Releases Jan 1, 2027 00:00 GMT</span>
+        </div>
+      </div>
+    </header>
+
+    <main class="main">
+      <div class="hero-col">
+        <section class="hero">
+          <div class="eyebrow">
+            <span>Windows Installer</span>
+            <span class="sep">/</span>
+            <span class="arch">x86 &amp; x64 .zip</span>
+            <span class="sep">/</span>
+            <span class="oss">Open Source on GitHub</span>
+          </div>
+          <h1>Turbo Sparx</h1>
+          <p class="lead">
+            An <strong>automatic Sparx Maths homework completer with AI, but better</strong>. Completely open source on GitHub with built-in updates, launching as a Windows <code>.zip</code> archive containing the installer. With <strong>Mac</strong> and <strong>Android</strong> support coming later.
+          </p>
+        </section>
+
+        <section class="actions">
+          <button id="dl-btn" class="btn-primary" type="button" disabled aria-disabled="true">
+            <svg id="dl-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="square" stroke-linejoin="miter" aria-hidden="true">
+              <rect x="5" y="11" width="14" height="10"></rect>
+              <path d="M8 11V7a4 4 0 0 1 8 0v4"></path>
+            </svg>
+            <span id="dl-label">Download .zip</span>
+          </button>
+
+          <!-- Replace href with your live GitHub repository URL -->
+          <a id="github-btn" class="btn-github" href="https://github.com/turbo-sparx/turbo-sparx" target="_blank" rel="noopener noreferrer">
+            <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true">
+              <path fill="currentColor" d="M12 .5C5.37.5 0 5.87 0 12.5c0 5.31 3.44 9.8 8.21 11.39.6.11.82-.26.82-.58v-2.05c-3.34.73-4.04-1.61-4.04-1.61-.55-1.39-1.34-1.76-1.34-1.76-1.09-.75.08-.73.08-.73 1.21.08 1.85 1.24 1.85 1.24 1.07 1.84 2.81 1.31 3.5 1 .11-.78.42-1.31.76-1.61-2.67-.3-5.47-1.33-5.47-5.93 0-1.31.47-2.38 1.24-3.22-.12-.3-.54-1.52.12-3.18 0 0 1.01-.32 3.3 1.23a11.5 11.5 0 0 1 6 0c2.29-1.55 3.3-1.23 3.3-1.23.66 1.66.24 2.88.12 3.18.77.84 1.24 1.91 1.24 3.22 0 4.61-2.81 5.63-5.48 5.92.43.37.81 1.1.81 2.22v3.29c0 .32.22.7.82.58C20.57 22.3 24 17.81 24 12.5 24 5.87 18.63.5 12 .5z"/>
+            </svg>
+            <span>View on GitHub</span>
+          </a>
+        </section>
+      </div>
+
+      <section class="panel" aria-label="Release Countdown, Platforms, AI Models, and Package Details">
+        <div class="panel-top">
+          <span>Release window - <span id="target-label">Jan 1, 2027 00:00 GMT</span></span>
+          <button id="tz-switch" class="tz-switch" type="button" title="Toggle between GMT and your local timezone">GMT</button>
+        </div>
+
+        <div class="countdown-grid" role="timer" aria-live="polite">
+          <div class="cd-cell">
+            <span id="cd-days" class="cd-num">00</span>
+            <span class="cd-label">Days</span>
+          </div>
+          <div class="cd-cell">
+            <span id="cd-hours" class="cd-num">00</span>
+            <span class="cd-label">Hours</span>
+          </div>
+          <div class="cd-cell">
+            <span id="cd-mins" class="cd-num">00</span>
+            <span class="cd-label">Minutes</span>
+          </div>
+          <div class="cd-cell">
+            <span id="cd-secs" class="cd-num">00</span>
+            <span class="cd-label">Seconds</span>
+          </div>
+        </div>
+
+        <div class="specs">
+          <div class="spec">
+            <span class="spec-k">Launch OS</span>
+            <span class="spec-v">Windows 10 / 11</span>
+          </div>
+          <div class="spec">
+            <span class="spec-k">Architecture</span>
+            <span class="spec-v mono">x86 / x64</span>
+          </div>
+          <div class="spec">
+            <span class="spec-k">Package</span>
+            <span class="spec-v mono">Installer (.zip)</span>
+          </div>
+          <div class="spec">
+            <span class="spec-k">License</span>
+            <span class="spec-v">Open Source</span>
+          </div>
+        </div>
+
+        <!-- Platforms -->
+        <div class="meta-bar" aria-label="Supported Platforms">
+          <div class="chip-group">
+            <span class="chip-heading">Platforms</span>
+            <div class="chip-list">
+              <!-- Windows -->
+              <span class="chip windows">
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <path fill="currentColor" d="M3 5.45L10.94 4.3v7.23H3V5.45zm0 13.1l7.94 1.15v-7.17H3v6.02zm8.88 1.29L21 21v-8.47h-9.12v7.31zm0-15.68v7.37H21V3l-9.12 1.16z"/>
+                </svg>
+                <span>Windows</span>
+              </span>
+            </div>
+          </div>
+
+          <div class="chip-group">
+            <span class="chip-heading">Later</span>
+            <div class="chip-list">
+              <!-- macOS -->
+              <span class="chip upcoming macos">
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <path fill="currentColor" d="M18.71 19.5c-.83 1.24-1.71 2.45-3.05 2.47-1.34.03-1.77-.79-3.29-.79-1.53 0-2 .77-3.27.82-1.31.05-2.3-1.32-3.14-2.53C4.25 17 2.94 12.45 4.7 9.39c.87-1.52 2.43-2.48 4.12-2.51 1.28-.02 2.5.87 3.29.87.78 0 2.26-1.07 3.81-.91.65.03 2.47.26 3.64 1.98-.09.06-2.17 1.28-2.15 3.81.03 3.02 2.65 4.03 2.68 4.04-.03.07-.42 1.44-1.38 2.83M13 3.5c.73-.83 1.94-1.46 2.94-1.5.13 1.17-.34 2.35-1.04 3.19-.69.85-1.83 1.51-2.95 1.42-.15-1.15.41-2.35 1.05-3.11z"/>
+                </svg>
+                <span>Mac</span>
+                <span class="soon-tag">Soon</span>
+              </span>
+
+              <!-- Android -->
+              <span class="chip upcoming android">
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <path fill="currentColor" d="M17.523 15.341a1 1 0 1 1 0-2 1 1 0 0 1 0 2m-11.046 0a1 1 0 1 1 0-2 1 1 0 0 1 0 2m11.405-6.02 1.997-3.46a.416.416 0 0 0-.152-.567.416.416 0 0 0-.568.152L17.137 8.95a11.47 11.47 0 0 0-5.137-1.19c-1.843 0-3.588.436-5.137 1.19L4.841 5.446a.416.416 0 0 0-.568-.152.416.416 0 0 0-.152.567l1.997 3.46C2.688 11.186.343 14.658 0 18.761h24c-.344-4.103-2.688-7.575-6.118-9.44"/>
+                </svg>
+                <span>Android</span>
+                <span class="soon-tag">Soon</span>
+              </span>
+            </div>
+          </div>
+        </div>
+
+        <!-- AI Providers -->
+        <div class="meta-bar" aria-label="Supported AI Providers">
+          <div class="chip-group">
+            <span class="chip-heading">AI Models</span>
+            <div class="chip-list">
+              <!-- Gemini -->
+              <span class="chip gemini">
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <path fill="currentColor" d="M12 2c.4 5.2 4.8 9.6 10 10-5.2.4-9.6 4.8-10 10-.4-5.2-4.8-9.6-10-10 5.2-.4 9.6-4.8 10-10z"/>
+                </svg>
+                <span>Gemini</span>
+              </span>
+
+              <!-- OpenAI -->
+              <span class="chip openai">
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <path fill="currentColor" d="M22.28 9.82a5.98 5.98 0 0 0-.52-4.91 6.05 6.05 0 0 0-6.51-2.9A6.07 6.07 0 0 0 4.98 4.18a5.98 5.98 0 0 0-4 2.9 6.05 6.05 0 0 0 .74 7.1 5.98 5.98 0 0 0 .51 4.91 6.05 6.05 0 0 0 6.52 2.9A5.98 5.98 0 0 0 13.26 24a6.06 6.06 0 0 0 5.77-4.21 5.99 5.99 0 0 0 4-2.9 6.06 6.06 0 0 0-.75-7.07zm-9.02 12.61a4.48 4.48 0 0 1-2.88-1.04l.14-.08 4.78-2.76a.79.79 0 0 0 .39-.68v-6.74l2.02 1.17a.07.07 0 0 1 .04.06v5.58a4.5 4.5 0 0 1-4.49 4.49zM3.6 18.3a4.47 4.47 0 0 1-.53-3.01l.14.08 4.78 2.76a.77.77 0 0 0 .78 0l5.84-3.37v2.33a.08.08 0 0 1-.03.06L9.74 19.95a4.5 4.5 0 0 1-6.14-1.65zM2.34 7.9a4.49 4.49 0 0 1 2.37-1.97V11.6a.77.77 0 0 0 .39.68l5.81 3.35-2.02 1.17a.08.08 0 0 1-.07 0l-4.83-2.79A4.5 4.5 0 0 1 2.34 7.9zm16.6 3.86L13.1 8.36l2.02-1.16a.08.08 0 0 1 .07 0l4.83 2.79a4.49 4.49 0 0 1-.68 8.1v-5.68a.79.79 0 0 0-.4-.67zm2.01-3.02l-.14-.09-4.77-2.78a.78.78 0 0 0-.79 0L9.41 9.23V6.9a.07.07 0 0 1 .03-.06l4.83-2.79a4.5 4.5 0 0 1 6.68 4.66zM8.31 12.86l-2.02-1.16a.08.08 0 0 1-.04-.06V6.07a4.5 4.5 0 0 1 7.38-3.45l-.14.08-4.78 2.76a.79.79 0 0 0-.4.68zm1.1-2.36l2.6-1.5 2.6 1.5v3l-2.6 1.5-2.6-1.5z"/>
+                </svg>
+                <span>OpenAI</span>
+              </span>
+
+              <!-- DeepSeek -->
+              <span class="chip deepseek">
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <path fill="currentColor" d="M21.5 9.2c-.9.3-1.9.1-2.6-.5-.7-.6-1.1-1.5-.9-2.4.1-.5-.4-.9-.9-.7-2 .7-3.4 2.4-3.7 4.4-1.8-.8-4-.9-6-.1C4.5 11.1 2.5 13.8 2.5 17c0 .6.4 1 1 1h13.2c2.9 0 5.3-2.4 5.3-5.3 0-1.2-.2-2.3-.5-3.5zM9.2 14.8a1.1 1.1 0 1 1 0-2.2 1.1 1.1 0 0 1 0 2.2z"/>
+                </svg>
+                <span>DeepSeek</span>
+              </span>
+            </div>
+          </div>
+
+          <div class="chip-group">
+            <span class="chip-heading">Later</span>
+            <div class="chip-list">
+              <!-- Claude -->
+              <span class="chip upcoming claude">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+                  <path d="M12 3v18M4.2 7.5l15.6 9M19.8 7.5L4.2 16.5M7.5 4.2l9 15.6M16.5 4.2l-9 15.6"/>
+                </svg>
+                <span>Claude</span>
+                <span class="soon-tag">Soon</span>
+              </span>
+
+              <!-- Grok -->
+              <span class="chip upcoming grok">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" aria-hidden="true">
+                  <circle cx="12" cy="12" r="7.5"/>
+                  <path d="M5 19L19 5"/>
+                </svg>
+                <span>Grok</span>
+                <span class="soon-tag">Soon</span>
+              </span>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <section class="features-strip" aria-label="Key Features">
+      <article class="feature-card ai">
+        <div class="feature-meta">
+          <span class="feature-num">01</span>
+          <svg class="feature-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="square" aria-hidden="true">
+            <rect x="4" y="4" width="16" height="16"></rect>
+            <path d="M9 9h6v6H9z"></path>
+            <path d="M9 1v3M15 1v3M9 20v3M15 20v3M1 9h3M1 15h3M20 9h3M20 15h3"></path>
+          </svg>
+        </div>
+        <h2 class="feature-title">Multi-Provider AI (BYOK)</h2>
+        <p class="feature-desc">Use Gemini, OpenAI, or DeepSeek with your own local API key.</p>
+      </article>
+
+      <article class="feature-card updater">
+        <div class="feature-meta">
+          <span class="feature-num">02</span>
+          <svg class="feature-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="square" aria-hidden="true">
+            <path d="M21 12a9 9 0 0 0-15.5-6.3L3 8"></path>
+            <path d="M3 3v5h5"></path>
+            <path d="M3 12a9 9 0 0 0 15.5 6.3L21 16"></path>
+            <path d="M21 21v-5h-5"></path>
+          </svg>
+        </div>
+        <h2 class="feature-title">Built-In Auto-Updater</h2>
+        <p class="feature-desc">Fetches new GitHub releases automatically after the initial <code>.zip</code> install.</p>
+      </article>
+
+      <article class="feature-card bookwork">
+        <div class="feature-meta">
+          <span class="feature-num">03</span>
+          <svg class="feature-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="square" aria-hidden="true">
+            <path d="M9 11l3 3L22 4"></path>
+            <path d="M21 12v7H5V5h11"></path>
+          </svg>
+        </div>
+        <h2 class="feature-title">Bookwork &amp; Step Handling</h2>
+        <p class="feature-desc">Built to handle Sparx bookwork checks and multi-step maths inputs cleanly.</p>
+      </article>
+
+      <article class="feature-card oss">
+        <div class="feature-meta">
+          <span class="feature-num">04</span>
+          <svg class="feature-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="square" aria-hidden="true">
+            <path d="M12 2l8 4v6c0 5.2-3.4 9.7-8 11-4.6-1.3-8-5.8-8-11V6l8-4z"></path>
+            <path d="M9 12l2 2 4-4"></path>
+          </svg>
+        </div>
+        <h2 class="feature-title">Open Source &amp; Private</h2>
+        <p class="feature-desc">Full source code on GitHub, no telemetry, and keys stay on your device.</p>
+      </article>
+    </section>
+  </div>
+
+  <script>
+    (function () {
+      "use strict";
+
+      /* =========================================================
+         1. SYMMETRIC SMOOTH-SHIFTING ASCII WAVE FIELD
+         ========================================================= */
+      const canvas = document.getElementById("ascii-field");
+      const ctx = canvas.getContext("2d", { alpha: false });
+      const prefersReducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      const motionOn = !prefersReducedMotion;
+
+      let width = 0;
+      let height = 0;
+      let cols = 0;
+      let rows = 0;
+      let startX = 0;
+      let startY = 0;
+
+      const cellW = 16;
+      const cellH = 22;
+      const glyphs = "   .·:-=+*";
+
+      let mouseX = -9999;
+      let mouseY = -9999;
+      let mouseStrength = 0;
+
+      window.addEventListener("mousemove", function (e) {
+        mouseX = e.clientX;
+        mouseY = e.clientY;
+        mouseStrength = 1;
+      }, { passive: true });
+
+      window.addEventListener("mouseleave", function () {
+        mouseStrength = 0;
+      });
+
+      function resize() {
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        const rect = canvas.getBoundingClientRect();
+        width = Math.max(1, Math.round(rect.width || window.innerWidth));
+        height = Math.max(1, Math.round(rect.height || window.innerHeight));
+        canvas.width = Math.max(1, Math.floor(width * dpr));
+        canvas.height = Math.max(1, Math.floor(height * dpr));
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+        cols = Math.max(1, Math.floor((width - 8) / cellW) + 1);
+        rows = Math.max(1, Math.floor((height - 8) / cellH) + 1);
+        startX = (width - (cols - 1) * cellW) * 0.5;
+        startY = (height - (rows - 1) * cellH) * 0.5;
+      }
+
+      resize();
+      window.addEventListener("resize", function () {
+        resize();
+        if (!motionOn) drawFrame(performance.now());
+      }, { passive: true });
+
+      let lastDpr = window.devicePixelRatio || 1;
+      setInterval(function () {
+        const currentDpr = window.devicePixelRatio || 1;
+        if (currentDpr !== lastDpr) {
+          lastDpr = currentDpr;
+          resize();
+          if (!motionOn) drawFrame(performance.now());
+        }
+      }, 500);
+
+      function hash(x, y) {
+        const n = Math.sin(x * 127.1 + y * 311.7) * 43758.5453;
+        return n - Math.floor(n);
+      }
+
+      let time = 0;
+      let lastTime = performance.now();
+
+      function drawFrame(now) {
+        const dt = now - lastTime;
+        lastTime = now;
+
+        if (motionOn) {
+          time += Math.min(dt, 50) * 0.00045;
+          mouseStrength *= 0.95;
+        }
+
+        ctx.fillStyle = "#070708";
+        ctx.fillRect(0, 0, width, height);
+
+        ctx.font = '13px "Cascadia Mono", "SF Mono", Consolas, monospace';
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+
+        const cx = width * 0.5;
+        const cy = height * 0.5;
+        const maxDist = Math.hypot(cx, cy) || 1;
+
+        for (let r = 0; r < rows; r++) {
+          const py = startY + r * cellH;
+          const ny = r * 0.11;
+
+          for (let c = 0; c < cols; c++) {
+            const px = startX + c * cellW;
+            const nx = c * 0.085;
+
+            const a = Math.sin(nx + time * 1.1 + Math.cos(ny * 0.7 - time * 0.6));
+            const b = Math.cos(ny - time * 0.8 + Math.sin(nx * 0.65 + time * 0.4));
+            let val = (a + b) * 0.5;
+
+            if (mouseStrength > 0.04) {
+              const dx = px - mouseX;
+              const dy = py - mouseY;
+              const d2 = dx * dx + dy * dy;
+              if (d2 < 32000) {
+                const d = Math.sqrt(d2);
+                val += Math.sin(d * 0.055 - time * 7) * 0.35 * mouseStrength * (1 - d / 179);
+              }
+            }
+
+            let norm = (val + 1) * 0.5;
+            if (norm < 0) norm = 0;
+            if (norm > 1) norm = 1;
+
+            const idx = Math.floor(norm * (glyphs.length - 1));
+            const ch = glyphs[idx];
+            if (ch === " ") continue;
+
+            const distCenter = Math.hypot(px - cx, py - cy) / maxDist;
+            const fade = 0.42 + distCenter * 0.58;
+
+            const shade = Math.floor((26 + norm * 40) * fade);
+            let fill = "rgb(" + shade + "," + shade + "," + (shade + 3) + ")";
+
+            if (norm > 0.84) {
+              const h = hash(c, r);
+              if (h > 0.93) {
+                const alpha = (0.38 * fade).toFixed(2);
+                if (h > 0.982) fill = "rgba(248, 113, 113, " + alpha + ")";
+                else if (h > 0.965) fill = "rgba(96, 165, 250, " + alpha + ")";
+                else if (h > 0.948) fill = "rgba(34, 211, 238, " + alpha + ")";
+                else fill = "rgba(74, 222, 128, " + alpha + ")";
+              }
+            }
+
+            ctx.fillStyle = fill;
+            ctx.fillText(ch, px, py);
+          }
+        }
+      }
+
+      function loop(now) {
+        if (motionOn) {
+          drawFrame(now);
+        }
+        requestAnimationFrame(loop);
+      }
+
+      drawFrame(performance.now());
+      requestAnimationFrame(loop);
+
+      /* =========================================================
+         2. COUNTDOWN TO JAN 1, 2027 00:00:00 GMT
+         ========================================================= */
+      const RELEASE_TIMESTAMP_MS = Date.UTC(2027, 0, 1, 0, 0, 0);
+      const DOWNLOAD_URL = "https://github.com/turbo-sparx/turbo-sparx/releases/latest";
+
+      const elDays = document.getElementById("cd-days");
+      const elHours = document.getElementById("cd-hours");
+      const elMins = document.getElementById("cd-mins");
+      const elSecs = document.getElementById("cd-secs");
+
+      const tzSwitch = document.getElementById("tz-switch");
+      const targetLabel = document.getElementById("target-label");
+      const statusDot = document.getElementById("status-dot");
+      const statusText = document.getElementById("status-text");
+
+      const dlBtn = document.getElementById("dl-btn");
+      const dlIcon = document.getElementById("dl-icon");
+      const dlLabel = document.getElementById("dl-label");
+
+      let showLocalLabel = false;
+      let unlocked = false;
+
+      function pad(n) {
+        return n < 10 ? "0" + n : String(n);
+      }
+
+      function formatLocalTarget() {
+        const d = new Date(RELEASE_TIMESTAMP_MS);
+        return d.toLocaleString(undefined, {
+          month: "short",
+          day: "numeric",
+          year: "numeric",
+          hour: "2-digit",
+          minute: "2-digit",
+          hour12: false,
+          timeZoneName: "short"
+        });
+      }
+
+      function tick() {
+        const diff = RELEASE_TIMESTAMP_MS - Date.now();
+
+        if (diff <= 0) {
+          elDays.textContent = "00";
+          elHours.textContent = "00";
+          elMins.textContent = "00";
+          elSecs.textContent = "00";
+
+          if (!unlocked) {
+            unlocked = true;
+            statusDot.classList.add("live");
+            statusText.textContent = "Available now";
+            dlBtn.disabled = false;
+            dlBtn.setAttribute("aria-disabled", "false");
+            dlBtn.classList.add("unlocked");
+            dlLabel.textContent = "Download Installer (.zip)";
+            dlIcon.innerHTML = '<path d="M12 3v12"></path><path d="M7 10l5 5 5-5"></path><path d="M5 20h14"></path>';
+          }
+          return;
+        }
+
+        unlocked = false;
+        const sec = Math.floor(diff / 1000);
+        elDays.textContent = pad(Math.floor(sec / 86400));
+        elHours.textContent = pad(Math.floor((sec % 86400) / 3600));
+        elMins.textContent = pad(Math.floor((sec % 3600) / 60));
+        elSecs.textContent = pad(sec % 60);
+      }
+
+      tzSwitch.addEventListener("click", function () {
+        showLocalLabel = !showLocalLabel;
+        tzSwitch.textContent = showLocalLabel ? "Local" : "GMT";
+        targetLabel.textContent = showLocalLabel
+          ? formatLocalTarget()
+          : "Jan 1, 2027 00:00 GMT";
+      });
+
+      tick();
+      setInterval(tick, 250);
+
+      dlBtn.addEventListener("click", function () {
+        if (!unlocked) return;
+        window.location.href = DOWNLOAD_URL;
+      });
+    })();
+  </script>
+</body>
+</html>
