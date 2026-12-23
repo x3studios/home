@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="color-scheme" content="dark" />
-  <title>Turbo Sparx — Automatic AI Sparx Maths Completer (.zip)</title>
+  <title>Turbo Sparx - 00 days 00 hours 00 mins 00 seconds</title>
   <style>
     :root {
       --bg: #070708;
@@ -1453,6 +1453,13 @@
         return dateStr + " " + timeStr + " " + getLocalTzName(d);
       }
 
+      function updateTitle(days, hours, mins, secs) {
+        const nextTitle = "Turbo Sparx - " + days + " days " + hours + " hours " + mins + " mins " + secs + " seconds";
+        if (document.title !== nextTitle) {
+          document.title = nextTitle;
+        }
+      }
+
       function tick() {
         const diff = RELEASE_TIMESTAMP_MS - Date.now();
 
@@ -1461,6 +1468,7 @@
           elHours.textContent = "00";
           elMins.textContent = "00";
           elSecs.textContent = "00";
+          updateTitle("00", "00", "00", "00");
 
           if (!unlocked) {
             unlocked = true;
@@ -1477,10 +1485,16 @@
 
         unlocked = false;
         const sec = Math.floor(diff / 1000);
-        elDays.textContent = pad(Math.floor(sec / 86400));
-        elHours.textContent = pad(Math.floor((sec % 86400) / 3600));
-        elMins.textContent = pad(Math.floor((sec % 3600) / 60));
-        elSecs.textContent = pad(sec % 60);
+        const days = pad(Math.floor(sec / 86400));
+        const hours = pad(Math.floor((sec % 86400) / 3600));
+        const mins = pad(Math.floor((sec % 3600) / 60));
+        const secs = pad(sec % 60);
+
+        elDays.textContent = days;
+        elHours.textContent = hours;
+        elMins.textContent = mins;
+        elSecs.textContent = secs;
+        updateTitle(days, hours, mins, secs);
       }
 
       tzSwitch.addEventListener("click", function () {
