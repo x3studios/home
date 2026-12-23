@@ -1,9 +1,5 @@
 <div align="center">
 
-  <a href="https://x3studios.github.io/home/">
-    <img src="icon.svg" alt="Turbo Sparx Logo" width="88" height="88" />
-  </a>
-
   <h1>Turbo Sparx</h1>
 
   <p>
