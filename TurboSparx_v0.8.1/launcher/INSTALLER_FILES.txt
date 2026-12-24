@@ -1,0 +1,68 @@
+TurboSparx 4.0 installer package
+
+Root:
+- run.bat (the only root-level launcher)
+
+Application:
+- app/turbosparx_bot.py
+
+Local icon assets:
+- icons/*.svg (selected Lucide line icons served locally and tinted per UI function)
+- icons/README.txt
+- icons/LICENSE.txt
+
+Launcher helpers:
+- launcher/startup.ps1
+- launcher/startup_splash.ps1
+- launcher/run_task.ps1
+- launcher/download_file.ps1
+- launcher/browser_state.ps1
+- launcher/check_engine.ps1
+- launcher/check_python.ps1
+- launcher/get_browser_support.ps1
+- launcher/run_hidden.vbs
+- launcher/INSTALLER_FILES.txt
+- launcher/README.txt
+
+Runtime setup:
+- Uses the official Python Software Foundation Windows installer (Python 3.13.17) when a compatible Python runtime is not already available.
+- Prefers a private isolated Python environment when reusing a system Python installation.
+- Installs Playwright, google-genai and the optional keyboard shortcut package only when missing.
+- Fresh installs enable Microsoft Edge only. Other browsers are downloaded only when enabled in Settings.
+- The Playwright Chromium backup engine is downloaded only when no enabled browser is usable or Chromium is selected as the preferred browser.
+- One launcher/browser_state.ps1 probe reports enabled/installed browser state for run.bat, so the "Checking enabled browser downloads..." stage always advances and does not stall on repeated probes.
+- Python installer SHA-256 and Authenticode signer checks are performed by download_file.ps1.
+- Brave's standalone installer is Authenticode-checked before execution.
+
+Theme and UI:
+- Setup splash and the entire app use the X3 Carbon theme (#070708 background, #0b0b0d surfaces, #101013 elevated, #1e1e22 / #2e2e34 borders, #f4f4f5 text, #a1a1aa secondary, #71717a muted, with cyan #22d3ee, blue #60a5fa, green #4ade80 and red #f87171 accents). Corners are square; the workspace uses sentence-case sans-serif labels, monospaced numbers and fine hairline borders for a calm, uncluttered layout, and the installer background carries a faint dot grid.
+- An optional root-level image.png is used for the app logo/favicon/native icon and as the large square logo in the installer splash; if absent or invalid, bundled icon fallbacks are shown. The logo tile becomes borderless once the image loads. image.png is not required by preflight.
+- First-time setup wizard: a 624 x 388 X3 Carbon panel shown inside the launcher on the first run (tracked by `onboarding_complete` in profiles.json). Steps cover welcome, HUD style/position with a live preview, provider API key with per-provider tutorial links for Google Gemini (aistudio.google.com/apikey), OpenAI (platform.openai.com/api-keys) and DeepSeek (platform.deepseek.com/api_keys) plus key verification, browser preference and enabled browsers, and a summary. It can be skipped and re-run from Settings > Storage & Reset.
+- Settings has three tabs: AI & Usage (provider key, models, usage limits, session usage, browser and question HUD), Appearance (X3 Carbon palette) and Storage & Reset. Storage & Reset shows one freed-space summary with a collapsible "See what gets removed and kept" breakdown (removables: Python runtime, Python packages, browser engines, browser session data, setup logs, AI response cache; kept: profiles, API keys, usage history) and flat maintenance rows. "Clear & re-download" and "Uninstall TurboSparx" are confirmed in short X3 dialogs (uninstall requires typing UNINSTALL); both schedule a detached %TEMP% PowerShell helper that waits for the app to exit, closes any leftover processes tied to the install folder, clears read-only attributes and retries deletion, then clears runtime/response_cache and relaunches run.bat, or deletes the entire app folder. The helper starts from %TEMP% so its own working directory never locks the install folder.
+- The overall setup bar stays neutral. The active-download line is dynamically split into actual download-part segments: completed parts retain distinct colours, the active part fills in its own colour, and skipped downloads do not appear as fake progress. Python is cyan, pip green, Playwright indigo, Google GenAI blue, and each browser download has its own amber/teal/coral/pink accent.
+- Pause is not shown as complete until the active process tree (and any matching BITS job) is suspended; Resume waits for running progress. Cancel terminates the worker tree, removes its matching BITS job and stays visible for confirmation.
+- Selected Lucide SVG icons are bundled locally and given distinct semantic colours (blue dashboard, cyan profiles, green usage, muted settings); see icons/LICENSE.txt.
+- First launch requires creating a profile on the Profiles page before the dashboard is unlocked. Profiles are created/deleted there; the dashboard configures the selected profile but does not create one. Profiles keep deterministic pastel accents, and AI model priority is automatic (free, then vision, then newest).
+- Decluttered workspace: square corners, hairline cards, stronger input and button borders, visible focus rings and no double borders. Labels are sentence case (no uppercase or monospaced label noise), info-tip icons are hidden, nested boxes are flattened into dividers, the dashboard shows one active profile with a plain AI summary, the profiles page hides the search/list header when there is nothing to search, and Show/Clear key controls never overlap the input text.
+
+Question-reading and answer workflow:
+- Reads the actual visible Sparx page UI in one DOM pass: question text, equations/TeX/MathML, tables, labels, visible choices, feedback messages, keypad presence and input order, alongside accessible diagram descriptions.
+- Text-first solving: normal questions are sent to the AI as extracted text with no screenshot attached, enabling text-only models and avoiding image tokens. A focused crop is captured only for detected diagrams/images/canvases or very thin text, with a full visual fallback when the text pass cannot read the question.
+- The solver reuses the extraction within a solve instead of re-reading the page for each model call.
+- Automatic model priority tries free models first, then vision-capable models, then newer versions; later compatible models are automatic fallbacks and the model list is no longer manually dragged.
+- Answer parsing accepts labelled answers, inline answers, JSON responses and boxed/final-line fallbacks; multiple blanks stay separated with "|".
+- Supports numeric/text inputs, keypad entry, dropdowns, multiple choice, drag-and-drop, unit selection and mouse-based interactive work.
+- Retries incorrect or unreadable questions rather than marking them complete after a fixed two-attempt limit.
+- Bookwork Checks reuse a saved answer for the matching code or solve the live check with the visible option list. The program does not randomly choose an answer.
+- A question is counted as solved only after the page indicates acceptance/advancement.
+- Flashcard self-rating remains a learner choice.
+
+Progress, recovery and shutdown:
+- Startup window begins at 0% and shows numeric overall setup progress. A second per-item download bar appears only while a real file download is active; repeat launches that only verify components show a single bar. Indeterminate "..." states are not used.
+- Downloads report real byte progress when the size is known and time/phase-based progress otherwise. pip and Playwright tasks publish parsed command-line progress when available.
+- Direct installer downloads support resumable transfers and Windows BITS fallback.
+- Setup tasks have total and idle timeouts and publish explicit progress/waiting status when a command is quiet, rather than appearing silently frozen.
+- Pause/resume and cancel controls communicate through atomic runtime control/status files. Active task descendants are suspended/resumed together; BITS jobs are suspended/resumed and cleaned up with the task.
+- A cancellation received from a setup checkpoint exits the hidden worker rather than returning to later setup steps. Closing the startup window requests cancellation and force-stops the worker tree if acknowledgement does not arrive.
+- Python runtime probes are bounded to 8 seconds.
+- The dashboard HTTP server, browser contexts and keyboard hooks are cleaned up on exit.
