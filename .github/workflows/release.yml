@@ -18,10 +18,10 @@ jobs:
     name: Test and package the Windows ZIP
     runs-on: windows-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
-          # Fetch by branch/tag ref: this repository uses SHA-256 object IDs,
-          # which the runner's fetch-by-raw-SHA path does not resolve.
+          # This repository uses SHA-256 object IDs; checkout v7+ initialises
+          # the runner repository with --object-format=sha256. Fetch by ref.
           ref: ${{ github.ref }}
       - uses: actions/setup-python@v5
         with:

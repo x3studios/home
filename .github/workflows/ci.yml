@@ -20,10 +20,10 @@ jobs:
       matrix:
         python-version: ["3.12", "3.13"]
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
-          # Fetch by branch/tag ref: this repository uses SHA-256 object IDs,
-          # which the runner's fetch-by-raw-SHA path does not resolve.
+          # This repository uses SHA-256 object IDs; checkout v7+ initialises
+          # the runner repository with --object-format=sha256. Fetch by ref.
           ref: ${{ github.ref }}
       - uses: actions/setup-python@v5
         with:
@@ -57,10 +57,10 @@ jobs:
     name: Ruff
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
-          # Fetch by branch/tag ref: this repository uses SHA-256 object IDs,
-          # which the runner's fetch-by-raw-SHA path does not resolve.
+          # This repository uses SHA-256 object IDs; checkout v7+ initialises
+          # the runner repository with --object-format=sha256. Fetch by ref.
           ref: ${{ github.ref }}
       - uses: actions/setup-python@v5
         with:
@@ -74,10 +74,10 @@ jobs:
     name: Links and landing page
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
-          # Fetch by branch/tag ref: this repository uses SHA-256 object IDs,
-          # which the runner's fetch-by-raw-SHA path does not resolve.
+          # This repository uses SHA-256 object IDs; checkout v7+ initialises
+          # the runner repository with --object-format=sha256. Fetch by ref.
           ref: ${{ github.ref }}
       - uses: actions/setup-python@v5
         with:
