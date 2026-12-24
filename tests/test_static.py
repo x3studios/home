@@ -206,6 +206,110 @@ def test_hud_script_has_sidebar_layout_and_live_cards():
     assert 'data-layout="side"]' not in hud
 
 
+def test_setup_wizard_flow_and_live_hud_preview_markup():
+    ui = _read("TurboSparx/app/launcher_ui.py")
+    for removed in (
+        "setup-tiles",
+        "setup-tile",
+        "setup-privacy",
+        "setup-hud-top",
+        'data-setup-step="welcome"',
+        'data-setup-step="theme"',
+        "sidebar-status",
+        "Saved on this PC",
+        "@media (max-height:440px)",
+    ):
+        assert removed not in ui, removed
+
+    assert "const SETUP_STEPS = ['provider', 'profile', 'browser', 'hud', 'done'];" in ui
+    assert "const SETUP_PIP_LABELS = ['API key', 'Profile', 'Browser', 'HUD', 'Finish'];" in ui
+    for step in ("provider", "profile", "browser", "hud", "done"):
+        assert f'data-setup-step="{step}"' in ui, step
+
+    # Skip is offered only on the API-key step, never closes the wizard and never verifies a key.
+    assert '<button id="setup-skip" class="setup-link" type="button">Skip for now</button>' in ui
+    skip = re.search(r"function setupSkip\(\) \{(.*?)\n  \}", ui, re.S)
+    assert skip, "setupSkip not found"
+    assert "if (SETUP_STEPS[setupState.step] !== 'provider') return;" in skip.group(1)
+    assert "setupGo(setupState.step + 1);" in skip.group(1)
+    assert "setupComplete" not in skip.group(1)
+    assert "setupVerifyKey" not in skip.group(1)
+    assert "setupState.step = 0;" in ui
+    assert "document.getElementById('setup-wizard').classList.remove('open');" in ui
+
+    # First profile step is required inside the wizard; re-runs show a saved card + add button.
+    for required in (
+        'id="setup-profile-name"',
+        'id="setup-profile-school"',
+        'id="setup-profile-username"',
+        'id="setup-profile-password"',
+        'id="setup-err-profile-name"',
+        'id="setup-err-profile-school"',
+        'id="setup-err-profile-username"',
+        'id="setup-err-profile-password"',
+        'id="setup-profile-message"',
+        'id="setup-profile-saved"',
+        'id="setup-profile-add"',
+        'id="setup-profile-form"',
+        "Create your first profile",
+        "Add another profile",
+        "/api/save_profile",
+        "setupCreateProfile()",
+        "setupState.profileEditing = setupProfileNames().length === 0;",
+    ):
+        assert required in ui, required
+
+    # Live HUD preview renders every layout and shows dynamic model/profile text.
+    for required in (
+        'id="setup-hud-preview"',
+        'id="setup-hud-caption"',
+        'id="setup-hud-card"',
+        'id="setup-hud-graph"',
+        'id="setup-hud-session"',
+        'id="setup-layout-note"',
+        'class="setup-hud-stage"',
+        'class="setup-hud-side"',
+        "function setupRenderHudPreview()",
+        "function setupRenderHudGraph()",
+        "function setupModelLabel()",
+        '.setup-hud-preview[data-layout="top-wide"] .setup-hud-card',
+        '.setup-hud-preview[data-layout="side-left"] .setup-hud-card',
+        '.setup-hud-preview[data-layout="side-right"] .setup-hud-card',
+        '.setup-hud-preview[data-layout="corner"] .setup-hud-card',
+    ):
+        assert required in ui, required
+
+
+def test_launcher_fills_window_width_without_saved_status_chip():
+    ui = _read("TurboSparx/app/launcher_ui.py")
+    assert "sidebar-status" not in ui
+    assert "Saved on this PC" not in ui
+    assert "<div class=\"sidebar-spacer\"></div>\n      <button id=\"btn-settings\"" in ui
+    for required in (
+        ".page-content { width:100%; max-width:none; margin:0; }",
+        ".page-header {\n    max-width:none;",
+        "html[data-theme] .page-content, html[data-theme] .page-header { width:100% !important; max-width:none !important; }",
+        "html[data-theme] .settings-page { max-width:none !important; gap:0 !important; }",
+        ".page-content,.page-header,.dashboard-page,.usage-page,.settings-page,.profiles-page { width:100% !important; max-width:none !important; }",
+    ):
+        assert required in ui, required
+
+
+def test_setup_wizard_fits_small_windows():
+    ui = _read("TurboSparx/app/launcher_ui.py")
+    assert "width:680px; height:448px; max-width:100%; max-height:100%;" in ui
+    assert "@media (max-height:440px)" not in ui
+    assert "html[data-theme] .setup-body { flex:1 1 auto; min-height:0; overflow-y:auto; padding:12px 20px 8px; }" in ui
+    for required in (
+        "@media (max-width:560px)",
+        "@media (max-width:420px)",
+        'html[data-theme] .setup-step[data-setup-step="provider"] .setup-field { order:-1 !important; }',
+        "html[data-theme] .sidebar-brand-copy { display:block !important; }",
+        "html[data-theme] .brand-icon.icon-mask { background-color:#f5f5f5 !important; }",
+    ):
+        assert required in ui, required
+
+
 def test_installer_splash_removes_brand_kickers():
     splash = _read("TurboSparx/launcher/startup_splash.ps1")
     assert "X3 // 01" not in splash

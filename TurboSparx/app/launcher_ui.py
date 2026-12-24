@@ -194,7 +194,7 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
   .skel-line { height:11px; border-radius:6px; }
 
   /* ── SETTINGS PAGE + TABS ── */
-  .settings-page { display:none; width:100%; max-width:1100px; flex-direction:column; gap:16px; }
+  .settings-page { display:none; width:100%; max-width:none; flex-direction:column; gap:16px; }
   .settings-page.active { display:flex; }
   .settings-card { width:100%; max-width:100%; max-height:none; overflow:visible; padding:24px; display:flex; flex-direction:column; gap:16px; }
   .modal-head { display:flex; align-items:center; justify-content:space-between; gap:12px; }
@@ -366,17 +366,6 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
     font-weight:650;
   }
   .sidebar-spacer { flex:1; }
-  .sidebar-status {
-    display:flex;
-    align-items:center;
-    gap:9px;
-    margin:0 8px 13px;
-    padding:11px 10px;
-    border-top:1px solid var(--ui-border);
-    color:#7c8691;
-    font-size:10.5px;
-  }
-  .sidebar-status .dot { width:7px; height:7px; background:#68a184 !important; }
   .sidebar-settings { margin-top:2px; }
   .sidebar-foot { margin:14px 11px 0; color:#a1a8b1; font-size:9.5px; letter-spacing:.15px; }
   .sidebar-foot span { padding:0 4px; color:#c0c5cc; }
@@ -390,8 +379,8 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
     scrollbar-color:#cdd3db transparent;
   }
   .page-header {
-    max-width:1220px;
-    margin:0 auto 29px;
+    max-width:none;
+    margin:0 0 29px;
     min-height:68px;
     display:flex;
     align-items:center;
@@ -417,7 +406,7 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
   .header-metric .dot { width:7px; height:7px; background:#65a184 !important; }
   .header-metric strong { display:block; font-size:11.5px; font-weight:680; font-variant-numeric:tabular-nums; }
   .header-metric small { display:block; margin-top:2px; color:#929aa4; font-size:8px; font-weight:700; letter-spacing:.75px; }
-  .page-content { width:100%; max-width:1220px; margin:0 auto; }
+  .page-content { width:100%; max-width:none; margin:0; }
   .dashboard-page { display:none; }
   .dashboard-page.active { display:block; }
 
@@ -588,7 +577,7 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
     .sidebar { position:sticky; top:0; z-index:30; width:100%; height:auto; min-height:0; padding:10px 13px; display:flex; flex-direction:row; align-items:center; gap:10px; border-right:0; border-bottom:1px solid var(--ui-border); }
     .sidebar-brand { padding:0 6px 0 0; gap:8px; }
     .brand-icon { width:30px; height:30px; }
-    .brand-sub, .sidebar-section-label, .sidebar-status, .sidebar-foot, .sidebar-spacer { display:none; }
+    .brand-sub, .sidebar-section-label, .sidebar-foot, .sidebar-spacer { display:none; }
     .sidebar-nav { flex-direction:row; flex:1; justify-content:flex-start; }
     .nav-btn { width:auto; min-height:34px; padding:0 10px; font-size:11px; }
     .sidebar-settings { margin:0 0 0 auto; }
@@ -749,14 +738,13 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
   .nav-btn svg { width:17px !important; height:17px !important; }
   .nav-btn:hover { transform:translateX(2px); }
   .nav-btn.active { background:color-mix(in srgb,var(--surface-hover) 88%,var(--indigo)); box-shadow:none !important; }
-  .sidebar-status { margin:0 5px 14px !important; padding:13px 10px !important; font-size:10.5px !important; }
   .sidebar-foot { margin:15px 10px 0 !important; }
   .main-content {
     padding:34px clamp(22px,3.6vw,58px) 44px !important;
     scrollbar-width:thin;
   }
   .page-header {
-    max-width:1280px !important; min-height:76px !important; margin:0 auto 27px !important;
+    max-width:none !important; min-height:76px !important; margin:0 0 27px !important;
     padding:0 0 21px !important; border-bottom:1px solid var(--ts-line);
   }
   .page-eyebrow { font-size:9px !important; letter-spacing:1.55px !important; margin-bottom:8px !important; }
@@ -766,7 +754,7 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
     min-width:120px !important; padding:10px 14px !important; border-radius:13px !important;
     background:var(--ts-panel) !important; box-shadow:none !important;
   }
-  .page-content,.page-header { max-width:1280px !important; }
+  .page-content,.page-header { max-width:none !important; width:100% !important; }
   #recent-activity-wrap { margin-bottom:22px !important; }
   #recent-activity-wrap .card-head { margin:0 0 10px !important; padding:0 2px !important; }
   .activity-row { gap:9px !important; padding:1px 1px 9px !important; }
@@ -924,7 +912,7 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
     .sidebar-brand { padding:0 7px 0 0 !important; }
     .sidebar-brand-copy { display:none; }
     .brand-icon { width:32px !important; height:32px !important; }
-    .sidebar-section-label,.sidebar-status,.sidebar-foot,.sidebar-spacer { display:none !important; }
+    .sidebar-section-label,.sidebar-foot,.sidebar-spacer { display:none !important; }
     .sidebar-nav { flex-direction:row !important; flex:1; }
     .nav-btn { width:auto !important; min-height:36px !important; padding:0 10px !important; font-size:11px !important; }
     .nav-btn:hover { transform:none; }
@@ -1300,12 +1288,6 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
   html[data-theme] .nav-profiles { --nav-accent:#f2f2f2; }
   html[data-theme] .nav-usage { --nav-accent:#ffffff; }
   html[data-theme] .nav-settings { --nav-accent:#aaaaaa; }
-  html[data-theme] .sidebar-status {
-    margin:0 0 8px !important; padding:8px 12px !important; border:0 !important; border-radius:0 !important;
-    background:transparent !important; font-family:var(--sans) !important; font-size:11.5px !important; letter-spacing:0 !important;
-    color:#808080 !important; display:flex !important; align-items:center !important; gap:8px !important;
-  }
-  html[data-theme] .sidebar-status .dot { width:6px !important; height:6px !important; flex:0 0 6px !important; background:#ffffff !important; }
   html[data-theme] .sidebar-foot { display:none !important; }
   html[data-theme] .sidebar-settings { margin-top:0 !important; }
 
@@ -1314,9 +1296,9 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
     padding:34px clamp(24px,3vw,44px) 44px !important; background:transparent !important;
     scrollbar-color:#404040 transparent !important;
   }
-  html[data-theme] .page-content, html[data-theme] .page-header { max-width:1180px !important; }
+  html[data-theme] .page-content, html[data-theme] .page-header { width:100% !important; max-width:none !important; }
   html[data-theme] .page-header {
-    max-width:1180px !important; margin:0 auto 24px !important; padding:0 0 18px !important; min-height:0 !important;
+    margin:0 0 24px !important; padding:0 0 18px !important; min-height:0 !important;
     border-bottom:1px solid #2a2a2a !important; align-items:flex-end !important; gap:20px !important;
   }
   html[data-theme] .page-eyebrow { display:none !important; }
@@ -1649,7 +1631,7 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
   html[data-theme] .provider-status-empty { font-family:var(--sans) !important; font-size:12.5px !important; color:#808080 !important; padding:2px 0 !important; border:0 !important; background:transparent !important; }
 
   /* Settings */
-  html[data-theme] .settings-page { max-width:1180px !important; gap:0 !important; }
+  html[data-theme] .settings-page { max-width:none !important; gap:0 !important; }
   html[data-theme] .settings-card { padding:24px 26px 22px !important; gap:0 !important; }
   html[data-theme] .modal-head { border-bottom:1px solid #242424 !important; padding:0 0 16px !important; align-items:flex-start !important; }
   html[data-theme] .modal-head .card-title { font-size:19px !important; }
@@ -1840,14 +1822,14 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
   html[data-theme] ::-webkit-scrollbar-thumb { background:#323232; border:2px solid #050505; }
   html[data-theme] ::-webkit-scrollbar-thumb:hover { background:#484848; }
 
-  /* Setup wizard (fixed 624 x 388 frame, same as the installer splash) */
+  /* Setup wizard (680 x 448 frame, shrinks to fit smaller windows) */
   html[data-theme] .setup-backdrop, html[data-theme] .maint-backdrop {
     position:fixed; inset:0; z-index:2147483646; display:none; align-items:center; justify-content:center; padding:16px;
     background:rgba(4,4,4,.86); backdrop-filter:blur(8px); -webkit-backdrop-filter:blur(8px);
   }
   html[data-theme] .setup-backdrop.open, html[data-theme] .maint-backdrop.open { display:flex; }
   html[data-theme] .setup-window {
-    position:relative; width:624px; height:388px; max-width:100%; max-height:100%; flex:0 0 auto;
+    position:relative; width:680px; height:448px; max-width:100%; max-height:100%; flex:0 0 auto;
     display:flex; flex-direction:column; box-sizing:border-box; overflow:hidden; border-radius:0; text-align:left;
     background-color:rgba(9,9,9,.86); background-image:none; background-repeat:no-repeat;
     border:1px solid #363636; box-shadow:0 34px 90px rgba(0,0,0,.82);
@@ -1889,12 +1871,6 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
   html[data-theme] .setup-step.active { display:flex; }
   html[data-theme] .setup-title { margin:0; font-size:20px; font-weight:600; letter-spacing:-.03em; line-height:1.15; color:#f5f5f5; }
   html[data-theme] .setup-lede { margin:0; font-size:12px; line-height:1.5; color:#aaaaaa; }
-  html[data-theme] .setup-tiles { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px; }
-  html[data-theme] .setup-tile { border:1px solid #2a2a2a; background:#0a0a0a; padding:10px 11px; display:flex; flex-direction:column; gap:3px; min-width:0; }
-  html[data-theme] .setup-tile-k { display:none !important; }
-  html[data-theme] .setup-tile-t { font-size:12.5px; font-weight:600; color:#f5f5f5; }
-  html[data-theme] .setup-tile-d { font-size:11px; line-height:1.45; color:#808080; }
-  html[data-theme] .setup-privacy { margin:2px 0 0; font-size:11px; line-height:1.5; color:#808080; }
   html[data-theme] .setup-note { margin:0; font-size:11px; line-height:1.5; color:#808080; }
   html[data-theme] .setup-stack { display:flex; flex-direction:column; gap:10px; min-width:0; }
   html[data-theme] .setup-cols { display:grid; grid-template-columns:minmax(0,1.06fr) minmax(0,.94fr); gap:14px; align-items:start; }
@@ -1927,22 +1903,84 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
   html[data-theme] .setup-layout-btn[data-layout="side-right"] .setup-layout-glyph::after { right:1px; top:1px; bottom:1px; width:6px; }
   html[data-theme] .setup-layout-btn[data-layout="corner"] .setup-layout-glyph::after { right:1px; bottom:1px; width:7px; height:5px; }
   html[data-theme] .setup-hud-preview {
-    display:flex; flex-direction:column; min-height:154px; padding:10px; border:1px solid #2a2a2a; background:#040404;
+    display:flex; flex-direction:column; min-width:0; min-height:206px; border:1px solid #2a2a2a; background:#040404; overflow:hidden;
   }
-  html[data-theme] .setup-hud-card { width:192px; padding:8px 9px; border:1px solid #404040; background:#0a0a0a; color:#f5f5f5; display:flex; flex-direction:column; gap:5px; margin-left:auto; }
-  html[data-theme] .setup-hud-preview[data-layout="top-wide"] .setup-hud-card { width:100%; }
-  html[data-theme] .setup-hud-preview[data-layout="side-left"] .setup-hud-card { width:172px; margin-right:auto; }
-  html[data-theme] .setup-hud-preview[data-layout="side-right"] .setup-hud-card { width:172px; margin-left:auto; }
-  html[data-theme] .setup-hud-preview[data-layout="corner"] .setup-hud-card { width:192px; margin-left:auto; margin-top:auto; }
-  html[data-theme] .setup-hud-top { display:flex; align-items:center; gap:6px; }
-  html[data-theme] .setup-hud-dot { width:7px; height:7px; flex:0 0 7px; background:#ffffff; }
-  html[data-theme] .setup-hud-title { font-family:var(--mono) !important; font-size:8px !important; letter-spacing:.08em; text-transform:uppercase; color:#f5f5f5; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
-  html[data-theme] .setup-hud-sub { font-family:var(--mono) !important; font-size:8px !important; color:#aaaaaa; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
-  html[data-theme] .setup-hud-bar { height:4px; background:#2a2a2a; overflow:hidden; }
+  html[data-theme] .setup-hud-preview-head {
+    display:flex; align-items:center; justify-content:space-between; gap:8px; padding:6px 9px;
+    border-bottom:1px solid #1c1c1c; background:#080808; flex:0 0 auto;
+  }
+  html[data-theme] .setup-hud-preview-label {
+    font-family:var(--mono) !important; font-size:8px !important; letter-spacing:.1em !important; text-transform:uppercase; color:#808080;
+  }
+  html[data-theme] .setup-hud-caption {
+    font-family:var(--sans) !important; font-size:10.5px !important; font-weight:500 !important; letter-spacing:0 !important;
+    color:#f5f5f5; text-transform:none; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
+  }
+  html[data-theme] .setup-hud-stage {
+    position:relative; flex:1 1 auto; min-height:168px; overflow:hidden; background-color:#060606;
+    background-image:radial-gradient(#1d1d1d 1px, transparent 1px); background-size:10px 10px;
+  }
+  html[data-theme] .setup-hud-card {
+    position:absolute; display:flex; flex-direction:column; gap:4px; padding:6px 7px;
+    border:1px solid #404040; background:#0a0a0a; color:#f5f5f5; min-width:0; overflow:hidden;
+    box-shadow:0 8px 22px rgba(0,0,0,.55);
+  }
+  html[data-theme] .setup-hud-preview[data-layout="top-wide"] .setup-hud-card { top:0; left:0; right:0; flex-direction:row; align-items:center; gap:7px; }
+  html[data-theme] .setup-hud-preview[data-layout="side-left"] .setup-hud-card { top:0; bottom:0; left:0; width:112px; }
+  html[data-theme] .setup-hud-preview[data-layout="side-right"] .setup-hud-card { top:0; bottom:0; right:0; width:112px; }
+  html[data-theme] .setup-hud-preview[data-layout="corner"] .setup-hud-card { right:8px; bottom:8px; width:158px; }
+  html[data-theme] .setup-hud-head { display:flex; align-items:center; gap:5px; min-width:0; flex:0 1 auto; }
+  html[data-theme] .setup-hud-copy { display:flex; flex-direction:column; gap:1px; min-width:0; overflow:hidden; }
+  html[data-theme] .setup-hud-dot { width:6px; height:6px; flex:0 0 6px; background:#ffffff; }
+  html[data-theme] .setup-hud-title {
+    font-family:var(--mono) !important; font-size:7.5px !important; line-height:1.25 !important; letter-spacing:.06em !important;
+    text-transform:uppercase; color:#f5f5f5; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
+  }
+  html[data-theme] .setup-hud-sub {
+    font-family:var(--mono) !important; font-size:7px !important; line-height:1.3 !important; letter-spacing:.02em !important;
+    color:#aaaaaa; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
+  }
+  html[data-theme] .setup-hud-bar { height:4px; flex:0 0 4px; background:#2a2a2a; overflow:hidden; }
   html[data-theme] .setup-hud-bar span { display:block; width:62%; height:100%; background:#e0e0e0; }
-  html[data-theme] .setup-hud-actions { display:flex; gap:5px; }
-  html[data-theme] .setup-hud-btn { flex:1 1 0; text-align:center; padding:3px 4px; font-family:var(--mono) !important; font-size:7.5px !important; letter-spacing:.06em; text-transform:uppercase; border:1px solid; }
-  html[data-theme] .setup-hud-caption { margin-top:auto; padding-top:7px; font-family:var(--sans) !important; font-size:10.5px !important; letter-spacing:0 !important; color:#808080; text-transform:none; }
+  html[data-theme] .setup-hud-actions { display:flex; gap:4px; min-width:0; }
+  html[data-theme] .setup-hud-btn {
+    flex:1 1 0; min-width:0; text-align:center; padding:2px 3px; font-family:var(--mono) !important; font-size:6.5px !important;
+    line-height:1.3 !important; letter-spacing:.06em !important; text-transform:uppercase; border:1px solid; white-space:nowrap; overflow:hidden;
+  }
+  html[data-theme] .setup-hud-preview[data-layout="top-wide"] .setup-hud-head { flex:0 1 auto; }
+  html[data-theme] .setup-hud-preview[data-layout="top-wide"] .setup-hud-copy { flex-direction:row; align-items:baseline; gap:5px; }
+  html[data-theme] .setup-hud-preview[data-layout="top-wide"] .setup-hud-title { flex:0 1 auto; }
+  html[data-theme] .setup-hud-preview[data-layout="top-wide"] .setup-hud-sub { flex:0 1 auto; }
+  html[data-theme] .setup-hud-preview[data-layout="top-wide"] .setup-hud-bar { flex:1 1 24px; min-width:18px; }
+  html[data-theme] .setup-hud-preview[data-layout="top-wide"] .setup-hud-actions { flex:0 0 auto; }
+  html[data-theme] .setup-hud-preview[data-layout="top-wide"] .setup-hud-btn { flex:0 0 auto; padding:2px 6px; }
+  html[data-theme] .setup-hud-side { display:none; flex-direction:column; gap:5px; margin-top:auto; padding-top:5px; border-top:1px solid #242424; min-height:0; }
+  html[data-theme] .setup-hud-preview[data-layout="side-left"] .setup-hud-side,
+  html[data-theme] .setup-hud-preview[data-layout="side-right"] .setup-hud-side { display:flex; }
+  html[data-theme] .setup-hud-graph { display:flex; align-items:flex-end; gap:2px; height:28px; }
+  html[data-theme] .setup-hud-graph span { flex:1 1 0; background:#3a3a3a; min-height:2px; }
+  html[data-theme] .setup-hud-graph span.hi { background:#f2f2f2; }
+  html[data-theme] .setup-hud-session {
+    font-family:var(--mono) !important; font-size:6.5px !important; line-height:1.35 !important; color:#aaaaaa;
+    white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
+  }
+  html[data-theme] .setup-saved-card {
+    display:flex; align-items:center; justify-content:space-between; gap:10px; padding:9px 11px;
+    border:1px solid #2a2a2a; background:#0a0a0a; min-width:0;
+  }
+  html[data-theme] .setup-saved-copy { display:flex; flex-direction:column; gap:2px; min-width:0; }
+  html[data-theme] .setup-saved-name { font-size:12.5px; font-weight:600; color:#f5f5f5; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  html[data-theme] .setup-saved-sub { font-size:11px; color:#808080; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  html[data-theme] .setup-saved-card .btn-pill { flex:0 0 auto; min-height:30px !important; padding:5px 11px !important; font-size:11.5px !important; margin:0 !important; }
+  html[data-theme] .setup-profile-form { display:flex; flex-direction:column; gap:8px; min-width:0; }
+  html[data-theme] .setup-profile-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px 10px; min-width:0; }
+  html[data-theme] .setup-profile-grid .setup-field { gap:4px; }
+  html[data-theme] .setup-profile-grid input.setup-input { height:32px; }
+  html[data-theme] .setup-field-err { font-family:var(--sans) !important; font-size:10.5px !important; line-height:1.35 !important; color:#d6d6d6; }
+  html[data-theme] .setup-field-err:empty { display:none !important; }
+  html[data-theme] .setup-window input.setup-input.invalid { border-color:#8a8a8a !important; box-shadow:0 0 0 3px rgba(200,200,200,.12) !important; }
+  html[data-theme] #setup-profile-message { min-height:0; }
+  html[data-theme] #setup-profile-message:empty { display:none !important; }
   html[data-theme] .setup-provider-tabs { display:flex; gap:4px; border:0; border-bottom:1px solid #242424; background:transparent; }
   html[data-theme] .setup-provider-btn {
     flex:1 1 0; display:flex; align-items:center; justify-content:center; gap:6px; padding:8px 6px 7px;
@@ -1996,6 +2034,24 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
   html[data-theme] .setup-foot-note { flex:1 1 auto; min-width:0; font-family:var(--sans) !important; font-size:11px !important; letter-spacing:0 !important; color:#808080; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
   html[data-theme] .setup-foot-actions { display:flex; gap:8px; margin-left:auto; }
   html[data-theme] .setup-foot .btn-pill { min-height:34px !important; padding:8px 16px !important; font-size:12px !important; border-radius:0 !important; margin:0 !important; }
+  @media (max-width:560px) {
+    html[data-theme] .setup-head { padding:10px 14px 9px; }
+    html[data-theme] .setup-pips { padding:0 14px; }
+    html[data-theme] .setup-body { padding:10px 14px 6px; }
+    html[data-theme] .setup-foot { padding:9px 14px 11px; flex-wrap:wrap; gap:8px 10px; }
+    html[data-theme] .setup-profile-grid { grid-template-columns:1fr !important; }
+    html[data-theme] .setup-summary-row { grid-template-columns:84px minmax(0,1fr); gap:8px; padding:8px 11px; }
+    html[data-theme] .setup-provider-btn { flex-wrap:wrap; white-space:normal; row-gap:1px; line-height:1.25; padding:7px 4px 6px; font-size:11.5px !important; }
+    html[data-theme] .setup-provider-btn small { font-size:9.5px !important; }
+    html[data-theme] .setup-foot .btn-pill { padding:8px 12px !important; }
+    html[data-theme] .setup-saved-card { flex-wrap:wrap; }
+  }
+  @media (max-width:420px) {
+    html[data-theme] .setup-tutorial-head { flex-direction:column; }
+    html[data-theme] .setup-ext { white-space:normal; }
+    html[data-theme] .setup-foot-actions { width:100%; }
+    html[data-theme] .setup-foot-actions .btn-pill { flex:1 1 0; padding:8px 10px !important; }
+  }
 
   /* Maintenance confirmation dialog */
   html[data-theme] .maint-dialog {
@@ -2049,7 +2105,7 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
   html[data-theme] .model-manager-panel, html[data-theme] .usage-panel, html[data-theme] .profile-create-panel,
   html[data-theme] .profile-active-card, html[data-theme] .storage-details, html[data-theme] .activity-card,
   html[data-theme] .profile-item, html[data-theme] .model-opt, html[data-theme] .key-status-box,
-  html[data-theme] .setup-tile, html[data-theme] .setup-tutorial, html[data-theme] .setup-summary,
+  html[data-theme] .setup-tutorial, html[data-theme] .setup-summary,
   html[data-theme] .maint-dialog-list,
   html[data-theme] .maint-dialog, html[data-theme] .activity-dialog, html[data-theme] .ai-launch-card,
   html[data-theme] .ai-launch-dialog {
@@ -2057,7 +2113,7 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
     backdrop-filter:blur(2px); -webkit-backdrop-filter:blur(2px);
   }
   html[data-theme] .setup-window { background:rgba(9,9,9,.86) !important; backdrop-filter:blur(4px); -webkit-backdrop-filter:blur(4px); }
-  html[data-theme] .setup-hud-preview { background:rgba(5,5,5,.62) !important; }
+  html[data-theme] .setup-hud-preview { background:rgba(5,5,5,.86) !important; }
   html[data-theme] .nav-btn:hover, html[data-theme] .nav-btn.active { background:rgba(255,255,255,.08) !important; }
   html[data-theme] .btn-pill.btn-soft, html[data-theme] .btn-soft { background:rgba(255,255,255,.05) !important; }
   html[data-theme] .btn-soft:hover { background:rgba(255,255,255,.1) !important; }
@@ -2092,7 +2148,6 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
     html[data-theme] .brand-sub { display:none !important; }
     html[data-theme] .sidebar-nav { flex-direction:row !important; gap:4px !important; flex-wrap:wrap; }
     html[data-theme] .sidebar-spacer { display:none !important; }
-    html[data-theme] .sidebar-status { display:none !important; }
     html[data-theme] .nav-btn { min-height:34px !important; padding:0 10px !important; font-size:12px !important; }
     html[data-theme] .nav-btn.active { box-shadow:inset 0 -2px 0 #f2f2f2 !important; }
     html[data-theme] .main-content { height:auto !important; min-height:calc(100vh - 55px) !important; overflow:visible !important; padding:22px 16px 32px !important; }
@@ -2114,10 +2169,8 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
     html[data-theme] .tab-bar { gap:18px !important; overflow-x:auto; }
     html[data-theme] .tab-btn { white-space:nowrap; font-size:12.5px !important; }
     html[data-theme] .setup-cols { grid-template-columns:1fr !important; }
+    html[data-theme] .setup-step[data-setup-step="provider"] .setup-field { order:-1 !important; }
     html[data-theme] .maint-card .btn-pill { width:100%; }
-  }
-  @media (max-height:440px) {
-    html[data-theme] .setup-window { height:388px; }
   }
   @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration:.01ms !important; transition-duration:.01ms !important; } }
 
@@ -2138,6 +2191,7 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
   }
   html[data-theme] .sidebar-brand { padding:0 !important; gap:10px !important; flex:0 0 auto !important; }
   html[data-theme] .sidebar-brand .brand-sub { display:none !important; }
+  html[data-theme] .brand-icon.icon-mask { background-color:#f5f5f5 !important; }
   html[data-theme] .sidebar-nav {
     display:flex !important; flex-direction:row !important; align-items:center !important;
     flex-wrap:nowrap !important; gap:4px !important; margin-left:8px !important;
@@ -2150,11 +2204,6 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
   html[data-theme] .sidebar-nav .nav-btn.active { box-shadow:inset 0 -2px 0 #f2f2f2 !important; }
   html[data-theme] .sidebar-settings.active { box-shadow:none !important; }
   html[data-theme] .sidebar-spacer { display:block !important; flex:1 1 auto !important; height:1px; }
-  html[data-theme] .sidebar-status {
-    display:flex !important; align-items:center !important; gap:7px !important;
-    margin:0 !important; padding:0 !important; background:transparent !important; white-space:nowrap; flex:0 0 auto !important;
-    font-size:11.5px !important; color:#808080 !important;
-  }
   html[data-theme] .sidebar-settings { margin:0 !important; flex:0 0 auto !important; }
   html[data-theme] .main-content {
     flex:1 1 auto !important; min-height:0 !important; height:auto !important;
@@ -2169,12 +2218,13 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
       flex-wrap:wrap !important; height:auto !important; min-height:0 !important;
       padding:9px 14px !important; gap:6px 10px !important;
     }
-    html[data-theme] .sidebar-status { display:none !important; }
     html[data-theme] .sidebar-nav {
       order:3 !important; flex:0 0 100% !important; width:100% !important;
       margin-left:0 !important; flex-wrap:wrap !important;
     }
     html[data-theme] .sidebar-settings { margin-left:auto !important; }
+    html[data-theme] .sidebar-brand-copy { display:block !important; }
+    html[data-theme] .brand-title { font-size:14px !important; }
     html[data-theme] .main-content {
       height:auto !important; overflow:visible !important; padding:22px 16px 32px !important;
     }
@@ -2219,10 +2269,6 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
       </nav>
 
       <div class="sidebar-spacer"></div>
-      <div class="sidebar-status">
-        <span class="dot"></span>
-        <span>Saved on this PC</span>
-      </div>
       <button id="btn-settings" class="nav-btn nav-settings sidebar-settings" type="button">
         <span class="icon-mask nav-icon icon-settings" aria-hidden="true"></span>
         <span>Settings</span>
@@ -2704,7 +2750,7 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
     </div>
   </div>
 
-  <!-- First-time setup wizard: same 624 x 388 frame as the installer splash -->
+  <!-- First-time setup wizard: API key, first profile, browser, HUD position, finish -->
   <div id="setup-wizard" class="setup-backdrop" role="dialog" aria-modal="true" aria-labelledby="setup-wizard-title">
     <div class="setup-window" id="setup-window">
       <div class="setup-head">
@@ -2720,18 +2766,88 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
       <div class="setup-pips" id="setup-pips" aria-hidden="true"></div>
       <div class="setup-body" id="setup-body">
 
-        <section class="setup-step active" data-setup-step="welcome">
-          <h2 class="setup-title">Welcome to TurboSparx</h2>
-          <p class="setup-lede">Set up your study workspace in about a minute. Skip anything you like and change it later in Settings.</p>
-          <div class="setup-tiles">
-            <div class="setup-tile"><div class="setup-tile-k">01</div><div class="setup-tile-t">HUD position</div><div class="setup-tile-d">Choose a long sidebar, top bar or corner panel for the HUD.</div></div>
-            <div class="setup-tile"><div class="setup-tile-k">02</div><div class="setup-tile-t">AI provider</div><div class="setup-tile-d">Connect a key for Google Gemini, OpenAI or DeepSeek.</div></div>
-            <div class="setup-tile"><div class="setup-tile-k">03</div><div class="setup-tile-t">Browser</div><div class="setup-tile-d">Automatic follows your Windows default browser.</div></div>
+        <section class="setup-step active" data-setup-step="provider">
+          <div class="setup-provider-tabs" role="tablist" aria-label="AI provider">
+            <button class="setup-provider-btn active" type="button" data-setup-provider="gemini">Google Gemini <small>Recommended</small></button>
+            <button class="setup-provider-btn" type="button" data-setup-provider="openai">OpenAI API</button>
+            <button class="setup-provider-btn" type="button" data-setup-provider="deepseek">DeepSeek</button>
           </div>
-          <p class="setup-privacy">Everything stays on this PC. API keys are stored locally in encrypted form.</p>
+          <p class="setup-lede">Connect an AI provider now, or skip for now and add a key later in Settings.</p>
+          <div class="setup-cols">
+            <div class="setup-tutorial">
+              <div class="setup-tutorial-head">
+                <span class="setup-tutorial-title" id="setup-tutorial-kicker">How to get a Gemini key</span>
+                <a class="setup-ext" id="setup-tutorial-link" href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">aistudio.google.com/apikey</a>
+              </div>
+              <ol id="setup-tutorial-steps"></ol>
+              <div class="setup-tutorial-note" id="setup-tutorial-note"></div>
+            </div>
+            <div class="setup-field">
+              <label class="setup-field-label" for="setup-apikey" id="setup-key-label">API key</label>
+              <div class="setup-key-row">
+                <input id="setup-apikey" class="setup-input" type="password" placeholder="Paste your API key..." autocomplete="off" spellcheck="false" />
+              </div>
+              <div id="setup-key-status" class="setup-status">Keys are stored locally in encrypted form on this Windows account.</div>
+              <div id="setup-key-saved" class="setup-saved-note"></div>
+            </div>
+          </div>
         </section>
 
-        <section class="setup-step" data-setup-step="theme">
+        <section class="setup-step" data-setup-step="profile">
+          <h2 class="setup-title" id="setup-profile-title">Create your first profile</h2>
+          <p class="setup-lede" id="setup-profile-lede">Sparx needs a profile to sign in with. These details stay on this PC.</p>
+          <div class="setup-saved-card" id="setup-profile-saved" hidden>
+            <div class="setup-saved-copy">
+              <div class="setup-saved-name" id="setup-profile-saved-name"></div>
+              <div class="setup-saved-sub" id="setup-profile-saved-sub"></div>
+            </div>
+            <button id="setup-profile-add" class="btn-pill btn-soft" type="button">Add another profile</button>
+          </div>
+          <div class="setup-profile-form" id="setup-profile-form">
+            <div class="setup-profile-grid">
+              <div class="setup-field">
+                <label class="setup-field-label" for="setup-profile-name">Profile name</label>
+                <input id="setup-profile-name" class="setup-input" type="text" maxlength="60" autocomplete="off" placeholder="e.g. Alex Carter" />
+                <div id="setup-err-profile-name" class="setup-field-err" role="alert"></div>
+              </div>
+              <div class="setup-field">
+                <label class="setup-field-label" for="setup-profile-school">School</label>
+                <input id="setup-profile-school" class="setup-input" type="text" autocomplete="organization" placeholder="e.g. Northgate High School" />
+                <div id="setup-err-profile-school" class="setup-field-err" role="alert"></div>
+              </div>
+              <div class="setup-field">
+                <label class="setup-field-label" for="setup-profile-username">Sparx username</label>
+                <input id="setup-profile-username" class="setup-input" type="text" autocomplete="off" spellcheck="false" placeholder="Sparx username" />
+                <div id="setup-err-profile-username" class="setup-field-err" role="alert"></div>
+              </div>
+              <div class="setup-field">
+                <label class="setup-field-label" for="setup-profile-password">Sparx password</label>
+                <input id="setup-profile-password" class="setup-input" type="password" autocomplete="new-password" placeholder="Sparx password" />
+                <div id="setup-err-profile-password" class="setup-field-err" role="alert"></div>
+              </div>
+            </div>
+            <div id="setup-profile-message" class="setup-status" role="alert"></div>
+          </div>
+        </section>
+
+        <section class="setup-step" data-setup-step="browser">
+          <h2 class="setup-title">Browser</h2>
+          <p class="setup-lede">Sparx opens in a browser window that TurboSparx controls.</p>
+          <div class="setup-field">
+            <label class="setup-field-label" for="setup-browser">Browser</label>
+            <select id="setup-browser" class="setup-select">
+              <option value="auto">Automatic - Windows default (recommended)</option>
+              <option value="edge">Microsoft Edge</option>
+              <option value="chrome">Google Chrome</option>
+              <option value="firefox">Mozilla Firefox</option>
+              <option value="brave">Brave</option>
+              <option value="chromium">Playwright Chromium</option>
+            </select>
+            <p class="setup-note">Automatic uses your Windows default browser. If your chosen browser is missing, TurboSparx falls back safely to the Windows default, then Edge, Chrome, Brave or the built-in Chromium backup.</p>
+          </div>
+        </section>
+
+        <section class="setup-step" data-setup-step="hud">
           <h2 class="setup-title">HUD position</h2>
           <p class="setup-lede">Choose where the question HUD sits during a study session. Long sidebars also show token activity and live session info.</p>
           <div class="setup-cols">
@@ -2745,78 +2861,50 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
                   <button class="setup-layout-btn" type="button" data-layout="corner"><span class="setup-layout-glyph"></span>Corner</button>
                 </div>
               </div>
+              <p class="setup-note" id="setup-layout-note"></p>
             </div>
-            <div class="setup-hud-preview" id="setup-hud-preview" data-layout="corner" aria-label="Question HUD preview">
-              <div class="setup-hud-card" id="setup-hud-card">
-                <div class="setup-hud-top"><span class="setup-hud-dot" id="setup-hud-dot"></span><span class="setup-hud-title" id="setup-hud-title">Solving question 3</span></div>
-                <div class="setup-hud-sub" id="setup-hud-sub">gemini-3.8-flash · 42 tokens</div>
-                <div class="setup-hud-bar"><span id="setup-hud-bar-fill"></span></div>
-                <div class="setup-hud-actions">
-                  <span class="setup-hud-btn" id="setup-hud-pause">Pause</span>
-                  <span class="setup-hud-btn" id="setup-hud-stop">Stop</span>
+            <div class="setup-hud-preview" id="setup-hud-preview" data-layout="corner" aria-label="Question HUD live preview">
+              <div class="setup-hud-preview-head">
+                <span class="setup-hud-preview-label">Live preview</span>
+                <span class="setup-hud-caption" id="setup-hud-caption">Corner</span>
+              </div>
+              <div class="setup-hud-stage">
+                <div class="setup-hud-card" id="setup-hud-card">
+                  <div class="setup-hud-head">
+                    <span class="setup-hud-dot" id="setup-hud-dot"></span>
+                    <div class="setup-hud-copy">
+                      <span class="setup-hud-title" id="setup-hud-title">Solving question 3</span>
+                      <span class="setup-hud-sub" id="setup-hud-sub">Gemini · 42 tokens</span>
+                    </div>
+                  </div>
+                  <div class="setup-hud-bar"><span id="setup-hud-bar-fill"></span></div>
+                  <div class="setup-hud-actions">
+                    <span class="setup-hud-btn" id="setup-hud-pause">Pause</span>
+                    <span class="setup-hud-btn" id="setup-hud-stop">Stop</span>
+                  </div>
+                  <div class="setup-hud-side">
+                    <div class="setup-hud-graph" id="setup-hud-graph" aria-hidden="true"></div>
+                    <div class="setup-hud-session" id="setup-hud-session"></div>
+                  </div>
                 </div>
               </div>
-              <div class="setup-hud-caption">Live preview</div>
             </div>
-          </div>
-        </section>
-
-        <section class="setup-step" data-setup-step="provider">
-          <div class="setup-provider-tabs" role="tablist" aria-label="AI provider">
-            <button class="setup-provider-btn active" type="button" data-setup-provider="gemini">Google Gemini <small>Recommended</small></button>
-            <button class="setup-provider-btn" type="button" data-setup-provider="openai">OpenAI API</button>
-            <button class="setup-provider-btn" type="button" data-setup-provider="deepseek">DeepSeek</button>
-          </div>
-          <div class="setup-cols">
-            <div class="setup-tutorial">
-              <div class="setup-tutorial-head">
-                <span class="setup-tutorial-title" id="setup-tutorial-kicker">How to get a Gemini key</span>
-                <a class="setup-ext" id="setup-tutorial-link" href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">aistudio.google.com/apikey</a>
-              </div>
-              <ol id="setup-tutorial-steps"></ol>
-              <div class="setup-tutorial-note" id="setup-tutorial-note"></div>
-            </div>
-            <div class="setup-field">
-              <label for="setup-apikey" id="setup-key-label">API key</label>
-              <div class="setup-key-row">
-                <input id="setup-apikey" class="setup-input" type="password" placeholder="Paste your API key..." autocomplete="off" spellcheck="false" />
-              </div>
-              <div id="setup-key-status" class="setup-status">Keys are stored locally in encrypted form on this Windows account.</div>
-              <div id="setup-key-saved" class="setup-saved-note"></div>
-            </div>
-          </div>
-        </section>
-
-        <section class="setup-step" data-setup-step="browser">
-          <h2 class="setup-title">Browser</h2>
-          <p class="setup-lede">Sparx opens in a browser window that TurboSparx controls.</p>
-          <div class="setup-field">
-            <label for="setup-browser">Browser</label>
-            <select id="setup-browser" class="setup-select">
-              <option value="auto">Automatic - Windows default (recommended)</option>
-              <option value="edge">Microsoft Edge</option>
-              <option value="chrome">Google Chrome</option>
-              <option value="firefox">Mozilla Firefox</option>
-              <option value="brave">Brave</option>
-              <option value="chromium">Playwright Chromium</option>
-            </select>
-            <p class="setup-note">Automatic uses your Windows default browser. If your chosen browser is missing, TurboSparx falls back safely to the Windows default, then Edge, Chrome, Brave or the built-in Chromium backup.</p>
           </div>
         </section>
 
         <section class="setup-step" data-setup-step="done">
           <h2 class="setup-title">You're all set</h2>
-          <p class="setup-lede">Review your choices, then finish and create your first Sparx profile.</p>
+          <p class="setup-lede">Review your choices, then finish to open your dashboard.</p>
           <div class="setup-summary" id="setup-summary"></div>
           <p class="setup-note">You can change any of this later in Settings.</p>
         </section>
       </div>
       <div class="setup-foot">
-        <button id="setup-skip" class="setup-link" type="button">Skip setup</button>
+        <button id="setup-skip" class="setup-link" type="button">Skip for now</button>
         <span id="setup-foot-note" class="setup-foot-note"></span>
         <div class="setup-foot-actions">
           <button id="setup-back" class="btn-pill btn-soft" type="button">Back</button>
-          <button id="setup-next" class="btn-pill btn-dark" type="button">Get started</button>
+          <button id="setup-next" class="btn-pill btn-dark" type="button">Continue</button>
         </div>
       </div>
     </div>
@@ -4100,16 +4188,22 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
     }
   });
 
-  // ---------- First-time setup wizard (624 x 388) ----------
-  const SETUP_STEPS = ['welcome', 'theme', 'provider', 'browser', 'done'];
-  const SETUP_PIP_LABELS = ['Welcome', 'HUD', 'Provider', 'Browser', 'Finish'];
+  // ---------- First-time setup wizard: API key -> profile -> browser -> HUD -> finish ----------
+  const SETUP_STEPS = ['provider', 'profile', 'browser', 'hud', 'done'];
+  const SETUP_PIP_LABELS = ['API key', 'Profile', 'Browser', 'HUD', 'Finish'];
   const SETUP_LAYOUT_LABELS = { 'top-wide': 'Top - Long', 'side-left': 'Left sidebar', 'side-right': 'Right sidebar', 'corner': 'Corner' };
+  const SETUP_LAYOUT_NOTES = {
+    'top-wide': 'A slim bar across the top of the Sparx window.',
+    'side-left': 'A full-height panel on the left edge with token activity and session info.',
+    'side-right': 'A full-height panel on the right edge with token activity and session info.',
+    'corner': 'A compact panel in the bottom-right corner.'
+  };
   const SETUP_FOOT_NOTES = {
-    welcome: 'Takes about a minute',
-    theme: 'HUD position can be changed later in Settings',
-    provider: 'Leave blank to skip for now',
+    provider: 'Keys are stored locally in encrypted form',
+    profile: 'Saved only on this PC',
     browser: 'You can change this later in Settings',
-    done: ''
+    hud: 'HUD position can be changed later in Settings',
+    done: 'Changes apply to your next session'
   };
   const SETUP_PROVIDERS = {
     gemini: {
@@ -4146,7 +4240,51 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
   const SETUP_HUD_THEMES = {
     'bw-ascii-inverted': { name: 'Dynamic ASCII Inverted', bg: 'rgba(11,11,11,.92)', border: 'rgba(255,255,255,.22)', text: '#f5f5f5', muted: '#aaaaaa', dot: '#ffffff', accent: '#f2f2f2', track: 'rgba(255,255,255,.14)', pauseBg: 'rgba(255,255,255,.08)', pauseBorder: 'rgba(255,255,255,.3)', pauseText: '#f5f5f5', stopBg: '#f5f5f5', stopBorder: '#f5f5f5', stopText: '#0a0a0a' }
   };
-  const setupState = { step: 0, provider: 'gemini', layout: 'corner', providerStatus: {}, busy: false };
+  const SETUP_PROFILE_FIELDS = [
+    { key: 'name', id: 'setup-profile-name', err: 'setup-err-profile-name', msg: 'Enter a profile name.' },
+    { key: 'school', id: 'setup-profile-school', err: 'setup-err-profile-school', msg: 'Enter your school name.' },
+    { key: 'username', id: 'setup-profile-username', err: 'setup-err-profile-username', msg: 'Enter your Sparx username.' },
+    { key: 'password', id: 'setup-profile-password', err: 'setup-err-profile-password', msg: 'Enter your Sparx password.' }
+  ];
+  const setupState = { step: 0, provider: 'gemini', layout: 'corner', providerStatus: {}, busy: false, profileEditing: false, profileTouched: false };
+
+  function setupEscape(value) {
+    return String(value == null ? '' : value).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
+  }
+  function setupProfileNames() {
+    return Object.keys(state.profiles || {});
+  }
+  function setupActiveProfileName() {
+    const names = setupProfileNames();
+    if (state.active_profile && state.profiles[state.active_profile]) return state.active_profile;
+    return names[0] || '';
+  }
+  function setupCurrentProfile() {
+    const names = setupProfileNames();
+    const active = setupActiveProfileName();
+    return { names, active, profile: active ? (state.profiles[active] || {}) : null };
+  }
+  function setupModelLabel() {
+    const order = (state.aiConfig && state.aiConfig.model_order) || [];
+    const first = order[0];
+    let model = '';
+    if (first) {
+      if (typeof first === 'string') model = first;
+      else if (first.provider && first.model) model = first.provider + ':' + first.model;
+      else model = first.model || first.name || '';
+    }
+    if (!model && state.selectedModel) model = state.selectedModel;
+    const label = String(model || '').split(':').slice(-1)[0];
+    if (label) return label;
+    const provider = setupState.provider || 'gemini';
+    return (SETUP_PROVIDERS[provider] && SETUP_PROVIDERS[provider].short) || 'AI model';
+  }
+  function setupProfileDirty() {
+    return SETUP_PROFILE_FIELDS.some(field => {
+      const input = document.getElementById(field.id);
+      return Boolean(input && input.value.trim());
+    });
+  }
 
   function setupRenderPips() {
     const pips = document.getElementById('setup-pips');
@@ -4155,19 +4293,27 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
   }
   function setupNextLabel() {
     const key = SETUP_STEPS[setupState.step];
-    if (key === 'welcome') return 'Get started';
     if (key === 'provider') {
       const inp = document.getElementById('setup-apikey');
       return inp && inp.value.trim() ? 'Verify & continue' : 'Continue';
+    }
+    if (key === 'profile') {
+      const forced = setupProfileNames().length === 0;
+      if (forced || setupState.profileEditing || setupProfileDirty()) return 'Create profile & continue';
+      return 'Continue';
     }
     if (key === 'done') return 'Finish setup';
     return 'Continue';
   }
   function setupSetBusy(busy) {
     setupState.busy = Boolean(busy);
-    ['setup-next', 'setup-back', 'setup-skip'].forEach(id => {
+    ['setup-next', 'setup-back', 'setup-skip', 'setup-profile-add'].forEach(id => {
       const el = document.getElementById(id);
       if (el) el.disabled = Boolean(busy);
+    });
+    SETUP_PROFILE_FIELDS.forEach(field => {
+      const input = document.getElementById(field.id);
+      if (input) input.disabled = Boolean(busy);
     });
   }
   function setupRenderLayoutButtons() {
@@ -4175,22 +4321,42 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
       btn.classList.toggle('active', btn.getAttribute('data-layout') === setupState.layout);
     });
   }
+  function setupRenderHudGraph() {
+    const graph = document.getElementById('setup-hud-graph');
+    if (!graph || graph.childElementCount) return;
+    const heights = [22, 40, 30, 62, 48, 82, 58, 100, 72, 90, 54, 68];
+    graph.innerHTML = heights.map((h, i) => '<span' + (i === 7 ? ' class="hi"' : '') + ' style="height:' + h + '%"></span>').join('');
+  }
   function setupRenderHudPreview() {
     const t = SETUP_HUD_THEMES['bw-ascii-inverted'];
     const card = document.getElementById('setup-hud-card');
     const preview = document.getElementById('setup-hud-preview');
     if (!card || !preview) return;
-    preview.setAttribute('data-layout', normalizeHudLayout(setupState.layout || 'corner'));
+    const layout = normalizeHudLayout(setupState.layout || 'corner');
+    preview.setAttribute('data-layout', layout);
+    const caption = document.getElementById('setup-hud-caption');
+    if (caption) caption.textContent = SETUP_LAYOUT_LABELS[layout] || 'Corner';
+    const note = document.getElementById('setup-layout-note');
+    if (note) note.textContent = SETUP_LAYOUT_NOTES[layout] || '';
     card.style.background = t.bg; card.style.borderColor = t.border; card.style.color = t.text;
     document.getElementById('setup-hud-dot').style.background = t.dot;
     document.getElementById('setup-hud-title').style.color = t.text;
-    document.getElementById('setup-hud-sub').style.color = t.muted;
+    const sub = document.getElementById('setup-hud-sub');
+    if (sub) { sub.style.color = t.muted; sub.textContent = setupModelLabel() + ' · 42 tokens'; }
     const bar = document.getElementById('setup-hud-bar-fill');
     bar.style.background = t.accent; bar.parentElement.style.background = t.track;
     const pause = document.getElementById('setup-hud-pause');
     pause.style.background = t.pauseBg; pause.style.borderColor = t.pauseBorder; pause.style.color = t.pauseText;
     const stop = document.getElementById('setup-hud-stop');
     stop.style.background = t.stopBg; stop.style.borderColor = t.stopBorder; stop.style.color = t.stopText;
+    setupRenderHudGraph();
+    const session = document.getElementById('setup-hud-session');
+    if (session) {
+      session.style.color = t.muted;
+      const profile = setupActiveProfileName();
+      const solved = profile ? getSolvedForProfile(profile) : 0;
+      session.textContent = (profile || 'New profile') + ' · ' + solved + ' solved';
+    }
   }
   function setupRefreshProviderSaved() {
     const provider = setupState.provider;
@@ -4199,7 +4365,7 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
     if (!note) return;
     if (info.has_key) {
       const count = (info.models || []).length;
-      note.innerHTML = '<b>Saved</b> ' + (info.masked || '') + (count ? ' - ' + count + ' model' + (count === 1 ? '' : 's') + ' loaded' : '') + '. Leave the field blank to keep this key.';
+      note.innerHTML = '<b>Saved</b> ' + setupEscape(info.masked || '') + (count ? ' - ' + count + ' model' + (count === 1 ? '' : 's') + ' loaded' : '') + '. Leave the field blank to keep this key.';
     } else {
       note.textContent = 'No key saved for ' + SETUP_PROVIDERS[provider].name + ' yet.';
     }
@@ -4237,59 +4403,222 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
     const now = document.getElementById('setup-step-now'); if (now) now.textContent = String(step + 1);
     const total = document.getElementById('setup-step-total'); if (total) total.textContent = String(SETUP_STEPS.length);
     const back = document.getElementById('setup-back'); if (back) back.hidden = step === 0;
-    const skip = document.getElementById('setup-skip'); if (skip) skip.hidden = key === 'done';
+    const skip = document.getElementById('setup-skip'); if (skip) skip.hidden = key !== 'provider';
     const next = document.getElementById('setup-next'); if (next) next.textContent = setupNextLabel();
     const note = document.getElementById('setup-foot-note'); if (note) note.textContent = SETUP_FOOT_NOTES[key] || '';
   }
+
+  function setupProfileMessage(text, kind) {
+    const el = document.getElementById('setup-profile-message');
+    if (!el) return;
+    el.className = 'setup-status' + (kind ? ' ' + kind : '');
+    el.textContent = text || '';
+  }
+  function setupProfileErrors() {
+    const errors = {};
+    SETUP_PROFILE_FIELDS.forEach(field => {
+      const input = document.getElementById(field.id);
+      const value = input ? input.value.trim() : '';
+      if (!value) errors[field.key] = field.msg;
+    });
+    const nameInput = document.getElementById('setup-profile-name');
+    const name = nameInput ? nameInput.value.trim() : '';
+    if (name && setupProfileNames().some(item => item.toLowerCase() === name.toLowerCase())) {
+      errors.name = 'A profile with that name already exists.';
+    }
+    return errors;
+  }
+  function setupRenderProfileErrors(errors, showAll) {
+    SETUP_PROFILE_FIELDS.forEach(field => {
+      const input = document.getElementById(field.id);
+      const errEl = document.getElementById(field.err);
+      if (!input || !errEl) return;
+      const message = errors[field.key] || '';
+      const visible = Boolean(message) && (showAll || setupState.profileTouched);
+      errEl.textContent = visible ? message : '';
+      input.classList.toggle('invalid', visible);
+      input.setAttribute('aria-invalid', visible ? 'true' : 'false');
+    });
+  }
+  function setupClearProfileFields() {
+    SETUP_PROFILE_FIELDS.forEach(field => {
+      const input = document.getElementById(field.id);
+      if (input) { input.value = ''; input.classList.remove('invalid'); input.setAttribute('aria-invalid', 'false'); }
+      const errEl = document.getElementById(field.err);
+      if (errEl) errEl.textContent = '';
+    });
+    const pw = document.getElementById('setup-profile-password');
+    if (pw) pw.type = 'password';
+    setupState.profileTouched = false;
+    setupProfileMessage('');
+  }
+  function setupRenderProfileStep() {
+    const forced = setupProfileNames().length === 0;
+    const editing = forced || setupState.profileEditing;
+    const title = document.getElementById('setup-profile-title');
+    const lede = document.getElementById('setup-profile-lede');
+    const saved = document.getElementById('setup-profile-saved');
+    const form = document.getElementById('setup-profile-form');
+    const add = document.getElementById('setup-profile-add');
+    if (title) title.textContent = forced ? 'Create your first profile' : 'Your profile';
+    if (lede) lede.textContent = forced
+      ? 'Sparx needs a profile to sign in with. All four fields are required and stay on this PC.'
+      : 'Your saved profile is ready. Add another profile now, or leave the form blank and continue.';
+    if (saved) {
+      saved.hidden = forced;
+      if (!forced) {
+        const current = setupCurrentProfile();
+        const nameEl = document.getElementById('setup-profile-saved-name');
+        const subEl = document.getElementById('setup-profile-saved-sub');
+        if (nameEl) nameEl.textContent = current.active || 'Saved profile';
+        const bits = [];
+        if (current.profile && current.profile.school) bits.push(current.profile.school);
+        if (current.profile && current.profile.username) bits.push(current.profile.username);
+        if (subEl) subEl.textContent = bits.length ? bits.join(' · ') : 'Stored on this PC';
+        if (add) add.hidden = editing;
+      }
+    }
+    if (form) form.hidden = !editing;
+    setupRenderProfileErrors(setupProfileErrors(), setupState.profileTouched);
+    const next = document.getElementById('setup-next'); if (next) next.textContent = setupNextLabel();
+  }
+  async function setupCreateProfile() {
+    const values = {};
+    SETUP_PROFILE_FIELDS.forEach(field => {
+      const input = document.getElementById(field.id);
+      values[field.key] = input ? input.value.trim() : '';
+    });
+    const firstEntry = (state.aiConfig && state.aiConfig.model_order && state.aiConfig.model_order[0]) || null;
+    const firstModel = firstEntry ? (firstEntry.provider + ':' + firstEntry.model) : '';
+    const payload = {
+      profile_name: values.name,
+      school: values.school,
+      username: values.username,
+      password: values.password,
+      delay_sec: 2,
+      model: state.selectedModel || firstModel,
+      resume: false,
+      track_bookwork: state.trackBookwork
+    };
+    setupSetBusy(true);
+    setupProfileMessage('Saving profile locally...');
+    try {
+      const res = await fetch('/api/save_profile', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      });
+      const data = await res.json();
+      if (!data || !data.ok) throw new Error((data && data.error) || 'Could not create profile.');
+      const fallbackProfile = { school: values.school, username: values.username, password: values.password, delay_sec: 2, model: payload.model, track_bookwork: Boolean(state.trackBookwork), resume: false };
+      const saved = Object.assign({}, state.profiles, data.profiles || {});
+      if (!saved[values.name]) saved[values.name] = fallbackProfile;
+      state.profiles = saved;
+      if (data.sessions) state.sessions = data.sessions;
+      state.active_profile = values.name;
+      state.firstRunProfileRequired = false;
+      setupState.profileEditing = false;
+      setupState.profileTouched = false;
+      setupClearProfileFields();
+      loadFormFromProfile(values.name);
+      renderProfilesPage();
+      refreshApiKeyBadge();
+      setupSetBusy(false);
+      setToast('Created profile "' + values.name + '"');
+      return true;
+    } catch (error) {
+      setupProfileMessage((error && error.message) || 'Could not create profile.', 'err');
+      setupSetBusy(false);
+      return false;
+    }
+  }
+
   function setupRenderSummary() {
     const wrap = document.getElementById('setup-summary');
     if (!wrap) return;
-    const layoutLabel = SETUP_LAYOUT_LABELS[normalizeHudLayout(setupState.layout)] || 'Corner';
-    const provider = setupState.provider;
+    const layout = normalizeHudLayout(setupState.layout || 'corner');
+    const layoutLabel = SETUP_LAYOUT_LABELS[layout] || 'Corner';
+    const provider = setupState.provider || 'gemini';
+    const providerInfo = SETUP_PROVIDERS[provider] || SETUP_PROVIDERS.gemini;
     const info = (state.aiConfig && state.aiConfig.providers && state.aiConfig.providers[provider]) || {};
     const models = (info.models || []).length;
-    let provLine = SETUP_PROVIDERS[provider].name;
+    let provLine = providerInfo.name;
     let provSub = 'No key added yet - you can add one later in Settings';
     if (info.has_key) {
-      provLine = SETUP_PROVIDERS[provider].name + ' connected';
+      provLine = providerInfo.name + ' connected';
       provSub = models ? (models + ' model' + (models === 1 ? '' : 's') + ' loaded, priority ranked automatically') : 'API key saved';
     }
+    const current = setupCurrentProfile();
+    let profLine = current.active || 'No profile saved';
+    let profSub = 'Stored on this PC';
+    if (current.profile) {
+      const bits = [];
+      if (current.profile.school) bits.push(current.profile.school);
+      if (current.profile.username) bits.push(current.profile.username);
+      if (bits.length) profSub = bits.join(' · ');
+    }
     const browserSel = document.getElementById('setup-browser');
-    const preferred = browserSel && browserSel.selectedOptions.length ? browserSel.selectedOptions[0].textContent : 'Automatic - Windows default (recommended)';
+    const preferred = (browserSel && browserSel.selectedOptions.length)
+      ? browserSel.selectedOptions[0].textContent
+      : 'Automatic - Windows default (recommended)';
     const browserSub = (browserSel && browserSel.value === 'auto')
       ? 'Uses your Windows default browser'
       : 'Falls back to your Windows default browser if unavailable';
     wrap.innerHTML =
-      '<div class="setup-summary-row"><div class="setup-summary-k">HUD position</div><div class="setup-summary-v">' + layoutLabel + '<small>Question HUD placement</small></div></div>' +
-      '<div class="setup-summary-row"><div class="setup-summary-k">AI provider</div><div class="setup-summary-v">' + provLine + '<small>' + provSub + '</small></div></div>' +
-      '<div class="setup-summary-row"><div class="setup-summary-k">Browser</div><div class="setup-summary-v">' + preferred + '<small>' + browserSub + '</small></div></div>';
+      '<div class="setup-summary-row"><div class="setup-summary-k">AI provider</div><div class="setup-summary-v">' + setupEscape(provLine) + '<small>' + setupEscape(provSub) + '</small></div></div>' +
+      '<div class="setup-summary-row"><div class="setup-summary-k">Profile</div><div class="setup-summary-v">' + setupEscape(profLine) + '<small>' + setupEscape(profSub) + '</small></div></div>' +
+      '<div class="setup-summary-row"><div class="setup-summary-k">Browser</div><div class="setup-summary-v">' + setupEscape(preferred) + '<small>' + setupEscape(browserSub) + '</small></div></div>' +
+      '<div class="setup-summary-row"><div class="setup-summary-k">HUD position</div><div class="setup-summary-v">' + setupEscape(layoutLabel) + '<small>Question HUD placement</small></div></div>';
   }
   function setupGo(step) {
     const max = SETUP_STEPS.length - 1;
     setupState.step = Math.max(0, Math.min(max, Number(step) || 0));
     const key = SETUP_STEPS[setupState.step];
     document.querySelectorAll('.setup-step').forEach(el => el.classList.toggle('active', el.getAttribute('data-setup-step') === key));
-    if (key === 'theme') {
-      applyTheme();
+    if (key === 'profile') {
+      setupState.profileEditing = setupProfileNames().length === 0;
+      setupState.profileTouched = false;
+      setupProfileMessage('');
+      setupRenderProfileStep();
+    }
+    if (key === 'provider') setupRefreshProviderSaved();
+    if (key === 'hud') {
       setupRenderLayoutButtons();
       setupRenderHudPreview();
     }
-    if (key === 'provider') setupRefreshProviderSaved();
     if (key === 'done') setupRenderSummary();
     setupRenderChrome();
     const body = document.getElementById('setup-body'); if (body) body.scrollTop = 0;
-    if (key === 'provider') { setTimeout(() => { try { document.getElementById('setup-apikey').focus({ preventScroll: true }); } catch (e) {} }, 50); }
+    if (key === 'provider') {
+      setTimeout(() => { try { document.getElementById('setup-apikey').focus({ preventScroll: true }); } catch (e) {} }, 50);
+    }
+    if (key === 'profile') {
+      setTimeout(() => {
+        const form = document.getElementById('setup-profile-form');
+        const target = (form && !form.hidden) ? document.getElementById('setup-profile-name') : document.getElementById('setup-profile-add');
+        try { if (target && !target.hidden) target.focus({ preventScroll: true }); } catch (e) {}
+      }, 50);
+    }
   }
   function setupOpen() {
     setupState.step = 0;
     setupState.providerStatus = {};
     setupState.busy = false;
-    const savedProvider = Object.keys(state.aiConfig.providers || {}).find(name => state.aiConfig.providers[name] && state.aiConfig.providers[name].has_key);
+    setupState.profileEditing = false;
+    setupState.profileTouched = false;
+    const savedProvider = Object.keys((state.aiConfig && state.aiConfig.providers) || {}).find(name => state.aiConfig.providers[name] && state.aiConfig.providers[name].has_key);
     setupState.provider = savedProvider || 'gemini';
     setupState.layout = normalizeHudLayout((state.aiConfig && state.aiConfig.layout) || 'corner');
     const keyInput = document.getElementById('setup-apikey');
-    keyInput.value = ''; keyInput.type = 'password';
-    document.getElementById('setup-browser').value = state.preferredBrowser || 'auto';
+    if (keyInput) { keyInput.value = ''; keyInput.type = 'password'; }
+    const status = document.getElementById('setup-key-status');
+    if (status) { status.className = 'setup-status'; status.textContent = 'Keys are stored locally in encrypted form on this Windows account.'; }
+    const browserSel = document.getElementById('setup-browser');
+    if (browserSel) {
+      const preferred = state.preferredBrowser || 'auto';
+      const hasOption = Array.from(browserSel.options).some(option => option.value === preferred);
+      browserSel.value = hasOption ? preferred : 'auto';
+    }
+    setupClearProfileFields();
     setupRenderPips();
     setupRenderLayoutButtons();
     setupRenderHudPreview();
@@ -4348,45 +4677,73 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
       if (typed) { await setupVerifyKey(true); return; }
       setupGo(setupState.step + 1); return;
     }
-    if (key === 'done') { await setupComplete(false); return; }
+    if (key === 'profile') {
+      const names = setupProfileNames();
+      const editing = !names.length || setupState.profileEditing;
+      const dirty = setupProfileDirty();
+      if (!editing && !dirty) { setupGo(setupState.step + 1); return; }
+      setupState.profileTouched = true;
+      const errors = setupProfileErrors();
+      setupRenderProfileErrors(errors, true);
+      const firstKey = Object.keys(errors)[0];
+      if (firstKey) {
+        setupProfileMessage('Complete all required fields to create the profile.', 'err');
+        const field = SETUP_PROFILE_FIELDS.find(item => item.key === firstKey);
+        const input = field ? document.getElementById(field.id) : null;
+        if (input) input.focus();
+        const next = document.getElementById('setup-next'); if (next) next.textContent = setupNextLabel();
+        return;
+      }
+      const created = await setupCreateProfile();
+      if (created) setupGo(setupState.step + 1);
+      return;
+    }
+    if (key === 'done') { await setupComplete(); return; }
     setupGo(setupState.step + 1);
   }
-  async function setupComplete(skipped) {
+  async function setupComplete() {
+    if (setupState.busy) return;
+    setupSetBusy(true);
     const provider = setupState.provider || 'gemini';
     const layout = normalizeHudLayout(setupState.layout || 'corner');
-    const preferred = document.getElementById('setup-browser').value || 'auto';
+    const browserSel = document.getElementById('setup-browser');
+    const preferred = (browserSel && browserSel.value) || 'auto';
     state.preferredBrowser = preferred;
     if (!state.aiConfig) state.aiConfig = { providers: {}, model_order: [], smart_save: true, layout: 'corner' };
-    if (!skipped) state.aiConfig.layout = layout;
+    state.aiConfig.layout = layout;
+    const smartSave = state.aiConfig.smart_save !== false;
     applyTheme();
-    if (!skipped) {
-      const jobs = [
-        fetch('/api/save_ai_config', {
-          method: 'POST', headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ provider, model_order: state.aiConfig.model_order || [], smart_save: state.aiConfig.smart_save !== false, layout })
-        }).catch(() => null),
-        fetch('/api/save_settings', {
-          method: 'POST', headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ preferred_browser: state.preferredBrowser })
-        }).catch(() => null)
-      ];
-      await Promise.all(jobs);
-    }
+    const jobs = [
+      fetch('/api/save_ai_config', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ provider, model_order: state.aiConfig.model_order || [], smart_save: smartSave, layout })
+      }).catch(() => null),
+      fetch('/api/save_settings', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ preferred_browser: state.preferredBrowser })
+      }).catch(() => null)
+    ];
+    await Promise.all(jobs);
     try {
       await fetch('/api/onboarding/complete', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
     } catch (e) {}
     state.onboardingComplete = true;
+    setupSetBusy(false);
     document.getElementById('setup-wizard').classList.remove('open');
     document.body.classList.remove('onboarding-open');
     refreshApiKeyBadge(); renderModelOrder(); refreshUsageUI();
-    if (skipped) setToast('Setup skipped - finish it any time in Settings');
-    else setToast('Setup complete');
+    setToast('Setup complete');
     enterWorkspace();
   }
-  async function setupSkip() {
+  function setupSkip() {
     if (setupState.busy) return;
-    setupSetBusy(true);
-    await setupComplete(true);
+    if (SETUP_STEPS[setupState.step] !== 'provider') return;
+    const keyEl = document.getElementById('setup-apikey');
+    if (keyEl) { keyEl.value = ''; keyEl.type = 'password'; }
+    const status = document.getElementById('setup-key-status');
+    if (status) { status.className = 'setup-status'; status.textContent = 'Keys are stored locally in encrypted form on this Windows account.'; }
+    setupState.providerStatus[setupState.provider] = null;
+    setupGo(setupState.step + 1);
   }
   function enterWorkspace() {
     if (state.active_profile && state.profiles[state.active_profile]) {
@@ -4416,6 +4773,43 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
       setupRenderLayoutButtons(); setupRenderHudPreview();
     });
   });
+  const setupProfileAddBtn = document.getElementById('setup-profile-add');
+  if (setupProfileAddBtn) setupProfileAddBtn.addEventListener('click', () => {
+    setupState.profileEditing = true;
+    setupState.profileTouched = false;
+    setupProfileMessage('');
+    setupRenderProfileStep();
+    setTimeout(() => { try { document.getElementById('setup-profile-name').focus(); } catch (e) {} }, 30);
+  });
+  SETUP_PROFILE_FIELDS.forEach(field => {
+    const input = document.getElementById(field.id);
+    if (!input) return;
+    input.addEventListener('input', () => {
+      const next = document.getElementById('setup-next'); if (next) next.textContent = setupNextLabel();
+      if (setupState.profileTouched) {
+        setupRenderProfileErrors(setupProfileErrors(), true);
+        if (!Object.keys(setupProfileErrors()).length) setupProfileMessage('');
+      } else {
+        const errEl = document.getElementById(field.err);
+        if (errEl) errEl.textContent = '';
+        input.classList.remove('invalid');
+        input.setAttribute('aria-invalid', 'false');
+      }
+    });
+    input.addEventListener('blur', () => {
+      const value = input.value.trim();
+      if (!value && !setupState.profileTouched) return;
+      const errors = setupProfileErrors();
+      const message = (errors[field.key] && (value || setupState.profileTouched)) ? errors[field.key] : '';
+      const errEl = document.getElementById(field.err);
+      if (errEl) errEl.textContent = message;
+      input.classList.toggle('invalid', Boolean(message));
+      input.setAttribute('aria-invalid', message ? 'true' : 'false');
+    });
+    input.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') { e.preventDefault(); setupNext(); }
+    });
+  });
   document.getElementById('setup-apikey').addEventListener('input', () => {
     const next = document.getElementById('setup-next'); if (next) next.textContent = setupNextLabel();
     const status = document.getElementById('setup-key-status');
@@ -4430,7 +4824,7 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
   document.getElementById('setup-wizard').addEventListener('keydown', (e) => {
     if (e.key !== 'Enter') return;
     const t = e.target;
-    if (!t || ['BUTTON', 'A', 'INPUT', 'SELECT'].includes(t.tagName)) return;
+    if (!t || ['BUTTON', 'A', 'INPUT', 'SELECT', 'TEXTAREA'].includes(t.tagName)) return;
     e.preventDefault(); setupNext();
   });
 

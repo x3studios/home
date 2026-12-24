@@ -55,7 +55,7 @@ The Windows installer ships as a `.zip` on **January 1, 2027 at 00:00 GMT**. mac
    - bootstraps pip from a commit-pinned `get-pip.py` whose SHA-256 is verified;
    - installs the packages pinned in [requirements.txt](requirements.txt) (`google-genai==3.12.0`, `playwright==1.66.1`) and the optional `keyboard` shortcut package;
    - downloads only the browser you chose in Settings; Automatic follows the Windows default browser (Edge when unknown), and other browsers are fetched only when selected.
-4. **Open the dashboard** that appears when setup finishes. Under **Settings → AI**, paste your API key and verify models. Add a Sparx profile with your school, username and password.
+4. **Finish the setup wizard.** On first launch TurboSparx walks you through connecting a provider API key (Google Gemini, OpenAI or DeepSeek, with step-by-step help and a **Skip for now** option), creating your first Sparx profile (school, username and password, stored only on this PC), choosing the preferred browser and picking the question HUD position with a live preview. Finishing opens the dashboard; you can change any of these later in **Settings → AI & Usage**, and re-run the wizard from **Settings → Storage & Reset**.
 5. **Keep it updated.** After the first install, updates arrive from GitHub Releases from inside the app.
 
 The installer layout is described in [TurboSparx/launcher/INSTALLER_FILES.txt](TurboSparx/launcher/INSTALLER_FILES.txt): the ZIP root contains `run.bat` and `requirements.txt`, with `app/`, `icons/` and `launcher/` alongside them.
@@ -137,7 +137,7 @@ python scripts/check_links.py
 
 ### Releasing
 
-Pushing a tag such as `v0.8.4` runs `.github/workflows/release.yml`, which executes the test suite, stages the payload listed in [TurboSparx/launcher/INSTALLER_FILES.txt](TurboSparx/launcher/INSTALLER_FILES.txt) plus root `requirements.txt`, creates `TurboSparx-v0.8.4.zip` and attaches it to the GitHub Release. Because `index.html` and the README point at `releases/latest`, the newest published release becomes the download automatically.
+Pushing a tag such as `v0.8.5` runs `.github/workflows/release.yml`, which executes the test suite, stages the payload listed in [TurboSparx/launcher/INSTALLER_FILES.txt](TurboSparx/launcher/INSTALLER_FILES.txt) plus root `requirements.txt`, creates `TurboSparx-v0.8.5.zip` and attaches it to the GitHub Release. Because `index.html` and the README point at `releases/latest`, the newest published release becomes the download automatically.
 
 ## FAQ
 
