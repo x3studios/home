@@ -32,12 +32,12 @@ The Windows installer ships as a `.zip` on **Saturday 9th January 2027 at 15:00 
 | **Natural pacing** | Configurable delays and human-like input timing instead of instant-submitting answers. |
 | **Configurable HUD** | Four monochrome question HUD positions — full-height left or right sidebar (with live token-activity graph and session info), a top bar or a compact corner panel — plus targeted screenshots and helper tooltips while the solver runs. |
 | **Single clean theme** | Dynamic ASCII Inverted everywhere: near-black surfaces over a drifting monochrome ASCII glyph field, white/gray text and hairline borders, with no theme picker. |
-| **Resizable 16:9 window** | The launcher and Sparx browser open as a centered, resizable 16:9 window that fits the Windows work area instead of starting fullscreen or maximized. |
+| **Window layout** | The launcher dashboard opens as a centered, resizable 16:9 window. The Sparx Maths browser opens fullscreen as a normal OS-maximized window (title bar and taskbar stay visible, never borderless fullscreen). |
 | **Usage controls** | Provider-reported token tracking, session and lifetime usage, plus token and spending caps with pause or stop actions. |
 | **Profiles** | Multiple Sparx logins per PC with per-profile session progress. |
 | **Queue mode** | Order saved profiles and run them one after another; TurboSparx signs out between runs and signs in fresh with the next profile, without per-session download popups blocking the queue. The dashboard and Profiles queue switches both persist immediately and stay in sync, with the whole switch row as the click target. |
 | **Built-in updater** | After the initial `.zip` install, TurboSparx checks GitHub Releases about every 30 seconds using a lightweight release-redirect probe (no GitHub API quota while already up to date) and stages the latest published **stable** release only (never prereleases or drafts) without restarting on its own. A yellow header notice (`New update (vX.Y.Z). Restart to install`) sits directly left of Settings; clicking it, or Restart to install in Settings, applies every payload change (including replacing and removing renamed files) and reopens the app. Manual Check for updates and Update now controls live in Settings. |
-| **Subtle feedback** | Small shakes and red outlines flag invalid form fields, with quiet synthesized hover, click and validation tones (no audio assets) and a Sound on/off toggle in the header. |
+| **Feedback & sound** | Small shakes and red outlines flag invalid form fields while inline errors stay until fixed; warnings and guidance fade out after a few seconds and return to normal. Fuller multi-layer synthesized WebAudio hover, click, toggle and validation tones (no audio assets) with a Sound on/off toggle in the header. |
 | **Local-first** | No telemetry. Profiles, bookwork codes, usage stats and cached answers stay on your machine. |
 
 ## Platforms & AI providers
@@ -138,7 +138,7 @@ python scripts/check_links.py
 
 ### Releasing
 
-Pushing a tag such as `v0.9.3` runs `.github/workflows/release.yml`, which executes the test suite, stages only `TurboSparx/app`, `TurboSparx/launcher`, `TurboSparx/run.bat`, `TurboSparx/image.png` and `TurboSparx/README.txt` (renamed to `README.md` in the ZIP, separate from this GitHub `README.md`), asserts the ZIP top level is exactly `app`, `image.png`, `launcher`, `README.md` and `run.bat`, creates `TurboSparx-v0.9.3.zip` and attaches it to the GitHub Release. Because `index.html` points at the latest stable GitHub release and the in-app updater ignores prereleases and drafts, the newest published stable release becomes the download automatically. See [TurboSparx/launcher/INSTALLER_FILES.txt](TurboSparx/launcher/INSTALLER_FILES.txt) for the payload manifest.
+Pushing a tag such as `v0.9.4` runs `.github/workflows/release.yml`, which executes the test suite, stages only `TurboSparx/app`, `TurboSparx/launcher`, `TurboSparx/run.bat`, `TurboSparx/image.png` and `TurboSparx/README.txt` (renamed to `README.md` in the ZIP, separate from this GitHub `README.md`), asserts the ZIP top level is exactly `app`, `image.png`, `launcher`, `README.md` and `run.bat`, creates `TurboSparx-v0.9.4.zip` and attaches it to the GitHub Release. Because `index.html` points at the latest stable GitHub release and the in-app updater ignores prereleases and drafts, the newest published stable release becomes the download automatically. See [TurboSparx/launcher/INSTALLER_FILES.txt](TurboSparx/launcher/INSTALLER_FILES.txt) for the payload manifest.
 
 ## FAQ
 

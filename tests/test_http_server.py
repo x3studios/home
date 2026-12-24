@@ -1355,3 +1355,130 @@ def test_check_update_while_applying_returns_busy_without_deadlock(app_env):
         httpd.shutdown()
         httpd.server_close()
         thread.join(timeout=5)
+
+
+def test_sparx_browser_launch_args_request_normal_maximized_window():
+    assert bot.sparx_browser_launch_args(1.25) == [
+        "--start-maximized",
+        "--force-device-scale-factor=1.25",
+    ]
+    args = bot.sparx_browser_launch_args(1.0)
+    assert not any("fullscreen" in arg or "kiosk" in arg for arg in args)
+    assert not any(arg.startswith("--window-size") or arg.startswith("--window-position") for arg in args)
+
+
+def test_visible_window_handles_and_maximize_fallback_are_safe_off_windows(monkeypatch):
+    import types
+
+    monkeypatch.setattr(bot, "os", types.SimpleNamespace(name="posix"))
+    assert bot.get_visible_window_handles() == set()
+    assert bot.maximize_sparx_window(set()) is False
+    assert bot.maximize_sparx_window(None) is False
+
+
+def _fake_window_cdp(bounds_state="normal", fail_get=False, fail_get_bounds=False):
+    class FakeCDP:
+        def __init__(self):
+            self.sent = []
+
+        async def send(self, method, params=None):
+            self.sent.append((method, params))
+            if method == "Browser.getWindowForTarget":
+                if fail_get:
+                    raise RuntimeError("cdp unavailable")
+                return {"windowId": 7}
+            if method == "Browser.getWindowBounds":
+                if fail_get_bounds:
+                    raise RuntimeError("bounds unavailable")
+                return {"bounds": {"windowState": bounds_state}}
+            if method == "Browser.setWindowBounds":
+                return {}
+            raise AssertionError(f"unexpected CDP method: {method}")
+
+    return FakeCDP()
+
+
+class _FakeWindowCtx:
+    def __init__(self, cdp):
+        self.cdp = cdp
+
+    async def new_cdp_session(self, page):
+        return self.cdp
+
+
+def test_apply_page_window_bounds_maximized_is_normal_os_maximized():
+    import asyncio
+
+    for initial, expected_states in (
+        ("normal", ["maximized"]),
+        ("maximized", []),
+        ("fullscreen", ["normal", "maximized"]),
+    ):
+        cdp = _fake_window_cdp(bounds_state=initial)
+        ctx = _FakeWindowCtx(cdp)
+        asyncio.run(bot.apply_page_window_bounds(ctx, object(), maximized=True))
+        set_calls = [params["bounds"]["windowState"] for method, params in cdp.sent if method == "Browser.setWindowBounds"]
+        assert set_calls == expected_states, initial
+        assert all(params["windowId"] == 7 for method, params in cdp.sent if method == "Browser.setWindowBounds")
+        # Never requests borderless fullscreen.
+        assert "fullscreen" not in [(params or {}).get("bounds", {}).get("windowState") for method, params in cdp.sent]
+
+
+def test_apply_page_window_bounds_maximized_falls_back_to_win32(monkeypatch):
+    import asyncio
+    import types
+
+    calls = []
+    monkeypatch.setattr(bot, "os", types.SimpleNamespace(name="nt"))
+    monkeypatch.setattr(bot, "maximize_sparx_window", lambda handles=None: calls.append(handles) or True)
+    handles = {101, 202}
+    cdp = _fake_window_cdp(fail_get=True)
+    ctx = _FakeWindowCtx(cdp)
+    asyncio.run(bot.apply_page_window_bounds(ctx, object(), maximized=True, launch_handles=handles))
+    assert calls == [handles]
+
+    # A failing CDP bounds lookup also uses the fallback.
+    cdp2 = _fake_window_cdp(fail_get_bounds=True)
+    ctx2 = _FakeWindowCtx(cdp2)
+    asyncio.run(bot.apply_page_window_bounds(ctx2, object(), maximized=True, launch_handles=handles))
+    assert calls == [handles, handles]
+
+
+def test_apply_page_window_bounds_default_dashboard_rectangle_unchanged(monkeypatch):
+    import asyncio
+
+    monkeypatch.setattr(bot, "get_windows_work_area", lambda: (0, 0, 1920, 1040))
+    monkeypatch.setattr(bot, "get_windows_dpi_scale", lambda: 1.0)
+    cdp = _fake_window_cdp()
+    ctx = _FakeWindowCtx(cdp)
+    asyncio.run(bot.apply_page_window_bounds(ctx, object()))
+    calls = [(method, params) for method, params in cdp.sent if method == "Browser.setWindowBounds"]
+    assert calls[0] == ("Browser.setWindowBounds", {"windowId": 7, "bounds": {"windowState": "normal"}})
+    assert calls[1] == (
+        "Browser.setWindowBounds",
+        {"windowId": 7, "bounds": {"left": 360, "top": 182, "width": 1200, "height": 675}},
+    )
+
+
+def test_launch_browser_uses_start_maximized_flag(monkeypatch):
+    import asyncio
+
+    launched = {}
+
+    class FakeChromium:
+        async def launch(self, **kwargs):
+            launched.update(kwargs)
+            return "browser-object"
+
+    fake_pw = type("FakePW", (), {"chromium": FakeChromium()})()
+    obj = object.__new__(bot.SparxBot)
+    obj.cfg = {"browser_id": "chromium", "browser_path": None}
+    monkeypatch.setattr(bot, "get_target_device_scale_factor", lambda: 1.25)
+    monkeypatch.setattr(bot, "get_windows_work_area", lambda: (0, 0, 1920, 1040))
+    monkeypatch.setattr(bot, "browser_playwright_channel", lambda browser_id, browser_path: None)
+    monkeypatch.setattr(bot, "add_live_log", lambda *args, **kwargs: None)
+    result = asyncio.run(obj._launch_browser(fake_pw))
+    assert result == "browser-object"
+    assert launched["args"] == ["--start-maximized", "--force-device-scale-factor=1.25"]
+    assert launched["headless"] is False
+    assert not any("window-size" in arg or "window-position" in arg for arg in launched["args"])

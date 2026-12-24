@@ -89,13 +89,13 @@ def test_readme_matches_repository_layout():
 
 def test_version_and_dependencies_agree_across_sources():
     pyproject = tomllib.loads(_read("pyproject.toml"))
-    assert pyproject["project"]["version"] == "0.9.3"
+    assert pyproject["project"]["version"] == "0.9.4"
     assert pyproject["project"]["dependencies"] == ["google-genai==3.12.0", "playwright==1.66.1"]
     assert pyproject["tool"]["pytest"]["ini_options"]["testpaths"] == ["tests"]
     assert "TurboSparx" in pyproject["tool"]["ruff"]["extend-exclude"]
 
     bot = _read("TurboSparx/app/turbosparx_bot.py")
-    assert bot.count('APP_VERSION = "0.9.3"') == 1
+    assert bot.count('APP_VERSION = "0.9.4"') == 1
     assert 'APP_NAME = f"TurboSparx [v{APP_VERSION}]"' in bot
     assert "latest published stable release" in bot.lower() or "latest GitHub release is not a stable release" in bot
 
@@ -169,7 +169,7 @@ def test_package_readme_is_short_plain_text_and_separate_from_github_readme():
 
     assert package_readme != github_readme
     assert package_readme.strip() != github_readme.strip()
-    assert "TurboSparx [v0.9.3] - Quick Start" in package_readme
+    assert "TurboSparx [v0.9.4] - Quick Start" in package_readme
     assert "HOW TO RUN" in package_readme
     assert "run.bat" in package_readme
     assert "Extract the whole ZIP" in package_readme
@@ -222,7 +222,7 @@ def test_installer_manifest_lists_payload():
             assert f"app/{entry.name}" in manifest, entry.name
 
     readme = _read("TurboSparx/launcher/README.txt")
-    assert "TurboSparx [v0.9.3]" in readme
+    assert "TurboSparx [v0.9.4]" in readme
     assert "download_icons.ps1" in readme
     assert "Queue mode" in readme
     assert "latest published stable release" in readme
@@ -302,6 +302,16 @@ def test_hud_script_has_sidebar_layout_and_live_cards():
         "ts-token-graph",
         "ts-info-card",
         "__turbosparx_update_hud",
+        "__turbosparx_set_action",
+        "__turbosparx_reset_action",
+        "__turbosparx_normal_action",
+        "TS_ACTION_HOLD_MS = 5200",
+        "TS_ACTION_FADE_MS = 650",
+        "function clearActionTimers()",
+        "function normalActionLabel()",
+        "function resetActionText(normal)",
+        "function setActionText(text, opts)",
+        "ts-action-fading",
         "drawTokenGraph",
         "borderLeft",
         "borderRight",
@@ -475,6 +485,32 @@ def test_landing_release_date_locked_controls_and_ios_platform():
     assert "Mac" not in chip_block
 
 
+def test_sparx_browser_opens_as_normal_maximized_window():
+    bot = _read("TurboSparx/app/turbosparx_bot.py")
+    for required in (
+        "def get_visible_window_handles():",
+        "def maximize_sparx_window(launch_handles=None):",
+        "def sparx_browser_launch_args(target_dsf):",
+        'return ["--start-maximized", f"--force-device-scale-factor={target_dsf}"]',
+        "ShowWindow(hwnd, 3)",
+        "async def apply_page_window_bounds(ctx, page, max_width=1200, max_height=675, fill=0.92, maximized=False, launch_handles=None):",
+        '"bounds": {"windowState": "normal"},',
+        '"bounds": {"windowState": "maximized"},',
+        "if state == \"fullscreen\":",
+        "launch_handles = get_visible_window_handles()",
+        "await apply_page_window_bounds(ctx, page, maximized=True, launch_handles=launch_handles)",
+        "await page.bring_to_front()",
+    ):
+        assert required in bot, required
+    # Never launch borderless/kiosk/fullscreen for the Sparx browser.
+    assert "--kiosk" not in bot
+    assert "--start-fullscreen" not in bot
+    launch_fn = bot[bot.index("def sparx_browser_launch_args(target_dsf):"):bot.index("def apply_window_icon_by_title")]
+    assert "--start-fullscreen" not in launch_fn
+    assert "--kiosk" not in launch_fn
+    assert "--app=" not in launch_fn
+
+
 def test_launcher_feedback_validation_sounds_and_queue_updates_ui():
     ui = _read("TurboSparx/app/launcher_ui.py")
     for required in (
@@ -489,8 +525,25 @@ def test_launcher_feedback_validation_sounds_and_queue_updates_ui():
         "const Sound = (() => {",
         "AudioContext",
         "createOscillator",
+        "createDynamicsCompressor",
+        "comp.threshold.value = -18",
+        "master.gain.value = 0.34",
+        "noiseBuffer",
+        "createBufferSource",
+        "createBiquadFilter",
+        "bandpass",
+        "Sound.toggle()",
         "localStorage.getItem('turbosparx.sound')",
         "localStorage.setItem('turbosparx.sound'",
+        "TS_FEEDBACK_HOLD_MS = 5200",
+        "TS_FEEDBACK_FADE_MS = 700",
+        "function cancelFeedbackFade(el)",
+        "function setFeedbackMessage(el, text, className, opts)",
+        "setFeedbackMessage(document.getElementById('profile-create-message')",
+        "function setSetupKeyStatus(text, kind)",
+        "setSetupKeyStatus(SETUP_KEY_NORMAL)",
+        "setupProfileMessage",
+        "ts-feedback-fading",
         'id="btn-sound-toggle"',
         'id="sound-toggle-label"',
         "function renderSoundToggle()",

@@ -1,4 +1,4 @@
-TurboSparx [v0.9.3] - Quick Start
+TurboSparx [v0.9.4] - Quick Start
 =================================
 
 HOW TO RUN
@@ -21,7 +21,9 @@ WHAT YOU GET
   staged in the background, then a yellow header notice or Settings >
   Restart to install applies it when you choose. Local-only storage for
   profiles, keys, usage and bookwork codes.
-- A Sound on/off toggle and small red validation shakes; no audio files.
+- A Sound on/off toggle with fuller synthesized feedback tones, red validation
+  shakes, and warnings/guidance that fade out and return to normal. The Sparx
+  browser opens fullscreen as a normal maximized window (not borderless).
 
 GOOD TO KNOW
 - Windows 10/11 only for now. macOS, Android and iOS are planned later.

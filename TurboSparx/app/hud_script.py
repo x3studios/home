@@ -162,7 +162,9 @@ HUD_SCRIPT = r"""
       #turbosparx-hud #ts-action {
         font-family:"Cascadia Mono","SF Mono","Consolas",ui-monospace,monospace !important;
         font-size:10px !important; font-weight:400 !important; letter-spacing:.02em !important;
+        transition:opacity .6s ease !important;
       }
+      #turbosparx-hud #ts-action.ts-action-fading { opacity:0 !important; }
       #turbosparx-hud #ts-stat-grid { gap:6px !important; margin-bottom:10px; }
       #turbosparx-hud #ts-tile-1, #turbosparx-hud #ts-tile-2, #turbosparx-hud #ts-tile-3 { border-radius:0 !important; padding:8px 10px !important; }
       #turbosparx-hud #ts-lbl-1, #turbosparx-hud #ts-lbl-2, #turbosparx-hud #ts-lbl-3 {
@@ -346,6 +348,58 @@ HUD_SCRIPT = r"""
     if (ov) ov.remove();
   }
 
+  const TS_ACTION_HOLD_MS = 5200;
+  const TS_ACTION_FADE_MS = 650;
+  let tsNormalAction = 'Ready';
+  let tsActionHoldTimer = 0;
+  let tsActionFadeTimer = 0;
+
+  function clearActionTimers() {
+    if (tsActionHoldTimer) { clearTimeout(tsActionHoldTimer); tsActionHoldTimer = 0; }
+    if (tsActionFadeTimer) { clearTimeout(tsActionFadeTimer); tsActionFadeTimer = 0; }
+  }
+
+  function normalActionLabel() {
+    if (window.__turbosparx_terminated || tsNormalAction === 'Stopped') return 'Stopped';
+    if (window.__turbosparx_paused) return 'Paused (Alt+H to resume)';
+    return tsNormalAction || 'Ready';
+  }
+
+  function resetActionText(normal) {
+    if (typeof normal === 'string' && normal) tsNormalAction = normal;
+    clearActionTimers();
+    const el = document.getElementById('ts-action');
+    if (!el) return;
+    el.classList.remove('ts-action-fading');
+    el.textContent = normalActionLabel();
+  }
+
+  function setActionText(text, opts) {
+    const el = document.getElementById('ts-action');
+    const msg = String(text == null ? '' : text);
+    const o = opts || {};
+    if (typeof o.normal === 'string' && o.normal) tsNormalAction = o.normal;
+    if (!el) return;
+    if (o.persistent) { tsNormalAction = msg || tsNormalAction; resetActionText(tsNormalAction); return; }
+    clearActionTimers();
+    el.classList.remove('ts-action-fading');
+    if (!msg) { el.textContent = normalActionLabel(); return; }
+    el.textContent = msg;
+    tsActionHoldTimer = setTimeout(() => {
+      tsActionHoldTimer = 0;
+      const cur = document.getElementById('ts-action');
+      if (!cur) return;
+      cur.classList.add('ts-action-fading');
+      tsActionFadeTimer = setTimeout(() => {
+        tsActionFadeTimer = 0;
+        const finalEl = document.getElementById('ts-action');
+        if (!finalEl) return;
+        finalEl.textContent = normalActionLabel();
+        finalEl.classList.remove('ts-action-fading');
+      }, TS_ACTION_FADE_MS);
+    }, TS_ACTION_HOLD_MS);
+  }
+
   function setAiState(stateName, labelText, cropBox) {
     const wave = document.getElementById('ts-ai-wave');
     const skel = document.getElementById('ts-skel-wrap');
@@ -354,9 +408,26 @@ HUD_SCRIPT = r"""
     const pauseBtn = document.getElementById('ts-btn-pause');
     const curTheme = THEMES['bw-ascii-inverted'];
 
+    window.__turbosparx_ai_state = stateName;
     if (labelText) {
-      const act = document.getElementById('ts-action');
-      if (act) act.innerText = labelText;
+      if (stateName === 'paused') {
+        tsNormalAction = labelText;
+        resetActionText(labelText);
+      } else if (stateName === 'idle' && labelText === 'Stopped') {
+        resetActionText('Stopped');
+      } else if (stateName === 'thinking') {
+        setActionText(labelText, { normal: 'Working...' });
+      } else if (stateName === 'skeleton') {
+        setActionText(labelText, { normal: 'Reading question...' });
+      } else {
+        setActionText(labelText, { normal: 'Ready' });
+      }
+    } else if (stateName === 'thinking') {
+      resetActionText('Working...');
+    } else if (stateName === 'skeleton') {
+      resetActionText('Reading question...');
+    } else if (stateName === 'idle') {
+      resetActionText('Ready');
     }
 
     if (stateName === 'thinking') {
@@ -421,6 +492,9 @@ HUD_SCRIPT = r"""
   window.__turbosparx_set_ai_state = setAiState;
   window.__turbosparx_cancel_ai_anim = cancelAiAnimation;
   window.__turbosparx_update_hud = updateHud;
+  window.__turbosparx_set_action = setActionText;
+  window.__turbosparx_reset_action = resetActionText;
+  window.__turbosparx_normal_action = normalActionLabel;
 
   function mountHud() {
     if (!document.body || document.getElementById('turbosparx-hud')) return;
@@ -580,8 +654,7 @@ HUD_SCRIPT = r"""
       window.__turbosparx_terminated = true;
       cancelAiAnimation();
       hud.style.opacity = '0.55';
-      const act = document.getElementById('ts-action');
-      if (act) act.innerText = 'Stopping...';
+      setActionText('Stopping...', { normal: 'Stopped' });
     }
 
     function togglePauseFromUi(source) {

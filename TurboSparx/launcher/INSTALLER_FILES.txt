@@ -1,4 +1,4 @@
-TurboSparx [v0.9.3] installer package
+TurboSparx [v0.9.4] installer package
 =====================================
 
 RELEASE ZIP TOP LEVEL (exactly these five entries)
@@ -44,8 +44,11 @@ SETUP / RUNTIME
 - One launcher/browser_state.ps1 probe reports the preference and installed/usable browser state for run.bat, so the "Checking browser downloads..." stage always advances and does not stall on repeated probes.
 - Python installer SHA-256 and Authenticode signer checks, get-pip.py SHA-256 pinning (commit-pinned raw GitHub URL) and Brave's Authenticode check are performed by download_file.ps1.
 
-v0.9.3 APP BEHAVIOUR
-- The app name, window title and brand read TurboSparx [v0.9.3]. The window title and header name are just TurboSparx without the old "Study Workspace" suffix, and the session-option subtexts share the same styling with no black row backgrounds behind their text.
+v0.9.4 APP BEHAVIOUR
+- The app name, window title and brand read TurboSparx [v0.9.4]. The window title and header name are just TurboSparx without the old "Study Workspace" suffix, and the session-option subtexts share the same styling with no black row backgrounds behind their text.
+- The launcher dashboard opens as a centered, resizable 16:9 window. The Sparx Maths browser opens fullscreen as a normal OS-maximized window with its title bar and taskbar visible (never borderless fullscreen), and stays resizable/restorable.
+- Transient warnings and guiding text (toasts, validation hints, setup key/profile status, update messages and the HUD action line) fade out after a few seconds and return to their normal state; inline field errors still stay until fixed.
+- Interface sounds use layered synthesized WebAudio tones with light noise transients and compression for fuller hover, click, toggle and validation feedback (no audio assets). A Sound on/off toggle persists locally.
 - Queue mode lets you order saved profiles on the Profiles page and enable queue mode from the dashboard or Profiles page. Both queue switches are centered switch buttons with the whole row as their click target, stay in sync, save immediately, and lock while a save is in progress so rapid clicks cannot leave the UI and saved state out of step. Queued profiles run sequentially; TurboSparx explicitly signs out between runs and signs in fresh with the next profile, without per-session download popups blocking the queue.
 - The built-in updater checks GitHub Releases about every 30 seconds with a lightweight release-redirect HEAD probe (no GitHub API quota while already up to date) and only offers the latest published stable release (never prereleases or drafts). When the redirect names a newer version it runs the full lookup once per version, downloads, validates and stages the release ZIP without restarting the app; once staged, yellow text in the top-right header directly left of Settings reads "New update (vX.Y.Z). Restart to install". Clicking that notice, or Restart to install in Settings, runs the post-exit helper, which replaces and removes payload files to match the new release, keeps saved user state, and reopens run.bat. Auto-update, Check for updates, Update now and Restart to install controls live in Settings.
 - Invalid form/input fields get a small red outline and a short shake; quiet synthesized WebAudio tones play for hover, click and validation feedback with no audio assets. A Sound on/off toggle in the header persists the preference locally.

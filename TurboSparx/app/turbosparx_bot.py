@@ -59,7 +59,7 @@ from pricing import MODEL_PRICING_PER_1M, compute_call_cost_and_credits
 from theme_data import SINGLE_THEME, THEME_MODAL_PALETTES, VALID_THEMES
 
 
-APP_VERSION = "0.9.3"
+APP_VERSION = "0.9.4"
 APP_NAME = f"TurboSparx [v{APP_VERSION}]"
 GITHUB_REPO = "x3studios/home"
 GITHUB_LATEST_RELEASE_API = f"https://api.github.com/repos/{GITHUB_REPO}/releases/latest"
@@ -676,6 +676,92 @@ def compute_window_bounds(work_area, scale=1.0, max_width=1200, max_height=675, 
     left = int(round(area_left / scale + (work_w - width) / 2.0))
     top = int(round(area_top / scale + (work_h - height) / 2.0))
     return left, top, width, height
+
+
+def get_visible_window_handles():
+    """Return top-level visible Windows handles so a newly launched browser can be found."""
+    if os.name != "nt":
+        return set()
+    try:
+        import ctypes
+        from ctypes import wintypes
+        user32 = ctypes.windll.user32
+        handles = set()
+        enum_cb_type = ctypes.WINFUNCTYPE(ctypes.c_bool, wintypes.HWND, wintypes.LPARAM)
+
+        def _enum(hwnd, _):
+            if user32.IsWindowVisible(hwnd):
+                handles.add(int(hwnd))
+            return True
+
+        user32.EnumWindows(enum_cb_type(_enum), 0)
+        return handles
+    except Exception:
+        return set()
+
+
+def maximize_sparx_window(launch_handles=None):
+    """Win32 fallback: maximize the Sparx browser as a normal OS window (never borderless)."""
+    if os.name != "nt":
+        return False
+    try:
+        import ctypes
+        from ctypes import wintypes
+        user32 = ctypes.windll.user32
+        enum_cb_type = ctypes.WINFUNCTYPE(ctypes.c_bool, wintypes.HWND, wintypes.LPARAM)
+        candidates = []
+        prior = set(int(h) for h in (launch_handles or ())) if launch_handles is not None else None
+
+        def _enum(hwnd, _):
+            if not user32.IsWindowVisible(hwnd):
+                return True
+            length = user32.GetWindowTextLengthW(hwnd)
+            if length <= 0:
+                return True
+            buf = ctypes.create_unicode_buffer(length + 1)
+            user32.GetWindowTextW(hwnd, buf, length + 1)
+            title = buf.value.strip()
+            low = title.lower()
+            if not title or "turbosparx" in low:
+                return True
+            if prior is not None:
+                if int(hwnd) in prior:
+                    return True
+                hints = ("sparx", "edge", "chrome", "brave", "firefox", "chromium", "new tab", "about:blank")
+                rank = 0 if any(hint in low for hint in hints) else 1
+            elif "sparx maths" in low:
+                rank = 1
+            elif "sparx" in low:
+                rank = 2
+            else:
+                return True
+            rect = wintypes.RECT()
+            try:
+                user32.GetWindowRect(hwnd, ctypes.byref(rect))
+                area = max(0, rect.right - rect.left) * max(0, rect.bottom - rect.top)
+            except Exception:
+                area = 0
+            candidates.append((rank, -area, hwnd))
+            return True
+
+        user32.EnumWindows(enum_cb_type(_enum), 0)
+        if not candidates:
+            return False
+        candidates.sort()
+        hwnd = candidates[0][2]
+        user32.ShowWindow(hwnd, 3)  # SW_MAXIMIZE: normal window with title bar/taskbar, not borderless fullscreen
+        try:
+            user32.SetForegroundWindow(hwnd)
+        except Exception:
+            pass
+        return True
+    except Exception:
+        return False
+
+
+def sparx_browser_launch_args(target_dsf):
+    """Chromium flags for the Sparx browser: a normal OS-maximized window, never borderless fullscreen."""
+    return ["--start-maximized", f"--force-device-scale-factor={target_dsf}"]
 
 
 def apply_window_icon_by_title(title_substr, icon_path):
@@ -1609,8 +1695,39 @@ def find_brave():
     return find_browser_paths().get("brave")
 
 
-async def apply_page_window_bounds(ctx, page, max_width=1200, max_height=675, fill=0.92):
-    """Size the browser window to a centered, resizable 16:9 rectangle inside the work area."""
+async def apply_page_window_bounds(ctx, page, max_width=1200, max_height=675, fill=0.92, maximized=False, launch_handles=None):
+    """Size the browser window to a centered, resizable 16:9 rectangle inside the work area.
+
+    When ``maximized`` is true the window is switched to the normal OS-maximized
+    state (title bar and taskbar remain visible), never borderless fullscreen.
+    """
+    if maximized:
+        try:
+            cdp = await ctx.new_cdp_session(page)
+            win = await cdp.send("Browser.getWindowForTarget")
+            window_id = win["windowId"]
+            bounds = (await cdp.send("Browser.getWindowBounds", {"windowId": window_id})).get("bounds", {})
+            state = str(bounds.get("windowState", "")).lower()
+            if state == "fullscreen":
+                # Leave borderless fullscreen and return to a normal OS-maximized window.
+                await cdp.send("Browser.setWindowBounds", {
+                    "windowId": window_id,
+                    "bounds": {"windowState": "normal"},
+                })
+                state = "normal"
+            if state != "maximized":
+                await cdp.send("Browser.setWindowBounds", {
+                    "windowId": window_id,
+                    "bounds": {"windowState": "maximized"},
+                })
+            return
+        except Exception:
+            if os.name == "nt":
+                try:
+                    maximize_sparx_window(launch_handles)
+                except Exception:
+                    pass
+            return
     try:
         left, top, width, height = compute_window_bounds(
             get_windows_work_area(), get_windows_dpi_scale(),
@@ -4019,7 +4136,10 @@ class SparxBot:
               const fillEl = document.getElementById('ts-cap-fill');
               const pBtn = document.getElementById('ts-btn-pause');
               window.__turbosparx_paused = Boolean(isPaused);
-              if (a && hasAction) a.innerText = actTxt;
+              if (a && hasAction) {
+                if (typeof window.__turbosparx_set_action === 'function') window.__turbosparx_set_action(actTxt);
+                else a.innerText = actTxt;
+              }
               if (s) s.innerText = solved;
               if (c) c.innerText = code;
               if (cr) cr.innerText = creditsStr;
@@ -8300,9 +8420,6 @@ class SparxBot:
 
     async def _launch_browser(self, pw):
         target_dsf = get_target_device_scale_factor()
-        win_left, win_top, win_w, win_h = compute_window_bounds(
-            get_windows_work_area(), target_dsf,
-        )
         _, _, work_w, work_h = get_windows_work_area()
         browser_id = self.cfg.get("browser_id", "chromium")
         browser_path = self.cfg.get("browser_path")
@@ -8313,7 +8430,7 @@ class SparxBot:
             if browser_path:
                 firefox_options["executable_path"] = browser_path
             return await pw.firefox.launch(**firefox_options)
-        args = [f"--window-position={win_left},{win_top}", f"--window-size={win_w},{win_h}", f"--force-device-scale-factor={target_dsf}"]
+        args = sparx_browser_launch_args(target_dsf)
         base = {"headless":False,"slow_mo":50,"args":args,"chromium_sandbox":True,"ignore_default_args":["--no-sandbox"]}
         channel = browser_playwright_channel(browser_id, browser_path)
         if channel:
@@ -8352,6 +8469,7 @@ class SparxBot:
                 except Exception as e:
                     print(f"  [!] Keyboard hook skipped: {e}")
 
+            launch_handles = get_visible_window_handles()
             try:
                 browser = await self._launch_browser(pw)
             except BaseException:
@@ -8384,7 +8502,11 @@ class SparxBot:
                 # loop checks this flag and skips follow-up UI on the closed page.
                 page.on("close", lambda *_: setattr(self, "terminate_requested", True))
                 self._install_network_question_capture(page)
-                await apply_page_window_bounds(ctx, page)
+                try:
+                    await page.bring_to_front()
+                except Exception:
+                    pass
+                await apply_page_window_bounds(ctx, page, maximized=True, launch_handles=launch_handles)
                 apply_window_icon_by_title("Sparx", ICON_FILE)
 
                 await self._login(page)

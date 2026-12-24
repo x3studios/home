@@ -184,6 +184,11 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
   .btn-launch:hover { transform:translateY(-1px); opacity:.93; }
   .toast { font-size:12px; font-weight:600; color:var(--indigo); min-height:18px; }
   .toast.err { color:var(--danger-text); }
+  .toast, .validation-hint, .update-message, .setup-status { transition: opacity .7s ease; }
+  .ts-feedback-fading { opacity: 0 !important; }
+  @media (prefers-reduced-motion:reduce) {
+    .toast, .validation-hint, .update-message, .setup-status { transition: none; }
+  }
 
   /* ── SKELETON LOADERS ── */
   .skel {
@@ -3149,6 +3154,8 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
   const Sound = (() => {
     let ctx = null;
     let master = null;
+    let comp = null;
+    let noiseBuffer = null;
     let enabled = true;
     try { enabled = localStorage.getItem('turbosparx.sound') !== 'off'; } catch (e) {}
     let lastHover = 0;
@@ -3164,30 +3171,71 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
         try {
           ctx = new AC();
           master = ctx.createGain();
-          master.gain.value = 0.16;
-          master.connect(ctx.destination);
-        } catch (e) { ctx = null; master = null; return null; }
+          master.gain.value = 0.34;
+          try {
+            if (typeof ctx.createDynamicsCompressor === 'function') {
+              comp = ctx.createDynamicsCompressor();
+              comp.threshold.value = -18;
+              comp.knee.value = 22;
+              comp.ratio.value = 5;
+              comp.attack.value = 0.003;
+              comp.release.value = 0.18;
+              master.connect(comp);
+              comp.connect(ctx.destination);
+            }
+          } catch (e) { comp = null; }
+          if (!comp) master.connect(ctx.destination);
+          try {
+            const len = Math.max(1, Math.floor(ctx.sampleRate * 0.35));
+            noiseBuffer = ctx.createBuffer(1, len, ctx.sampleRate);
+            const data = noiseBuffer.getChannelData(0);
+            for (let i = 0; i < len; i++) data[i] = (Math.random() * 2 - 1) * (1 - i / len);
+          } catch (e) { noiseBuffer = null; }
+        } catch (e) { ctx = null; master = null; comp = null; noiseBuffer = null; return null; }
       }
       if (ctx.state === 'suspended') { try { Promise.resolve(ctx.resume()).catch(() => {}); } catch (e) {} }
       return ctx;
     }
-    function tone(freq, offset, duration, gain, type, slideTo) {
+    function tone(freq, offset, duration, gain, type, slideTo, attack) {
       const c = ensure();
       if (!c || !master) return;
       try {
-        const t0 = c.currentTime + offset;
+        const t0 = c.currentTime + Math.max(0, offset || 0);
         const osc = c.createOscillator();
         const g = c.createGain();
         osc.type = type || 'sine';
         osc.frequency.setValueAtTime(freq, t0);
-        if (slideTo) osc.frequency.exponentialRampToValueAtTime(slideTo, t0 + duration);
+        if (slideTo) osc.frequency.exponentialRampToValueAtTime(Math.max(1, slideTo), t0 + duration);
+        const atk = Math.max(0.004, Math.min(attack || 0.012, duration * 0.5));
         g.gain.setValueAtTime(0.0001, t0);
-        g.gain.exponentialRampToValueAtTime(Math.max(0.0002, gain), t0 + 0.012);
+        g.gain.exponentialRampToValueAtTime(Math.max(0.0002, gain), t0 + atk);
         g.gain.exponentialRampToValueAtTime(0.0001, t0 + duration);
         osc.connect(g);
         g.connect(master);
         osc.start(t0);
-        osc.stop(t0 + duration + 0.03);
+        osc.stop(t0 + duration + 0.04);
+      } catch (e) {}
+    }
+    function noise(offset, duration, gain, freq, q) {
+      const c = ensure();
+      if (!c || !master || !noiseBuffer) return;
+      try {
+        const t0 = c.currentTime + Math.max(0, offset || 0);
+        const src = c.createBufferSource();
+        src.buffer = noiseBuffer;
+        const filt = c.createBiquadFilter();
+        filt.type = 'bandpass';
+        filt.frequency.setValueAtTime(freq || 1800, t0);
+        filt.Q.value = q || 0.9;
+        const g = c.createGain();
+        g.gain.setValueAtTime(0.0001, t0);
+        g.gain.exponentialRampToValueAtTime(Math.max(0.0002, gain), t0 + 0.006);
+        g.gain.exponentialRampToValueAtTime(0.0001, t0 + duration);
+        src.connect(filt);
+        filt.connect(g);
+        g.connect(master);
+        src.start(t0);
+        src.stop(t0 + duration + 0.03);
       } catch (e) {}
     }
     return {
@@ -3204,32 +3252,43 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
         const now = performance.now();
         if (now - lastHover < 85) return;
         lastHover = now;
-        tone(1320, 0, 0.032, 0.028, 'sine');
+        tone(1180, 0, 0.045, 0.10, 'triangle');
+        tone(1760, 0.006, 0.032, 0.045, 'sine');
       },
       click() {
         if (!enabled) return;
         const now = performance.now();
         if (now - lastClick < 55) return;
         lastClick = now;
-        tone(520, 0, 0.045, 0.065, 'triangle', 390);
+        tone(300, 0, 0.075, 0.20, 'triangle', 180);
+        tone(620, 0, 0.045, 0.12, 'sine', 430);
+        noise(0, 0.035, 0.085, 1700, 0.8);
       },
       invalid() {
         if (!enabled) return;
         const now = performance.now();
         if (now - lastInvalid < 240) return;
         lastInvalid = now;
-        tone(226, 0, 0.10, 0.10, 'sine', 186);
-        tone(176, 0.075, 0.12, 0.07, 'sine', 148);
+        tone(196, 0, 0.16, 0.20, 'triangle', 138);
+        tone(147, 0.055, 0.18, 0.16, 'triangle', 110);
+        tone(392, 0, 0.10, 0.055, 'sawtooth', 294);
+        noise(0.01, 0.08, 0.04, 420, 0.7);
       },
       valid() {
         if (!enabled) return;
         const now = performance.now();
         if (now - lastValid < 160) return;
         lastValid = now;
-        tone(660, 0, 0.065, 0.065, 'sine');
-        tone(880, 0.06, 0.10, 0.055, 'sine');
+        tone(660, 0, 0.10, 0.17, 'sine');
+        tone(880, 0.075, 0.12, 0.15, 'sine');
+        tone(1320, 0.14, 0.16, 0.10, 'triangle');
+        noise(0, 0.05, 0.035, 3200, 1.2);
       },
-      toggle() { tone(720, 0, 0.06, 0.06, 'sine'); }
+      toggle() {
+        tone(560, 0, 0.07, 0.16, 'triangle', 740);
+        tone(840, 0.055, 0.09, 0.12, 'sine', 1040);
+        noise(0, 0.03, 0.045, 2400, 1.0);
+      }
     };
   })();
 
@@ -3444,16 +3503,67 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
     }
   })();
 
+  // ---------- Transient feedback fade (warnings/guidance fade out, then return to normal) ----------
+  const TS_FEEDBACK_HOLD_MS = 5200;
+  const TS_FEEDBACK_FADE_MS = 700;
+  const tsFeedbackTimers = new WeakMap();
+
+  function cancelFeedbackFade(el) {
+    if (!el) return;
+    const prev = tsFeedbackTimers.get(el);
+    if (prev) { clearTimeout(prev); tsFeedbackTimers.delete(el); }
+    if (el.classList) el.classList.remove('ts-feedback-fading');
+  }
+
+  function setFeedbackMessage(el, text, className, opts) {
+    if (!el) return;
+    const msg = text == null ? '' : String(text);
+    const baseClass = (opts && opts.baseClass) || el.dataset.tsFeedbackBase || className || el.className || 'toast';
+    if (el.dataset && !el.dataset.tsFeedbackBase) el.dataset.tsFeedbackBase = baseClass;
+    const nextClass = className || baseClass;
+    const sig = msg + '\u0000' + nextClass;
+    if (msg && el.dataset && el.dataset.tsFeedbackSig === sig && !el.classList.contains('ts-feedback-fading')) {
+      return;
+    }
+    cancelFeedbackFade(el);
+    el.textContent = msg;
+    el.className = nextClass;
+    if (el.dataset) el.dataset.tsFeedbackSig = sig;
+    if (!msg) return;
+    const o = opts || {};
+    const resetText = o.resetText !== undefined ? o.resetText : '';
+    const resetClass = o.resetClass || baseClass;
+    const holdMs = typeof o.holdMs === 'number' ? o.holdMs : TS_FEEDBACK_HOLD_MS;
+    tsFeedbackTimers.set(el, setTimeout(() => {
+      if (el.dataset && el.dataset.tsFeedbackSig !== sig) return;
+      el.classList.add('ts-feedback-fading');
+      tsFeedbackTimers.set(el, setTimeout(() => {
+        if (el.dataset && el.dataset.tsFeedbackSig !== sig) return;
+        tsFeedbackTimers.delete(el);
+        el.classList.remove('ts-feedback-fading');
+        el.textContent = resetText;
+        el.className = resetClass;
+        if (el.dataset) delete el.dataset.tsFeedbackSig;
+      }, TS_FEEDBACK_FADE_MS));
+    }, holdMs));
+  }
+
   function setToast(msg, isErr) {
-    const el = document.getElementById('toast');
-    el.innerText = msg || '';
-    el.className = 'toast' + (isErr ? ' err' : '');
+    setFeedbackMessage(
+      document.getElementById('toast'),
+      msg,
+      'toast' + (isErr ? ' err' : ''),
+      { resetText: '', resetClass: 'toast' }
+    );
   }
 
   function setSettingsToast(msg, isErr) {
-    const el = document.getElementById('settings-toast');
-    el.innerText = msg || '';
-    el.className = 'toast' + (isErr ? ' err' : '');
+    setFeedbackMessage(
+      document.getElementById('settings-toast'),
+      msg,
+      'toast' + (isErr ? ' err' : ''),
+      { resetText: '', resetClass: 'toast' }
+    );
   }
 
   // ---------- Profile queue ----------
@@ -3475,10 +3585,12 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
   }
 
   function setQueueMessage(msg, isErr) {
-    const el = document.getElementById('queue-message');
-    if (!el) return;
-    el.textContent = msg || '';
-    el.className = 'toast' + (isErr ? ' err' : '');
+    setFeedbackMessage(
+      document.getElementById('queue-message'),
+      msg,
+      'toast' + (isErr ? ' err' : ''),
+      { resetText: '', resetClass: 'toast' }
+    );
   }
 
   function syncSwitch(el, on) {
@@ -3702,8 +3814,12 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
     if (statusEl) { statusEl.textContent = statusText; statusEl.className = cls; }
     const detail = u.error || u.message || '';
     if (msgEl) {
-      msgEl.textContent = detail;
-      msgEl.className = 'update-message' + (u.error ? ' is-error' : '');
+      setFeedbackMessage(
+        msgEl,
+        detail,
+        'update-message' + (u.error ? ' is-error' : ''),
+        { baseClass: 'update-message', resetText: '', resetClass: 'update-message' }
+      );
     }
     if (checkBtn) {
       checkBtn.disabled = busy;
@@ -4284,31 +4400,35 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
     if (saveBtn) saveBtn.disabled = !formValid;
     if (launchBtn) launchBtn.disabled = queueSaving || !(formValid && aiReady && queueReady);
     if (hint) {
+      let hintText = '';
+      let hintClass = 'validation-hint';
       if (queueSaving) {
-        hint.textContent = 'Saving queue...';
-        hint.className = 'validation-hint';
+        hintText = 'Saving queue...';
       } else if (!profile) {
-        hint.textContent = 'Create or select a profile on the Profiles page to continue.';
-        hint.className = 'validation-hint is-error';
+        hintText = 'Create or select a profile on the Profiles page to continue.';
+        hintClass = 'validation-hint is-error';
       } else if (!formValid) {
-        hint.textContent = 'Complete the highlighted fields to enable Save and Start Session.';
-        hint.className = 'validation-hint is-error';
+        hintText = 'Complete the highlighted fields to enable Save and Start Session.';
+        hintClass = 'validation-hint is-error';
       } else if (!aiReady) {
-        hint.textContent = 'Add a provider API key and load a model in Settings to start a session.';
-        hint.className = 'validation-hint is-error';
+        hintText = 'Add a provider API key and load a model in Settings to start a session.';
+        hintClass = 'validation-hint is-error';
       } else if (queueEnabled && !queue.length) {
-        hint.textContent = 'Add at least one profile to the queue on the Profiles page to run queue mode.';
-        hint.className = 'validation-hint is-error';
+        hintText = 'Add at least one profile to the queue on the Profiles page to run queue mode.';
+        hintClass = 'validation-hint is-error';
       } else if (queueEnabled && queueIncomplete.length) {
-        hint.textContent = 'Complete these queued profiles before starting: ' + queueIncomplete.join(', ') + '.';
-        hint.className = 'validation-hint is-error';
+        hintText = 'Complete these queued profiles before starting: ' + queueIncomplete.join(', ') + '.';
+        hintClass = 'validation-hint is-error';
       } else if (queueEnabled) {
-        hint.textContent = 'Ready to run ' + queue.length + ' queued profile' + (queue.length === 1 ? '' : 's') + ' in order.';
-        hint.className = 'validation-hint is-ready';
+        hintText = 'Ready to run ' + queue.length + ' queued profile' + (queue.length === 1 ? '' : 's') + ' in order.';
+        hintClass = 'validation-hint is-ready';
       } else {
-        hint.textContent = 'Ready to start a session.';
-        hint.className = 'validation-hint is-ready';
+        hintText = 'Ready to start a session.';
+        hintClass = 'validation-hint is-ready';
       }
+      setFeedbackMessage(hint, hintText, hintClass, {
+        baseClass: 'validation-hint', resetText: '', resetClass: 'validation-hint'
+      });
     }
     return formValid;
   }
@@ -4522,8 +4642,7 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
       : 'All fields are required. Create a separate saved study profile; session options can be changed on the dashboard.';
     document.getElementById('btn-cancel-profile-create').hidden = state.firstRunProfileRequired;
     document.getElementById('btn-create-profile').innerHTML = '<span class="icon-mask button-icon icon-new-profile" aria-hidden="true"></span>' + (state.firstRunProfileRequired ? 'Create profile &amp; continue' : 'Create profile');
-    document.getElementById('profile-create-message').textContent = '';
-    document.getElementById('profile-create-message').className = 'toast';
+    setFeedbackMessage(document.getElementById('profile-create-message'), '', 'toast', { resetClass: 'toast' });
     CREATE_PROFILE_FIELDS.forEach(field => {
       const input = document.getElementById(field.id);
       if (input) { input.value = ''; resetFieldInvalid(input); }
@@ -4538,7 +4657,7 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
   function closeProfileCreate() {
     if (state.firstRunProfileRequired && !Object.keys(state.profiles || {}).length) return;
     document.getElementById('profile-create-panel').hidden = true;
-    document.getElementById('profile-create-message').textContent = '';
+    setFeedbackMessage(document.getElementById('profile-create-message'), '', 'toast', { resetClass: 'toast' });
   }
 
   async function createProfileFromPage() {
@@ -4548,8 +4667,7 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
     const errors = refreshCreateValidation(true, true);
     const firstInvalidId = Object.keys(errors)[0];
     if (firstInvalidId) {
-      message.textContent = 'Complete all required fields to create the profile.';
-      message.className = 'toast err';
+      setFeedbackMessage(message, 'Complete all required fields to create the profile.', 'toast err', { resetText: '', resetClass: 'toast' });
       const input = document.getElementById(firstInvalidId);
       if (input) input.focus();
       return;
@@ -4569,8 +4687,7 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
     };
     state.createProfileBusy = true;
     refreshCreateValidation(true);
-    message.textContent = 'Saving profile locally...';
-    message.className = 'toast';
+    setFeedbackMessage(message, 'Saving profile locally...', 'toast', { resetText: '', resetClass: 'toast' });
     try {
       const res = await fetch('/api/save_profile', {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
       const data = await res.json();
@@ -4588,8 +4705,7 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
       if (firstRun) showPage('dashboard');
       else { showPage('profiles'); renderProfilesPage(); }
     } catch (error) {
-      message.textContent = error.message || 'Could not create profile.';
-      message.className = 'toast err';
+      setFeedbackMessage(message, error.message || 'Could not create profile.', 'toast err', { resetText: '', resetClass: 'toast' });
     } finally {
       state.createProfileBusy = false;
       refreshCreateValidation(true);
@@ -5243,8 +5359,7 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
     document.getElementById('setup-apikey').placeholder = 'Paste your ' + info.short + ' API key...';
     setupRefreshProviderSaved();
     if (!setupState.providerStatus[provider]) {
-      const status = document.getElementById('setup-key-status');
-      if (status) { status.className = 'setup-status'; status.textContent = 'Keys are stored locally in encrypted form on this Windows account.'; }
+      setSetupKeyStatus(SETUP_KEY_NORMAL);
     }
     if (SETUP_STEPS[setupState.step] === 'provider') setupRenderChrome();
   }
@@ -5263,11 +5378,44 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
     const note = document.getElementById('setup-foot-note'); if (note) note.textContent = SETUP_FOOT_NOTES[key] || '';
   }
 
+  const SETUP_KEY_NORMAL = 'Keys are stored locally in encrypted form on this Windows account.';
+
+  function setSetupKeyStatus(text, kind) {
+    const el = document.getElementById('setup-key-status');
+    if (!el) return;
+    const msg = text || '';
+    if (!kind && msg === SETUP_KEY_NORMAL) {
+      cancelFeedbackFade(el);
+      if (el.dataset) delete el.dataset.tsFeedbackSig;
+      el.className = 'setup-status';
+      el.textContent = SETUP_KEY_NORMAL;
+      return;
+    }
+    setFeedbackMessage(
+      el,
+      msg,
+      'setup-status' + (kind ? ' ' + kind : ''),
+      { baseClass: 'setup-status', resetText: SETUP_KEY_NORMAL, resetClass: 'setup-status' }
+    );
+  }
+
   function setupProfileMessage(text, kind) {
     const el = document.getElementById('setup-profile-message');
     if (!el) return;
-    el.className = 'setup-status' + (kind ? ' ' + kind : '');
-    el.textContent = text || '';
+    const msg = text || '';
+    if (!msg) {
+      cancelFeedbackFade(el);
+      if (el.dataset) delete el.dataset.tsFeedbackSig;
+      el.className = 'setup-status';
+      el.textContent = '';
+      return;
+    }
+    setFeedbackMessage(
+      el,
+      msg,
+      'setup-status' + (kind ? ' ' + kind : ''),
+      { baseClass: 'setup-status', resetText: '', resetClass: 'setup-status' }
+    );
   }
   function setupProfileErrors() {
     const errors = {};
@@ -5464,8 +5612,7 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
     setupState.layout = normalizeHudLayout((state.aiConfig && state.aiConfig.layout) || 'corner');
     const keyInput = document.getElementById('setup-apikey');
     if (keyInput) { keyInput.value = ''; keyInput.type = 'password'; }
-    const status = document.getElementById('setup-key-status');
-    if (status) { status.className = 'setup-status'; status.textContent = 'Keys are stored locally in encrypted form on this Windows account.'; }
+    setSetupKeyStatus(SETUP_KEY_NORMAL);
     const browserSel = document.getElementById('setup-browser');
     if (browserSel) {
       const preferred = state.preferredBrowser || 'auto';
@@ -5490,11 +5637,9 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
       if (advance) setupGo(setupState.step + 1);
       return;
     }
-    const status = document.getElementById('setup-key-status');
     resetFieldInvalid(keyEl);
     setupSetBusy(true);
-    status.className = 'setup-status pending';
-    status.textContent = 'Checking the key with ' + SETUP_PROVIDERS[provider].name + '...';
+    setSetupKeyStatus('Checking the key with ' + SETUP_PROVIDERS[provider].name + '...', 'pending');
     try {
       const res = await fetch('/api/discover_models', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
@@ -5508,8 +5653,7 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
         setupState.providerStatus[provider] = { ok: true, count };
         keyEl.value = '';
         keyEl.type = 'password';
-        status.className = 'setup-status ok';
-        status.textContent = 'Connected - ' + count + ' model' + (count === 1 ? '' : 's') + ' loaded. Priority is ranked automatically.';
+        setSetupKeyStatus('Connected - ' + count + ' model' + (count === 1 ? '' : 's') + ' loaded. Priority is ranked automatically.', 'ok');
         refreshApiKeyBadge(); renderModelOrder();
         setupSetBusy(false);
         setupRefreshProviderSaved();
@@ -5517,12 +5661,10 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
         return;
       }
       setupState.providerStatus[provider] = { ok: false, error: (data && data.error) || 'Could not verify this key.' };
-      status.className = 'setup-status err';
-      status.textContent = setupState.providerStatus[provider].error;
+      setSetupKeyStatus(setupState.providerStatus[provider].error, 'err');
       setFieldInvalid(keyEl, true, { force: true });
     } catch (e) {
-      status.className = 'setup-status err';
-      status.textContent = 'Could not reach the provider. Check your connection, then try again or leave the key blank.';
+      setSetupKeyStatus('Could not reach the provider. Check your connection, then try again or leave the key blank.', 'err');
       setFieldInvalid(keyEl, true, { force: true });
     }
     const note = document.getElementById('setup-foot-note');
@@ -5601,8 +5743,7 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
     if (SETUP_STEPS[setupState.step] !== 'provider') return;
     const keyEl = document.getElementById('setup-apikey');
     if (keyEl) { keyEl.value = ''; keyEl.type = 'password'; }
-    const status = document.getElementById('setup-key-status');
-    if (status) { status.className = 'setup-status'; status.textContent = 'Keys are stored locally in encrypted form on this Windows account.'; }
+    setSetupKeyStatus(SETUP_KEY_NORMAL);
     setupState.providerStatus[setupState.provider] = null;
     setupGo(setupState.step + 1);
   }
@@ -5674,7 +5815,7 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
     const status = document.getElementById('setup-key-status');
     resetFieldInvalid(document.getElementById('setup-apikey'));
     if (status && status.classList.contains('err')) {
-      status.className = 'setup-status'; status.textContent = 'Keys are stored locally in encrypted form on this Windows account.';
+      setSetupKeyStatus(SETUP_KEY_NORMAL);
     }
     const note = document.getElementById('setup-foot-note'); if (note) note.textContent = SETUP_FOOT_NOTES.provider || '';
   });
