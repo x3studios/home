@@ -45,7 +45,7 @@ def app_env(tmp_path, monkeypatch):
         monkeypatch.setattr(bot, name, value)
 
     store = {
-        "theme": "opencode-dark",
+        "theme": "bw-ascii-inverted",
         "active_profile": "",
         "profiles": {},
         "preferred_browser": "auto",
@@ -154,7 +154,7 @@ def test_api_state_usage_and_storage_with_token(server):
     status, _, raw = _request(port, "GET", "/api/state", headers=headers)
     assert status == 200
     state = _json(raw)
-    assert state["theme"] == "opencode-dark"
+    assert state["theme"] == "bw-ascii-inverted"
     assert state["api_key"] == ""
     assert state["profiles"] == {}
     assert state["key_info"]["has_key"] is False
@@ -207,13 +207,14 @@ def test_post_requires_same_origin_and_token(server):
     assert status == 403
     assert _json(raw)["error"] == "Missing or invalid app token."
 
-    # Same Origin and token: accepted and persisted.
-    assert server["store"]["theme"] == "opencode-dark"
+    # Same Origin and token: accepted, and legacy theme ids resolve to the
+    # single supported dynamic ASCII inverted theme.
+    assert server["store"]["theme"] == "bw-ascii-inverted"
     status, _, raw = _request(port, "POST", "/api/save_theme", headers=_auth(server), body=body)
     assert status == 200
-    assert _json(raw) == {"ok": True, "theme": "cyber-mint"}
-    assert server["store"]["theme"] == "cyber-mint"
-    assert bot.load_profiles_store()["theme"] == "cyber-mint"
+    assert _json(raw) == {"ok": True, "theme": "bw-ascii-inverted"}
+    assert server["store"]["theme"] == "bw-ascii-inverted"
+    assert bot.load_profiles_store()["theme"] == "bw-ascii-inverted"
 
 
 def test_post_accepts_localhost_origin(server):
@@ -222,7 +223,7 @@ def test_post_accepts_localhost_origin(server):
     body = json.dumps({"theme": "pitch"}).encode("utf-8")
     status, _, raw = _request(server["port"], "POST", "/api/save_theme", headers=headers, body=body)
     assert status == 200
-    assert _json(raw)["theme"] == "pitch"
+    assert _json(raw)["theme"] == "bw-ascii-inverted"
 
 
 def test_uninstall_requires_typed_confirmation(server):

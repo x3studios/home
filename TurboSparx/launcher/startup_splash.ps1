@@ -7,42 +7,27 @@ param(
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName PresentationFramework,PresentationCore,WindowsBase,System.Xaml
 
-# X3 Carbon palette:
-#   bg #070708 | surface #0b0b0d | elevated #101013 | hover #141418
-#   border #1e1e22 | border-strong #2e2e34
-#   text #f4f4f5 | secondary #a1a1aa | muted #71717a
-#   cyan #22d3ee | blue #60a5fa | green #4ade80 | red #f87171
+# Dynamic ASCII inverted installer splash palette (monochrome only):
+#   bg #050505 | panel #0b0b0b | elevated #0f0f0f | hover #1a1a1a
+#   border #262626 | border-strong #343434 | muted #8a8a8a | secondary #a3a3a3
+#   text #f5f5f5 | accent #f2f2f2 | white #ffffff
 [xml]$xaml = @'
 <Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="TurboSparx Setup" Width="624" Height="388" WindowStartupLocation="CenterScreen"
         ResizeMode="NoResize" WindowStyle="None" AllowsTransparency="True" Background="Transparent"
         ShowInTaskbar="True" FontFamily="Segoe UI Variable Text, Segoe UI" UseLayoutRounding="True"
-        TextOptions.TextFormattingMode="Display">
+        SnapsToDevicePixels="True" TextOptions.TextFormattingMode="Display">
   <Window.Resources>
-    <SolidColorBrush x:Key="PrimaryBrush" Color="#22D3EE"/>
-    <SolidColorBrush x:Key="OverallBrush" Color="#FAFAFA"/>
-    <SolidColorBrush x:Key="ItemBrush" Color="#4ADE80"/>
-    <SolidColorBrush x:Key="SuccessBrush" Color="#4ADE80"/>
-    <SolidColorBrush x:Key="ErrorBrush" Color="#F87171"/>
-    <!-- The overall installer progress stays neutral; actual downloads are segmented in FileRail below. -->
-    <SolidColorBrush x:Key="NeutralTrackBrush" Color="#1E1E22"/>
-
-    <DrawingBrush x:Key="DotGridBrush" TileMode="Tile" Viewport="0,0,24,24" ViewportUnits="Absolute"
-                  Viewbox="0,0,24,24" ViewboxUnits="Absolute">
-      <DrawingBrush.Drawing>
-        <GeometryDrawing Brush="#19191D">
-          <GeometryDrawing.Geometry>
-            <EllipseGeometry Center="2,2" RadiusX="1" RadiusY="1"/>
-          </GeometryDrawing.Geometry>
-        </GeometryDrawing>
-      </DrawingBrush.Drawing>
-    </DrawingBrush>
+    <SolidColorBrush x:Key="ProgressBrush" Color="#F2F2F2"/>
+    <SolidColorBrush x:Key="SuccessBrush" Color="#FFFFFF"/>
+    <SolidColorBrush x:Key="ErrorBrush" Color="#8A8A8A"/>
+    <SolidColorBrush x:Key="NeutralTrackBrush" Color="#141414"/>
 
     <Style x:Key="TsProgressStyle" TargetType="{x:Type ProgressBar}">
-      <Setter Property="Height" Value="10"/>
+      <Setter Property="Height" Value="8"/>
       <Setter Property="Background" Value="{StaticResource NeutralTrackBrush}"/>
-      <Setter Property="Foreground" Value="{StaticResource PrimaryBrush}"/>
+      <Setter Property="Foreground" Value="{StaticResource ProgressBrush}"/>
       <Setter Property="BorderThickness" Value="0"/>
       <Setter Property="IsIndeterminate" Value="False"/>
       <Setter Property="SnapsToDevicePixels" Value="True"/>
@@ -51,7 +36,7 @@ Add-Type -AssemblyName PresentationFramework,PresentationCore,WindowsBase,System
           <ControlTemplate TargetType="{x:Type ProgressBar}">
             <Grid x:Name="PART_Track" Background="Transparent" ClipToBounds="True">
               <Border x:Name="TrackFill" CornerRadius="0" Background="{TemplateBinding Background}"
-                      BorderBrush="#1E1E22" BorderThickness="1"/>
+                      BorderBrush="#2C2C2C" BorderThickness="1"/>
               <Border x:Name="PART_Indicator" CornerRadius="0" Margin="0" HorizontalAlignment="Left"
                       Background="{TemplateBinding Foreground}"/>
             </Grid>
@@ -61,14 +46,14 @@ Add-Type -AssemblyName PresentationFramework,PresentationCore,WindowsBase,System
     </Style>
 
     <Style x:Key="TsButton" TargetType="{x:Type Button}">
-      <Setter Property="Height" Value="36"/>
-      <Setter Property="MinWidth" Value="88"/>
-      <Setter Property="Padding" Value="16,0"/>
-      <Setter Property="FontSize" Value="12.5"/>
+      <Setter Property="Height" Value="34"/>
+      <Setter Property="MinWidth" Value="86"/>
+      <Setter Property="Padding" Value="15,0"/>
+      <Setter Property="FontSize" Value="12"/>
       <Setter Property="FontWeight" Value="Medium"/>
-      <Setter Property="Foreground" Value="#F4F4F5"/>
-      <Setter Property="Background" Value="#0B0B0D"/>
-      <Setter Property="BorderBrush" Value="#2E2E34"/>
+      <Setter Property="Foreground" Value="#F5F5F5"/>
+      <Setter Property="Background" Value="#0E0E0E"/>
+      <Setter Property="BorderBrush" Value="#343434"/>
       <Setter Property="BorderThickness" Value="1"/>
       <Setter Property="Cursor" Value="Hand"/>
       <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
@@ -83,15 +68,15 @@ Add-Type -AssemblyName PresentationFramework,PresentationCore,WindowsBase,System
             </Border>
             <ControlTemplate.Triggers>
               <Trigger Property="IsMouseOver" Value="True">
-                <Setter TargetName="BtnBorder" Property="Background" Value="#141418"/>
-                <Setter TargetName="BtnBorder" Property="BorderBrush" Value="#52525B"/>
+                <Setter TargetName="BtnBorder" Property="Background" Value="#1A1A1A"/>
+                <Setter TargetName="BtnBorder" Property="BorderBrush" Value="#606060"/>
               </Trigger>
               <Trigger Property="IsPressed" Value="True">
-                <Setter TargetName="BtnBorder" Property="Background" Value="#101013"/>
-                <Setter TargetName="BtnBorder" Property="BorderBrush" Value="#3A3A42"/>
+                <Setter TargetName="BtnBorder" Property="Background" Value="#121212"/>
+                <Setter TargetName="BtnBorder" Property="BorderBrush" Value="#484848"/>
               </Trigger>
               <Trigger Property="IsEnabled" Value="False">
-                <Setter TargetName="BtnBorder" Property="Opacity" Value="0.45"/>
+                <Setter TargetName="BtnBorder" Property="Opacity" Value="0.4"/>
               </Trigger>
             </ControlTemplate.Triggers>
           </ControlTemplate>
@@ -100,9 +85,9 @@ Add-Type -AssemblyName PresentationFramework,PresentationCore,WindowsBase,System
     </Style>
 
     <Style x:Key="TsAccentButton" TargetType="{x:Type Button}" BasedOn="{StaticResource TsButton}">
-      <Setter Property="Foreground" Value="#09090B"/>
-      <Setter Property="Background" Value="#FAFAFA"/>
-      <Setter Property="BorderBrush" Value="#FAFAFA"/>
+      <Setter Property="Foreground" Value="#090909"/>
+      <Setter Property="Background" Value="#F2F2F2"/>
+      <Setter Property="BorderBrush" Value="#F2F2F2"/>
       <Setter Property="Template">
         <Setter.Value>
           <ControlTemplate TargetType="{x:Type Button}">
@@ -114,15 +99,15 @@ Add-Type -AssemblyName PresentationFramework,PresentationCore,WindowsBase,System
             </Border>
             <ControlTemplate.Triggers>
               <Trigger Property="IsMouseOver" Value="True">
-                <Setter TargetName="BtnBorder" Property="Background" Value="#E4E4E7"/>
-                <Setter TargetName="BtnBorder" Property="BorderBrush" Value="#E4E4E7"/>
+                <Setter TargetName="BtnBorder" Property="Background" Value="#DCDCDC"/>
+                <Setter TargetName="BtnBorder" Property="BorderBrush" Value="#DCDCDC"/>
               </Trigger>
               <Trigger Property="IsPressed" Value="True">
-                <Setter TargetName="BtnBorder" Property="Background" Value="#D4D4D8"/>
-                <Setter TargetName="BtnBorder" Property="BorderBrush" Value="#D4D4D8"/>
+                <Setter TargetName="BtnBorder" Property="Background" Value="#C8C8C8"/>
+                <Setter TargetName="BtnBorder" Property="BorderBrush" Value="#C8C8C8"/>
               </Trigger>
               <Trigger Property="IsEnabled" Value="False">
-                <Setter TargetName="BtnBorder" Property="Opacity" Value="0.42"/>
+                <Setter TargetName="BtnBorder" Property="Opacity" Value="0.4"/>
               </Trigger>
             </ControlTemplate.Triggers>
           </ControlTemplate>
@@ -130,137 +115,117 @@ Add-Type -AssemblyName PresentationFramework,PresentationCore,WindowsBase,System
       </Setter>
     </Style>
 
-    <Style x:Key="TsDangerButton" TargetType="{x:Type Button}" BasedOn="{StaticResource TsButton}">
-      <Setter Property="Foreground" Value="#F87171"/>
-      <Setter Property="Background" Value="#120C0D"/>
-      <Setter Property="BorderBrush" Value="#52F87171"/>
-      <Setter Property="Template">
-        <Setter.Value>
-          <ControlTemplate TargetType="{x:Type Button}">
-            <Border x:Name="BtnBorder" CornerRadius="0" Background="{TemplateBinding Background}"
-                    BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}"
-                    SnapsToDevicePixels="True">
-              <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" Margin="{TemplateBinding Padding}"
-                                RecognizesAccessKey="True"/>
-            </Border>
-            <ControlTemplate.Triggers>
-              <Trigger Property="IsMouseOver" Value="True">
-                <Setter TargetName="BtnBorder" Property="Background" Value="#1E1214"/>
-                <Setter TargetName="BtnBorder" Property="BorderBrush" Value="#94F87171"/>
-              </Trigger>
-              <Trigger Property="IsPressed" Value="True">
-                <Setter TargetName="BtnBorder" Property="Background" Value="#281619"/>
-                <Setter TargetName="BtnBorder" Property="BorderBrush" Value="#CCF87171"/>
-              </Trigger>
-              <Trigger Property="IsEnabled" Value="False">
-                <Setter TargetName="BtnBorder" Property="Opacity" Value="0.42"/>
-              </Trigger>
-            </ControlTemplate.Triggers>
-          </ControlTemplate>
-        </Setter.Value>
-      </Setter>
+    <Style x:Key="TsQuietButton" TargetType="{x:Type Button}" BasedOn="{StaticResource TsButton}">
+      <Setter Property="Foreground" Value="#D6D6D6"/>
+      <Setter Property="Background" Value="#0B0B0B"/>
+      <Setter Property="BorderBrush" Value="#4A4A4A"/>
     </Style>
   </Window.Resources>
 
   <Grid>
-    <Border Margin="14" CornerRadius="0" Background="#070708" BorderBrush="#1E1E22" BorderThickness="1">
+    <Border Margin="14" CornerRadius="0" Background="#050505" BorderBrush="#262626" BorderThickness="1">
       <Border.Effect>
         <DropShadowEffect BlurRadius="34" ShadowDepth="10" Direction="270" Opacity="0.62" Color="#000000"/>
       </Border.Effect>
-      <Grid>
-        <Border Background="{StaticResource DotGridBrush}" IsHitTestVisible="False"/>
-        <Grid Margin="28,26,28,24">
-        <Grid.RowDefinitions>
-          <RowDefinition Height="Auto"/>
-          <RowDefinition Height="22"/>
-          <RowDefinition Height="Auto"/>
-          <RowDefinition Height="14"/>
-          <RowDefinition Height="Auto"/>
-          <RowDefinition Height="18"/>
-          <RowDefinition Height="Auto"/>
-          <RowDefinition Height="*"/>
-          <RowDefinition Height="Auto"/>
-        </Grid.RowDefinitions>
+      <Grid ClipToBounds="True">
+        <Canvas x:Name="AsciiCanvas" IsHitTestVisible="False" ClipToBounds="True"/>
+        <Grid Margin="28,24,28,22">
+          <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="18"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+            <RowDefinition Height="Auto"/>
+          </Grid.RowDefinitions>
 
-        <Grid Grid.Row="0" Background="Transparent">
-          <Grid.ColumnDefinitions>
-            <ColumnDefinition Width="Auto"/>
-            <ColumnDefinition Width="*"/>
-            <ColumnDefinition Width="Auto"/>
-          </Grid.ColumnDefinitions>
-          <Border x:Name="BrandTile" Width="60" Height="60" CornerRadius="0" Background="#101013" BorderBrush="#2E2E34" BorderThickness="1" Margin="0,0,16,0" ClipToBounds="True">
-            <Grid>
-              <Image x:Name="BrandImage" Stretch="UniformToFill" Visibility="Collapsed"/>
-              <TextBlock x:Name="BrandFallback" Text="✦" Foreground="#22D3EE" FontSize="28" FontWeight="SemiBold"
-                         HorizontalAlignment="Center" VerticalAlignment="Center" Margin="0,-2,0,0"/>
-            </Grid>
+          <Grid Grid.Row="0" Background="Transparent">
+            <Grid.ColumnDefinitions>
+              <ColumnDefinition Width="Auto"/>
+              <ColumnDefinition Width="*"/>
+              <ColumnDefinition Width="Auto"/>
+            </Grid.ColumnDefinitions>
+            <Border x:Name="BrandTile" Width="54" Height="54" CornerRadius="0" Background="#0F0F0F"
+                    BorderBrush="#303030" BorderThickness="1" Margin="0,0,14,0" ClipToBounds="True">
+              <Grid>
+                <Image x:Name="BrandImage" Stretch="UniformToFill" Visibility="Collapsed"/>
+                <TextBlock x:Name="BrandFallback" Text="TS" Foreground="#F2F2F2" FontSize="19" FontWeight="SemiBold"
+                           FontFamily="Cascadia Mono, Consolas" HorizontalAlignment="Center" VerticalAlignment="Center"
+                           Margin="0,-1,0,0"/>
+              </Grid>
+            </Border>
+            <StackPanel Grid.Column="1" VerticalAlignment="Center">
+              <TextBlock Text="DYNAMIC ASCII INVERTED // SETUP" Foreground="#8A8A8A" FontSize="9" FontWeight="Medium"
+                         FontFamily="Cascadia Mono, Consolas" Margin="0,0,0,4"/>
+              <TextBlock Text="TurboSparx" Foreground="#F5F5F5" FontSize="21" FontWeight="SemiBold"/>
+              <TextBlock Text="Preparing your study workspace" Foreground="#A3A3A3" FontSize="11.5" Margin="0,2,0,0"/>
+            </StackPanel>
+            <StackPanel Grid.Column="2" VerticalAlignment="Top" HorizontalAlignment="Right" Margin="0,3,0,0">
+              <TextBlock Text="INSTALLER" Foreground="#7A7A7A" FontSize="9" FontFamily="Cascadia Mono, Consolas"
+                         HorizontalAlignment="Right"/>
+              <TextBlock Text="X3 // 01" Foreground="#565656" FontSize="8.5" FontFamily="Cascadia Mono, Consolas"
+                         HorizontalAlignment="Right" Margin="0,3,0,0"/>
+            </StackPanel>
+          </Grid>
+
+          <Border Grid.Row="2" CornerRadius="0" Background="#E60B0B0B" BorderBrush="#262626" BorderThickness="1"
+                  Padding="16,14,16,14">
+            <StackPanel>
+              <Grid Margin="0,0,0,8">
+                <Grid.ColumnDefinitions>
+                  <ColumnDefinition Width="*"/>
+                  <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+                <Border HorizontalAlignment="Left" Background="#141414" BorderBrush="#2C2C2C" BorderThickness="1"
+                        Padding="7,2,7,3">
+                  <TextBlock x:Name="StatusTag" Text="INSTALLING" Foreground="#C8C8C8" FontSize="8.5"
+                             FontWeight="Medium" FontFamily="Cascadia Mono, Consolas"/>
+                </Border>
+                <TextBlock Grid.Column="1" Text="OVERALL PROGRESS" Foreground="#5F5F5F" FontSize="8.5"
+                           FontFamily="Cascadia Mono, Consolas" VerticalAlignment="Center"/>
+              </Grid>
+
+              <TextBlock x:Name="StageText" Text="Starting the setup engine" Foreground="#F5F5F5" FontSize="14"
+                         FontWeight="SemiBold" TextTrimming="CharacterEllipsis" Margin="0,0,0,12"/>
+
+              <Grid Margin="0,0,0,10">
+                <Grid.ColumnDefinitions>
+                  <ColumnDefinition Width="*"/>
+                  <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+                <ProgressBar x:Name="OverallBar" Style="{StaticResource TsProgressStyle}" Height="8"
+                             Foreground="{StaticResource ProgressBrush}" Minimum="0" Maximum="100" Value="0"
+                             VerticalAlignment="Center"/>
+                <TextBlock x:Name="OverallLabel" Grid.Column="1" Text="0%" Foreground="#F5F5F5" FontSize="12"
+                           FontWeight="Medium" FontFamily="Cascadia Mono, Consolas" MinWidth="46"
+                           TextAlignment="Right" Margin="14,0,0,0" VerticalAlignment="Center"/>
+              </Grid>
+
+              <Grid>
+                <Grid.ColumnDefinitions>
+                  <ColumnDefinition Width="*"/>
+                  <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+                <TextBlock x:Name="DetailText" Text="Preparing required components" Foreground="#9A9A9A" FontSize="10"
+                           FontFamily="Cascadia Mono, Consolas" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"
+                           Margin="0,0,12,0"/>
+                <TextBlock x:Name="BytesText" Grid.Column="1" Text="" Foreground="#BDBDBD" FontSize="10"
+                           FontFamily="Cascadia Mono, Consolas" TextAlignment="Right" VerticalAlignment="Center"/>
+              </Grid>
+            </StackPanel>
           </Border>
-          <StackPanel Grid.Column="1" VerticalAlignment="Center">
-            <TextBlock Text="STUDY WORKSPACE" Foreground="#71717A" FontSize="9.5" FontWeight="Medium"
-                       FontFamily="Cascadia Mono, Consolas" Margin="0,0,0,5"/>
-            <TextBlock Text="TurboSparx" Foreground="#F4F4F5" FontSize="21" FontWeight="SemiBold"/>
-            <TextBlock Text="Preparing your study workspace" Foreground="#A1A1AA" FontSize="11.5" Margin="0,3,0,0"/>
-          </StackPanel>
-          <TextBlock Grid.Column="2" Text="X3 // INSTALLER" Foreground="#71717A" FontSize="9"
-                     FontFamily="Cascadia Mono, Consolas" VerticalAlignment="Top" Margin="0,4,0,0"/>
-        </Grid>
 
-        <StackPanel Grid.Row="2">
-          <TextBlock x:Name="StageText" Text="Starting the setup engine" Foreground="#F4F4F5" FontSize="14"
-                     FontWeight="SemiBold" TextTrimming="CharacterEllipsis" Margin="0,0,0,10"/>
-          <Grid>
+          <Grid Grid.Row="4">
             <Grid.ColumnDefinitions>
               <ColumnDefinition Width="*"/>
               <ColumnDefinition Width="Auto"/>
             </Grid.ColumnDefinitions>
-            <ProgressBar x:Name="OverallBar" Style="{StaticResource TsProgressStyle}" Height="10"
-                         Foreground="{StaticResource OverallBrush}"
-                         Minimum="0" Maximum="100" Value="0" VerticalAlignment="Center"/>
-            <TextBlock x:Name="OverallLabel" Grid.Column="1" Text="0%" Foreground="#F4F4F5" FontSize="12"
-                       FontWeight="Medium" FontFamily="Cascadia Mono, Consolas" MinWidth="44"
-                       TextAlignment="Right" Margin="14,0,0,0" VerticalAlignment="Center"/>
+            <TextBlock x:Name="FootText" Text="You can pause or cancel setup at any time." Foreground="#8A8A8A"
+                       FontSize="10.5" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Margin="0,0,14,0"/>
+            <StackPanel Grid.Column="1" Orientation="Horizontal">
+              <Button x:Name="PauseButton" Content="Pause" Style="{StaticResource TsAccentButton}" Margin="0,0,8,0"/>
+              <Button x:Name="CancelButton" Content="Cancel" Style="{StaticResource TsQuietButton}"/>
+            </StackPanel>
           </Grid>
-        </StackPanel>
-
-        <Border x:Name="FilePanel" Grid.Row="4" CornerRadius="0" Background="#0B0B0D" BorderBrush="#1E1E22"
-                BorderThickness="1" Padding="14,12,14,12" Visibility="Collapsed">
-          <StackPanel>
-            <Grid Margin="0,0,0,9">
-              <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="*"/>
-                <ColumnDefinition Width="Auto"/>
-              </Grid.ColumnDefinitions>
-              <TextBlock x:Name="FileLabel" Text="Current step" Foreground="#F4F4F5" FontSize="12"
-                         TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
-              <TextBlock x:Name="FilePercent" Grid.Column="1" Text="0%" Foreground="#4ADE80" FontSize="12"
-                         FontWeight="Medium" FontFamily="Cascadia Mono, Consolas" MinWidth="44"
-                         TextAlignment="Right" Margin="12,0,0,0" VerticalAlignment="Center"/>
-            </Grid>
-            <TextBlock x:Name="BytesLabel" Text="" Foreground="#71717A" FontSize="10" FontFamily="Cascadia Mono, Consolas" Margin="0,0,0,8"
-                       TextTrimming="CharacterEllipsis" Height="15"/>
-            <Grid Height="6" ClipToBounds="True">
-              <ProgressBar x:Name="FileBar" Style="{StaticResource TsProgressStyle}" Height="6" Visibility="Collapsed"
-                           Foreground="{StaticResource ItemBrush}" Minimum="0" Maximum="100" Value="0"/>
-              <Border x:Name="FileRail" Height="6" CornerRadius="0" Background="#141418"
-                      BorderBrush="#1E1E22" BorderThickness="1" ClipToBounds="True">
-                <Canvas x:Name="FileSegmentsCanvas" ClipToBounds="True"/>
-              </Border>
-            </Grid>
-          </StackPanel>
-        </Border>
-
-        <Grid Grid.Row="8">
-          <Grid.ColumnDefinitions>
-            <ColumnDefinition Width="*"/>
-            <ColumnDefinition Width="Auto"/>
-          </Grid.ColumnDefinitions>
-          <TextBlock x:Name="FootText" Text="You can pause or cancel setup at any time." Foreground="#71717A"
-                     FontSize="10.5" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Margin="0,0,12,0"/>
-          <StackPanel Grid.Column="1" Orientation="Horizontal">
-            <Button x:Name="PauseButton" Content="Pause" Style="{StaticResource TsAccentButton}" Margin="0,0,8,0"/>
-            <Button x:Name="CancelButton" Content="Cancel" Style="{StaticResource TsDangerButton}"/>
-          </StackPanel>
-        </Grid>
         </Grid>
       </Grid>
     </Border>
@@ -293,126 +258,104 @@ if ([System.IO.File]::Exists($optionalBrandPath)) {
         }
     } catch { }
 }
+
+$asciiCanvas = $window.FindName('AsciiCanvas')
+$statusTag = $window.FindName('StatusTag')
 $stageText = $window.FindName('StageText')
 $overallBar = $window.FindName('OverallBar')
 $overallLabel = $window.FindName('OverallLabel')
-$filePanel = $window.FindName('FilePanel')
-$fileLabel = $window.FindName('FileLabel')
-$filePercent = $window.FindName('FilePercent')
-$fileBar = $window.FindName('FileBar')
-$fileRail = $window.FindName('FileRail')
-$fileSegmentsCanvas = $window.FindName('FileSegmentsCanvas')
-$bytesLabel = $window.FindName('BytesLabel')
+$detailText = $window.FindName('DetailText')
+$bytesText = $window.FindName('BytesText')
 $footText = $window.FindName('FootText')
 $pauseButton = $window.FindName('PauseButton')
 $cancelButton = $window.FindName('CancelButton')
 
-$primaryBrush = $window.Resources['PrimaryBrush']
+$progressBrush = $window.Resources['ProgressBrush']
 $successBrush = $window.Resources['SuccessBrush']
 $errorBrush = $window.Resources['ErrorBrush']
-$textBrush = (New-Object System.Windows.Media.BrushConverter).ConvertFromString('#F4F4F5')
-$mutedBrush = (New-Object System.Windows.Media.BrushConverter).ConvertFromString('#A1A1AA')
-$primaryTextBrush = (New-Object System.Windows.Media.BrushConverter).ConvertFromString('#22D3EE')
-$errorTextBrush = (New-Object System.Windows.Media.BrushConverter).ConvertFromString('#F87171')
-$warningTextBrush = (New-Object System.Windows.Media.BrushConverter).ConvertFromString('#22D3EE')
+$accentButtonStyle = $window.Resources['TsAccentButton']
 $brushConverter = New-Object System.Windows.Media.BrushConverter
+$textBrush = $brushConverter.ConvertFromString('#F5F5F5')
+$errorTextBrush = $brushConverter.ConvertFromString('#FFFFFF')
 
-function Get-DownloadPartInfo([string]$Name) {
-    $lower = ([string]$Name).ToLowerInvariant()
-    if ($lower -match 'python') { return [pscustomobject]@{ Key='python'; Label='Python'; Accent='#22D3EE'; Panel='#0A1416'; Border='#4022D3EE'; Weight=30000000.0 } }
-    if ($lower -match 'google.?genai|genai') { return [pscustomobject]@{ Key='genai'; Label='Google GenAI'; Accent='#60A5FA'; Panel='#0C131E'; Border='#4060A5FA'; Weight=8000000.0 } }
-    if ($lower -match 'playwright') { return [pscustomobject]@{ Key='playwright'; Label='Playwright'; Accent='#818CF8'; Panel='#0F1020'; Border='#40818CF8'; Weight=12000000.0 } }
-    if ($lower -match 'keyboard') { return [pscustomobject]@{ Key='keyboard'; Label='Keyboard shortcuts'; Accent='#FBBF24'; Panel='#17130A'; Border='#40FBBF24'; Weight=1000000.0 } }
-    if ($lower -match 'brave') { return [pscustomobject]@{ Key='brave'; Label='Brave'; Accent='#FB923C'; Panel='#1A120B'; Border='#40FB923C'; Weight=18000000.0 } }
-    if ($lower -match 'firefox') { return [pscustomobject]@{ Key='firefox'; Label='Firefox'; Accent='#F472B6'; Panel='#1A0F16'; Border='#40F472B6'; Weight=80000000.0 } }
-    if ($lower -match 'chromium') { return [pscustomobject]@{ Key='chromium'; Label='Chromium'; Accent='#2DD4BF'; Panel='#0A1614'; Border='#402DD4BF'; Weight=150000000.0 } }
-    if ($lower -match 'edge|msedge') { return [pscustomobject]@{ Key='edge'; Label='Microsoft Edge'; Accent='#38BDF8'; Panel='#0B141B'; Border='#4038BDF8'; Weight=120000000.0 } }
-    if ($lower -match 'chrome') { return [pscustomobject]@{ Key='chrome'; Label='Google Chrome'; Accent='#4ADE80'; Panel='#0B1710'; Border='#404ADE80'; Weight=120000000.0 } }
-    if ($lower -match 'pip|get-pip') { return [pscustomobject]@{ Key='pip'; Label='pip'; Accent='#4ADE80'; Panel='#0B1710'; Border='#404ADE80'; Weight=3000000.0 } }
-    if ($lower -match 'download|collecting|using cached|transfer') { return [pscustomobject]@{ Key='misc'; Label='Other download'; Accent='#A1A1AA'; Panel='#111114'; Border='#40A1A1AA'; Weight=5000000.0 } }
-    return $null
-}
+$script:asciiRows = 0
+$script:asciiCols = 0
+$script:asciiStarted = [DateTime]::UtcNow
+$script:lastAsciiFrame = [DateTime]::MinValue
+$script:asciiRowBlocks = New-Object 'System.Collections.Generic.List[System.Windows.Controls.TextBlock]'
+$script:asciiGlyphs = ' .:-=+*#%@'
 
-function Set-CurrentItemAccent([string]$Name) {
-    $partInfo = Get-DownloadPartInfo $Name
-    if (-not $partInfo -and $script:pendingPartHint) { $partInfo = Get-DownloadPartInfo $script:pendingPartHint }
-    if (-not $partInfo) { return }
-    $itemBrush = $brushConverter.ConvertFromString($partInfo.Accent)
-    $fileBar.Foreground = $itemBrush
-    $filePercent.Foreground = $itemBrush
-    $filePanel.Background = $brushConverter.ConvertFromString($partInfo.Panel)
-    $filePanel.BorderBrush = $brushConverter.ConvertFromString($partInfo.Border)
-}
-
-function Find-DownloadPart([string]$Key) {
-    foreach ($part in $script:downloadParts) { if ($part.Key -eq $Key) { return $part } }
-    return $null
-}
-
-function Complete-CurrentDownloadPart {
-    if (-not $script:currentPartKey) { return }
-    $part = Find-DownloadPart $script:currentPartKey
-    if ($part) { $part.Progress = 100.0; $part.Complete = $true }
-    $script:currentPartKey = ''
-}
-
-function Register-DownloadPart([string]$Name, [int]$Percent, [long]$TotalBytes) {
-    $info = Get-DownloadPartInfo $Name
-    if (-not $info -and $script:pendingPartHint) { $info = Get-DownloadPartInfo $script:pendingPartHint }
-    if (-not $info) { return }
-    if ($script:currentPartKey -and $script:currentPartKey -ne $info.Key) { Complete-CurrentDownloadPart }
-    $part = Find-DownloadPart $info.Key
-    if (-not $part) {
-        $part = [pscustomobject]@{ Key=$info.Key; Label=$info.Label; Accent=$info.Accent; Weight=[double]$info.Weight; Progress=0.0; Complete=$false }
-        [void]$script:downloadParts.Add($part)
-    } elseif ($part.Complete -and $script:currentPartKey -ne $info.Key) {
-        $part.Progress = 0.0
-        $part.Complete = $false
+function Initialize-AsciiArt {
+    if (-not $asciiCanvas) { return }
+    $asciiCanvas.Children.Clear()
+    $script:asciiRowBlocks.Clear()
+    $width = [double]$asciiCanvas.ActualWidth
+    $height = [double]$asciiCanvas.ActualHeight
+    if ($width -le 0) { $width = 594.0 }
+    if ($height -le 0) { $height = 356.0 }
+    $cellWidth = 19.0
+    $cellHeight = 17.0
+    $script:asciiCols = [int][Math]::Ceiling($width / $cellWidth) + 1
+    $script:asciiRows = [int][Math]::Ceiling($height / $cellHeight) + 1
+    $asciiBrush = $brushConverter.ConvertFromString('#C8C8C8')
+    try { $asciiBrush.Freeze() } catch { }
+    $fontFamily = [System.Windows.Media.FontFamily]::new('Cascadia Mono, Consolas, Courier New')
+    for ($r = 0; $r -lt $script:asciiRows; $r++) {
+        $block = New-Object System.Windows.Controls.TextBlock
+        $block.FontFamily = $fontFamily
+        $block.FontSize = 11.0
+        $block.Foreground = $asciiBrush
+        $block.Opacity = 0.08
+        $block.Text = ''
+        [System.Windows.Controls.Canvas]::SetLeft($block, 4.0)
+        [System.Windows.Controls.Canvas]::SetTop($block, 2.0 + ($r * $cellHeight))
+        [void]$asciiCanvas.Children.Add($block)
+        $script:asciiRowBlocks.Add($block)
     }
-    if ($TotalBytes -gt 0) { $part.Weight = [Math]::Max([double]$part.Weight,[double]$TotalBytes) }
-    if (-not $part.Complete -and $Percent -ge 0) { $part.Progress = [Math]::Max([double]$part.Progress,[double][Math]::Min(100,$Percent)) }
-    if ($Percent -ge 100) { $part.Progress=100.0; $part.Complete=$true }
-    $script:currentPartKey = $info.Key
+    $script:asciiStarted = [DateTime]::UtcNow
+    $script:lastAsciiFrame = [DateTime]::MinValue
 }
 
-function Update-DownloadSegments {
-    if (-not $fileSegmentsCanvas -or -not $fileRail) { return }
-    $width = [Math]::Max(0.0, [double]$fileRail.ActualWidth - 2.0)
-    $height = [Math]::Max(1.0, [double]$fileRail.ActualHeight - 2.0)
-    $fileSegmentsCanvas.Width = $width
-    $fileSegmentsCanvas.Height = $height
-    $fileSegmentsCanvas.Children.Clear()
-    $parts = @($script:downloadParts.ToArray())
-    if ($parts.Count -eq 0 -or $width -le 0) { return }
-    $gap = 2.0
-    $usable = [Math]::Max(0.0, $width - ($gap * ($parts.Count - 1)))
-    $weightTotal = 0.0
-    foreach ($part in $parts) { $weightTotal += [Math]::Max(1.0,[double]$part.Weight) }
-    if ($weightTotal -le 0) { return }
-    $x = 0.0
-    foreach ($part in $parts) {
-        $segmentWidth = $usable * ([double]$part.Weight / $weightTotal)
-        $slot = New-Object System.Windows.Shapes.Rectangle
-        $slot.Width = $segmentWidth; $slot.Height = $height
-        $slot.Fill = $brushConverter.ConvertFromString('#1E1E22')
-        $slot.ToolTip = $part.Label + ' download part'
-        [System.Windows.Controls.Canvas]::SetLeft($slot,$x)
-        [System.Windows.Controls.Canvas]::SetTop($slot,0.0)
-        [void]$fileSegmentsCanvas.Children.Add($slot)
-        $pct = [double]$part.Progress
-        if (-not $part.Complete -and $part.Key -eq $script:currentPartKey) { $pct = [Math]::Max($pct,[double]$script:displayFile) }
-        $fillWidth = $segmentWidth * ([Math]::Max(0.0,[Math]::Min(100.0,$pct)) / 100.0)
-        if ($fillWidth -gt 0.5) {
-            $fill = New-Object System.Windows.Shapes.Rectangle
-            $fill.Width = $fillWidth; $fill.Height = $height
-            $fill.Fill = $brushConverter.ConvertFromString($part.Accent)
-            $fill.ToolTip = $part.Label + ' ' + [int][Math]::Round($pct) + '%'
-            [System.Windows.Controls.Canvas]::SetLeft($fill,$x)
-            [System.Windows.Controls.Canvas]::SetTop($fill,0.0)
-            [void]$fileSegmentsCanvas.Children.Add($fill)
+function Update-AsciiArt {
+    if ($script:asciiRows -le 0 -or $script:asciiCols -le 0) { return }
+    $t = ([DateTime]::UtcNow - $script:asciiStarted).TotalSeconds * 0.55
+    $glyphs = $script:asciiGlyphs
+    $glyphMax = $glyphs.Length - 1
+    for ($r = 0; $r -lt $script:asciiRows; $r++) {
+        $row = New-Object System.Text.StringBuilder
+        for ($c = 0; $c -lt $script:asciiCols; $c++) {
+            $value = ([Math]::Sin(($c * 0.16) + ($t * 1.3)) +
+                      [Math]::Cos(($r * 0.21) - ($t * 0.9)) +
+                      [Math]::Sin((($c + $r) * 0.11) + ($t * 0.7))) / 3.0
+            $norm = ($value + 1.0) * 0.5
+            $glyph = ' '
+            if ($norm -ge 0.30) {
+                $index = [int][Math]::Floor($norm * $glyphMax)
+                if ($index -gt $glyphMax) { $index = $glyphMax }
+                if ($index -lt 1) { $index = 1 }
+                $glyph = $glyphs[$index]
+            }
+            [void]$row.Append($glyph)
+            [void]$row.Append('  ')
         }
-        $x += $segmentWidth + $gap
+        $textBlock = $script:asciiRowBlocks[$r]
+        $textBlock.Text = $row.ToString()
+        $glow = 0.5 + (0.5 * [Math]::Sin(($r * 0.34) + ($t * 0.9)))
+        $textBlock.Opacity = 0.035 + (0.075 * $glow)
     }
+}
+
+function Get-IdleFootText {
+    if ($script:controlPending -eq 'PAUSE') { return 'Waiting for the setup worker to pause safely.' }
+    if ($script:controlPending -eq 'RESUME') { return 'Waiting for the setup worker to resume.' }
+    if ($script:paused) { return 'Setup paused. Choose Resume to continue.' }
+    return 'You can pause or cancel setup at any time.'
+}
+
+function Set-CloseAction {
+    $cancelButton.Content = 'Close'
+    $cancelButton.IsEnabled = $true
+    $cancelButton.Style = $accentButtonStyle
 }
 
 $timer = New-Object Windows.Threading.DispatcherTimer
@@ -424,17 +367,11 @@ $script:cancelSince = $null
 $script:readySince = $null
 $script:targetOverall = 0.0
 $script:displayOverall = 0.0
-$script:targetFile = 0.0
-$script:displayFile = 0.0
 $script:lastStatusRead = [DateTime]::MinValue
-$script:lastItemName = ''
 $script:isFailedOrCancelled = $false
 $script:isReady = $false
 $script:controlPending = ''
 $script:controlRequestedAt = $null
-$script:downloadParts = New-Object 'System.Collections.Generic.List[object]'
-$script:currentPartKey = ''
-$script:pendingPartHint = ''
 
 function Write-Control([string]$Value) {
     $temporary = $null
@@ -476,22 +413,27 @@ function Stop-WorkerTree {
     Remove-InstallerBitsJobs
 }
 
-function Reset-CurrentItem([string]$Name, [int]$ItemPercent) {
-    $script:lastItemName = $Name
-    if ($ItemPercent -ge 0) {
-        $clamped = [Math]::Max(0, [Math]::Min(100, $ItemPercent))
-        $script:displayFile = 0.0
-        $script:targetFile = [double]$clamped
-    } else {
-        $script:displayFile = 0.0
-        $script:targetFile = 0.0
-    }
+function Complete-PendingResume {
+    if ($script:controlPending -ne 'RESUME' -and -not $script:paused) { return }
+    $script:controlPending = ''
+    $script:controlRequestedAt = $null
+    $script:paused = $false
+    $pauseButton.Content = 'Pause'
+    $pauseButton.IsEnabled = $true
+    $overallBar.Foreground = $progressBrush
+    $statusTag.Text = 'INSTALLING'
 }
 
 $timer.Add_Tick({
     $now = [DateTime]::UtcNow
 
-    # Poll the status file every ~180 ms while animating the bars every 45 ms.
+    # Animate the ASCII glyph field behind the translucent surfaces.
+    if (($now - $script:lastAsciiFrame).TotalMilliseconds -ge 150) {
+        $script:lastAsciiFrame = $now
+        Update-AsciiArt
+    }
+
+    # Poll the status file every ~180 ms while animating the bar every 45 ms.
     if (($now - $script:lastStatusRead).TotalMilliseconds -ge 180) {
         $script:lastStatusRead = $now
         $line = ''
@@ -510,147 +452,121 @@ $timer.Add_Tick({
             $record = $parts[0]
             switch ($record) {
                 'PCT' {
-                    if ($script:controlPending -eq 'RESUME') {
-                        $script:controlPending = ''; $script:controlRequestedAt = $null
-                        $script:paused = $false; $pauseButton.Content = 'Pause'; $pauseButton.IsEnabled = $true
-                        $footText.Text = 'Setup resumed.'
-                    }
+                    Complete-PendingResume
                     $pct = 0; [void][int]::TryParse($parts[1], [ref]$pct)
                     $pct = [Math]::Max(0, [Math]::Min(100, $pct))
-                    if ($pct -le 0) {
-                        $script:targetOverall = 0.0
-                        $script:displayOverall = 0.0
-                    } elseif ($pct -gt $script:targetOverall) {
-                        $script:targetOverall = [double]$pct
-                    }
+                    # Overall progress is monotonic for the lifetime of this splash.
+                    if ($pct -gt $script:targetOverall) { $script:targetOverall = [double]$pct }
                     $stageMsg = if ($parts.Count -gt 2 -and $parts[2]) { $parts[2] } else { 'Working on setup' }
-                    $stagePart = Get-DownloadPartInfo $stageMsg
-                    if ($stagePart) {
-                        if ($script:currentPartKey -and $script:currentPartKey -ne $stagePart.Key) { Complete-CurrentDownloadPart }
-                        $script:pendingPartHint = $stagePart.Key
-                    } else {
-                        Complete-CurrentDownloadPart
-                        $script:pendingPartHint = ''
-                    }
                     $stageText.Text = $stageMsg
                     $stageText.Foreground = $textBrush
-                    $overallBar.Foreground = $window.Resources['OverallBrush']
-                    $fileLabel.Text = $stageMsg
-                    if ($stageMsg -ne $script:lastItemName) {
-                        Reset-CurrentItem $stageMsg -1
-                        $bytesLabel.Text = ''
-                    }
-                    # The per-item download bar only appears while a real download reports item progress.
-                    # Repeat launches that only run checks/installs keep a single overall bar.
-                    $filePanel.Visibility = 'Collapsed'
-                    $footText.Text = if ($script:controlPending -eq 'PAUSE') { 'Waiting for the setup worker to pause safely.' } elseif ($script:controlPending -eq 'RESUME') { 'Waiting for the setup worker to resume.' } elseif ($script:paused) { 'Setup paused.' } else { 'Preparing required components.' }
+                    $overallBar.Foreground = $progressBrush
+                    $statusTag.Text = 'INSTALLING'
+                    $detailText.Text = 'Preparing required components'
+                    $bytesText.Text = ''
+                    $footText.Text = Get-IdleFootText
                 }
                 'DL' {
-                    if ($script:controlPending -eq 'RESUME') {
-                        $script:controlPending = ''; $script:controlRequestedAt = $null
-                        $script:paused = $false; $pauseButton.Content = 'Pause'; $pauseButton.IsEnabled = $true
-                        $footText.Text = 'Setup resumed.'
-                    }
+                    Complete-PendingResume
                     $pct = 0; [void][int]::TryParse($parts[1], [ref]$pct)
                     $itemPct = -1; [void][int]::TryParse($parts[2], [ref]$itemPct)
                     $received = 0L; [void][long]::TryParse($parts[3], [ref]$received)
                     $total = 0L; [void][long]::TryParse($parts[4], [ref]$total)
                     $pct = [Math]::Max(0, [Math]::Min(100, $pct))
-                    $filePanel.Visibility = 'Visible'
                     if ($pct -gt $script:targetOverall) { $script:targetOverall = [double]$pct }
                     $name = if ($parts.Count -gt 5 -and $parts[5]) { $parts[5] } else { 'Working on setup' }
-                    Register-DownloadPart $name $itemPct $total
-                    Set-CurrentItemAccent $name
-                    $stageText.Text = $name
                     $stageText.Foreground = $textBrush
-                    $overallBar.Foreground = $window.Resources['OverallBrush']
-                    $fileLabel.Text = $name
+                    $overallBar.Foreground = $progressBrush
+                    $statusTag.Text = 'INSTALLING'
                     $clampedItem = [Math]::Max(0, [Math]::Min(100, $itemPct))
-                    if ($name -ne $script:lastItemName) {
-                        Reset-CurrentItem $name $(if ($itemPct -ge 0) { $clampedItem } else { -1 })
-                    } elseif ($itemPct -ge 0 -and $clampedItem -gt $script:targetFile) {
-                        $script:targetFile = [double]$clampedItem
+                    if ($itemPct -ge 0) {
+                        if ($clampedItem -ge 100) {
+                            $detailText.Text = $name + '  [complete]'
+                        } else {
+                            $detailText.Text = ('{0}  [{1}%]' -f $name, $clampedItem)
+                        }
+                    } else {
+                        $detailText.Text = $name
                     }
                     if ($total -gt 0) {
-                        $bytesLabel.Text = ('{0:N1} MB of {1:N1} MB' -f ($received / 1MB), ($total / 1MB))
+                        $bytesText.Text = ('{0:N1} MB of {1:N1} MB' -f ($received / 1MB), ($total / 1MB))
                     } elseif ($received -gt 0) {
-                        $bytesLabel.Text = ('{0:N1} MB transferred' -f ($received / 1MB))
+                        $bytesText.Text = ('{0:N1} MB transferred' -f ($received / 1MB))
                     } elseif ($itemPct -ge 100) {
-                        $bytesLabel.Text = 'Completed'
+                        $bytesText.Text = 'Completed'
                     } elseif ($itemPct -ge 97) {
-                        $bytesLabel.Text = 'Finalizing'
+                        $bytesText.Text = 'Finalizing'
                     } else {
-                        $bytesLabel.Text = ''
+                        $bytesText.Text = ''
                     }
-                    $footText.Text = if ($script:controlPending -eq 'PAUSE') { 'Waiting for the setup worker to pause safely.' } elseif ($script:controlPending -eq 'RESUME') { 'Waiting for the setup worker to resume.' } elseif ($script:paused) { 'Setup paused.' } else { 'Preparing required components.' }
+                    $footText.Text = Get-IdleFootText
                 }
                 'PAUSED' {
                     if ($script:controlPending -ne 'RESUME') {
                         $script:paused = $true
-                        $script:controlPending = ''; $script:controlRequestedAt = $null
-                        $pauseButton.Content = 'Resume'; $pauseButton.IsEnabled = $true
-                        $stageText.Text = if ($parts.Count -gt 1 -and $parts[1]) { $parts[1] } else { 'Setup paused' }
-                        $stageText.Foreground = $primaryTextBrush
-                        $overallBar.Foreground = $primaryBrush
+                        $script:controlPending = ''
+                        $script:controlRequestedAt = $null
+                        $pauseButton.Content = 'Resume'
+                        $pauseButton.IsEnabled = $true
+                        $overallBar.Foreground = $errorBrush
+                        $statusTag.Text = 'PAUSED'
                         $footText.Text = 'Setup paused. Choose Resume to continue.'
                     }
                 }
                 'CONTROL_ERROR' {
                     $script:paused = $false
-                    $script:controlPending = ''; $script:controlRequestedAt = $null
-                    $pauseButton.Content = 'Pause'; $pauseButton.IsEnabled = $true
-                    $stageText.Text = if ($parts.Count -gt 1 -and $parts[1]) { $parts[1] } else { 'Pause request could not be applied' }
-                    $stageText.Foreground = $warningTextBrush
+                    $script:controlPending = ''
+                    $script:controlRequestedAt = $null
+                    $pauseButton.Content = 'Pause'
+                    $pauseButton.IsEnabled = $true
+                    $overallBar.Foreground = $progressBrush
+                    $statusTag.Text = 'INSTALLING'
+                    $detailText.Text = if ($parts.Count -gt 1 -and $parts[1]) { $parts[1] } else { 'Pause request could not be applied' }
                     $footText.Text = 'Setup is still running. You can try Pause again.'
                 }
                 'FAILED' {
                     $script:isFailedOrCancelled = $true
                     $script:paused = $false
+                    $script:controlPending = ''
+                    $script:controlRequestedAt = $null
                     $msg = if ($parts.Count -gt 1 -and $parts[1]) { $parts[1] } else { 'Setup failed' }
                     $stageText.Text = $msg
                     $stageText.Foreground = $errorTextBrush
-                    $fileLabel.Text = 'Setup stopped'
-                    $bytesLabel.Text = ''
+                    $detailText.Text = 'Setup stopped'
+                    $bytesText.Text = ''
                     $footText.Text = 'Check runtime\startup.log, then relaunch run.bat.'
                     $overallBar.Foreground = $errorBrush
-                    $fileBar.Foreground = $errorBrush
+                    $statusTag.Text = 'FAILED'
                     $pauseButton.IsEnabled = $false
-                    $cancelButton.Content = 'Close'
-                    $cancelButton.IsEnabled = $true
+                    Set-CloseAction
                 }
                 'CANCELLED' {
                     $script:isFailedOrCancelled = $true
                     $script:paused = $false
-                    $script:controlPending = ''; $script:controlRequestedAt = $null
+                    $script:controlPending = ''
+                    $script:controlRequestedAt = $null
                     $stageText.Text = if ($parts.Count -gt 1 -and $parts[1]) { $parts[1] } else { 'Setup cancelled' }
                     $stageText.Foreground = $errorTextBrush
                     $overallBar.Foreground = $errorBrush
-                    $fileBar.Foreground = $errorBrush
-                    $filePercent.Foreground = $errorTextBrush
-                    $fileLabel.Text = 'Setup cancelled'
-                    $bytesLabel.Text = ''
-                    $footText.Text = 'The setup worker has stopped. Close this window when ready.'
+                    $statusTag.Text = 'CANCELLED'
+                    $detailText.Text = 'The setup worker has stopped'
+                    $bytesText.Text = ''
+                    $footText.Text = 'Close this window when ready.'
                     $pauseButton.IsEnabled = $false
-                    $cancelButton.Content = 'Close'
-                    $cancelButton.IsEnabled = $true
+                    Set-CloseAction
                 }
                 'READY' {
                     if (-not $script:isReady) {
                         $script:isReady = $true
                         $script:paused = $false
                         $script:targetOverall = 100.0
-                        $script:targetFile = 100.0
-                        Complete-CurrentDownloadPart
-                        foreach ($part in $script:downloadParts) { $part.Progress=100.0; $part.Complete=$true }
-                        $script:pendingPartHint = ''
                         $stageText.Text = 'TurboSparx is ready'
-                        $fileLabel.Text = 'Workspace opened'
-                        $bytesLabel.Text = 'Setup complete'
+                        $stageText.Foreground = $textBrush
+                        $detailText.Text = 'All components installed'
+                        $bytesText.Text = 'Setup complete'
                         $footText.Text = 'Launching TurboSparx.'
-                        $filePanel.Visibility = 'Collapsed'
                         $overallBar.Foreground = $successBrush
-                        $fileBar.Foreground = $successBrush
-                        $filePercent.Foreground = $successBrush
+                        $statusTag.Text = 'READY'
                         $pauseButton.IsEnabled = $false
                         $cancelButton.IsEnabled = $false
                         $script:readySince = [DateTime]::UtcNow
@@ -661,7 +577,7 @@ $timer.Add_Tick({
         }
     }
 
-    # Smooth, monotonic interpolation for the overall bar.
+    # Smooth, monotonic interpolation for the single overall progress bar.
     $diffOverall = $script:targetOverall - $script:displayOverall
     if ([Math]::Abs($diffOverall) -lt 0.15) {
         $script:displayOverall = $script:targetOverall
@@ -672,51 +588,36 @@ $timer.Add_Tick({
     $overallBar.Value = $overallValue
     $overallLabel.Text = ('{0}%' -f [int][Math]::Round($overallValue))
 
-    # Current-step bar: always determinate and always shows a numeric percentage.
-    $diffFile = $script:targetFile - $script:displayFile
-    if ([Math]::Abs($diffFile) -lt 0.2) {
-        $script:displayFile = $script:targetFile
-    } else {
-        $script:displayFile += $diffFile * 0.24
-    }
-    $fileValue = [Math]::Max(0.0, [Math]::Min(100.0, $script:displayFile))
-    $fileBar.IsIndeterminate = $false
-    $fileBar.Value = $fileValue
-    $filePercent.Text = ('{0}%' -f [int][Math]::Round($fileValue))
-    if ($script:currentPartKey) {
-        $currentPart = Find-DownloadPart $script:currentPartKey
-        if ($currentPart -and -not $currentPart.Complete) { $currentPart.Progress = [Math]::Max([double]$currentPart.Progress,[double]$fileValue) }
-    }
-    Update-DownloadSegments
-
     if ($script:cancelRequested -and $script:cancelSince -and -not $script:isFailedOrCancelled) {
         $status = ''
         try { if ([System.IO.File]::Exists($StatusFile)) { $status = [System.IO.File]::ReadAllText($StatusFile).Trim() } } catch { }
         if ($status.StartsWith('CANCELLED')) {
             $script:isFailedOrCancelled = $true
-            $script:controlPending = ''; $script:controlRequestedAt = $null
-            $cancelButton.Content = 'Close'
-            $cancelButton.IsEnabled = $true
+            $script:controlPending = ''
+            $script:controlRequestedAt = $null
+            Set-CloseAction
             $pauseButton.IsEnabled = $false
             $stageText.Text = 'Setup cancelled'
             $stageText.Foreground = $errorTextBrush
             $overallBar.Foreground = $errorBrush
-            $fileBar.Foreground = $errorBrush
-            $filePercent.Foreground = $errorTextBrush
-            $footText.Text = 'Cancellation acknowledged. The setup worker has stopped.'
+            $statusTag.Text = 'CANCELLED'
+            $detailText.Text = 'The setup worker has stopped'
+            $bytesText.Text = ''
+            $footText.Text = 'Close this window when ready.'
         } elseif (([DateTime]::UtcNow - $script:cancelSince).TotalSeconds -gt 9) {
             Stop-WorkerTree
             $script:isFailedOrCancelled = $true
-            $script:controlPending = ''; $script:controlRequestedAt = $null
-            $cancelButton.Content = 'Close'
-            $cancelButton.IsEnabled = $true
+            $script:controlPending = ''
+            $script:controlRequestedAt = $null
+            Set-CloseAction
             $pauseButton.IsEnabled = $false
             $stageText.Text = 'Setup stopped'
             $stageText.Foreground = $errorTextBrush
             $overallBar.Foreground = $errorBrush
-            $fileBar.Foreground = $errorBrush
-            $filePercent.Foreground = $errorTextBrush
-            $footText.Text = 'The worker did not acknowledge; its process tree was force-stopped.'
+            $statusTag.Text = 'CANCELLED'
+            $detailText.Text = 'Process tree force-stopped'
+            $bytesText.Text = ''
+            $footText.Text = 'The worker did not acknowledge the cancel request.'
             try { [System.IO.File]::WriteAllText($StatusFile, 'CANCELLED|Setup force-stopped by user', [System.Text.Encoding]::UTF8) } catch { }
         }
     }
@@ -724,18 +625,24 @@ $timer.Add_Tick({
         $pendingSeconds = ([DateTime]::UtcNow - $script:controlRequestedAt).TotalSeconds
         if ($script:controlPending -eq 'PAUSE' -and $pendingSeconds -gt 25) {
             [void](Write-Control 'RESUME')
-            $script:controlPending = ''; $script:controlRequestedAt = $null
+            $script:controlPending = ''
+            $script:controlRequestedAt = $null
             $script:paused = $false
-            $pauseButton.Content = 'Pause'; $pauseButton.IsEnabled = $true
-            $stageText.Text = 'Pause was not confirmed'
-            $stageText.Foreground = $warningTextBrush
+            $pauseButton.Content = 'Pause'
+            $pauseButton.IsEnabled = $true
+            $overallBar.Foreground = $progressBrush
+            $statusTag.Text = 'INSTALLING'
+            $detailText.Text = 'Pause was not confirmed'
             $footText.Text = 'Setup is still running. You can try Pause again.'
         } elseif ($script:controlPending -eq 'RESUME' -and $pendingSeconds -gt 25) {
-            $script:controlPending = ''; $script:controlRequestedAt = $null
+            $script:controlPending = ''
+            $script:controlRequestedAt = $null
             $script:paused = $true
-            $pauseButton.Content = 'Resume'; $pauseButton.IsEnabled = $true
-            $stageText.Text = 'Resume is taking longer than expected'
-            $stageText.Foreground = $warningTextBrush
+            $pauseButton.Content = 'Resume'
+            $pauseButton.IsEnabled = $true
+            $overallBar.Foreground = $errorBrush
+            $statusTag.Text = 'PAUSED'
+            $detailText.Text = 'Resume is taking longer than expected'
             $footText.Text = 'The worker will keep retrying. Choose Resume to retry if needed.'
         }
     }
@@ -755,8 +662,8 @@ $pauseButton.Add_Click({
     if ($script:cancelRequested -or $script:isFailedOrCancelled -or $script:isReady -or $script:controlPending) { return }
     $command = if ($script:paused) { 'RESUME' } else { 'PAUSE' }
     if (-not (Write-Control $command)) {
-        $stageText.Text = 'Could not send the setup control request'
-        $stageText.Foreground = $warningTextBrush
+        $statusTag.Text = if ($script:paused) { 'PAUSED' } else { 'INSTALLING' }
+        $detailText.Text = 'Could not write the setup control file'
         $footText.Text = 'Check that the runtime folder is writable.'
         return
     }
@@ -765,9 +672,11 @@ $pauseButton.Add_Click({
     $pauseButton.IsEnabled = $false
     if ($command -eq 'RESUME') {
         $pauseButton.Content = 'Resuming...'
+        $statusTag.Text = 'RESUMING'
         $footText.Text = 'Waiting for the setup worker to resume.'
     } else {
         $pauseButton.Content = 'Pausing...'
+        $statusTag.Text = 'PAUSING'
         $footText.Text = 'Waiting for the setup worker to pause safely.'
     }
 })
@@ -781,8 +690,11 @@ $cancelButton.Add_Click({
     $cancelButton.IsEnabled = $false
     $pauseButton.IsEnabled = $false
     $stageText.Text = 'Requesting cancellation'
-    $stageText.Foreground = $errorTextBrush
-    $footText.Text = 'Stopping the active setup task safely.'
+    $stageText.Foreground = $textBrush
+    $statusTag.Text = 'CANCELLING'
+    $detailText.Text = 'Stopping the active setup task safely'
+    $bytesText.Text = ''
+    $footText.Text = 'Waiting for the setup worker to stop.'
     if (-not (Write-Control 'CANCEL')) {
         $footText.Text = 'Control file unavailable; stopping the setup process tree.'
         Stop-WorkerTree
@@ -798,5 +710,9 @@ $window.Add_Closing({
         Stop-WorkerTree
     }
 })
-$window.Add_Loaded({ $timer.Start() })
+$window.Add_Loaded({
+    Initialize-AsciiArt
+    Update-AsciiArt
+    $timer.Start()
+})
 [void]$window.ShowDialog()

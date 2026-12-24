@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """
 TurboSparx Study Assistant - Desktop Launcher and Sparx study workflow
-- Dashboard, Usage and Settings pages with existing OKLCH and monochrome themes.
+- Dashboard, Usage and Settings pages with the monochrome ASCII inverted theme.
 - Gemini, OpenAI and DeepSeek provider keys, model discovery and drag-ordered fallback.
 - Smart Save text/vision routing, local response cache and provider-reported token tracking.
 - Configurable question HUD layouts, targeted capture, and info tooltips.
@@ -54,7 +54,7 @@ from hud_script import HUD_SCRIPT
 from launcher_ui import LAUNCHER_HTML
 from maintenance_script import _POST_EXIT_MAINTENANCE_SCRIPT
 from pricing import MODEL_PRICING_PER_1M, compute_call_cost_and_credits
-from theme_data import THEME_MODAL_PALETTES, VALID_THEMES
+from theme_data import SINGLE_THEME, THEME_MODAL_PALETTES, VALID_THEMES
 
 
 def _new_gemini_client(api_key):
@@ -534,11 +534,9 @@ def sort_model_entries(entries):
     return sorted([dict(item) for item in entries if isinstance(item, dict)], key=model_priority_key)
 
 
-def normalize_theme(theme_val, fallback="opencode-dark"):
-    t = str(theme_val or "").strip().lower()
-    if t in VALID_THEMES:
-        return t
-    return fallback if fallback in VALID_THEMES else "opencode-dark"
+def normalize_theme(theme_val=None, fallback=None):
+    """Every workspace uses the single dynamic ASCII inverted theme."""
+    return SINGLE_THEME
 
 
 def get_windows_dpi_scale():
@@ -1196,13 +1194,13 @@ APP_ROOT_DIR = (Path(os.environ["SPARX_ROOT"]) if os.environ.get("SPARX_ROOT") e
 
 
 def load_profiles_store():
-    default = {"theme": "opencode-dark", "active_profile": "", "profiles": {}, "preferred_browser": "auto",
+    default = {"theme": SINGLE_THEME, "active_profile": "", "profiles": {}, "preferred_browser": "auto",
                "browser_support": list(DEFAULT_BROWSER_SUPPORT), "accent_color": "", "onboarding_complete": False}
     if PROFILES_FILE.exists():
         try:
             data = json.loads(PROFILES_FILE.read_text(encoding="utf-8"))
             if isinstance(data, dict):
-                default["theme"] = normalize_theme(data.get("theme"), "opencode-dark")
+                default["theme"] = normalize_theme(data.get("theme"), SINGLE_THEME)
                 default["active_profile"] = str(data.get("active_profile", ""))
                 browser = str(data.get("preferred_browser", "auto")).lower().strip()
                 default["preferred_browser"] = browser if browser in ("auto", "brave", "edge", "chrome", "firefox", "chromium") else "auto"
@@ -1212,8 +1210,7 @@ def load_profiles_store():
                     default["browser_support"] = normalise_browser_support(
                         [default["preferred_browser"]] + list(DEFAULT_BROWSER_SUPPORT)
                     )
-                accent = str(data.get("accent_color", "")).strip()
-                default["accent_color"] = accent if re.fullmatch(r"#[0-9a-fA-F]{6}", accent) else ""
+                default["accent_color"] = ""
                 profs = data.get("profiles", {})
                 if isinstance(profs, dict):
                     default["profiles"] = profs
@@ -1678,7 +1675,7 @@ def make_app_handler(store, session_store, usage_store, app_token, on_launched=N
                     self.end_headers()
             elif self.path == "/api/state":
                 self._send_json({
-                    "theme": normalize_theme(store.get("theme"), "opencode-dark"),
+                    "theme": SINGLE_THEME,
                     "has_app_image": ICON_FILE.is_file(),
                     "active_profile": store.get("active_profile", ""),
                     "profiles": store.get("profiles", {}),
@@ -1764,23 +1761,19 @@ def make_app_handler(store, session_store, usage_store, app_token, on_launched=N
                 self._send_json({"ok":True,"ai_config":public_ai_config(saved)})
 
             elif self.path == "/api/save_theme":
-                t = str(data.get("theme", "")).strip().lower()
-                if t in VALID_THEMES:
-                    store["theme"] = t
-                    save_profiles_store(store)
-                self._send_json({"ok": True, "theme": store.get("theme", "opencode-dark")})
+                # Only the dynamic ASCII inverted theme exists; legacy ids are
+                # accepted but resolve to the single supported theme.
+                store["theme"] = SINGLE_THEME
+                save_profiles_store(store)
+                self._send_json({"ok": True, "theme": SINGLE_THEME})
 
             elif self.path == "/api/save_accent":
-                accent = str(data.get("accent_color", "")).strip()
-                store["accent_color"] = accent if re.fullmatch(r"#[0-9a-fA-F]{6}", accent) else ""
+                store["accent_color"] = ""
                 save_profiles_store(store)
-                self._send_json({"ok": True, "accent_color": store.get("accent_color", "")})
+                self._send_json({"ok": True, "accent_color": ""})
 
             elif self.path == "/api/save_settings":
-                t = str(data.get("theme", "")).strip().lower()
-                if t in VALID_THEMES:
-                    store["theme"] = t
-                    save_profiles_store(store)
+                store["theme"] = SINGLE_THEME
                 if "api_key" in data:
                     save_api_key(str(data.get("api_key", "")))
                 u = load_usage_store()
@@ -1810,7 +1803,7 @@ def make_app_handler(store, session_store, usage_store, app_token, on_launched=N
                 usage_store.update(u)
                 self._send_json({
                     "ok": True,
-                    "theme": store.get("theme", "opencode-dark"),
+                    "theme": SINGLE_THEME,
                     "key_info": get_api_key_storage_info(),
                     "usage": u,
                     "preferred_browser": store.get("preferred_browser", "auto"),
@@ -1917,8 +1910,7 @@ def make_app_handler(store, session_store, usage_store, app_token, on_launched=N
                     "resume": resume,
                 }
                 store["active_profile"] = pname
-                req_t = str(data.get("theme", "")).strip().lower()
-                theme = req_t if req_t in VALID_THEMES else normalize_theme(store.get("theme"), "opencode-dark")
+                theme = SINGLE_THEME
                 track_bw = bool(data.get("track_bookwork", True))
                 store["track_bookwork"] = track_bw
                 store["theme"] = theme
@@ -2157,7 +2149,7 @@ class SparxBot:
         self.session_solved      = 0
         self.terminate_requested = False
         self.current_code        = "--"
-        self.hud_theme           = normalize_theme(cfg.get("theme"), "opencode-dark")
+        self.hud_theme           = SINGLE_THEME
         self.ai_config           = cfg.get("ai_config") or load_ai_config()
         self.model_order         = cfg.get("model_order") or self.ai_config.get("model_order", [])
         self.smart_save          = bool(cfg.get("smart_save", self.ai_config.get("smart_save", True)))
@@ -2490,10 +2482,10 @@ class SparxBot:
             print(f"  [Action] {action}")
 
         try:
-            if self.hud_theme in VALID_THEMES:
-                await page.evaluate(
-                    f"(() => {{ if (!window.__turbosparx_theme_manual) window.__turbosparx_theme = {json.dumps(self.hud_theme)}; }})();"
-                )
+            theme_json = json.dumps(self.hud_theme)
+            await page.evaluate(
+                f"(() => {{ window.__turbosparx_theme = {theme_json}; }})();"
+            )
             await page.evaluate(
                 f"(() => {{ window.__turbosparx_layout = {json.dumps(self.display_layout)}; }})();"
             )
@@ -2508,10 +2500,9 @@ class SparxBot:
                 }""",
                 self.display_layout,
             )
-            if self.hud_theme in VALID_THEMES:
-                await page.evaluate(
-                    f"(() => {{ if (!window.__turbosparx_theme_manual && window.__turbosparx_apply_theme && window.__turbosparx_theme !== {json.dumps(self.hud_theme)}) window.__turbosparx_apply_theme({json.dumps(self.hud_theme)}); }})();"
-                )
+            await page.evaluate(
+                f"(() => {{ if (window.__turbosparx_apply_theme && window.__turbosparx_theme !== {theme_json}) window.__turbosparx_apply_theme({theme_json}); }})();"
+            )
             theme_now = await page.evaluate("() => window.__turbosparx_theme || null")
             if theme_now in VALID_THEMES:
                 self.hud_theme = theme_now
@@ -6651,8 +6642,7 @@ class SparxBot:
 
         title_text = "Homework Complete!" if self.latest_hwk_done else "Session Ended"
         preview_lines = "\n".join(f"{k} = {v}" for k, v in self.session_bookwork.items())
-        theme_key = normalize_theme(self.hud_theme, "opencode-dark")
-        pal = THEME_MODAL_PALETTES.get(theme_key, THEME_MODAL_PALETTES["opencode-dark"])
+        pal = THEME_MODAL_PALETTES[SINGLE_THEME]
 
         try:
             await page.evaluate("""

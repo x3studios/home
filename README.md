@@ -96,7 +96,7 @@ home/
     │   ├── hud_script.py       # In-page question HUD overlay script
     │   ├── maintenance_script.py # Detached post-exit clear-cache / uninstall helper
     │   ├── pricing.py          # Model pricing table and cost/credit helper
-    │   └── theme_data.py       # Supported theme ids and modal preview palettes
+    │   └── theme_data.py       # Single theme constants and modal palette
     ├── icons/                  # Local Lucide SVG icons plus README.txt and LICENSE.txt
     └── launcher/               # PowerShell/VBS setup helpers, INSTALLER_FILES.txt and README.txt
 ```
