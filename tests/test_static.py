@@ -34,7 +34,7 @@ def test_download_url_and_document_metadata():
     assert '<meta property="og:title"' in html
     assert '<meta property="og:description"' in html
     assert 'rel="icon" type="image/svg+xml" href="data:image/svg+xml,' in html
-    assert "ascii-field" not in html
+    assert '<canvas id="ascii-field" aria-hidden="true"></canvas>' in html
 
 
 def test_countdown_accessibility_markup():

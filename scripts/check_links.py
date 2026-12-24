@@ -104,16 +104,11 @@ def check_index(root: Path, errors: list[str]) -> list[str]:
     if not re.search(r'<link[^>]*rel="icon"[^>]*href="data:image/svg\+xml,', html):
         errors.append(f"{source}: missing inline SVG favicon link")
 
-    dl_anchor = re.search(r"<a\b[^>]*\bid=\"dl-btn\"[^>]*>", html)
-    if not dl_anchor:
+    dl_button = re.search(r'<button\b[^>]*\bid="dl-btn"[^>]*>', html)
+    if not dl_button:
         errors.append(f"{source}: download button #dl-btn is missing")
-    elif f'href="{DOWNLOAD_URL}"' not in dl_anchor.group(0):
-        errors.append(f"{source}: download button must link to {DOWNLOAD_URL}")
     if f'const DOWNLOAD_URL = "{DOWNLOAD_URL}"' not in html:
         errors.append(f"{source}: script constant DOWNLOAD_URL is missing or wrong")
-
-    if "ascii-field" in html:
-        errors.append(f"{source}: leftover ASCII field canvas found")
 
     # Buy Me a Coffee placeholder block must stay untouched for the owner to fill in.
     if BMC_COMMENT not in html:

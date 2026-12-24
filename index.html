@@ -4,278 +4,956 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="color-scheme" content="dark" />
-  <meta name="theme-color" content="#0a0a0c" />
-  <title>TurboSparx — Open-source Sparx Maths assistant</title>
-  <meta name="description" content="TurboSparx is a free, open-source Windows assistant for Sparx Maths homework. Bring your own Gemini, OpenAI or DeepSeek API key. Launches January 1, 2027." />
+  <meta name="theme-color" content="#070708" />
+  <title>Turbo Sparx - 00 days 00 hours 00 mins 00 seconds</title>
+  <meta name="description" content="Turbo Sparx is a free, open-source Windows assistant for Sparx Maths homework. Bring your own Gemini, OpenAI or DeepSeek API key. Launches January 1, 2027." />
+  <link rel="canonical" href="https://x3studios.github.io/home/" />
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23101013'/%3E%3Cpath d='M36 8 18 36h11l-3 20 20-30H34z' fill='%23fafafa'/%3E%3C/svg%3E" />
   <meta property="og:type" content="website" />
-  <meta property="og:site_name" content="TurboSparx" />
-  <meta property="og:title" content="TurboSparx — Open-source Sparx Maths assistant" />
+  <meta property="og:site_name" content="Turbo Sparx" />
+  <meta property="og:title" content="Turbo Sparx - Automatic Sparx Maths AI assistant" />
   <meta property="og:description" content="Free and open source on GitHub. Automatic Sparx Maths homework help with your own AI key. Windows installer launching January 1, 2027." />
   <meta property="og:url" content="https://x3studios.github.io/home/" />
   <meta name="twitter:card" content="summary" />
-  <meta name="twitter:title" content="TurboSparx — Open-source Sparx Maths assistant" />
+  <meta name="twitter:title" content="Turbo Sparx - Automatic Sparx Maths AI assistant" />
   <meta name="twitter:description" content="Free and open source on GitHub. Bring your own AI key. Windows installer launching January 1, 2027." />
   <style>
     :root {
-      --bg: #0a0a0c;
-      --surface: #101013;
-      --surface-2: #141418;
-      --border: #1e1e24;
-      --border-strong: #2a2a32;
-      --text: #ececef;
-      --muted: #8a8a95;
-      --faint: #62626d;
-      --accent: #fafafa;
-      --accent-ink: #0a0a0c;
-      --green: #86efac;
+      --bg: #070708;
+      --surface: #0b0b0d;
+      --surface-elevated: #101013;
+      --surface-hover: #141418;
+      --border: #1e1e22;
+      --border-strong: #2e2e34;
+
+      --text: #f4f4f5;
+      --text-secondary: #a1a1aa;
+      --text-muted: #71717a;
+
+      --green: #4ade80;
+      --cyan: #22d3ee;
+      --blue: #60a5fa;
       --red: #f87171;
-      --radius: 12px;
-      --sans: -apple-system, BlinkMacSystemFont, "Segoe UI Variable", "Segoe UI", Inter, system-ui, sans-serif;
-      --mono: "Cascadia Mono", "SF Mono", Consolas, ui-monospace, monospace;
+
+      --sans: -apple-system, BlinkMacSystemFont, "Segoe UI Variable", "Segoe UI", system-ui, sans-serif;
+      --mono: "Cascadia Mono", "SF Mono", "Consolas", ui-monospace, monospace;
     }
 
-    *, *::before, *::after { box-sizing: border-box; }
-
-    html { scroll-behavior: smooth; }
-
-    body {
+    * {
+      box-sizing: border-box;
       margin: 0;
+      padding: 0;
+    }
+
+    html {
+      height: 100%;
       background: var(--bg);
       color: var(--text);
       font-family: var(--sans);
-      font-size: 15px;
-      line-height: 1.6;
       -webkit-font-smoothing: antialiased;
-      text-rendering: optimizeLegibility;
+      -moz-osx-font-smoothing: grayscale;
     }
 
-    a { color: inherit; }
-
-    ::selection { background: rgba(255, 255, 255, .18); color: #fff; }
-
-    :focus-visible { outline: 2px solid #52525b; outline-offset: 2px; border-radius: 6px; }
+    body {
+      min-height: 100%;
+      min-height: 100dvh;
+      background: var(--bg);
+      color: var(--text);
+      overflow-x: hidden;
+    }
 
     .sr-only {
-      position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
-      overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0;
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      padding: 0;
+      margin: -1px;
+      overflow: hidden;
+      clip: rect(0, 0, 0, 0);
+      white-space: nowrap;
+      border: 0;
     }
 
-    .page { max-width: 1040px; margin: 0 auto; padding: 0 24px 56px; }
+    /* Full-bleed ASCII canvas with symmetric spacing */
+    #ascii-field {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 0;
+      pointer-events: none;
+      display: block;
+    }
 
-    /* Header */
+    /* Page container with uniform edge padding */
+    .page {
+      position: relative;
+      z-index: 1;
+      min-height: 100vh;
+      min-height: 100dvh;
+      width: 100%;
+      padding: clamp(20px, 2.8vh, 32px) clamp(20px, 2.8vw, 44px);
+      display: flex;
+      flex-direction: column;
+      gap: clamp(22px, 3vh, 36px);
+    }
+
+    /* Top bar anchored evenly to opposite corners */
     .header {
-      display: flex; align-items: center; justify-content: space-between;
-      gap: 16px; flex-wrap: wrap;
-      padding: 24px 0; border-bottom: 1px solid var(--border);
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 12px 16px;
+      font-size: clamp(14px, 1vw, 16px);
+      flex-shrink: 0;
     }
-    .brand { display: inline-flex; align-items: center; gap: 10px; text-decoration: none; }
-    .brand-mark { width: 28px; height: 28px; display: inline-flex; border-radius: 7px; overflow: hidden; }
-    .brand-mark svg { width: 100%; height: 100%; display: block; }
-    .brand-name { font-size: 15px; font-weight: 650; letter-spacing: -.01em; color: var(--accent); }
 
-    .header-right { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
-    .header-support {
-      display: inline-flex; align-items: center; gap: 7px;
-      height: 34px; padding: 0 12px; border-radius: 9px;
-      border: 1px solid var(--border-strong); background: transparent;
-      color: var(--muted); text-decoration: none;
-      font-size: 12.5px; font-weight: 500;
-      transition: background-color .14s ease, border-color .14s ease, color .14s ease;
+    .brand {
+      display: inline-flex;
+      align-items: center;
+      gap: 12px;
+      min-height: 34px;
+      font-weight: 600;
+      letter-spacing: -0.02em;
+      color: var(--text);
+      flex-shrink: 0;
     }
-    .header-support svg { width: 14px; height: 14px; flex: none; }
-    .header-support:hover { color: var(--accent); border-color: #3a3a45; background: var(--surface-2); }
+
+    .brand-mark {
+      width: 32px;
+      height: 32px;
+      border-radius: 15.625%;
+      overflow: hidden;
+      display: block;
+      flex-shrink: 0;
+    }
+
+    .brand-mark svg {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    .header-right {
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      flex-wrap: wrap;
+      gap: 10px;
+      max-width: 100%;
+    }
+
+    /* Whitish outlined Buy Me a Coffee Support button */
+    .header-support {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      min-height: 34px;
+      padding: 6px 14px;
+      background: rgba(244, 244, 245, 0.11);
+      border: 1px solid rgba(244, 244, 245, 0.32);
+      backdrop-filter: blur(8px);
+      color: var(--text);
+      font-family: var(--sans);
+      font-size: clamp(12px, 0.85vw, 13.5px);
+      font-weight: 500;
+      letter-spacing: -0.01em;
+      text-decoration: none;
+      white-space: nowrap;
+      transition: background-color 0.15s ease, border-color 0.15s ease;
+    }
+
+    .header-support:hover {
+      background: rgba(244, 244, 245, 0.18);
+      border-color: rgba(244, 244, 245, 0.55);
+    }
+
+    .header-support svg {
+      width: 15px;
+      height: 15px;
+      flex-shrink: 0;
+    }
 
     .status-pill {
-      display: inline-flex; align-items: center; gap: 8px;
-      height: 34px; padding: 0 12px; border-radius: 9px;
-      border: 1px solid var(--border); color: var(--muted);
-      font-size: 12px; white-space: nowrap;
+      display: inline-flex;
+      align-items: center;
+      gap: 9px;
+      min-height: 34px;
+      padding: 6px 14px;
+      background: rgba(11, 11, 13, 0.92);
+      border: 1px solid var(--border);
+      backdrop-filter: blur(8px);
+      font-family: var(--mono);
+      font-size: clamp(11px, 0.82vw, 13px);
+      color: var(--text-secondary);
+      letter-spacing: 0.02em;
+      white-space: nowrap;
+      max-width: 100%;
     }
-    .dot { width: 6px; height: 6px; border-radius: 50%; background: var(--faint); flex: none; }
-    .dot.live { background: var(--green); }
 
-    /* Hero */
-    .hero { padding: 72px 0 40px; max-width: 720px; }
+    .dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--red);
+      flex-shrink: 0;
+    }
+
+    .dot.live {
+      background: var(--green);
+    }
+
+    /* Main content area centered cleanly between header and bottom feature strip */
+    .main {
+      margin: auto;
+      display: grid;
+      grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.25fr);
+      align-items: end;
+      gap: clamp(32px, 4vw, 64px);
+      width: 100%;
+      max-width: 1832px;
+    }
+
+    .hero-col {
+      display: flex;
+      flex-direction: column;
+      gap: clamp(20px, 2.8vh, 28px);
+      min-width: 0;
+    }
+
+    .hero {
+      display: flex;
+      flex-direction: column;
+      gap: clamp(12px, 1.6vh, 18px);
+    }
+
     .eyebrow {
-      display: inline-flex; align-items: center; gap: 8px; flex-wrap: wrap;
-      margin: 0 0 18px; padding: 4px 10px;
-      border: 1px solid var(--border); border-radius: 999px;
-      font-size: 11.5px; color: var(--muted); letter-spacing: .01em;
+      font-family: var(--mono);
+      font-size: clamp(11px, 0.82vw, 13px);
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--text-secondary);
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px 10px;
     }
-    .eyebrow .sep { color: var(--faint); }
+
+    .eyebrow .sep {
+      color: var(--text-muted);
+    }
+
+    .eyebrow .arch {
+      color: var(--blue);
+    }
+
+    .eyebrow .oss {
+      color: var(--green);
+    }
+
     h1 {
-      margin: 0; font-size: clamp(38px, 6vw, 60px); line-height: 1.05;
-      font-weight: 680; letter-spacing: -.035em; color: var(--accent);
+      font-size: clamp(36px, 4.4vw, 72px);
+      font-weight: 600;
+      letter-spacing: -0.04em;
+      line-height: 1.04;
+      color: var(--text);
     }
+
     .lead {
-      margin: 18px 0 0; max-width: 60ch; font-size: 17px; line-height: 1.6;
-      color: var(--muted);
-    }
-    .lead strong { color: #d4d4d8; font-weight: 550; }
-    code {
-      font-family: var(--mono); font-size: .88em;
-      padding: 1px 6px; border-radius: 6px;
-      border: 1px solid var(--border); background: var(--surface);
-      color: #c4c4cc;
+      font-size: clamp(15px, 1.15vw, 18.5px);
+      line-height: 1.62;
+      color: var(--text-secondary);
+      max-width: 54ch;
     }
 
-    .actions { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 28px; }
-    .btn {
-      display: inline-flex; align-items: center; justify-content: center; gap: 8px;
-      height: 42px; padding: 0 18px; border-radius: 10px;
-      font-family: inherit; font-size: 13.5px; font-weight: 600; line-height: 1;
-      text-decoration: none; cursor: pointer; white-space: nowrap;
-      transition: background-color .14s ease, border-color .14s ease, color .14s ease, opacity .14s ease;
+    .lead strong {
+      color: var(--text);
+      font-weight: 500;
     }
-    .btn svg { width: 16px; height: 16px; flex: none; }
-    .btn-primary { background: var(--accent); color: var(--accent-ink); border: 1px solid var(--accent); }
-    .btn-primary:hover { background: #e4e4e7; border-color: #e4e4e7; }
-    .btn-primary[aria-disabled="true"], .btn-primary:disabled { opacity: .38; cursor: not-allowed; }
-    .btn-ghost { background: transparent; color: #d4d4d8; border: 1px solid var(--border-strong); font-weight: 500; }
-    .btn-ghost:hover { background: var(--surface-2); border-color: #3a3a45; color: var(--accent); }
 
-    /* Cards */
-    .card {
-      background: var(--surface); border: 1px solid var(--border);
-      border-radius: var(--radius); padding: 24px;
+    .lead code {
+      font-family: var(--mono);
+      font-size: 0.9em;
+      color: var(--text);
+      background: var(--surface-elevated);
+      border: 1px solid var(--border);
+      padding: 2px 7px;
+      white-space: nowrap;
     }
-    .card-title { margin: 0; font-size: 14px; font-weight: 600; letter-spacing: -.01em; color: #f4f4f5; }
-    .card-sub { margin: 3px 0 0; font-size: 12.5px; color: var(--faint); }
 
-    /* Countdown + release details */
-    .release { margin-top: 8px; }
-    .release-top {
-      display: flex; align-items: center; justify-content: space-between;
-      gap: 12px; flex-wrap: wrap; margin-bottom: 20px;
+    /* Countdown & specs panel */
+    .panel {
+      background: rgba(10, 10, 12, 0.92);
+      border: 1px solid var(--border);
+      backdrop-filter: blur(8px);
+      min-width: 0;
+      width: 100%;
+      container-type: inline-size;
+      container-name: panel;
     }
-    .release-label { display: inline-flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 12.5px; color: var(--muted); }
-    .release-label strong { color: #d4d4d8; font-weight: 550; }
+
+    .panel-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 10px 14px;
+      padding: clamp(12px, 1.5vh, 16px) clamp(16px, 2vw, 24px);
+      border-bottom: 1px solid var(--border);
+      font-family: var(--mono);
+      font-size: clamp(11.5px, 0.85vw, 13.5px);
+      color: var(--text-secondary);
+    }
+
     .tz-switch {
-      height: 28px; padding: 0 10px; border-radius: 8px;
-      border: 1px solid var(--border-strong); background: transparent;
-      color: var(--muted); font-family: inherit; font-size: 11.5px; font-weight: 500;
-      cursor: pointer; transition: background-color .14s ease, color .14s ease;
+      background: transparent;
+      border: 1px solid var(--border);
+      color: var(--text-secondary);
+      font-family: var(--mono);
+      font-size: clamp(11px, 0.82vw, 13px);
+      padding: 5px 12px;
+      cursor: pointer;
+      transition: border-color 0.15s ease, color 0.15s ease;
+      flex-shrink: 0;
     }
-    .tz-switch:hover { background: var(--surface-2); color: var(--accent); }
+
+    .tz-switch:hover {
+      border-color: var(--border-strong);
+      color: var(--text);
+    }
 
     .countdown-grid {
-      display: grid; grid-template-columns: repeat(4, minmax(0, 1fr));
-      border: 1px solid var(--border); border-radius: 10px; overflow: hidden;
-      background: #0c0c0f;
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
     }
-    .cd-cell {
-      display: flex; flex-direction: column; align-items: center; gap: 4px;
-      padding: 18px 8px; border-right: 1px solid var(--border);
-    }
-    .cd-cell:last-child { border-right: 0; }
-    .cd-num {
-      font-size: clamp(26px, 4vw, 36px); font-weight: 600; line-height: 1.1;
-      letter-spacing: -.02em; color: var(--accent); font-variant-numeric: tabular-nums;
-    }
-    .cd-label { font-size: 11px; color: var(--faint); }
 
+    .cd-cell {
+      padding: clamp(20px, 3vh, 38px) 12px;
+      text-align: center;
+      border-right: 1px solid var(--border);
+    }
+
+    .cd-cell:last-child {
+      border-right: none;
+    }
+
+    .cd-num {
+      display: block;
+      font-family: var(--mono);
+      font-size: clamp(32px, 4vw, 64px);
+      font-weight: 500;
+      letter-spacing: -0.03em;
+      line-height: 1;
+      color: var(--text);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .cd-label {
+      display: block;
+      margin-top: 10px;
+      font-family: var(--mono);
+      font-size: clamp(10px, 0.78vw, 12px);
+      letter-spacing: 0.12em;
+      color: var(--text-muted);
+      text-transform: uppercase;
+    }
+
+    /* Spec strip */
     .specs {
-      display: grid; grid-template-columns: repeat(4, minmax(0, 1fr));
-      gap: 14px 24px; margin-top: 22px; padding-top: 20px;
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
       border-top: 1px solid var(--border);
     }
-    .spec { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
-    .spec-k { font-size: 11px; color: var(--faint); }
-    .spec-v { font-size: 13px; font-weight: 500; color: #d4d4d8; }
-    .mono { font-family: var(--mono); font-size: 12px; }
 
-    .meta-row {
-      display: flex; align-items: baseline; gap: 14px; flex-wrap: wrap;
-      margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--border);
-      font-size: 12.5px; color: var(--muted);
+    .spec {
+      padding: clamp(13px, 1.6vh, 18px) clamp(14px, 1.6vw, 24px);
+      border-right: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      min-width: 0;
     }
-    .meta-k { min-width: 92px; color: var(--faint); }
-    .meta-v { display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap; }
-    .meta-sep { color: #3f3f49; }
 
-    /* FAQ */
-    .faq { margin-top: 24px; }
+    .spec:last-child {
+      border-right: none;
+    }
+
+    .spec-k {
+      font-family: var(--mono);
+      font-size: clamp(10px, 0.78vw, 11.5px);
+      text-transform: uppercase;
+      letter-spacing: 0.07em;
+      color: var(--text-muted);
+    }
+
+    .spec-v {
+      font-size: clamp(13.5px, 1vw, 16px);
+      font-weight: 500;
+      color: var(--text);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .spec-v.mono {
+      font-family: var(--mono);
+      font-size: clamp(12.5px, 0.95vw, 15px);
+    }
+
+    /* Shared chip bars (Platforms & AI Models) */
+    .meta-bar {
+      border-top: 1px solid var(--border);
+      padding: clamp(13px, 1.6vh, 18px) clamp(16px, 2vw, 24px);
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px 20px;
+    }
+
+    .chip-group {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px 12px;
+    }
+
+    .chip-list {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .chip-heading {
+      font-family: var(--mono);
+      font-size: clamp(10px, 0.78vw, 11.5px);
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--text-muted);
+      flex-shrink: 0;
+    }
+
+    .meta-bar > .chip-group:first-child .chip-heading {
+      min-width: 72px;
+    }
+
+    .chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      min-height: 32px;
+      padding: 6px 12px;
+      border: 1px solid var(--border-strong);
+      background: var(--surface);
+      font-size: clamp(12.5px, 0.9vw, 14px);
+      font-weight: 500;
+      color: var(--text);
+      line-height: 1;
+      white-space: nowrap;
+    }
+
+    .chip svg {
+      width: 15px;
+      height: 15px;
+      flex-shrink: 0;
+    }
+
+    .chip.windows svg { color: var(--blue); }
+    .chip.gemini svg { color: var(--blue); }
+    .chip.openai svg { color: var(--green); }
+    .chip.deepseek svg { color: var(--cyan); }
+
+    .chip.upcoming {
+      border-style: dashed;
+      border-color: var(--border);
+      background: rgba(11, 11, 13, 0.55);
+      color: var(--text-secondary);
+    }
+
+    .chip.claude svg { color: #d97757; }
+    .chip.grok svg { color: var(--text-secondary); }
+    .chip.macos svg { color: var(--text-secondary); }
+    .chip.android svg { color: var(--green); opacity: 0.8; }
+
+    .soon-tag {
+      font-family: var(--mono);
+      font-size: 10px;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+      color: var(--text-muted);
+      border-left: 1px solid var(--border);
+      padding-left: 7px;
+      margin-left: 1px;
+      line-height: 1;
+    }
+
+    /* Actions */
+    .actions {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .btn-primary,
+    .btn-github {
+      min-height: clamp(46px, 4.4vh, 52px);
+      padding: 12px 22px;
+      font-family: var(--sans);
+      font-size: clamp(14px, 1vw, 15.5px);
+      font-weight: 500;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease, opacity 0.15s ease;
+    }
+
+    .btn-primary {
+      border: 1px solid var(--border-strong);
+      background: var(--surface);
+      color: var(--text-secondary);
+    }
+
+    .btn-primary:disabled {
+      background: #0e0e11;
+      border-color: #1f1f24;
+      color: #71717a;
+      opacity: 0.72;
+      cursor: not-allowed;
+    }
+
+    .btn-primary:not(:disabled).unlocked {
+      background: #fafafa;
+      color: #09090b;
+      border-color: #fafafa;
+    }
+
+    .btn-primary:not(:disabled).unlocked:hover {
+      background: #e4e4e7;
+      border-color: #e4e4e7;
+    }
+
+    .btn-github {
+      border: 1px solid var(--border-strong);
+      background: rgba(11, 11, 13, 0.82);
+      color: var(--text);
+      text-decoration: none;
+    }
+
+    .btn-github:hover {
+      border-color: #52525b;
+      background: var(--surface-hover);
+    }
+
+    /* =========================================================
+       INTERACTIVE MINI-FAQ TABS
+       ========================================================= */
+    .faq-box {
+      background: rgba(10, 10, 12, 0.92);
+      border: 1px solid var(--border);
+      backdrop-filter: blur(8px);
+      width: 100%;
+    }
+
     .faq-tabs {
-      display: flex; gap: 4px; flex-wrap: wrap;
-      padding-bottom: 14px; border-bottom: 1px solid var(--border);
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      border-bottom: 1px solid var(--border);
     }
+
     .faq-tab {
-      display: inline-flex; align-items: center; gap: 7px;
-      height: 32px; padding: 0 12px; border-radius: 8px;
-      border: 1px solid transparent; background: transparent;
-      color: var(--muted); font-family: inherit; font-size: 12.5px; font-weight: 500;
-      cursor: pointer; transition: background-color .14s ease, color .14s ease;
+      position: relative;
+      background: transparent;
+      border: none;
+      border-right: 1px solid var(--border);
+      padding: 10px 10px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      font-family: var(--mono);
+      font-size: clamp(11px, 0.8vw, 12.5px);
+      color: var(--text-muted);
+      cursor: pointer;
+      white-space: nowrap;
+      transition: background-color 0.15s ease, color 0.15s ease;
     }
-    .faq-tab:hover { background: var(--surface-2); color: #e4e4e7; }
-    .faq-tab[aria-selected="true"] { background: #1c1c22; color: var(--accent); border-color: var(--border-strong); }
-    .faq-tab-num { font-family: var(--mono); font-size: 10.5px; color: var(--faint); }
-    .faq-tab[aria-selected="true"] .faq-tab-num { color: var(--muted); }
-    .faq-panel { margin-top: 16px; font-size: 13.5px; line-height: 1.65; color: #b4b4bd; max-width: 72ch; }
 
-    /* Features */
-    .features-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin: 44px 0 14px; }
-    .features-head h2 { margin: 0; font-size: 14px; font-weight: 600; color: #f4f4f5; letter-spacing: -.01em; }
-    .features-head span { font-size: 12px; color: var(--faint); }
-
-    .features-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
-    .feature {
-      padding: 18px 20px; background: var(--surface); border: 1px solid var(--border);
-      border-radius: var(--radius);
+    .faq-tab:last-child {
+      border-right: none;
     }
+
+    .faq-tab:hover {
+      background: rgba(20, 20, 24, 0.7);
+      color: var(--text-secondary);
+    }
+
+    .faq-tab:focus-visible {
+      outline: 1px solid var(--cyan);
+      outline-offset: -2px;
+    }
+
+    .faq-tab[aria-selected="true"] {
+      background: var(--surface-elevated);
+      color: var(--text);
+    }
+
+    .faq-tab[aria-selected="true"]::after {
+      content: "";
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: -1px;
+      height: 2px;
+      background: var(--cyan);
+    }
+
+    .faq-tab-num {
+      color: var(--text-muted);
+      font-size: 0.92em;
+    }
+
+    .faq-tab[aria-selected="true"] .faq-tab-num {
+      color: var(--cyan);
+    }
+
+    .faq-panel {
+      padding: 13px 16px;
+      font-size: clamp(13px, 0.92vw, 14.5px);
+      line-height: 1.55;
+      color: var(--text-secondary);
+      min-height: 68px;
+      display: flex;
+      align-items: center;
+    }
+
+    .faq-panel[hidden] {
+      display: none;
+    }
+
+    /* =========================================================
+       4-CARD BOTTOM FEATURE STRIP
+       ========================================================= */
+    .features-strip {
+      width: 100%;
+      max-width: 1832px;
+      margin: 0 auto;
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      background: rgba(10, 10, 12, 0.92);
+      border: 1px solid var(--border);
+      backdrop-filter: blur(8px);
+      flex-shrink: 0;
+    }
+
+    .feature-card {
+      padding: clamp(16px, 2vh, 22px) clamp(16px, 1.8vw, 24px);
+      border-right: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+      min-width: 0;
+    }
+
+    .feature-card:last-child {
+      border-right: none;
+    }
+
+    .feature-meta {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .feature-num {
+      font-family: var(--mono);
+      font-size: 11px;
+      letter-spacing: 0.1em;
+      color: var(--text-muted);
+    }
+
     .feature-icon {
-      display: inline-flex; align-items: center; justify-content: center;
-      width: 30px; height: 30px; margin-bottom: 12px; border-radius: 8px;
-      border: 1px solid var(--border-strong); background: var(--surface-2); color: #c4c4cc;
+      width: 16px;
+      height: 16px;
+      flex-shrink: 0;
     }
-    .feature-icon svg { width: 15px; height: 15px; }
-    .feature h3 { margin: 0 0 5px; font-size: 13.5px; font-weight: 600; color: #f4f4f5; }
-    .feature p { margin: 0; font-size: 12.5px; line-height: 1.55; color: var(--muted); }
 
-    /* Footer */
-    .footer {
-      display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
-      margin-top: 44px; padding-top: 20px; border-top: 1px solid var(--border);
-      font-size: 12px; color: var(--faint);
-    }
-    .footer-links { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
-    .footer a { color: var(--muted); text-decoration: none; }
-    .footer a:hover { color: var(--accent); }
+    .feature-card.ai .feature-icon { color: var(--blue); }
+    .feature-card.updater .feature-icon { color: var(--cyan); }
+    .feature-card.bookwork .feature-icon { color: var(--green); }
+    .feature-card.oss .feature-icon { color: var(--text-secondary); }
 
-    @media (max-width: 820px) {
-      .features-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-      .specs { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .feature-title {
+      font-size: clamp(14px, 1.02vw, 15.5px);
+      font-weight: 600;
+      letter-spacing: -0.015em;
+      color: var(--text);
+      line-height: 1.3;
     }
+
+    .feature-desc {
+      font-size: clamp(12.5px, 0.9vw, 13.8px);
+      line-height: 1.52;
+      color: var(--text-secondary);
+    }
+
+    .feature-desc code {
+      font-family: var(--mono);
+      font-size: 0.9em;
+      color: var(--text);
+      background: var(--surface-elevated);
+      border: 1px solid var(--border);
+      padding: 1px 5px;
+      white-space: nowrap;
+    }
+
+    /* =========================================================
+       PANEL CONTAINER QUERIES
+       ========================================================= */
+    @container panel (max-width: 680px) {
+      .specs {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+      .spec:nth-child(2) {
+        border-right: none;
+      }
+      .spec:nth-child(1),
+      .spec:nth-child(2) {
+        border-bottom: 1px solid var(--border);
+      }
+    }
+
+    @container panel (max-width: 580px) {
+      .meta-bar {
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 14px;
+      }
+      .chip-group {
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 8px;
+        width: 100%;
+      }
+      .meta-bar > .chip-group:first-child .chip-heading {
+        min-width: 0;
+      }
+    }
+
+    @container panel (max-width: 440px) {
+      .countdown-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+      .cd-cell:nth-child(2) {
+        border-right: none;
+      }
+      .cd-cell:nth-child(1),
+      .cd-cell:nth-child(2) {
+        border-bottom: 1px solid var(--border);
+      }
+    }
+
+    /* =========================================================
+       VIEWPORT BREAKPOINTS (Tablets, Portrait, Mobile, Short)
+       ========================================================= */
+    @media (max-width: 1120px) {
+      .main {
+        grid-template-columns: 1fr;
+        align-items: stretch;
+        max-width: 860px;
+        gap: clamp(24px, 3.2vh, 34px);
+      }
+
+      .lead {
+        max-width: 68ch;
+      }
+
+      .features-strip {
+        max-width: 860px;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+
+      .feature-card:nth-child(2) {
+        border-right: none;
+      }
+
+      .feature-card:nth-child(1),
+      .feature-card:nth-child(2) {
+        border-bottom: 1px solid var(--border);
+      }
+    }
+
+    @media (max-width: 780px) {
+      .specs {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+      .spec:nth-child(2) {
+        border-right: none;
+      }
+      .spec:nth-child(1),
+      .spec:nth-child(2) {
+        border-bottom: 1px solid var(--border);
+      }
+    }
+
+    @media (max-width: 600px) {
+      .header-right {
+        width: 100%;
+        justify-content: flex-start;
+      }
+      .meta-bar {
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 14px;
+      }
+      .chip-group {
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 8px;
+        width: 100%;
+      }
+      .meta-bar > .chip-group:first-child .chip-heading {
+        min-width: 0;
+      }
+      .countdown-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+      .cd-cell:nth-child(2) {
+        border-right: none;
+      }
+      .cd-cell:nth-child(1),
+      .cd-cell:nth-child(2) {
+        border-bottom: 1px solid var(--border);
+      }
+    }
+
     @media (max-width: 560px) {
-      .page { padding: 0 16px 40px; }
-      .hero { padding: 48px 0 32px; }
-      .header { padding: 18px 0; }
-      .card { padding: 18px; }
-      .features-grid { grid-template-columns: 1fr; }
-      .cd-cell { padding: 14px 4px; }
-      .cd-label { font-size: 10px; }
-      .specs { grid-template-columns: 1fr 1fr; gap: 12px 16px; }
-      .meta-row { gap: 4px 12px; }
-      .meta-k { min-width: 100%; }
+      .features-strip {
+        grid-template-columns: 1fr;
+      }
+      .feature-card {
+        border-right: none;
+        border-bottom: 1px solid var(--border);
+      }
+      .feature-card:last-child {
+        border-bottom: none;
+      }
     }
-    @media (prefers-reduced-motion: reduce) {
-      html { scroll-behavior: auto; }
-      *, *::before, *::after { transition: none !important; }
+
+    @media (max-width: 520px) {
+      .actions {
+        display: grid;
+        grid-template-columns: 1fr;
+        width: 100%;
+      }
+      .btn-primary,
+      .btn-github {
+        width: 100%;
+      }
+      .faq-tabs {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+      .faq-tab:nth-child(2) {
+        border-right: none;
+      }
+      .faq-tab:nth-child(1),
+      .faq-tab:nth-child(2) {
+        border-bottom: 1px solid var(--border);
+      }
+      .faq-tab[aria-selected="true"]::after {
+        bottom: 0;
+      }
+    }
+
+    @media (max-width: 430px) {
+      .header-support,
+      .status-pill {
+        width: 100%;
+        justify-content: center;
+        white-space: normal;
+      }
+    }
+
+    /* Compact height desktop/laptop screens (e.g. 1366x768, 1080p at 125%/150% DPI) */
+    @media (max-height: 820px) and (min-width: 1121px) {
+      .page {
+        padding-top: 16px;
+        padding-bottom: 16px;
+        gap: 16px;
+      }
+      .hero-col {
+        gap: 16px;
+      }
+      .faq-panel {
+        padding: 11px 14px;
+        min-height: 58px;
+      }
+      .cd-cell {
+        padding: 16px 12px;
+      }
+      .spec {
+        padding-top: 11px;
+        padding-bottom: 11px;
+      }
+      .meta-bar {
+        padding-top: 11px;
+        padding-bottom: 11px;
+      }
+      .feature-card {
+        padding: 14px clamp(14px, 1.6vw, 20px);
+        gap: 6px;
+      }
+    }
+
+    /* Short landscape screens (phones rotated sideways) */
+    @media (max-height: 540px) {
+      .page {
+        gap: 20px;
+      }
+      .main {
+        margin-top: 0;
+        margin-bottom: 0;
+      }
+      .cd-cell {
+        padding: 16px 10px;
+      }
     }
   </style>
 </head>
 <body>
+  <canvas id="ascii-field" aria-hidden="true"></canvas>
+
   <div class="page">
     <header class="header">
-      <a class="brand" href="https://x3studios.github.io/home/" aria-label="TurboSparx home">
-        <span class="brand-mark" aria-hidden="true">
-          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
-            <rect width="64" height="64" rx="14" fill="#101013" />
-            <path d="M36 8 18 36h11l-3 20 20-30H34z" fill="#fafafa" />
+      <div class="brand">
+        <span class="brand-mark">
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="512" height="512" role="img" aria-label="TurboSparx icon">
+            <defs>
+              <linearGradient id="g20" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0" stop-color="#2c2c2c"/>
+                <stop offset="1" stop-color="#050505"/>
+              </linearGradient>
+            </defs>
+            <rect width="256" height="256" rx="40" fill="url(#g20)"/>
+            <rect x="2" y="2" width="252" height="252" rx="38" fill="none" stroke="#ffffff" stroke-opacity=".14" stroke-width="2"/>
+            <g transform="translate(-4,-14)" fill="#ffffff">
+              <polygon points="50,58 214,58 198,100 34,100"/>
+              <polygon class="bolt" points="103,108 164,108 146,142 180,142 96,226 116,164 82,164" stroke="#ffffff" stroke-width="3" stroke-linejoin="round"/>
+              <path class="" d="M196 164 Q199 187 222 190 Q199 193 196 216 Q193 193 170 190 Q193 187 196 164 Z"/>
+              <path class="" d="M218 128 Q219.500 142 232 144 Q219.500 146 218 160 Q216.500 146 204 144 Q216.500 142 218 128 Z"/>
+            </g>
           </svg>
         </span>
-        <span class="brand-name">TurboSparx</span>
-      </a>
+        <span>Turbo Sparx</span>
+      </div>
 
       <div class="header-right">
         <!-- Replace href with your live Buy Me a Coffee URL -->
@@ -293,49 +971,115 @@
       </div>
     </header>
 
-    <main>
-      <section class="hero" aria-labelledby="hero-title">
-        <p class="eyebrow">
-          <span>Open source</span>
-          <span class="sep">·</span>
-          <span>Windows 10 / 11</span>
-          <span class="sep">·</span>
-          <span>Bring your own AI key</span>
-        </p>
-        <h1 id="hero-title">TurboSparx</h1>
-        <p class="lead">
-          An <strong>automatic Sparx Maths assistant with AI</strong>. Free and completely open source on GitHub, with built-in updates and your API key kept on your own device. Ships as a Windows <code>.zip</code> installer — macOS and Android are planned later.
-        </p>
+    <main class="main">
+      <div class="hero-col">
+        <section class="hero">
+          <div class="eyebrow">
+            <span>Windows Installer</span>
+            <span class="sep">/</span>
+            <span class="arch">x86 &amp; x64 .zip</span>
+            <span class="sep">/</span>
+            <span class="oss">Open Source on GitHub</span>
+          </div>
+          <h1>Turbo Sparx</h1>
+          <p class="lead">
+            An <strong>automatic Sparx Maths homework completer with AI, but better</strong>. Completely open source on GitHub with built-in updates, launching as a Windows <code>.zip</code> archive containing the installer. With <strong>Mac</strong> and <strong>Android</strong> support coming later.
+          </p>
+        </section>
 
-        <div class="actions">
-          <a id="dl-btn" class="btn btn-primary" href="https://github.com/x3studios/home/releases/latest" aria-disabled="true" target="_blank" rel="noopener noreferrer">
-            <svg id="dl-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <rect x="5" y="11" width="14" height="10" rx="1"></rect>
+        <section class="actions">
+          <button id="dl-btn" class="btn-primary" type="button" disabled aria-disabled="true">
+            <svg id="dl-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="square" stroke-linejoin="miter" aria-hidden="true">
+              <rect x="5" y="11" width="14" height="10"></rect>
               <path d="M8 11V7a4 4 0 0 1 8 0v4"></path>
             </svg>
-            <span id="dl-label">Download installer</span>
-          </a>
+            <span id="dl-label">Download .zip</span>
+          </button>
 
           <!-- Replace href with your live GitHub repository URL -->
-          <a id="github-btn" class="btn btn-ghost" href="https://github.com/x3studios/home" target="_blank" rel="noopener noreferrer">
+          <a id="github-btn" class="btn-github" href="https://github.com/x3studios/home" target="_blank" rel="noopener noreferrer">
             <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true">
               <path fill="currentColor" d="M12 .5C5.37.5 0 5.87 0 12.5c0 5.31 3.44 9.8 8.21 11.39.6.11.82-.26.82-.58v-2.05c-3.34.73-4.04-1.61-4.04-1.61-.55-1.39-1.34-1.76-1.34-1.76-1.09-.75.08-.73.08-.73 1.21.08 1.85 1.24 1.85 1.24 1.07 1.84 2.81 1.31 3.5 1 .11-.78.42-1.31.76-1.61-2.67-.3-5.47-1.33-5.47-5.93 0-1.31.47-2.38 1.24-3.22-.12-.3-.54-1.52.12-3.18 0 0 1.01-.32 3.3 1.23a11.5 11.5 0 0 1 6 0c2.29-1.55 3.3-1.23 3.3-1.23.66 1.66.24 2.88.12 3.18.77.84 1.24 1.91 1.24 3.22 0 4.61-2.81 5.63-5.48 5.92.43.37.81 1.1.81 2.22v3.29c0 .32.22.7.82.58C20.57 22.3 24 17.81 24 12.5 24 5.87 18.63.5 12 .5z"/>
             </svg>
             <span>View on GitHub</span>
           </a>
-        </div>
-      </section>
+        </section>
 
-      <section class="card release" aria-labelledby="release-title">
-        <div class="release-top">
-          <div>
-            <h2 id="release-title" class="card-title">Release countdown</h2>
-            <p class="card-sub">Launching <span id="target-label">Jan 1, 2027 00:00 GMT</span></p>
+        <!-- Interactive Mini-FAQ Tabs -->
+        <section class="faq-box" aria-label="Quick Answers">
+          <div class="faq-tabs" role="tablist" aria-label="Frequently Asked Questions">
+            <button
+              id="faq-tab-cost"
+              class="faq-tab"
+              type="button"
+              role="tab"
+              aria-selected="true"
+              aria-controls="faq-panel-cost"
+              tabindex="0"
+            >
+              <span class="faq-tab-num">[01]</span>
+              <span>Cost</span>
+            </button>
+            <button
+              id="faq-tab-bookwork"
+              class="faq-tab"
+              type="button"
+              role="tab"
+              aria-selected="false"
+              aria-controls="faq-panel-bookwork"
+              tabindex="-1"
+            >
+              <span class="faq-tab-num">[02]</span>
+              <span>Bookwork</span>
+            </button>
+            <button
+              id="faq-tab-pacing"
+              class="faq-tab"
+              type="button"
+              role="tab"
+              aria-selected="false"
+              aria-controls="faq-panel-pacing"
+              tabindex="-1"
+            >
+              <span class="faq-tab-num">[03]</span>
+              <span>Pacing</span>
+            </button>
+            <button
+              id="faq-tab-updates"
+              class="faq-tab"
+              type="button"
+              role="tab"
+              aria-selected="false"
+              aria-controls="faq-panel-updates"
+              tabindex="-1"
+            >
+              <span class="faq-tab-num">[04]</span>
+              <span>Updates</span>
+            </button>
           </div>
-          <button id="tz-switch" class="tz-switch" type="button" title="Toggle between GMT and your local timezone" aria-label="Switch countdown between GMT and local time">GMT</button>
+
+          <div id="faq-panel-cost" class="faq-panel" role="tabpanel" aria-labelledby="faq-tab-cost">
+            The app is free; you just plug in your own Gemini, OpenAI, or DeepSeek API key (Gemini has a free tier).
+          </div>
+          <div id="faq-panel-bookwork" class="faq-panel" role="tabpanel" aria-labelledby="faq-tab-bookwork" hidden>
+            Tracks every question's code locally and auto-fills bookwork checks.
+          </div>
+          <div id="faq-panel-pacing" class="faq-panel" role="tabpanel" aria-labelledby="faq-tab-pacing" hidden>
+            Includes configurable delays and natural input timing instead of instant-submitting.
+          </div>
+          <div id="faq-panel-updates" class="faq-panel" role="tabpanel" aria-labelledby="faq-tab-updates" hidden>
+            Checks for new versions automatically inside the app after you install.
+          </div>
+        </section>
+      </div>
+
+      <section class="panel" aria-label="Release Countdown, Platforms, AI Models, and Package Details">
+        <div class="panel-top">
+          <span>Release window - <span id="target-label">Jan 1, 2027 00:00 GMT</span></span>
+          <button id="tz-switch" class="tz-switch" type="button" title="Toggle between GMT and your local timezone">GMT</button>
         </div>
 
-        <div class="countdown-grid" role="timer" aria-label="Time until TurboSparx launches">
+        <div class="countdown-grid" aria-label="Time remaining until release">
           <div class="cd-cell">
             <span id="cd-days" class="cd-num">00</span>
             <span class="cd-label">Days</span>
@@ -353,7 +1097,7 @@
             <span class="cd-label">Seconds</span>
           </div>
         </div>
-        <p id="countdown-live" class="sr-only" role="status" aria-live="polite"></p>
+        <div id="countdown-live" class="sr-only" role="status" aria-live="polite"></div>
 
         <div class="specs">
           <div class="spec">
@@ -374,149 +1118,155 @@
           </div>
         </div>
 
-        <div class="meta-row">
-          <span class="meta-k">Platforms</span>
-          <span class="meta-v">
-            <span>Windows</span>
-            <span class="meta-sep">/</span>
-            <span>macOS later</span>
-            <span class="meta-sep">/</span>
-            <span>Android later</span>
-          </span>
-        </div>
-        <div class="meta-row">
-          <span class="meta-k">AI providers</span>
-          <span class="meta-v">
-            <span>Gemini</span>
-            <span class="meta-sep">/</span>
-            <span>OpenAI</span>
-            <span class="meta-sep">/</span>
-            <span>DeepSeek</span>
-            <span class="meta-sep">/</span>
-            <span>Claude &amp; Grok later</span>
-          </span>
-        </div>
-      </section>
+        <!-- Platforms -->
+        <div class="meta-bar" aria-label="Supported Platforms">
+          <div class="chip-group">
+            <span class="chip-heading">Platforms</span>
+            <div class="chip-list">
+              <!-- Windows -->
+              <span class="chip windows">
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <path fill="currentColor" d="M3 5.45L10.94 4.3v7.23H3V5.45zm0 13.1l7.94 1.15v-7.17H3v6.02zm8.88 1.29L21 21v-8.47h-9.12v7.31zm0-15.68v7.37H21V3l-9.12 1.16z"/>
+                </svg>
+                <span>Windows</span>
+              </span>
+            </div>
+          </div>
 
-      <section class="faq" aria-label="Quick answers">
-        <div class="faq-tabs" role="tablist" aria-label="Frequently asked questions">
-          <button id="faq-tab-cost" class="faq-tab" type="button" role="tab" aria-selected="true" aria-controls="faq-panel-cost" tabindex="0">
-            <span class="faq-tab-num">01</span>
-            <span>Cost</span>
-          </button>
-          <button id="faq-tab-bookwork" class="faq-tab" type="button" role="tab" aria-selected="false" aria-controls="faq-panel-bookwork" tabindex="-1">
-            <span class="faq-tab-num">02</span>
-            <span>Bookwork</span>
-          </button>
-          <button id="faq-tab-pacing" class="faq-tab" type="button" role="tab" aria-selected="false" aria-controls="faq-panel-pacing" tabindex="-1">
-            <span class="faq-tab-num">03</span>
-            <span>Pacing</span>
-          </button>
-          <button id="faq-tab-updates" class="faq-tab" type="button" role="tab" aria-selected="false" aria-controls="faq-panel-updates" tabindex="-1">
-            <span class="faq-tab-num">04</span>
-            <span>Updates</span>
-          </button>
+          <div class="chip-group">
+            <span class="chip-heading">Later</span>
+            <div class="chip-list">
+              <!-- macOS -->
+              <span class="chip upcoming macos">
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <path fill="currentColor" d="M18.71 19.5c-.83 1.24-1.71 2.45-3.05 2.47-1.34.03-1.77-.79-3.29-.79-1.53 0-2 .77-3.27.82-1.31.05-2.3-1.32-3.14-2.53C4.25 17 2.94 12.45 4.7 9.39c.87-1.52 2.43-2.48 4.12-2.51 1.28-.02 2.5.87 3.29.87.78 0 2.26-1.07 3.81-.91.65.03 2.47.26 3.64 1.98-.09.06-2.17 1.28-2.15 3.81.03 3.02 2.65 4.03 2.68 4.04-.03.07-.42 1.44-1.38 2.83M13 3.5c.73-.83 1.94-1.46 2.94-1.5.13 1.17-.34 2.35-1.04 3.19-.69.85-1.83 1.51-2.95 1.42-.15-1.15.41-2.35 1.05-3.11z"/>
+                </svg>
+                <span>Mac</span>
+                <span class="soon-tag">Soon</span>
+              </span>
+
+              <!-- Android -->
+              <span class="chip upcoming android">
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <path fill="currentColor" d="M17.523 15.341a1 1 0 1 1 0-2 1 1 0 0 1 0 2m-11.046 0a1 1 0 1 1 0-2 1 1 0 0 1 0 2m11.405-6.02 1.997-3.46a.416.416 0 0 0-.152-.567.416.416 0 0 0-.568.152L17.137 8.95a11.47 11.47 0 0 0-5.137-1.19c-1.843 0-3.588.436-5.137 1.19L4.841 5.446a.416.416 0 0 0-.568-.152.416.416 0 0 0-.152.567l1.997 3.46C2.688 11.186.343 14.658 0 18.761h24c-.344-4.103-2.688-7.575-6.118-9.44"/>
+                </svg>
+                <span>Android</span>
+                <span class="soon-tag">Soon</span>
+              </span>
+            </div>
+          </div>
         </div>
 
-        <div id="faq-panel-cost" class="faq-panel" role="tabpanel" aria-labelledby="faq-tab-cost" tabindex="0">
-          The app is free and open source. You just plug in your own Gemini, OpenAI or DeepSeek API key — Gemini has a free tier.
-        </div>
-        <div id="faq-panel-bookwork" class="faq-panel" role="tabpanel" aria-labelledby="faq-tab-bookwork" tabindex="0" hidden>
-          Tracks every question's bookwork code locally and auto-fills bookwork checks.
-        </div>
-        <div id="faq-panel-pacing" class="faq-panel" role="tabpanel" aria-labelledby="faq-tab-pacing" tabindex="0" hidden>
-          Includes configurable delays and natural input timing instead of instant-submitting.
-        </div>
-        <div id="faq-panel-updates" class="faq-panel" role="tabpanel" aria-labelledby="faq-tab-updates" tabindex="0" hidden>
-          Checks for new versions automatically inside the app after you install.
-        </div>
-      </section>
+        <!-- AI Providers -->
+        <div class="meta-bar" aria-label="Supported AI Providers">
+          <div class="chip-group">
+            <span class="chip-heading">AI Models</span>
+            <div class="chip-list">
+              <!-- Gemini -->
+              <span class="chip gemini">
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <path fill="currentColor" d="M12 2c.4 5.2 4.8 9.6 10 10-5.2.4-9.6 4.8-10 10-.4-5.2-4.8-9.6-10-10 5.2-.4 9.6-4.8 10-10z"/>
+                </svg>
+                <span>Gemini</span>
+              </span>
 
-      <section aria-labelledby="features-title">
-        <div class="features-head">
-          <h2 id="features-title">What it does</h2>
-          <span>Local-first · no telemetry</span>
-        </div>
-        <div class="features-grid">
-          <article class="feature">
-            <span class="feature-icon" aria-hidden="true">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-                <path d="M12 3l1.8 4.6L18 9.4l-4.2 1.8L12 16l-1.8-4.8L6 9.4l4.2-1.8z"></path>
-                <path d="M19 15l.8 2 2 .8-2 .8-.8 2-.8-2-2-.8 2-.8z"></path>
-              </svg>
-            </span>
-            <h3>Multi-provider AI</h3>
-            <p>Use Gemini, OpenAI or DeepSeek with your own local API key.</p>
-          </article>
+              <!-- OpenAI -->
+              <span class="chip openai">
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <path fill="currentColor" d="M22.28 9.82a5.98 5.98 0 0 0-.52-4.91 6.05 6.05 0 0 0-6.51-2.9A6.07 6.07 0 0 0 4.98 4.18a5.98 5.98 0 0 0-4 2.9 6.05 6.05 0 0 0 .74 7.1 5.98 5.98 0 0 0 .51 4.91 6.05 6.05 0 0 0 6.52 2.9A5.98 5.98 0 0 0 13.26 24a6.06 6.06 0 0 0 5.77-4.21 5.99 5.99 0 0 0 4-2.9 6.06 6.06 0 0 0-.75-7.07zm-9.02 12.61a4.48 4.48 0 0 1-2.88-1.04l.14-.08 4.78-2.76a.79.79 0 0 0 .39-.68v-6.74l2.02 1.17a.07.07 0 0 1 .04.06v5.58a4.5 4.5 0 0 1-4.49 4.49zM3.6 18.3a4.47 4.47 0 0 1-.53-3.01l.14.08 4.78 2.76a.77.77 0 0 0 .78 0l5.84-3.37v2.33a.08.08 0 0 1-.03.06L9.74 19.95a4.5 4.5 0 0 1-6.14-1.65zM2.34 7.9a4.49 4.49 0 0 1 2.37-1.97V11.6a.77.77 0 0 0 .39.68l5.81 3.35-2.02 1.17a.08.08 0 0 1-.07 0l-4.83-2.79A4.5 4.5 0 0 1 2.34 7.9zm16.6 3.86L13.1 8.36l2.02-1.16a.08.08 0 0 1 .07 0l4.83 2.79a4.49 4.49 0 0 1-.68 8.1v-5.68a.79.79 0 0 0-.4-.67zm2.01-3.02l-.14-.09-4.77-2.78a.78.78 0 0 0-.79 0L9.41 9.23V6.9a.07.07 0 0 1 .03-.06l4.83-2.79a4.5 4.5 0 0 1 6.68 4.66zM8.31 12.86l-2.02-1.16a.08.08 0 0 1-.04-.06V6.07a4.5 4.5 0 0 1 7.38-3.45l-.14.08-4.78 2.76a.79.79 0 0 0-.4.68zm1.1-2.36l2.6-1.5 2.6 1.5v3l-2.6 1.5-2.6-1.5z"/>
+                </svg>
+                <span>OpenAI</span>
+              </span>
 
-          <article class="feature">
-            <span class="feature-icon" aria-hidden="true">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-                <path d="M21 12a9 9 0 0 0-15.5-6.3L3 8"></path>
-                <path d="M3 3v5h5"></path>
-                <path d="M3 12a9 9 0 0 0 15.5 6.3L21 16"></path>
-                <path d="M21 21v-5h-5"></path>
-              </svg>
-            </span>
-            <h3>Built-in auto-updater</h3>
-            <p>Fetches new GitHub releases automatically after the initial install.</p>
-          </article>
+              <!-- DeepSeek -->
+              <span class="chip deepseek">
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <path fill="currentColor" d="M21.5 9.2c-.9.3-1.9.1-2.6-.5-.7-.6-1.1-1.5-.9-2.4.1-.5-.4-.9-.9-.7-2 .7-3.4 2.4-3.7 4.4-1.8-.8-4-.9-6-.1C4.5 11.1 2.5 13.8 2.5 17c0 .6.4 1 1 1h13.2c2.9 0 5.3-2.4 5.3-5.3 0-1.2-.2-2.3-.5-3.5zM9.2 14.8a1.1 1.1 0 1 1 0-2.2 1.1 1.1 0 0 1 0 2.2z"/>
+                </svg>
+                <span>DeepSeek</span>
+              </span>
+            </div>
+          </div>
 
-          <article class="feature">
-            <span class="feature-icon" aria-hidden="true">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-                <path d="M9 11l3 3L22 4"></path>
-                <path d="M21 12v7H5V5h11"></path>
-              </svg>
-            </span>
-            <h3>Bookwork &amp; step handling</h3>
-            <p>Handles Sparx bookwork checks and multi-step maths inputs cleanly.</p>
-          </article>
+          <div class="chip-group">
+            <span class="chip-heading">Later</span>
+            <div class="chip-list">
+              <!-- Claude -->
+              <span class="chip upcoming claude">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+                  <path d="M12 3v18M4.2 7.5l15.6 9M19.8 7.5L4.2 16.5M7.5 4.2l9 15.6M16.5 4.2l-9 15.6"/>
+                </svg>
+                <span>Claude</span>
+                <span class="soon-tag">Soon</span>
+              </span>
 
-          <article class="feature">
-            <span class="feature-icon" aria-hidden="true">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-                <circle cx="12" cy="12" r="9"></circle>
-                <path d="M12 7v5l3 2"></path>
-              </svg>
-            </span>
-            <h3>Configurable pacing</h3>
-            <p>Natural delays and input timing instead of instant-submitting answers.</p>
-          </article>
-
-          <article class="feature">
-            <span class="feature-icon" aria-hidden="true">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-                <path d="M12 3l8 4v5c0 5.2-3.4 9.7-8 11-4.6-1.3-8-5.8-8-11V7l8-4z"></path>
-                <path d="M9 12l2 2 4-4"></path>
-              </svg>
-            </span>
-            <h3>Private by design</h3>
-            <p>No telemetry. Keys and profiles stay on your own machine.</p>
-          </article>
-
-          <article class="feature">
-            <span class="feature-icon" aria-hidden="true">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-                <path d="M8 6l-5 6 5 6"></path>
-                <path d="M16 6l5 6-5 6"></path>
-              </svg>
-            </span>
-            <h3>Open source</h3>
-            <p>Full source code is on GitHub for anyone to read, fork or audit.</p>
-          </article>
+              <!-- Grok -->
+              <span class="chip upcoming grok">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" aria-hidden="true">
+                  <circle cx="12" cy="12" r="7.5"/>
+                  <path d="M5 19L19 5"/>
+                </svg>
+                <span>Grok</span>
+                <span class="soon-tag">Soon</span>
+              </span>
+            </div>
+          </div>
         </div>
       </section>
     </main>
 
-    <footer class="footer">
-      <span>TurboSparx · Open source on GitHub · Bring your own API key</span>
-      <span class="footer-links">
-        <a href="https://github.com/x3studios/home" target="_blank" rel="noopener noreferrer">GitHub</a>
-        <a href="https://github.com/x3studios/home/releases" target="_blank" rel="noopener noreferrer">Releases</a>
-        <a href="https://github.com/x3studios/home/issues" target="_blank" rel="noopener noreferrer">Issues</a>
-      </span>
-    </footer>
+    <section class="features-strip" aria-label="Key Features">
+      <article class="feature-card ai">
+        <div class="feature-meta">
+          <span class="feature-num">01</span>
+          <svg class="feature-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="square" aria-hidden="true">
+            <rect x="4" y="4" width="16" height="16"></rect>
+            <path d="M9 9h6v6H9z"></path>
+            <path d="M9 1v3M15 1v3M9 20v3M15 20v3M1 9h3M1 15h3M20 9h3M20 15h3"></path>
+          </svg>
+        </div>
+        <h2 class="feature-title">Multi-Provider AI (BYOK)</h2>
+        <p class="feature-desc">Use Gemini, OpenAI, or DeepSeek with your own local API key.</p>
+      </article>
+
+      <article class="feature-card updater">
+        <div class="feature-meta">
+          <span class="feature-num">02</span>
+          <svg class="feature-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="square" aria-hidden="true">
+            <path d="M21 12a9 9 0 0 0-15.5-6.3L3 8"></path>
+            <path d="M3 3v5h5"></path>
+            <path d="M3 12a9 9 0 0 0 15.5 6.3L21 16"></path>
+            <path d="M21 21v-5h-5"></path>
+          </svg>
+        </div>
+        <h2 class="feature-title">Built-In Auto-Updater</h2>
+        <p class="feature-desc">Fetches new GitHub releases automatically after the initial <code>.zip</code> install.</p>
+      </article>
+
+      <article class="feature-card bookwork">
+        <div class="feature-meta">
+          <span class="feature-num">03</span>
+          <svg class="feature-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="square" aria-hidden="true">
+            <path d="M9 11l3 3L22 4"></path>
+            <path d="M21 12v7H5V5h11"></path>
+          </svg>
+        </div>
+        <h2 class="feature-title">Bookwork &amp; Step Handling</h2>
+        <p class="feature-desc">Built to handle Sparx bookwork checks and multi-step maths inputs cleanly.</p>
+      </article>
+
+      <article class="feature-card oss">
+        <div class="feature-meta">
+          <span class="feature-num">04</span>
+          <svg class="feature-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="square" aria-hidden="true">
+            <path d="M12 2l8 4v6c0 5.2-3.4 9.7-8 11-4.6-1.3-8-5.8-8-11V6l8-4z"></path>
+            <path d="M9 12l2 2 4-4"></path>
+          </svg>
+        </div>
+        <h2 class="feature-title">Open Source &amp; Private</h2>
+        <p class="feature-desc">Full source code on GitHub, no telemetry, and keys stay on your device.</p>
+      </article>
+    </section>
   </div>
 
   <script>
@@ -524,7 +1274,162 @@
       "use strict";
 
       /* =========================================================
-         1. COUNTDOWN TO JAN 1, 2027 00:00:00 GMT
+         1. SYMMETRIC SMOOTH-SHIFTING ASCII WAVE FIELD
+         ========================================================= */
+      const canvas = document.getElementById("ascii-field");
+      const ctx = canvas.getContext("2d", { alpha: false });
+      const prefersReducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      const motionOn = !prefersReducedMotion;
+
+      let width = 0;
+      let height = 0;
+      let cols = 0;
+      let rows = 0;
+      let startX = 0;
+      let startY = 0;
+
+      const cellW = 16;
+      const cellH = 22;
+      const glyphs = "   .·:-=+*";
+
+      let mouseX = -9999;
+      let mouseY = -9999;
+      let mouseStrength = 0;
+
+      window.addEventListener("mousemove", function (e) {
+        mouseX = e.clientX;
+        mouseY = e.clientY;
+        mouseStrength = 1;
+      }, { passive: true });
+
+      window.addEventListener("mouseleave", function () {
+        mouseStrength = 0;
+      });
+
+      function resize() {
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        const rect = canvas.getBoundingClientRect();
+        width = Math.max(1, Math.round(rect.width || window.innerWidth));
+        height = Math.max(1, Math.round(rect.height || window.innerHeight));
+        canvas.width = Math.max(1, Math.floor(width * dpr));
+        canvas.height = Math.max(1, Math.floor(height * dpr));
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+        cols = Math.max(1, Math.floor((width - 8) / cellW) + 1);
+        rows = Math.max(1, Math.floor((height - 8) / cellH) + 1);
+        startX = (width - (cols - 1) * cellW) * 0.5;
+        startY = (height - (rows - 1) * cellH) * 0.5;
+      }
+
+      resize();
+      window.addEventListener("resize", function () {
+        resize();
+        if (!motionOn) drawFrame(performance.now());
+      }, { passive: true });
+
+      let lastDpr = window.devicePixelRatio || 1;
+      setInterval(function () {
+        const currentDpr = window.devicePixelRatio || 1;
+        if (currentDpr !== lastDpr) {
+          lastDpr = currentDpr;
+          resize();
+          if (!motionOn) drawFrame(performance.now());
+        }
+      }, 500);
+
+      function hash(x, y) {
+        const n = Math.sin(x * 127.1 + y * 311.7) * 43758.5453;
+        return n - Math.floor(n);
+      }
+
+      let time = 0;
+      let lastTime = performance.now();
+
+      function drawFrame(now) {
+        const dt = now - lastTime;
+        lastTime = now;
+
+        if (motionOn) {
+          time += Math.min(dt, 50) * 0.00045;
+          mouseStrength *= 0.95;
+        }
+
+        ctx.fillStyle = "#070708";
+        ctx.fillRect(0, 0, width, height);
+
+        ctx.font = '13px "Cascadia Mono", "SF Mono", Consolas, monospace';
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+
+        const cx = width * 0.5;
+        const cy = height * 0.5;
+        const maxDist = Math.hypot(cx, cy) || 1;
+
+        for (let r = 0; r < rows; r++) {
+          const py = startY + r * cellH;
+          const ny = r * 0.11;
+
+          for (let c = 0; c < cols; c++) {
+            const px = startX + c * cellW;
+            const nx = c * 0.085;
+
+            const a = Math.sin(nx + time * 1.1 + Math.cos(ny * 0.7 - time * 0.6));
+            const b = Math.cos(ny - time * 0.8 + Math.sin(nx * 0.65 + time * 0.4));
+            let val = (a + b) * 0.5;
+
+            if (mouseStrength > 0.04) {
+              const dx = px - mouseX;
+              const dy = py - mouseY;
+              const d2 = dx * dx + dy * dy;
+              if (d2 < 32000) {
+                const d = Math.sqrt(d2);
+                val += Math.sin(d * 0.055 - time * 7) * 0.35 * mouseStrength * (1 - d / 179);
+              }
+            }
+
+            let norm = (val + 1) * 0.5;
+            if (norm < 0) norm = 0;
+            if (norm > 1) norm = 1;
+
+            const idx = Math.floor(norm * (glyphs.length - 1));
+            const ch = glyphs[idx];
+            if (ch === " ") continue;
+
+            const distCenter = Math.hypot(px - cx, py - cy) / maxDist;
+            const fade = 0.42 + distCenter * 0.58;
+
+            const shade = Math.floor((26 + norm * 40) * fade);
+            let fill = "rgb(" + shade + "," + shade + "," + (shade + 3) + ")";
+
+            if (norm > 0.84) {
+              const h = hash(c, r);
+              if (h > 0.93) {
+                const alpha = (0.38 * fade).toFixed(2);
+                if (h > 0.982) fill = "rgba(248, 113, 113, " + alpha + ")";
+                else if (h > 0.965) fill = "rgba(96, 165, 250, " + alpha + ")";
+                else if (h > 0.948) fill = "rgba(34, 211, 238, " + alpha + ")";
+                else fill = "rgba(74, 222, 128, " + alpha + ")";
+              }
+            }
+
+            ctx.fillStyle = fill;
+            ctx.fillText(ch, px, py);
+          }
+        }
+      }
+
+      function loop(now) {
+        if (motionOn) {
+          drawFrame(now);
+        }
+        requestAnimationFrame(loop);
+      }
+
+      drawFrame(performance.now());
+      requestAnimationFrame(loop);
+
+      /* =========================================================
+         2. COUNTDOWN TO JAN 1, 2027 00:00:00 GMT
          ========================================================= */
       const RELEASE_TIMESTAMP_MS = Date.UTC(2027, 0, 1, 0, 0, 0);
       const DOWNLOAD_URL = "https://github.com/x3studios/home/releases/latest";
@@ -539,11 +1444,11 @@
       const targetLabel = document.getElementById("target-label");
       const statusDot = document.getElementById("status-dot");
       const statusText = document.getElementById("status-text");
-      const liveRegion = document.getElementById("countdown-live");
 
       const dlBtn = document.getElementById("dl-btn");
       const dlIcon = document.getElementById("dl-icon");
       const dlLabel = document.getElementById("dl-label");
+      const countdownLive = document.getElementById("countdown-live");
 
       let showLocalLabel = false;
       let unlocked = false;
@@ -574,15 +1479,11 @@
         return dateStr + " " + timeStr + " " + getLocalTzName(d);
       }
 
-      function unlockDownload() {
-        unlocked = true;
-        statusDot.classList.add("live");
-        statusText.textContent = "Available now";
-        dlBtn.setAttribute("aria-disabled", "false");
-        dlBtn.classList.add("unlocked");
-        dlLabel.textContent = "Download installer (.zip)";
-        dlIcon.innerHTML = '<path d="M12 4v12"></path><path d="M7 11l5 5 5-5"></path><path d="M5 20h14"></path>';
-        liveRegion.textContent = "TurboSparx is available now. The download button is enabled.";
+      function updateTitle(days, hours, mins, secs) {
+        const nextTitle = "Turbo Sparx - " + days + " days " + hours + " hours " + mins + " mins " + secs + " seconds";
+        if (document.title !== nextTitle) {
+          document.title = nextTitle;
+        }
       }
 
       function tick() {
@@ -593,39 +1494,54 @@
           elHours.textContent = "00";
           elMins.textContent = "00";
           elSecs.textContent = "00";
-          if (!unlocked) unlockDownload();
+          updateTitle("00", "00", "00", "00");
+
+          if (!unlocked) {
+            unlocked = true;
+            statusDot.classList.add("live");
+            statusText.textContent = "Available now";
+            dlBtn.disabled = false;
+            dlBtn.setAttribute("aria-disabled", "false");
+            dlBtn.classList.add("unlocked");
+            dlLabel.textContent = "Download Installer (.zip)";
+            dlIcon.innerHTML = '<path d="M12 3v12"></path><path d="M7 10l5 5 5-5"></path><path d="M5 20h14"></path>';
+            if (countdownLive) countdownLive.textContent = "Turbo Sparx is available now.";
+          }
           return;
         }
 
+        unlocked = false;
         const sec = Math.floor(diff / 1000);
-        elDays.textContent = pad(Math.floor(sec / 86400));
-        elHours.textContent = pad(Math.floor((sec % 86400) / 3600));
-        elMins.textContent = pad(Math.floor((sec % 3600) / 60));
-        elSecs.textContent = pad(sec % 60);
+        const days = pad(Math.floor(sec / 86400));
+        const hours = pad(Math.floor((sec % 86400) / 3600));
+        const mins = pad(Math.floor((sec % 3600) / 60));
+        const secs = pad(sec % 60);
+
+        elDays.textContent = days;
+        elHours.textContent = hours;
+        elMins.textContent = mins;
+        elSecs.textContent = secs;
+        updateTitle(days, hours, mins, secs);
       }
 
       tzSwitch.addEventListener("click", function () {
         showLocalLabel = !showLocalLabel;
         tzSwitch.textContent = showLocalLabel ? "Local" : "GMT";
-        tzSwitch.setAttribute("aria-pressed", showLocalLabel ? "true" : "false");
         targetLabel.textContent = showLocalLabel
           ? formatLocalTarget()
           : "Jan 1, 2027 00:00 GMT";
       });
 
-      dlBtn.addEventListener("click", function (event) {
-        if (!unlocked) {
-          event.preventDefault();
-          return;
-        }
-        dlBtn.href = DOWNLOAD_URL;
+      tick();
+      setInterval(tick, 250);
+
+      dlBtn.addEventListener("click", function () {
+        if (!unlocked) return;
+        window.location.href = DOWNLOAD_URL;
       });
 
-      tick();
-      setInterval(tick, 1000);
-
       /* =========================================================
-         2. INTERACTIVE MINI-FAQ TABS
+         3. INTERACTIVE MINI-FAQ TABS
          ========================================================= */
       const faqTabs = Array.from(document.querySelectorAll('.faq-tab[role="tab"]'));
       const faqPanels = Array.from(document.querySelectorAll('.faq-panel[role="tabpanel"]'));

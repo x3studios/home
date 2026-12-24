@@ -2484,524 +2484,6 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
     html[data-theme] .setup-window { height:388px; }
   }
   @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration:.01ms !important; transition-duration:.01ms !important; } }
-
-  /* ══════════════════════════════════════════════════════════════════
-     MINIMAL UI THEME — flat surfaces, neutral accents, calm spacing.
-     Placed last so it wins over the legacy theme layers above.
-     ══════════════════════════════════════════════════════════════════ */
-  html[data-theme] {
-    --bg: #0a0a0c !important;
-    --bg-grad: #0a0a0c !important;
-    --bg-pattern: none !important;
-    --card: #101013 !important;
-    --card-border: #1e1e24 !important;
-    --surface: #141418 !important;
-    --surface-hover: #1a1a20 !important;
-    --text: #ececef !important;
-    --muted: #8a8a95 !important;
-    --pill-bg: #fafafa !important;
-    --pill-text: #0a0a0c !important;
-    --pill-soft-bg: #17171c !important;
-    --pill-soft-text: #e4e4e7 !important;
-    --indigo: #e4e4e7 !important;
-    --coral: #f87171 !important;
-    --mint: #86efac !important;
-    --info: #d4d4d8 !important;
-    --success: #86efac !important;
-    --warning: #fcd34d !important;
-    --error: #f87171 !important;
-    --accent-grad: none !important;
-    --ts-line: #1e1e24 !important;
-    --ts-panel: #101013 !important;
-    --ts-panel-strong: #121216 !important;
-    --shadow: none !important;
-    --shadow-sm: none !important;
-    --ts-shadow: none !important;
-    --danger-bg: rgba(248,113,113,.08) !important;
-    --danger-text: #f87171 !important;
-    --skel-base: #17171c !important;
-    --skel-hi: #22222a !important;
-  }
-  html[data-theme] *, html[data-theme] *::before, html[data-theme] *::after { box-sizing: border-box; }
-  html[data-theme] body {
-    background: #0a0a0c !important; background-image: none !important;
-    color: #ececef !important;
-    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI Variable", "Segoe UI", Inter, system-ui, sans-serif !important;
-    -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility;
-  }
-  html[data-theme] [hidden] { display: none !important; }
-  html[data-theme] #bg-ascii-canvas { display: none !important; }
-  html[data-theme] ::selection { background: rgba(255,255,255,.18) !important; color: #fff !important; }
-  html[data-theme] :focus-visible { outline: 2px solid #52525b !important; outline-offset: 2px !important; }
-  html[data-theme] .icon-mask { background-color: currentColor; --icon-color: currentColor; width: 16px; height: 16px; }
-
-  /* Shell */
-  html[data-theme] .app-shell {
-    background: #0a0a0c !important; background-image: none !important;
-    grid-template-columns: 232px minmax(0,1fr) !important;
-  }
-  html[data-theme] .sidebar {
-    background: #0c0c0f !important; border-right: 1px solid #191920 !important;
-    padding: 20px 14px 16px !important; gap: 4px !important;
-    box-shadow: none !important; backdrop-filter: none !important; -webkit-backdrop-filter: none !important;
-  }
-  html[data-theme] .sidebar-brand { padding: 4px 8px 20px !important; gap: 10px !important; border: 0 !important; background: transparent !important; }
-  html[data-theme] .brand-icon, html[data-theme] #brand-img.brand-icon { width: 28px !important; height: 28px !important; border-radius: 7px !important; }
-  html[data-theme] .brand-title { font-size: 14px !important; font-weight: 600 !important; letter-spacing: -.01em !important; color: #fafafa !important; }
-  html[data-theme] .brand-sub { margin-top: 2px !important; font-size: 11px !important; font-weight: 400 !important; letter-spacing: 0 !important; text-transform: none !important; color: #6b6b76 !important; }
-  html[data-theme] .sidebar-nav { display: flex !important; flex-direction: column !important; gap: 2px !important; }
-  html[data-theme] .nav-btn {
-    width: 100% !important; height: 36px !important; min-height: 36px !important;
-    padding: 0 10px !important; border-radius: 8px !important;
-    gap: 10px !important; justify-content: flex-start !important;
-    background: transparent !important; border: 1px solid transparent !important;
-    color: #9b9ba6 !important; font-size: 13px !important; font-weight: 500 !important;
-    box-shadow: none !important; transform: none !important;
-  }
-  html[data-theme] .nav-btn::before, html[data-theme] .nav-btn::after { display: none !important; content: none !important; }
-  html[data-theme] .nav-btn:hover { background: #141418 !important; color: #e4e4e7 !important; }
-  html[data-theme] .nav-btn.active { background: #17171c !important; color: #fafafa !important; border-color: #22222a !important; box-shadow: none !important; }
-  html[data-theme] .nav-btn .nav-icon { width: 16px !important; height: 16px !important; opacity: .75; }
-  html[data-theme] .nav-btn.active .nav-icon { opacity: 1; }
-  html[data-theme] .sidebar-status { padding: 8px 10px 10px !important; border: 0 !important; background: transparent !important; font-size: 11px !important; color: #6b6b76 !important; gap: 7px !important; }
-  html[data-theme] .sidebar-status .dot { width: 6px !important; height: 6px !important; }
-  html[data-theme] .sidebar-settings { margin-top: 0 !important; }
-
-  /* Main column */
-  html[data-theme] .main-content {
-    padding: 34px 44px 56px !important; height: 100vh !important;
-    overflow-y: auto !important; background: transparent !important;
-    scrollbar-color: #26262e transparent !important;
-  }
-  html[data-theme] .page-header {
-    max-width: 1040px !important; margin: 0 auto 24px !important;
-    min-height: 0 !important; padding: 0 0 20px !important;
-    border-bottom: 1px solid #1a1a1f !important;
-    align-items: center !important; display: flex !important;
-  }
-  html[data-theme] .page-header h1, html[data-theme] #page-heading {
-    margin: 0 !important; font-size: 26px !important; line-height: 1.2 !important;
-    font-weight: 650 !important; letter-spacing: -.03em !important; color: #fafafa !important;
-    font-family: inherit !important;
-  }
-  html[data-theme] #page-description { margin: 5px 0 0 !important; font-size: 13px !important; color: #8a8a95 !important; line-height: 1.45 !important; }
-  html[data-theme] .page-eyebrow { display: none !important; }
-  html[data-theme] .page-content { max-width: 1040px !important; margin: 0 auto !important; width: 100% !important; }
-  html[data-theme] .header-metric {
-    display: inline-flex !important; align-items: center !important; gap: 6px !important;
-    padding: 0 !important; background: transparent !important; border: 0 !important;
-    box-shadow: none !important; backdrop-filter: none !important; -webkit-backdrop-filter: none !important;
-    font-size: 12px !important; color: #8a8a95 !important;
-  }
-  html[data-theme] .header-metric strong { color: #e4e4e7 !important; font-weight: 600 !important; font-size: 12px !important; }
-  html[data-theme] .header-metric .dot { width: 6px !important; height: 6px !important; background: #4ade80 !important; }
-
-  /* Cards */
-  html[data-theme] .card, html[data-theme] .settings-card, html[data-theme] .usage-stats-card {
-    background: #101013 !important; background-image: none !important;
-    border: 1px solid #1e1e24 !important; border-radius: 14px !important;
-    box-shadow: none !important; backdrop-filter: none !important; -webkit-backdrop-filter: none !important;
-    padding: 22px 24px !important; margin-bottom: 16px !important;
-  }
-  html[data-theme] .usage-page { display: none; }
-  html[data-theme] .usage-page.active { display: flex; flex-direction: column; gap: 16px; }
-  html[data-theme] .usage-page > .card { margin-bottom: 0 !important; }
-  html[data-theme] .profiles-page, html[data-theme] .dashboard-page { display: none; }
-  html[data-theme] .profiles-page.active, html[data-theme] .dashboard-page.active { display: block; }
-  html[data-theme] .settings-page { display: none; }
-  html[data-theme] .settings-page.active { display: block; }
-  html[data-theme] .card-head { display: flex !important; align-items: flex-start !important; justify-content: space-between !important; gap: 16px !important; margin: 0 0 18px !important; padding: 0 !important; border: 0 !important; }
-  html[data-theme] .card-title { font-size: 15px !important; font-weight: 600 !important; letter-spacing: -.01em !important; color: #f4f4f5 !important; }
-  html[data-theme] .card-sub { margin-top: 3px !important; font-size: 12.5px !important; color: #7c7c87 !important; line-height: 1.45 !important; }
-
-  /* Typography */
-  html[data-theme] .label, html[data-theme] .field .label, html[data-theme] .field > label.label {
-    font-family: inherit !important; font-size: 12px !important; font-weight: 500 !important;
-    letter-spacing: 0 !important; text-transform: none !important; color: #8a8a95 !important;
-    display: flex !important; align-items: center !important; gap: 8px !important; line-height: 1.3 !important;
-  }
-  html[data-theme] .hint-small, html[data-theme] .model-note, html[data-theme] .field-error { font-size: 11.5px !important; color: #6f6f7a !important; line-height: 1.45 !important; }
-  html[data-theme] .field-error:not(:empty) { color: #f87171 !important; }
-  html[data-theme] .styles-head { font-size: 13px !important; font-weight: 600 !important; color: #f4f4f5 !important; }
-
-  /* Forms */
-  html[data-theme] .page-content .input, html[data-theme] .page-content .search-input, html[data-theme] .page-content select.input {
-    background: #0b0b0e !important; color: #ececef !important;
-    border: 1px solid #24242b !important; border-radius: 9px !important;
-    min-height: 40px !important; height: 40px !important; padding: 0 12px !important;
-    font-family: inherit !important; font-size: 13px !important;
-    box-shadow: none !important; outline: none !important;
-  }
-  html[data-theme] .page-content .input::placeholder { color: #55555f !important; }
-  html[data-theme] .page-content .input:hover, html[data-theme] .page-content select.input:hover { border-color: #2e2e37 !important; }
-  html[data-theme] .page-content .input:focus, html[data-theme] .page-content select.input:focus, html[data-theme] .page-content .search-input:focus {
-    border-color: #4a4a55 !important; box-shadow: 0 0 0 3px rgba(255,255,255,.05) !important;
-  }
-  html[data-theme] .page-content select.input, html[data-theme] .page-content select {
-    appearance: none !important; -webkit-appearance: none !important;
-    padding-right: 32px !important; cursor: pointer !important;
-    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%238a8a95' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") !important;
-    background-repeat: no-repeat !important; background-position: right 11px center !important;
-  }
-  html[data-theme] .page-content .input[readonly] { color: #c4c4cc !important; }
-  html[data-theme] .page-content .form-grid { display: grid !important; grid-template-columns: repeat(2, minmax(0,1fr)) !important; gap: 16px 18px !important; }
-  html[data-theme] .page-content .form-grid .span-2 { grid-column: 1 / -1 !important; }
-  html[data-theme] .page-content .field { gap: 7px !important; }
-  html[data-theme] .page-content .input-wrap { position: relative !important; display: block !important; width: 100% !important; }
-  html[data-theme] .page-content .input-wrap.has-actions .input { padding-right: 112px !important; width: 100% !important; }
-  html[data-theme] .page-content .input-actions { position: absolute !important; top: 50% !important; right: 5px !important; transform: translateY(-50%) !important; display: flex !important; gap: 2px !important; background: transparent !important; border: 0 !important; padding: 0 !important; }
-  html[data-theme] .page-content .input-action-btn {
-    height: 30px !important; min-height: 30px !important; padding: 0 8px !important;
-    background: transparent !important; border: 0 !important; border-radius: 6px !important;
-    color: #9b9ba6 !important; font-size: 12px !important; font-weight: 500 !important; box-shadow: none !important;
-  }
-  html[data-theme] .page-content .input-action-btn:hover { background: #1c1c22 !important; color: #fafafa !important; }
-  html[data-theme] .page-content .input-action-danger { color: #f87171 !important; }
-  html[data-theme] .page-content .sec-badge {
-    display: inline-flex !important; align-items: center !important;
-    background: #17171c !important; color: #8a8a95 !important; border: 1px solid #24242b !important;
-    border-radius: 999px !important; font-size: 10.5px !important; font-weight: 500 !important;
-    letter-spacing: 0 !important; text-transform: none !important; padding: 2px 8px !important; white-space: nowrap;
-  }
-
-  /* Buttons */
-  html[data-theme] .btn-pill {
-    display: inline-flex !important; align-items: center !important; justify-content: center !important; gap: 7px !important;
-    height: 36px !important; min-height: 36px !important; padding: 0 14px !important;
-    border-radius: 9px !important; font-family: inherit !important; font-size: 12.5px !important; font-weight: 550 !important;
-    line-height: 1 !important; white-space: nowrap !important; box-shadow: none !important; transform: none !important;
-    transition: background-color .14s ease, border-color .14s ease, color .14s ease !important;
-  }
-  html[data-theme] .btn-pill:hover { transform: none !important; filter: none !important; }
-  html[data-theme] .btn-pill.btn-dark, html[data-theme] .btn-dark {
-    background: #fafafa !important; color: #0a0a0c !important; border: 1px solid #fafafa !important;
-  }
-  html[data-theme] .btn-pill.btn-dark:hover, html[data-theme] .btn-dark:hover { background: #e4e4e7 !important; border-color: #e4e4e7 !important; }
-  html[data-theme] .btn-pill.btn-soft, html[data-theme] .btn-soft {
-    background: transparent !important; color: #d4d4d8 !important; border: 1px solid #2a2a32 !important;
-  }
-  html[data-theme] .btn-pill.btn-soft:hover, html[data-theme] .btn-soft:hover { background: #17171c !important; border-color: #3a3a45 !important; color: #fafafa !important; }
-  html[data-theme] .btn-pill.btn-danger, html[data-theme] .btn-danger,
-  html[data-theme] .btn-pill.btn-danger-outline, html[data-theme] .btn-danger-outline {
-    background: transparent !important; color: #f87171 !important; border: 1px solid rgba(248,113,113,.28) !important;
-  }
-  html[data-theme] .btn-pill.btn-danger:hover, html[data-theme] .btn-danger:hover,
-  html[data-theme] .btn-pill.btn-danger-outline:hover, html[data-theme] .btn-danger-outline:hover { background: rgba(248,113,113,.08) !important; border-color: rgba(248,113,113,.45) !important; }
-  html[data-theme] .btn-pill.btn-solid-danger { background: #ef4444 !important; color: #fff !important; border: 1px solid #ef4444 !important; }
-  html[data-theme] .btn-pill.btn-solid-danger:hover { background: #dc2626 !important; border-color: #dc2626 !important; }
-  html[data-theme] .btn-pill:disabled, html[data-theme] .btn-launch:disabled { opacity: .4 !important; cursor: not-allowed !important; }
-  html[data-theme] .btn-launch {
-    display: inline-flex !important; align-items: center !important; justify-content: center !important; gap: 8px !important;
-    height: 40px !important; min-height: 40px !important; padding: 0 18px !important;
-    border-radius: 10px !important; background: #fafafa !important; color: #0a0a0c !important;
-    border: 1px solid #fafafa !important; font-family: inherit !important; font-size: 13px !important; font-weight: 600 !important;
-    box-shadow: none !important; white-space: nowrap !important;
-  }
-  html[data-theme] .btn-launch:hover { background: #e4e4e7 !important; border-color: #e4e4e7 !important; filter: none !important; }
-  html[data-theme] .btn-launch .icon-mask, html[data-theme] .btn-dark .icon-mask { color: currentColor !important; --icon-color: currentColor !important; }
-  html[data-theme] .btn-launch .launch-arrow { opacity: .7; }
-  html[data-theme] .close-btn {
-    width: 32px !important; height: 32px !important; min-width: 32px !important;
-    display: inline-flex !important; align-items: center !important; justify-content: center !important;
-    background: transparent !important; color: #8a8a95 !important;
-    border: 1px solid transparent !important; border-radius: 8px !important;
-    font-size: 18px !important; line-height: 1 !important; box-shadow: none !important;
-  }
-  html[data-theme] .close-btn:hover { background: #17171c !important; color: #fafafa !important; border-color: #24242b !important; }
-
-  /* Dashboard */
-  html[data-theme] #recent-activity-wrap { margin: 0 0 18px !important; padding: 0 !important; }
-  html[data-theme] #recent-activity-wrap .card-head { margin-bottom: 10px !important; }
-  html[data-theme] #recent-activity-wrap .card-title { font-size: 12px !important; font-weight: 500 !important; color: #8a8a95 !important; }
-  html[data-theme] .activity-row { display: flex !important; gap: 8px !important; padding: 0 0 2px !important; overflow-x: auto !important; }
-  html[data-theme] .activity-card {
-    padding: 9px 12px !important; border-radius: 9px !important;
-    background: #101013 !important; border: 1px solid #1e1e24 !important;
-    color: #c4c4cc !important; box-shadow: none !important; backdrop-filter: none !important;
-    transform: none !important; white-space: nowrap !important;
-  }
-  html[data-theme] .activity-card:hover { border-color: #34343e !important; background: #121216 !important; transform: none !important; }
-  html[data-theme] .activity-card span { color: #a1a1aa !important; font-size: 11.5px !important; }
-  html[data-theme] .activity-empty { padding: 4px 0 !important; font-size: 12px !important; color: #6f6f7a !important; }
-  html[data-theme] .session-card { padding-bottom: 20px !important; }
-  html[data-theme] .profile-current-field { display: flex !important; align-items: center !important; gap: 8px !important; }
-  html[data-theme] .profile-current-avatar { width: 40px !important; height: 40px !important; border-radius: 9px !important; background: #17171c !important; color: #e4e4e7 !important; border: 1px solid #24242b !important; font-size: 11px !important; font-weight: 600 !important; }
-  html[data-theme] .key-status-box {
-    display: flex !important; align-items: center !important; justify-content: space-between !important; gap: 12px !important;
-    width: 100% !important; min-height: 40px !important; padding: 0 12px !important;
-    background: #0b0b0e !important; border: 1px solid #24242b !important; border-radius: 9px !important;
-    color: #d4d4d8 !important; box-shadow: none !important; cursor: pointer !important;
-  }
-  html[data-theme] .key-status-box:hover { border-color: #34343e !important; background: #0e0e12 !important; }
-  html[data-theme] .key-status-left { display: inline-flex !important; align-items: center !important; gap: 8px !important; font-size: 13px !important; }
-  html[data-theme] .key-status-left .dot, html[data-theme] .dot { width: 7px !important; height: 7px !important; border-radius: 50% !important; display: inline-block !important; }
-  html[data-theme] .key-status-action { font-size: 12px !important; font-weight: 500 !important; color: #8a8a95 !important; }
-  html[data-theme] .key-status-box:hover .key-status-action { color: #fafafa !important; }
-  html[data-theme] .sub-grid {
-    display: grid !important; grid-template-columns: minmax(0,1fr) minmax(0,1fr) !important; gap: 32px !important;
-    margin-top: 22px !important; padding-top: 20px !important; border-top: 1px solid #1a1a1f !important;
-  }
-  html[data-theme] .styles-box, html[data-theme] .session-box {
-    display: block !important; padding: 0 !important; background: transparent !important; border: 0 !important;
-    border-radius: 0 !important; box-shadow: none !important; backdrop-filter: none !important; min-width: 0 !important;
-  }
-  html[data-theme] .session-box { display: flex !important; flex-direction: column !important; gap: 0 !important; }
-  html[data-theme] .dashboard-ai-top { display: flex !important; align-items: flex-start !important; justify-content: space-between !important; gap: 12px !important; }
-  html[data-theme] .dashboard-ai-provider { margin-top: 3px !important; font-size: 11.5px !important; color: #6f6f7a !important; }
-  html[data-theme] .dashboard-ai-model { margin-top: 14px !important; font-size: 16px !important; font-weight: 600 !important; color: #f4f4f5 !important; letter-spacing: -.01em !important; }
-  html[data-theme] .dashboard-ai-models { display: flex !important; flex-wrap: wrap !important; gap: 6px !important; margin-top: 10px !important; }
-  html[data-theme] .dashboard-ai-manage {
-    margin-top: 14px !important; padding: 0 !important; background: transparent !important; border: 0 !important;
-    color: #a1a1aa !important; font-size: 12.5px !important; font-weight: 500 !important; cursor: pointer !important;
-    display: inline-flex !important; align-items: center !important; gap: 5px !important;
-  }
-  html[data-theme] .dashboard-ai-manage:hover { color: #fafafa !important; }
-  html[data-theme] .status-chip {
-    display: inline-flex !important; align-items: center !important; gap: 5px !important;
-    padding: 3px 8px !important; border-radius: 999px !important;
-    font-family: inherit !important; font-size: 11px !important; font-weight: 500 !important;
-    letter-spacing: 0 !important; text-transform: none !important; white-space: nowrap !important;
-  }
-  html[data-theme] .status-chip.status-on { background: rgba(74,222,128,.06) !important; border: 1px solid rgba(74,222,128,.24) !important; color: #86efac !important; }
-  html[data-theme] .status-chip.status-on::before { display: none !important; content: none !important; }
-  html[data-theme] .status-chip.status-off { background: #141418 !important; border: 1px solid #26262e !important; color: #8a8a95 !important; }
-  html[data-theme] .toggle-row {
-    display: flex !important; align-items: center !important; justify-content: space-between !important; gap: 16px !important;
-    min-height: 56px !important; padding: 12px 0 !important;
-    background: transparent !important; border: 0 !important; border-bottom: 1px solid #1a1a1f !important;
-    border-radius: 0 !important; box-shadow: none !important; cursor: pointer !important;
-  }
-  html[data-theme] .toggle-row:last-child { border-bottom: 0 !important; }
-  html[data-theme] .toggle-title { font-size: 13px !important; font-weight: 500 !important; color: #e4e4e7 !important; }
-  html[data-theme] #resume-sub, html[data-theme] #bookwork-sub, html[data-theme] .toggle-row .model-note { margin-top: 3px !important; font-size: 11.5px !important; color: #6f6f7a !important; }
-  html[data-theme] .switch {
-    position: relative !important; flex: none !important;
-    width: 38px !important; height: 22px !important; min-width: 38px !important;
-    border-radius: 999px !important; background: #23232a !important;
-    border: 1px solid #2f2f38 !important; box-shadow: none !important;
-    transition: background-color .15s ease, border-color .15s ease !important;
-  }
-  html[data-theme] .switch::after {
-    content: "" !important; position: absolute !important; top: 50% !important; left: 3px !important;
-    width: 14px !important; height: 14px !important; border-radius: 50% !important;
-    background: #a1a1aa !important; box-shadow: none !important;
-    transform: translateY(-50%) !important; transition: left .15s ease, background-color .15s ease !important;
-  }
-  html[data-theme] .switch.on { background: #fafafa !important; border-color: #fafafa !important; }
-  html[data-theme] .switch.on::after { left: 19px !important; background: #0a0a0c !important; transform: translateY(-50%) !important; }
-  html[data-theme] .footer-bar {
-    margin-top: 22px !important; padding-top: 18px !important;
-    border-top: 1px solid #1a1a1f !important;
-    display: flex !important; align-items: center !important; justify-content: space-between !important;
-    gap: 12px !important; flex-wrap: wrap !important;
-  }
-  html[data-theme] .footer-actions { display: flex !important; align-items: center !important; gap: 12px !important; flex-wrap: wrap !important; }
-  html[data-theme] .validation-hint { font-size: 12px !important; color: #86efac !important; }
-  html[data-theme] .toast { font-size: 12px !important; color: #86efac !important; }
-  html[data-theme] .toast.is-error, html[data-theme] .toast.error { color: #f87171 !important; }
-
-  /* Profiles */
-  html[data-theme] .profiles-card { padding-bottom: 14px !important; }
-  html[data-theme] .profiles-page .card-head { margin-bottom: 16px !important; }
-  html[data-theme] .profile-create-panel {
-    margin: 0 0 16px !important; padding: 16px !important;
-    background: #0c0c0f !important; border: 1px solid #24242b !important; border-radius: 12px !important;
-  }
-  html[data-theme] .profile-create-grid { display: grid !important; grid-template-columns: repeat(2, minmax(0,1fr)) !important; gap: 14px 16px !important; margin: 14px 0 !important; }
-  html[data-theme] .profile-create-footer { display: flex !important; align-items: center !important; justify-content: space-between !important; gap: 12px !important; }
-  html[data-theme] .profile-active-card {
-    margin: 0 0 4px !important; padding: 14px 16px !important;
-    background: #0c0c0f !important; border: 1px solid #1e1e24 !important; border-radius: 12px !important;
-  }
-  html[data-theme] .profile-active-head { margin-bottom: 10px !important; }
-  html[data-theme] .profile-active-kicker { font-size: 11px !important; font-weight: 500 !important; color: #6f6f7a !important; text-transform: none !important; letter-spacing: 0 !important; display: inline-flex !important; align-items: center !important; gap: 6px !important; }
-  html[data-theme] .profile-selected-strip { display: flex !important; align-items: center !important; justify-content: space-between !important; gap: 16px !important; flex-wrap: wrap !important; }
-  html[data-theme] .profile-selected-main { display: flex !important; align-items: center !important; gap: 12px !important; min-width: 0 !important; }
-  html[data-theme] .profile-selected-avatar { width: 38px !important; height: 38px !important; border-radius: 9px !important; background: #17171c !important; border: 1px solid #24242b !important; color: #c4c4cc !important; }
-  html[data-theme] .profile-selected-title { font-size: 14px !important; font-weight: 600 !important; color: #f4f4f5 !important; }
-  html[data-theme] .profile-selected-meta { margin-top: 3px !important; font-size: 12px !important; color: #7c7c87 !important; }
-  html[data-theme] .profile-selected-actions { display: flex !important; gap: 8px !important; }
-  html[data-theme] .profile-list-head { display: flex !important; align-items: center !important; justify-content: space-between !important; margin: 16px 0 8px !important; font-size: 12px !important; color: #8a8a95 !important; }
-  html[data-theme] .profile-list { display: flex !important; flex-direction: column !important; gap: 6px !important; }
-  html[data-theme] .profile-item {
-    background: transparent !important; border: 1px solid transparent !important; border-radius: 10px !important;
-    padding: 10px 12px !important; color: #d4d4d8 !important; box-shadow: none !important;
-  }
-  html[data-theme] .profile-item:hover { background: #141418 !important; border-color: #22222a !important; }
-  html[data-theme] .profile-item.active { background: #17171c !important; border-color: #26262e !important; color: #fafafa !important; }
-
-  /* Usage page */
-  html[data-theme] .usage-stats-card { padding: 0 !important; overflow: hidden !important; }
-  html[data-theme] .usage-stats-card .usage-grid { display: grid !important; grid-template-columns: repeat(4, minmax(0,1fr)) !important; gap: 0 !important; }
-  html[data-theme] .usage-stats-card .usage-stat { padding: 18px 20px !important; background: transparent !important; border: 0 !important; border-right: 1px solid #1a1a1f !important; border-radius: 0 !important; box-shadow: none !important; }
-  html[data-theme] .usage-stats-card .usage-stat:last-child { border-right: 0 !important; }
-  html[data-theme] .usage-lbl { font-size: 11.5px !important; color: #7c7c87 !important; }
-  html[data-theme] .usage-val { margin-top: 6px !important; font-size: 22px !important; font-weight: 600 !important; letter-spacing: -.02em !important; color: #fafafa !important; }
-  html[data-theme] .usage-sub { margin-top: 3px !important; font-size: 11.5px !important; color: #6f6f7a !important; }
-
-  /* Settings shell */
-  html[data-theme] .settings-card { padding: 0 !important; overflow: hidden !important; }
-  html[data-theme] .settings-topbar {
-    display: flex !important; align-items: center !important; justify-content: space-between !important; gap: 16px !important;
-    padding: 12px 14px 12px 20px !important; border-bottom: 1px solid #1a1a1f !important;
-  }
-  html[data-theme] .settings-topbar .tab-bar {
-    display: flex !important; align-items: center !important; gap: 2px !important;
-    width: auto !important; max-width: none !important; padding: 0 !important; margin: 0 !important;
-    background: transparent !important; border: 0 !important; border-radius: 0 !important;
-    overflow: visible !important; align-self: center !important;
-  }
-  html[data-theme] .settings-topbar .tab-btn {
-    position: static !important; display: inline-flex !important; align-items: center !important; justify-content: center !important;
-    height: 34px !important; min-height: 34px !important; padding: 0 12px !important;
-    background: transparent !important; border: 0 !important; border-radius: 8px !important;
-    color: #8a8a95 !important; font-family: inherit !important; font-size: 13px !important; font-weight: 500 !important;
-    letter-spacing: 0 !important; text-transform: none !important; box-shadow: none !important; cursor: pointer !important;
-  }
-  html[data-theme] .settings-topbar .tab-btn::before, html[data-theme] .settings-topbar .tab-btn::after { display: none !important; content: none !important; }
-  html[data-theme] .settings-topbar .tab-btn:hover { background: #17171c !important; color: #e4e4e7 !important; }
-  html[data-theme] .settings-topbar .tab-btn.active { background: #1c1c22 !important; color: #fafafa !important; }
-  html[data-theme] .settings-card .tab-pane { display: none !important; padding: 4px 22px 6px !important; }
-  html[data-theme] .settings-card .tab-pane.active { display: block !important; }
-  html[data-theme] .settings-card .settings-section {
-    display: flex !important; flex-direction: column !important; gap: 14px !important;
-    padding: 20px 0 !important; border: 0 !important; border-bottom: 1px solid #1a1a1f !important;
-  }
-  html[data-theme] .settings-card .settings-section:last-child { border-bottom: 0 !important; padding-bottom: 14px !important; }
-  html[data-theme] .settings-card .section-heading { display: block !important; }
-  html[data-theme] .settings-card .section-title { font-size: 14px !important; font-weight: 600 !important; color: #f4f4f5 !important; }
-  html[data-theme] .settings-card .section-desc { margin-top: 3px !important; font-size: 12.5px !important; color: #7c7c87 !important; line-height: 1.45 !important; }
-  html[data-theme] .settings-card .provider-grid { display: grid !important; grid-template-columns: minmax(180px, 240px) minmax(0,1fr) !important; gap: 14px !important; align-items: start !important; }
-  html[data-theme] .settings-card .verify-row { display: flex !important; align-items: center !important; justify-content: space-between !important; gap: 12px !important; }
-  html[data-theme] .settings-card .model-manager-panel {
-    display: flex !important; flex-direction: column !important; gap: 12px !important;
-    padding: 14px !important; background: #0c0c0f !important;
-    border: 1px solid #1c1c22 !important; border-radius: 12px !important; box-shadow: none !important;
-  }
-  html[data-theme] .settings-card .model-manager-heading { display: flex !important; align-items: center !important; justify-content: space-between !important; gap: 12px !important; flex-wrap: wrap !important; }
-  html[data-theme] .settings-card .model-manager-heading .search-input { height: 34px !important; min-height: 34px !important; width: 200px !important; max-width: 100% !important; }
-  html[data-theme] .settings-card .model-manager-controls { display: flex !important; align-items: center !important; justify-content: space-between !important; gap: 10px !important; flex-wrap: wrap !important; }
-  html[data-theme] .settings-card .model-filter-row { display: inline-flex !important; gap: 2px !important; padding: 3px !important; background: #101013 !important; border: 1px solid #1e1e24 !important; border-radius: 8px !important; }
-  html[data-theme] .settings-card .model-filter {
-    height: 26px !important; min-height: 26px !important; padding: 0 10px !important;
-    background: transparent !important; border: 0 !important; border-radius: 6px !important;
-    color: #8a8a95 !important; font-size: 11.5px !important; font-weight: 500 !important; box-shadow: none !important;
-  }
-  html[data-theme] .settings-card .model-filter.active { background: #22222a !important; color: #fafafa !important; }
-  html[data-theme] .settings-card .model-list { display: flex !important; flex-direction: column !important; gap: 4px !important; max-height: 236px !important; overflow-y: auto !important; padding: 0 2px 0 0 !important; }
-  html[data-theme] .settings-card .model-opt {
-    display: flex !important; align-items: center !important; justify-content: space-between !important; gap: 12px !important;
-    padding: 9px 11px !important; background: transparent !important;
-    border: 1px solid transparent !important; border-radius: 9px !important; box-shadow: none !important;
-  }
-  html[data-theme] .settings-card .model-opt:hover { background: #121216 !important; border-color: #1e1e24 !important; }
-  html[data-theme] .settings-card .model-opt.selected { background: #141418 !important; border-color: #2e2e37 !important; }
-  html[data-theme] .settings-card .model-opt.drag-over { outline: 1px dashed #52525b !important; }
-  html[data-theme] .settings-card .cap-presets { display: flex !important; gap: 6px !important; flex-wrap: wrap !important; }
-  html[data-theme] .settings-card .chip-btn {
-    height: 26px !important; min-height: 26px !important; padding: 0 9px !important;
-    background: transparent !important; border: 1px solid #24242b !important; border-radius: 7px !important;
-    color: #9b9ba6 !important; font-family: inherit !important; font-size: 11.5px !important; font-weight: 500 !important;
-    box-shadow: none !important;
-  }
-  html[data-theme] .settings-card .chip-btn:hover { background: #17171c !important; color: #fafafa !important; }
-  html[data-theme] .settings-card .cap-action-field { max-width: 320px !important; }
-  html[data-theme] .settings-card .browser-support-grid { display: flex !important; flex-wrap: wrap !important; gap: 6px !important; }
-  html[data-theme] .settings-card .browser-support-option {
-    display: inline-flex !important; align-items: center !important; gap: 7px !important;
-    height: 36px !important; padding: 0 11px !important; background: #0b0b0e !important;
-    border: 1px solid #24242b !important; border-radius: 9px !important;
-    color: #c4c4cc !important; font-size: 12.5px !important; cursor: pointer !important;
-  }
-  html[data-theme] .settings-card .browser-support-option:has(input:checked) { border-color: #4a4a55 !important; background: #141418 !important; color: #fafafa !important; }
-  html[data-theme] .settings-card input[type="checkbox"] { accent-color: #fafafa !important; width: 15px !important; height: 15px !important; box-shadow: none !important; }
-  html[data-theme] .settings-card .toggle-input-row {
-    display: flex !important; align-items: center !important; justify-content: space-between !important; gap: 16px !important;
-    background: transparent !important; border: 0 !important; border-radius: 0 !important; padding: 0 !important;
-  }
-  html[data-theme] .settings-card .toggle-input-row b { font-size: 13px !important; font-weight: 500 !important; color: #e4e4e7 !important; }
-  html[data-theme] .settings-card .usage-panel {
-    display: flex !important; flex-direction: column !important; gap: 14px !important;
-    padding: 16px !important; background: #0c0c0f !important;
-    border: 1px solid #1c1c22 !important; border-radius: 12px !important; box-shadow: none !important;
-  }
-  html[data-theme] .settings-card .usage-panel-head { display: flex !important; align-items: center !important; justify-content: space-between !important; gap: 12px !important; flex-wrap: wrap !important; }
-  html[data-theme] .settings-card .usage-panel-title { font-size: 13px !important; font-weight: 600 !important; color: #f4f4f5 !important; }
-  html[data-theme] .settings-card .usage-panel-sub { margin-top: 2px !important; font-size: 11.5px !important; color: #6f6f7a !important; }
-  html[data-theme] .settings-card .usage-panel-actions { display: flex !important; gap: 6px !important; }
-  html[data-theme] .settings-card .usage-grid { display: grid !important; grid-template-columns: repeat(4, minmax(0,1fr)) !important; gap: 12px !important; }
-  html[data-theme] .settings-card .usage-stat { padding: 0 !important; background: transparent !important; border: 0 !important; border-radius: 0 !important; box-shadow: none !important; backdrop-filter: none !important; }
-  html[data-theme] .settings-card .usage-panel .usage-val { font-size: 18px !important; }
-  html[data-theme] .cap-progress-labels { display: flex !important; justify-content: space-between !important; font-size: 11.5px !important; color: #8a8a95 !important; margin-bottom: 6px !important; }
-  html[data-theme] .cap-bar-track { height: 5px !important; border-radius: 999px !important; background: #1c1c22 !important; overflow: hidden !important; }
-  html[data-theme] .cap-bar-fill { height: 100% !important; border-radius: 999px !important; background: #fafafa !important; }
-
-  /* Storage tab */
-  html[data-theme] .settings-card .storage-panel { display: flex !important; flex-direction: column !important; gap: 0 !important; }
-  html[data-theme] .settings-card .storage-head { display: flex !important; align-items: center !important; justify-content: space-between !important; gap: 16px !important; padding: 20px 0 !important; border-bottom: 1px solid #1a1a1f !important; }
-  html[data-theme] .settings-card .storage-label { font-size: 14px !important; font-weight: 600 !important; color: #f4f4f5 !important; }
-  html[data-theme] .settings-card .storage-total { margin-top: 4px !important; font-size: 12.5px !important; color: #8a8a95 !important; }
-  html[data-theme] .settings-card .storage-total b { color: #fafafa !important; font-weight: 600 !important; }
-  html[data-theme] .settings-card .storage-sub { margin-top: 2px !important; font-size: 11.5px !important; color: #6f6f7a !important; }
-  html[data-theme] .settings-card .storage-details { padding: 14px 0 !important; border-bottom: 1px solid #1a1a1f !important; }
-  html[data-theme] .settings-card .storage-details summary { font-size: 12.5px !important; font-weight: 500 !important; color: #a1a1aa !important; cursor: pointer !important; }
-  html[data-theme] .settings-card .storage-details-body { margin-top: 12px !important; display: grid !important; grid-template-columns: repeat(2, minmax(0,1fr)) !important; gap: 18px !important; }
-  html[data-theme] .settings-card .storage-section-label, html[data-theme] .settings-card .maint-section-label { font-size: 11px !important; font-weight: 500 !important; color: #6f6f7a !important; text-transform: none !important; letter-spacing: 0 !important; margin: 14px 0 6px !important; }
-  html[data-theme] .settings-card .storage-section-label { margin-top: 0 !important; }
-  html[data-theme] .settings-card .storage-list { display: flex !important; flex-direction: column !important; gap: 5px !important; font-size: 12px !important; }
-  html[data-theme] .settings-card .maint-card {
-    display: flex !important; align-items: center !important; justify-content: space-between !important; gap: 18px !important;
-    padding: 14px 0 !important; background: transparent !important;
-    border: 0 !important; border-bottom: 1px solid #1a1a1f !important; border-radius: 0 !important; box-shadow: none !important;
-  }
-  html[data-theme] .settings-card .maint-card:last-child { border-bottom: 0 !important; padding-bottom: 18px !important; }
-  html[data-theme] .settings-card .maint-title { font-size: 13px !important; font-weight: 500 !important; color: #e4e4e7 !important; }
-  html[data-theme] .settings-card .maint-card.is-danger .maint-title { color: #f87171 !important; }
-  html[data-theme] .settings-card .maint-desc { margin-top: 3px !important; font-size: 12px !important; color: #7c7c87 !important; line-height: 1.5 !important; max-width: 62ch !important; }
-  html[data-theme] .settings-card .modal-footer {
-    display: flex !important; align-items: center !important; justify-content: space-between !important; gap: 12px !important; flex-wrap: wrap !important;
-    margin: 0 !important; padding: 13px 22px !important;
-    background: #0c0c0f !important; border: 0 !important; border-top: 1px solid #1a1a1f !important;
-  }
-  html[data-theme] .settings-card .modal-footer-actions { display: flex !important; gap: 8px !important; margin-left: auto !important; }
-
-  /* Dialogs & modals */
-  html[data-theme] .activity-dialog, html[data-theme] .secret-dialog, html[data-theme] .maint-dialog {
-    background: #101013 !important; border: 1px solid #26262e !important; border-radius: 14px !important;
-    box-shadow: 0 24px 80px rgba(0,0,0,.6) !important; color: #ececef !important;
-  }
-  html[data-theme] .activity-detail-list { font-family: ui-monospace, "Cascadia Mono", Consolas, monospace !important; font-size: 12px !important; line-height: 1.6 !important; color: #c4c4cc !important; }
-  html[data-theme] .setup-window { border-radius: 14px !important; border: 1px solid #26262e !important; box-shadow: 0 24px 80px rgba(0,0,0,.6) !important; background: #101013 !important; }
-
-  /* Numerals & model badges */
-  html[data-theme] .usage-val, html[data-theme] .usage-stat .usage-val, html[data-theme] #storage-total-size,
-  html[data-theme] .page-content input[type="number"] { font-family: inherit !important; font-variant-numeric: tabular-nums; }
-  html[data-theme] .model-selected-badge {
-    background: #1c1c22 !important; color: #fafafa !important; border: 1px solid #2e2e37 !important;
-    border-radius: 999px !important; font-size: 10.5px !important; font-weight: 500 !important; padding: 2px 8px !important;
-  }
-  html[data-theme] .model-tag, html[data-theme] .model-tier {
-    border-radius: 999px !important; font-size: 10px !important; font-weight: 500 !important;
-    padding: 1px 7px !important; border: 1px solid #26262e !important; background: #141418 !important; color: #a1a1aa !important;
-  }
-
-  /* Responsive */
-  @media (max-width: 980px) {
-    html[data-theme] .app-shell { grid-template-columns: 200px minmax(0,1fr) !important; }
-    html[data-theme] .main-content { padding: 24px 24px 48px !important; }
-    html[data-theme] .page-content .form-grid, html[data-theme] .settings-card .provider-grid,
-    html[data-theme] .settings-card .usage-grid, html[data-theme] .usage-stats-card .usage-grid { grid-template-columns: repeat(2, minmax(0,1fr)) !important; }
-    html[data-theme] .usage-stats-card .usage-stat:nth-child(2) { border-right: 0 !important; }
-  }
-  @media (max-width: 760px) {
-    html[data-theme] .app-shell { display: block !important; height: auto !important; overflow: visible !important; }
-    html[data-theme] .main-content { height: auto !important; overflow: visible !important; padding: 18px 14px 40px !important; }
-    html[data-theme] .sub-grid, html[data-theme] .page-content .form-grid, html[data-theme] .profile-create-grid,
-    html[data-theme] .settings-card .provider-grid, html[data-theme] .settings-card .usage-grid,
-    html[data-theme] .usage-stats-card .usage-grid, html[data-theme] .settings-card .storage-details-body { grid-template-columns: 1fr !important; }
-    html[data-theme] .settings-card .maint-card { flex-direction: column !important; align-items: flex-start !important; }
-  }
-
 </style>
 </head>
 <body>
@@ -3250,240 +2732,258 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
         </div>
 
         <!-- Settings Page -->
-        <div id="settings-page" class="settings-page" aria-label="Settings">
+        <div id="settings-page" class="settings-page" aria-labelledby="settings-title">
           <div class="card settings-card">
-            <div class="settings-topbar">
-              <div class="tab-bar" role="tablist" aria-label="Settings sections">
-                <button id="tab-btn-api" class="tab-btn active" type="button" data-tab="api" role="tab" aria-selected="true">AI</button>
-                <button id="tab-btn-limits" class="tab-btn" type="button" data-tab="limits" role="tab" aria-selected="false">Limits</button>
-                <button id="tab-btn-app" class="tab-btn" type="button" data-tab="app" role="tab" aria-selected="false">Browser &amp; HUD</button>
-                <button id="tab-btn-storage" class="tab-btn" type="button" data-tab="storage" role="tab" aria-selected="false">Storage</button>
+            <div class="modal-head">
+              <div>
+                <div id="settings-title" class="card-title">Settings</div>
+                <div class="card-sub">AI provider, usage limits, browser and app storage.</div>
               </div>
               <button id="btn-close-settings" class="close-btn" type="button" aria-label="Return to dashboard">&times;</button>
             </div>
 
+            <div class="tab-bar" role="tablist">
+              <button id="tab-btn-api" class="tab-btn active" type="button" data-tab="api" role="tab">AI &amp; Usage</button>
+              <button id="tab-btn-themes" class="tab-btn" type="button" data-tab="themes" role="tab">Appearance</button>
+              <button id="tab-btn-storage" class="tab-btn" type="button" data-tab="storage" role="tab">Storage &amp; Reset</button>
+            </div>
+
+            <!-- TAB 1: AI & USAGE -->
             <div id="tab-pane-api" class="tab-pane active">
-              <section class="settings-section"><div class="section-heading">
-                                <div class="section-title">AI provider</div>
-                                <div class="section-desc">Choose a provider and connect its API key. Keys are stored locally in encrypted form.</div>
-                              </div>
-                              <div class="provider-grid">
-                                <div class="field">
-                                  <label class="label" for="f-provider">Provider</label>
-                                  <select id="f-provider" class="input"><option value="gemini">Google Gemini</option><option value="openai">OpenAI API</option><option value="deepseek">DeepSeek</option></select>
-                                </div>
-                                <div class="field">
-                                  <label class="label" for="f-apikey">API key <span id="key-storage-badge" class="sec-badge">Stored securely</span></label>
-                                  <div class="input-wrap has-actions">
-                                    <input id="f-apikey" class="input" type="password" placeholder="Paste your provider API key..." />
-                                    <div class="input-actions">
-                                      <button id="btn-toggle-key" class="input-action-btn" type="button">Show</button>
-                                      <button id="btn-clear-key" class="input-action-btn input-action-danger" type="button">Clear</button>
-                                    </div>
-                                  </div>
-                                  <div id="key-masked-hint" class="hint-small">This is separate from a ChatGPT or Gemini app subscription.</div>
-                                </div>
-                              </div>
-                              <div class="verify-row">
-                                <div id="provider-key-status" class="hint-small">No provider checked yet.</div>
-                                <button id="btn-discover-models" class="btn-pill btn-soft" type="button">Verify &amp; load models</button>
-                              </div>
+              <section class="settings-section">
+                <div class="section-heading">
+                  <div class="section-title">AI provider</div>
+                  <div class="section-desc">Choose a provider and connect its API key. Keys are stored locally in encrypted form.</div>
+                </div>
+                <div class="provider-grid">
+                  <div class="field">
+                    <label class="label" for="f-provider">Provider</label>
+                    <select id="f-provider" class="input"><option value="gemini">Google Gemini</option><option value="openai">OpenAI API</option><option value="deepseek">DeepSeek</option></select>
+                  </div>
+                  <div class="field">
+                    <label class="label" for="f-apikey">API key <span id="key-storage-badge" class="sec-badge">Stored securely</span></label>
+                    <div class="input-wrap has-actions">
+                      <input id="f-apikey" class="input" type="password" placeholder="Paste your provider API key..." />
+                      <div class="input-actions">
+                        <button id="btn-toggle-key" class="input-action-btn" type="button">Show</button>
+                        <button id="btn-clear-key" class="input-action-btn input-action-danger" type="button">Clear</button>
+                      </div>
+                    </div>
+                    <div id="key-masked-hint" class="hint-small">This is separate from a ChatGPT or Gemini app subscription.</div>
+                  </div>
+                </div>
+                <div class="verify-row">
+                  <div id="provider-key-status" class="hint-small">No provider checked yet.</div>
+                  <button id="btn-discover-models" class="btn-pill btn-soft" type="button">Verify &amp; load models</button>
+                </div>
 
-                              <section class="model-manager-panel" aria-label="Available AI models">
-                                <div class="model-manager-heading">
-                                  <div>
-                                    <div class="styles-head">Available models</div>
-                                    <div id="model-provider-caption" class="model-note">Verify a key to load this provider's models.</div>
-                                  </div>
-                                  <input id="model-search" class="search-input model-search" type="search" placeholder="Search models..." aria-label="Search available models" />
-                                </div>
-                                <div class="model-manager-controls">
-                                  <div class="model-filter-row" role="group" aria-label="Filter models by access tier">
-                                    <button class="model-filter active" type="button" data-model-tier-filter="all" aria-pressed="true">All</button>
-                                    <button class="model-filter" type="button" data-model-tier-filter="free" aria-pressed="false">Free</button>
-                                    <button class="model-filter" type="button" data-model-tier-filter="paid" aria-pressed="false">Paid</button>
-                                  </div>
-                                  <span class="model-manager-hint">Sorted automatically: free, vision, newest</span>
-                                </div>
-                                <div class="model-list" id="model-list">
-                                  <div class="model-note model-empty">Connect a provider key to see its models.</div>
-                                </div>
-                              </section>
-                            </section>
+                <section class="model-manager-panel" aria-label="Available AI models">
+                  <div class="model-manager-heading">
+                    <div>
+                      <div class="styles-head">Available models</div>
+                      <div id="model-provider-caption" class="model-note">Verify a key to load this provider's models.</div>
+                    </div>
+                    <input id="model-search" class="search-input model-search" type="search" placeholder="Search models..." aria-label="Search available models" />
+                  </div>
+                  <div class="model-manager-controls">
+                    <div class="model-filter-row" role="group" aria-label="Filter models by access tier">
+                      <button class="model-filter active" type="button" data-model-tier-filter="all" aria-pressed="true">All</button>
+                      <button class="model-filter" type="button" data-model-tier-filter="free" aria-pressed="false">Free</button>
+                      <button class="model-filter" type="button" data-model-tier-filter="paid" aria-pressed="false">Paid</button>
+                    </div>
+                    <span class="model-manager-hint">Sorted automatically: free, vision, newest</span>
+                  </div>
+                  <div class="model-list" id="model-list">
+                    <div class="model-note model-empty">Connect a provider key to see its models.</div>
+                  </div>
+                </section>
+              </section>
+
+              <section class="settings-section">
+                <div class="section-heading">
+                  <div class="section-title">Usage limits</div>
+                  <div class="section-desc">Optional limits for each study session. Set a cap to 0 to turn it off.</div>
+                </div>
+                <div class="form-grid">
+                  <div class="field">
+                    <label class="label" for="f-token-cap">Token cap per session</label>
+                    <input id="f-token-cap" class="input" type="number" min="0" step="10000" placeholder="e.g. 500000" />
+                    <div class="cap-presets">
+                      <button class="chip-btn" type="button" data-tok="0">Unlimited</button>
+                      <button class="chip-btn" type="button" data-tok="100000">100k</button>
+                      <button class="chip-btn" type="button" data-tok="500000">500k</button>
+                      <button class="chip-btn" type="button" data-tok="1000000">1M</button>
+                    </div>
+                  </div>
+                  <div class="field">
+                    <label class="label" for="f-spend-cap">Spending cap (USD)</label>
+                    <input id="f-spend-cap" class="input" type="number" min="0" step="0.05" placeholder="e.g. 1.00" />
+                    <div class="cap-presets">
+                      <button class="chip-btn" type="button" data-usd="0">Off</button>
+                      <button class="chip-btn" type="button" data-usd="0.25">$0.25</button>
+                      <button class="chip-btn" type="button" data-usd="1.00">$1.00</button>
+                      <button class="chip-btn" type="button" data-usd="5.00">$5.00</button>
+                    </div>
+                  </div>
+                </div>
+                <div class="field cap-action-field">
+                  <label class="label" for="f-cap-action">When a cap is reached</label>
+                  <select id="f-cap-action" class="input">
+                    <option value="pause">Pause the session</option>
+                    <option value="stop">Stop the session</option>
+                  </select>
+                </div>
+
+                <div class="usage-panel">
+                  <div class="usage-panel-head">
+                    <div>
+                      <div class="usage-panel-title">Session usage</div>
+                      <div class="usage-panel-sub">1 credit = 1,000 tokens reported by your provider.</div>
+                    </div>
+                    <div class="usage-panel-actions">
+                      <button id="btn-reset-session-usage" class="btn-pill btn-soft" type="button">Reset session</button>
+                      <button id="btn-reset-all-usage" class="btn-pill btn-danger" type="button">Reset all</button>
+                    </div>
+                  </div>
+                  <div class="usage-grid">
+                    <div class="usage-stat">
+                      <div class="usage-lbl">Credits used</div>
+                      <div id="u-credits" class="usage-val">0.00 cr</div>
+                      <div id="u-calls" class="usage-sub">0 API calls</div>
+                    </div>
+                    <div class="usage-stat">
+                      <div class="usage-lbl">Total tokens</div>
+                      <div id="u-tokens" class="usage-val">0</div>
+                      <div id="u-inout" class="usage-sub">0 in / 0 out</div>
+                    </div>
+                    <div class="usage-stat">
+                      <div class="usage-lbl">Est. spend</div>
+                      <div id="u-cost" class="usage-val">$0.0000</div>
+                      <div id="u-lifetime" class="usage-sub">Lifetime: $0.0000</div>
+                    </div>
+                    <div class="usage-stat">
+                      <div class="usage-lbl">Crop savings</div>
+                      <div id="u-crop" class="usage-val">--</div>
+                      <div class="usage-sub">Pixels trimmed</div>
+                    </div>
+                  </div>
+                  <div class="cap-progress">
+                    <div class="cap-progress-labels">
+                      <span id="u-cap-label">No cap configured</span>
+                      <span id="u-cap-pct">0%</span>
+                    </div>
+                    <div class="cap-bar-track"><div id="u-cap-fill" class="cap-bar-fill"></div></div>
+                  </div>
+                </div>
+              </section>
+
+              <section class="settings-section">
+                <div class="section-heading">
+                  <div class="section-title">Browser</div>
+                  <div class="section-desc">The browser Sparx opens in. Microsoft Edge works out of the box.</div>
+                </div>
+                <div class="form-grid">
+                  <div class="field">
+                    <label class="label" for="f-browser">Preferred browser</label>
+                    <select id="f-browser" class="input">
+                      <option value="auto">Automatic (recommended)</option><option value="brave">Brave</option><option value="edge">Microsoft Edge</option>
+                      <option value="chrome">Google Chrome</option><option value="firefox">Mozilla Firefox</option><option value="chromium">Playwright Chromium</option>
+                    </select>
+                    <div class="hint-small">Automatic uses the first usable browser you enable below.</div>
+                  </div>
+                  <div class="field">
+                    <label class="label">Browser support</label>
+                    <div class="browser-support-grid">
+                      <label class="browser-support-option"><input id="support-edge" type="checkbox" checked /><span>Microsoft Edge</span></label>
+                      <label class="browser-support-option"><input id="support-chrome" type="checkbox" /><span>Google Chrome</span></label>
+                      <label class="browser-support-option"><input id="support-firefox" type="checkbox" /><span>Firefox</span></label>
+                      <label class="browser-support-option"><input id="support-brave" type="checkbox" /><span>Brave</span></label>
+                    </div>
+                    <div class="hint-small">Only tick another browser if you want TurboSparx to download and use it.</div>
+                  </div>
+                </div>
+              </section>
+
+              <section class="settings-section">
+                <div class="section-heading">
+                  <div class="section-title">Question HUD</div>
+                  <div class="section-desc">The small progress panel shown on screen while a session is running.</div>
+                </div>
+                <div class="form-grid">
+                  <div class="field">
+                    <label class="label" for="f-layout">Position</label>
+                    <select id="f-layout" class="input"><option value="top-wide">Top - Long</option><option value="side">Side panel</option><option value="corner">Corner</option><option value="island">Floating island</option></select>
+                    <div class="hint-small">Applies when the next session starts.</div>
+                  </div>
+                  <div class="toggle-input-row">
+                    <div>
+                      <b>Smart Save</b>
+                      <div class="model-note">Uses the fastest suitable text model for written questions and a vision model when an image is detected.</div>
+                    </div>
+                    <input id="f-smart-save" type="checkbox" checked />
+                  </div>
+                </div>
+              </section>
             </div>
 
-            <div id="tab-pane-limits" class="tab-pane">
-              <section class="settings-section"><div class="section-heading">
-                                <div class="section-title">Usage limits</div>
-                                <div class="section-desc">Optional limits for each study session. Set a cap to 0 to turn it off.</div>
-                              </div>
-                              <div class="form-grid">
-                                <div class="field">
-                                  <label class="label" for="f-token-cap">Token cap per session</label>
-                                  <input id="f-token-cap" class="input" type="number" min="0" step="10000" placeholder="e.g. 500000" />
-                                  <div class="cap-presets">
-                                    <button class="chip-btn" type="button" data-tok="0">Unlimited</button>
-                                    <button class="chip-btn" type="button" data-tok="100000">100k</button>
-                                    <button class="chip-btn" type="button" data-tok="500000">500k</button>
-                                    <button class="chip-btn" type="button" data-tok="1000000">1M</button>
-                                  </div>
-                                </div>
-                                <div class="field">
-                                  <label class="label" for="f-spend-cap">Spending cap (USD)</label>
-                                  <input id="f-spend-cap" class="input" type="number" min="0" step="0.05" placeholder="e.g. 1.00" />
-                                  <div class="cap-presets">
-                                    <button class="chip-btn" type="button" data-usd="0">Off</button>
-                                    <button class="chip-btn" type="button" data-usd="0.25">$0.25</button>
-                                    <button class="chip-btn" type="button" data-usd="1.00">$1.00</button>
-                                    <button class="chip-btn" type="button" data-usd="5.00">$5.00</button>
-                                  </div>
-                                </div>
-                              </div>
-                              <div class="field cap-action-field">
-                                <label class="label" for="f-cap-action">When a cap is reached</label>
-                                <select id="f-cap-action" class="input">
-                                  <option value="pause">Pause the session</option>
-                                  <option value="stop">Stop the session</option>
-                                </select>
-                              </div>
-
-                              <div class="usage-panel">
-                                <div class="usage-panel-head">
-                                  <div>
-                                    <div class="usage-panel-title">Session usage</div>
-                                    <div class="usage-panel-sub">1 credit = 1,000 tokens reported by your provider.</div>
-                                  </div>
-                                  <div class="usage-panel-actions">
-                                    <button id="btn-reset-session-usage" class="btn-pill btn-soft" type="button">Reset session</button>
-                                    <button id="btn-reset-all-usage" class="btn-pill btn-danger" type="button">Reset all</button>
-                                  </div>
-                                </div>
-                                <div class="usage-grid">
-                                  <div class="usage-stat">
-                                    <div class="usage-lbl">Credits used</div>
-                                    <div id="u-credits" class="usage-val">0.00 cr</div>
-                                    <div id="u-calls" class="usage-sub">0 API calls</div>
-                                  </div>
-                                  <div class="usage-stat">
-                                    <div class="usage-lbl">Total tokens</div>
-                                    <div id="u-tokens" class="usage-val">0</div>
-                                    <div id="u-inout" class="usage-sub">0 in / 0 out</div>
-                                  </div>
-                                  <div class="usage-stat">
-                                    <div class="usage-lbl">Est. spend</div>
-                                    <div id="u-cost" class="usage-val">$0.0000</div>
-                                    <div id="u-lifetime" class="usage-sub">Lifetime: $0.0000</div>
-                                  </div>
-                                  <div class="usage-stat">
-                                    <div class="usage-lbl">Crop savings</div>
-                                    <div id="u-crop" class="usage-val">--</div>
-                                    <div class="usage-sub">Pixels trimmed</div>
-                                  </div>
-                                </div>
-                                <div class="cap-progress">
-                                  <div class="cap-progress-labels">
-                                    <span id="u-cap-label">No cap configured</span>
-                                    <span id="u-cap-pct">0%</span>
-                                  </div>
-                                  <div class="cap-bar-track"><div id="u-cap-fill" class="cap-bar-fill"></div></div>
-                                </div>
-                              </div>
-                            </section>
+            <!-- TAB 2: APPEARANCE -->
+            <div id="tab-pane-themes" class="tab-pane">
+              <div class="x3-appearance">
+                <div class="x3-kicker">App workspace</div>
+                <div class="x3-appearance-title">X3 Carbon</div>
+                <p class="x3-appearance-desc">A calm dark workspace built for focus: near-black surfaces, fine borders and restrained colour for what matters.</p>
+                <div class="x3-palette" aria-hidden="true">
+                  <i style="background:#070708;"></i><i style="background:#1e1e22;"></i><i style="background:#22d3ee;"></i><i style="background:#60a5fa;"></i><i style="background:#4ade80;"></i><i style="background:#f87171;"></i>
+                </div>
+                <p class="x3-appearance-note">The workspace theme is always X3 Carbon. To change the question HUD style or position, open <b>AI &amp; Usage</b> in this tab bar.</p>
+              </div>
             </div>
 
-            <div id="tab-pane-app" class="tab-pane">
-              <section class="settings-section"><div class="section-heading">
-                                <div class="section-title">Browser</div>
-                                <div class="section-desc">The browser Sparx opens in. Microsoft Edge works out of the box.</div>
-                              </div>
-                              <div class="form-grid">
-                                <div class="field">
-                                  <label class="label" for="f-browser">Preferred browser</label>
-                                  <select id="f-browser" class="input">
-                                    <option value="auto">Automatic (recommended)</option><option value="brave">Brave</option><option value="edge">Microsoft Edge</option>
-                                    <option value="chrome">Google Chrome</option><option value="firefox">Mozilla Firefox</option><option value="chromium">Playwright Chromium</option>
-                                  </select>
-                                  <div class="hint-small">Automatic uses the first usable browser you enable below.</div>
-                                </div>
-                                <div class="field">
-                                  <label class="label">Browser support</label>
-                                  <div class="browser-support-grid">
-                                    <label class="browser-support-option"><input id="support-edge" type="checkbox" checked /><span>Microsoft Edge</span></label>
-                                    <label class="browser-support-option"><input id="support-chrome" type="checkbox" /><span>Google Chrome</span></label>
-                                    <label class="browser-support-option"><input id="support-firefox" type="checkbox" /><span>Firefox</span></label>
-                                    <label class="browser-support-option"><input id="support-brave" type="checkbox" /><span>Brave</span></label>
-                                  </div>
-                                  <div class="hint-small">Only tick another browser if you want TurboSparx to download and use it.</div>
-                                </div>
-                              </div>
-                            </section>
-              <section class="settings-section"><div class="section-heading">
-                                <div class="section-title">Question HUD</div>
-                                <div class="section-desc">The small progress panel shown on screen while a session is running.</div>
-                              </div>
-                              <div class="form-grid">
-                                <div class="field">
-                                  <label class="label" for="f-layout">Position</label>
-                                  <select id="f-layout" class="input"><option value="top-wide">Top - Long</option><option value="side">Side panel</option><option value="corner">Corner</option><option value="island">Floating island</option></select>
-                                  <div class="hint-small">Applies when the next session starts.</div>
-                                </div>
-                                <div class="toggle-input-row">
-                                  <div>
-                                    <b>Smart Save</b>
-                                    <div class="model-note">Uses the fastest suitable text model for written questions and a vision model when an image is detected.</div>
-                                  </div>
-                                  <input id="f-smart-save" type="checkbox" checked />
-                                </div>
-                              </div>
-                            </section>
-            </div>
-
+            <!-- TAB 3: STORAGE & RESET -->
             <div id="tab-pane-storage" class="tab-pane">
+              <div class="storage-panel">
+                <div class="storage-head">
+                  <div>
+                    <div class="storage-label">Downloads &amp; cache</div>
+                    <div class="storage-total"><b id="storage-total-size">--</b> can be freed</div>
+                    <div class="storage-sub">TurboSparx downloads, browser data and cached AI answers.</div>
+                  </div>
+                  <button id="btn-refresh-storage" class="btn-pill btn-soft" type="button">Recalculate</button>
+                </div>
 
-                            <div class="storage-panel">
-                              <div class="storage-head">
-                                <div>
-                                  <div class="storage-label">Downloads &amp; cache</div>
-                                  <div class="storage-total"><b id="storage-total-size">--</b> can be freed</div>
-                                  <div class="storage-sub">TurboSparx downloads, browser data and cached AI answers.</div>
-                                </div>
-                                <button id="btn-refresh-storage" class="btn-pill btn-soft" type="button">Recalculate</button>
-                              </div>
+                <details class="storage-details">
+                  <summary>See what gets removed and kept</summary>
+                  <div class="storage-details-body">
+                    <div class="storage-section-label">Removed by Clear downloads &amp; cache</div>
+                    <div id="storage-list" class="storage-list"><div class="model-note">Calculating sizes...</div></div>
+                    <div class="storage-section-label">Kept safe</div>
+                    <div id="storage-kept-list" class="storage-list"></div>
+                  </div>
+                </details>
 
-                              <details class="storage-details">
-                                <summary>See what gets removed and kept</summary>
-                                <div class="storage-details-body">
-                                  <div class="storage-section-label">Removed by Clear downloads &amp; cache</div>
-                                  <div id="storage-list" class="storage-list"><div class="model-note">Calculating sizes...</div></div>
-                                  <div class="storage-section-label">Kept safe</div>
-                                  <div id="storage-kept-list" class="storage-list"></div>
-                                </div>
-                              </details>
-
-                              <div class="maint-section-label">Maintenance</div>
-                              <div class="maint-card">
-                                <div class="maint-copy">
-                                  <div class="maint-title">Clear downloads &amp; cache</div>
-                                  <div class="maint-desc">Frees space by removing downloads, browser data and cached answers. TurboSparx restarts and downloads fresh copies. Profiles, keys and usage history stay.</div>
-                                </div>
-                                <button id="btn-clear-cache" class="btn-pill btn-danger-outline" type="button">Clear &amp; re-download</button>
-                              </div>
-                              <div class="maint-card">
-                                <div class="maint-copy">
-                                  <div class="maint-title">Setup wizard</div>
-                                  <div class="maint-desc">Walk through appearance, AI provider and browser choice again. Your profiles, keys and history stay.</div>
-                                </div>
-                                <button id="btn-rerun-wizard" class="btn-pill btn-soft" type="button">Run setup again</button>
-                              </div>
-                              <div class="maint-card is-danger">
-                                <div class="maint-copy">
-                                  <div class="maint-title">Uninstall TurboSparx</div>
-                                  <div class="maint-desc">Closes TurboSparx and permanently deletes the whole app folder, including profiles, API keys, history and downloads. This cannot be undone.</div>
-                                </div>
-                                <button id="btn-uninstall-app" class="btn-pill btn-solid-danger" type="button">Uninstall</button>
-                              </div>
-                            </div>
-                          </div>
+                <div class="maint-section-label">Maintenance</div>
+                <div class="maint-card">
+                  <div class="maint-copy">
+                    <div class="maint-title">Clear downloads &amp; cache</div>
+                    <div class="maint-desc">Frees space by removing downloads, browser data and cached answers. TurboSparx restarts and downloads fresh copies. Profiles, keys and usage history stay.</div>
+                  </div>
+                  <button id="btn-clear-cache" class="btn-pill btn-danger-outline" type="button">Clear &amp; re-download</button>
+                </div>
+                <div class="maint-card">
+                  <div class="maint-copy">
+                    <div class="maint-title">Setup wizard</div>
+                    <div class="maint-desc">Walk through appearance, AI provider and browser choice again. Your profiles, keys and history stay.</div>
+                  </div>
+                  <button id="btn-rerun-wizard" class="btn-pill btn-soft" type="button">Run setup again</button>
+                </div>
+                <div class="maint-card is-danger">
+                  <div class="maint-copy">
+                    <div class="maint-title">Uninstall TurboSparx</div>
+                    <div class="maint-desc">Closes TurboSparx and permanently deletes the whole app folder, including profiles, API keys, history and downloads. This cannot be undone.</div>
+                  </div>
+                  <button id="btn-uninstall-app" class="btn-pill btn-solid-danger" type="button">Uninstall</button>
+                </div>
+              </div>
             </div>
 
             <div class="modal-footer">
@@ -4188,17 +3688,17 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
   }
 
   function switchSettingsTab(tabName) {
-    const tabs = ['api', 'limits', 'app', 'storage'];
+    const tabs = ['api', 'themes', 'storage'];
     const active = tabs.includes(tabName) ? tabName : 'api';
     tabs.forEach(name => {
       const btn = document.getElementById('tab-btn-' + name);
       const pane = document.getElementById('tab-pane-' + name);
-      if (btn) { btn.classList.toggle('active', name === active); btn.setAttribute('aria-selected', name === active ? 'true' : 'false'); }
+      if (btn) btn.classList.toggle('active', name === active);
       if (pane) pane.classList.toggle('active', name === active);
     });
     if (active === 'storage') loadStorageInfo();
     const saveBtn = document.getElementById('btn-save-settings');
-    if (saveBtn) saveBtn.hidden = active === 'storage';
+    if (saveBtn) saveBtn.hidden = active !== 'api';
   }
 
   function openSettingsModal(msg, isErr, tabName) {
@@ -4424,7 +3924,7 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
     const heading = document.getElementById('page-heading');
     const description = document.getElementById('page-description');
     if (heading) heading.textContent = settings ? 'Settings' : usage ? 'Usage' : profiles ? 'Profiles' : 'Dashboard';
-    if (description) description.textContent = settings ? 'Providers, usage limits, browser and storage.' : usage ? 'A clear view of API activity, cache savings and provider status.' : profiles ? (state.firstRunProfileRequired ? 'Create your first profile to unlock your study dashboard.' : 'Create, select and manage your saved study profiles.') : 'Your study workspace and session controls.';
+    if (description) description.textContent = settings ? 'Manage providers, browser preference and appearance.' : usage ? 'A clear view of API activity, cache savings and provider status.' : profiles ? (state.firstRunProfileRequired ? 'Create your first profile to unlock your study dashboard.' : 'Create, select and manage your saved study profiles.') : 'Your study workspace and session controls.';
     const eyebrow = document.querySelector('.page-eyebrow');
     if (eyebrow) eyebrow.textContent = settings ? 'PREFERENCES' : usage ? 'ACTIVITY' : profiles ? 'SAVED PROFILES' : 'YOUR WORKSPACE';
     if (usage) renderUsagePage();
@@ -4916,8 +4416,7 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
   document.getElementById('btn-close-settings').addEventListener('click', closeSettingsModal);
   document.getElementById('btn-cancel-settings').addEventListener('click', closeSettingsModal);
   document.getElementById('tab-btn-api').addEventListener('click', () => switchSettingsTab('api'));
-  document.getElementById('tab-btn-limits').addEventListener('click', () => switchSettingsTab('limits'));
-  document.getElementById('tab-btn-app').addEventListener('click', () => switchSettingsTab('app'));
+  document.getElementById('tab-btn-themes').addEventListener('click', () => switchSettingsTab('themes'));
 
   document.querySelectorAll('.chip-btn[data-tok]').forEach(btn => {
     btn.addEventListener('click', () => {
@@ -5684,8 +5183,9 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
     btn.textContent = 'Working...';
     document.getElementById('maint-error').textContent = '';
     try {
+      const maintPayload = maintState.kind === 'uninstall' ? { confirm: (input.value || '').trim() } : {};
       const res = await fetch(maintState.kind === 'uninstall' ? '/api/uninstall' : '/api/clear_cache', {
-        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ confirm: cfg.requireText ? (input.value || '').trim().toUpperCase() : '' })
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(maintPayload)
       });
       const data = await res.json();
       if (!res.ok || !data || !data.ok) throw new Error((data && data.error) || 'The action could not be started.');
