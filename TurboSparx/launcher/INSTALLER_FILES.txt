@@ -1,4 +1,4 @@
-TurboSparx [v0.9.0] installer package
+TurboSparx [v0.9.1] installer package
 =====================================
 
 RELEASE ZIP TOP LEVEL (exactly these five entries)
@@ -44,8 +44,8 @@ SETUP / RUNTIME
 - One launcher/browser_state.ps1 probe reports the preference and installed/usable browser state for run.bat, so the "Checking browser downloads..." stage always advances and does not stall on repeated probes.
 - Python installer SHA-256 and Authenticode signer checks, get-pip.py SHA-256 pinning (commit-pinned raw GitHub URL) and Brave's Authenticode check are performed by download_file.ps1.
 
-v0.9.0 APP BEHAVIOUR
-- The app name, window title and brand read TurboSparx [v0.9.0].
+v0.9.1 APP BEHAVIOUR
+- The app name, window title and brand read TurboSparx [v0.9.1].
 - Queue mode lets you order saved profiles on the Profiles page and enable queue mode on the dashboard or Profiles page. Queued profiles run sequentially; TurboSparx explicitly signs out between runs and signs in fresh with the next profile, without per-session download popups blocking the queue.
 - The built-in updater checks GitHub Releases and only offers the latest published stable release (never prereleases or drafts). Auto-update, Check for updates and Apply update controls live in Settings.
 - Invalid form/input fields get a small red outline and a short shake; quiet synthesized WebAudio tones play for hover, click and validation feedback with no audio assets. A Sound on/off toggle in the header persists the preference locally.
