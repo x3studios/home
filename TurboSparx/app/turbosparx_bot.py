@@ -58,7 +58,7 @@ from pricing import MODEL_PRICING_PER_1M, compute_call_cost_and_credits
 from theme_data import SINGLE_THEME, THEME_MODAL_PALETTES, VALID_THEMES
 
 
-APP_VERSION = "0.9.1"
+APP_VERSION = "0.9.2"
 APP_NAME = f"TurboSparx [v{APP_VERSION}]"
 GITHUB_REPO = "x3studios/home"
 GITHUB_LATEST_RELEASE_API = f"https://api.github.com/repos/{GITHUB_REPO}/releases/latest"
@@ -66,6 +66,9 @@ GITHUB_RELEASES_LATEST_URL = f"https://github.com/{GITHUB_REPO}/releases/latest"
 GITHUB_DOWNLOAD_PREFIX = f"https://github.com/{GITHUB_REPO}/releases/download/"
 MAX_UPDATE_ZIP_BYTES = 256 * 1024 * 1024
 MAX_UPDATE_UNCOMPRESSED_BYTES = 300 * 1024 * 1024
+UPDATE_STAGING_DIRNAME = "update_staging"
+UPDATE_STAGED_ZIP_NAME = "pending-update.zip"
+UPDATE_STAGED_META_NAME = "pending-update.json"
 UPDATE_STATE_FILENAMES = frozenset({
     "profiles.json", "session.json", "usage.json", "bookwork_codes.txt",
     "ai_config.json", "apikey.enc", "apikey.txt", "recent_activity.json",
@@ -78,6 +81,7 @@ def _empty_update_state():
     return {
         "checking": False,
         "applying": False,
+        "restarting": False,
         "ready": False,
         "checked": False,
         "available": False,
@@ -95,6 +99,7 @@ def _update_state_snapshot(update_state):
         snapshot.update({key: source.get(key, value) for key, value in snapshot.items()})
         snapshot["checking"] = bool(snapshot.get("checking"))
         snapshot["applying"] = bool(snapshot.get("applying"))
+        snapshot["restarting"] = bool(snapshot.get("restarting"))
         snapshot["ready"] = bool(snapshot.get("ready"))
         snapshot["checked"] = bool(snapshot.get("checked"))
         snapshot["available"] = bool(snapshot.get("available"))
@@ -111,6 +116,8 @@ def _apply_update_check_to_state(update_state, result):
     if not isinstance(result, dict):
         result = {}
     with UPDATE_STATE_LOCK:
+        if update_state.get("ready") or update_state.get("restarting"):
+            return
         update_state["checked"] = True
         update_state["available"] = bool(result.get("available"))
         update_state["latest_version"] = str(result.get("latest_version") or "")
@@ -1910,8 +1917,10 @@ def validate_update_zip(zip_path, expected_version=None):
         if len(infos) > 5000:
             raise ValueError("Update archive contains too many entries.")
         names = set()
+        file_names = set()
         total_size = 0
         file_count = 0
+        allowed_top_level = {"README.md", "image.png", "run.bat", "app", "launcher"}
         for info in infos:
             raw = info.filename
             if not raw or "\x00" in raw or "\\" in raw or raw.startswith("/"):
@@ -1923,6 +1932,10 @@ def validate_update_zip(zip_path, expected_version=None):
                 raise ValueError("Update archive contains path traversal.")
             if re.match(r"^[A-Za-z]:", parts[0]):
                 raise ValueError("Update archive contains an absolute path.")
+            if parts[0] not in allowed_top_level:
+                raise ValueError("Update archive contains an unexpected top-level entry.")
+            if len(parts) == 1 and parts[0] in ("app", "launcher") and not is_dir:
+                raise ValueError("Update archive has an invalid payload directory.")
             mode = (info.external_attr >> 16) & 0xFFFF
             if (mode & 0o170000) == 0o120000:
                 raise ValueError("Update archive contains a symbolic link.")
@@ -1933,6 +1946,8 @@ def validate_update_zip(zip_path, expected_version=None):
             if normalized in names:
                 raise ValueError("Update archive contains duplicate paths.")
             names.add(normalized)
+            if not is_dir:
+                file_names.add(normalized)
             total_size += max(0, int(info.file_size or 0))
             if total_size > MAX_UPDATE_UNCOMPRESSED_BYTES:
                 raise ValueError("Update archive is larger than the allowed limit.")
@@ -1940,9 +1955,11 @@ def validate_update_zip(zip_path, expected_version=None):
                 raise ValueError("Update archive must not be encrypted.")
             if not is_dir:
                 file_count += 1
-        for required in ("run.bat", "app/turbosparx_bot.py"):
-            if required not in names:
+        for required in ("README.md", "image.png", "run.bat", "app/turbosparx_bot.py"):
+            if required not in file_names:
                 raise ValueError(f"Update archive is missing {required}.")
+        if not any(name.startswith("launcher/") for name in file_names):
+            raise ValueError("Update archive is missing launcher/.")
         try:
             source = archive.read("app/turbosparx_bot.py")
         except Exception as exc:
@@ -2026,6 +2043,121 @@ def download_update_zip(release, dest_dir=None, timeout=30, max_bytes=MAX_UPDATE
     return target
 
 
+def _ready_update_message(version):
+    version = str(version or "").strip()
+    if version:
+        return f"TurboSparx v{version} is ready. Restart to install."
+    return "The update is ready. Restart to install."
+
+
+def _update_staging_dir():
+    return Path(RUNTIME_DIR) / UPDATE_STAGING_DIRNAME
+
+
+def _staged_update_paths():
+    staging = _update_staging_dir()
+    return staging / UPDATE_STAGED_ZIP_NAME, staging / UPDATE_STAGED_META_NAME
+
+
+def clear_staged_update():
+    """Remove the persisted staged update archive and its metadata."""
+    for path in _staged_update_paths():
+        try:
+            Path(path).unlink(missing_ok=True)
+        except Exception:
+            pass
+    staging = _update_staging_dir()
+    for suffix in (".tmp",):
+        for name in (UPDATE_STAGED_ZIP_NAME, UPDATE_STAGED_META_NAME):
+            try:
+                (staging / (name + suffix)).unlink(missing_ok=True)
+            except Exception:
+                pass
+
+
+def _persist_staged_update(zip_path, release, version):
+    staging = _update_staging_dir()
+    staging.mkdir(parents=True, exist_ok=True)
+    zip_target, meta_target = _staged_update_paths()
+    zip_tmp = staging / (UPDATE_STAGED_ZIP_NAME + ".tmp")
+    meta_tmp = staging / (UPDATE_STAGED_META_NAME + ".tmp")
+    try:
+        shutil.copyfile(zip_path, zip_tmp)
+        zip_tmp.replace(zip_target)
+        meta = {
+            "version": str(version or ""),
+            "asset_name": str(release.get("asset_name") or ""),
+            "staged_at": datetime.datetime.now(datetime.timezone.utc).isoformat(),
+        }
+        meta_tmp.write_text(json.dumps(meta, indent=2), encoding="utf-8")
+        meta_tmp.replace(meta_target)
+    except Exception:
+        for path in (zip_tmp, meta_tmp, zip_target, meta_target):
+            try:
+                Path(path).unlink(missing_ok=True)
+            except Exception:
+                pass
+        raise
+
+
+def load_staged_update():
+    """Return metadata for a valid, newer staged update, or ``None``.
+
+    A staged archive only counts when both the ZIP and metadata exist, the
+    version is a stable release newer than the running app, and the archive
+    still passes the same validation used before staging.
+    """
+    zip_path, meta_path = _staged_update_paths()
+    if not zip_path.is_file() or not meta_path.is_file():
+        if zip_path.exists() or meta_path.exists():
+            clear_staged_update()
+        return None
+    try:
+        meta = json.loads(meta_path.read_text(encoding="utf-8"))
+        if not isinstance(meta, dict):
+            raise ValueError("Invalid staged update metadata.")
+        parsed = parse_stable_version(str(meta.get("version") or ""))
+        if parsed is None:
+            raise ValueError("Invalid staged update version.")
+        version = ".".join(str(part) for part in parsed)
+        if not _version_newer(version, APP_VERSION):
+            raise ValueError("Staged update is not newer than the running app.")
+        info = validate_update_zip(zip_path, expected_version=version)
+    except Exception:
+        clear_staged_update()
+        return None
+    return {
+        "version": version,
+        "zip_path": zip_path,
+        "asset_name": str(meta.get("asset_name") or ""),
+        "files": int(info.get("files") or 0),
+        "size": int(info.get("size") or 0),
+    }
+
+
+def restore_staged_update_state(update_state):
+    """Mark ``update_state`` ready when a valid newer update was staged earlier."""
+    if not isinstance(update_state, dict):
+        return None
+    staged = load_staged_update()
+    if not staged:
+        return None
+    with UPDATE_STATE_LOCK:
+        update_state.update({
+            "checking": False,
+            "applying": False,
+            "restarting": False,
+            "ready": True,
+            "checked": True,
+            "available": False,
+            "latest_version": staged["version"],
+            "status": "ready",
+            "message": _ready_update_message(staged["version"]),
+            "error": "",
+        })
+    return staged
+
+
 def schedule_update_install(zip_path, wait_pid=None):
     """Start a detached helper that waits for TurboSparx to exit, applies the
     already-downloaded update ZIP and relaunches the app."""
@@ -2055,30 +2187,40 @@ def schedule_update_install(zip_path, wait_pid=None):
 
 
 def apply_update(release):
-    """Download, validate and hand the release ZIP to the post-exit helper.
+    """Download, validate and persist the release ZIP for a manual restart.
 
-    Returns ``(ok, error_message)``. Network, validation and scheduling errors
-    are reported as a normal failed result rather than raised to the handler.
+    Staging never schedules the post-exit helper and never closes the app.
+    Returns ``(ok, error_message)``.
     """
-    zip_path = None
+    work_dir = None
     try:
-        zip_path = download_update_zip(release)
-        validate_update_zip(zip_path, expected_version=release.get("version"))
-        ok, err = schedule_update_install(zip_path)
-        if not ok:
-            try:
-                Path(zip_path).unlink(missing_ok=True)
-            except Exception:
-                pass
-            return False, err
+        if not isinstance(release, dict):
+            raise ValueError("Release information is missing.")
+        version = str(release.get("version") or "").strip()
+        if parse_stable_version(version) is None:
+            raise ValueError("The update release version is not a stable version.")
+        work_dir = Path(tempfile.mkdtemp(prefix="turbosparx_update_"))
+        zip_path = download_update_zip(release, dest_dir=work_dir)
+        info = validate_update_zip(zip_path, expected_version=version)
+        staged_version = str(info.get("version") or version)
+        _persist_staged_update(zip_path, release, staged_version)
         return True, ""
     except Exception as exc:
-        if zip_path is not None:
+        return False, str(exc) or "The update could not be prepared."
+    finally:
+        if work_dir is not None:
             try:
-                Path(zip_path).unlink(missing_ok=True)
+                shutil.rmtree(work_dir, ignore_errors=True)
             except Exception:
                 pass
-        return False, str(exc) or "The update could not be prepared."
+
+
+def restart_to_install_update():
+    """Start the post-exit helper for the persisted staged update."""
+    staged = load_staged_update()
+    if not staged:
+        return False, "No staged update is ready to install."
+    return schedule_update_install(staged["zip_path"])
 
 
 _POST_EXIT_UPDATE_SCRIPT = r"""param(
@@ -2091,6 +2233,12 @@ $logFile = Join-Path $env:TEMP 'turbosparx_update.log'
 $Root = [System.IO.Path]::GetFullPath($Root).TrimEnd('\')
 $ZipPath = [System.IO.Path]::GetFullPath($ZipPath)
 $rootPrefix = $Root + '\'
+$allowedRootFiles = @('README.md', 'image.png', 'run.bat')
+$allowedRootDirs = @('app', 'launcher')
+$protectedStateNames = @('profiles.json', 'session.json', 'usage.json', 'bookwork_codes.txt', 'ai_config.json', 'apikey.enc', 'apikey.txt', 'recent_activity.json', 'response_cache.json', 'startup_status.txt')
+$manifestDir = Join-Path $Root 'runtime'
+$manifestPath = Join-Path $manifestDir 'update_manifest.txt'
+
 function Write-UpdateLog([string]$message) {
     try { Add-Content -LiteralPath $logFile -Value ("[{0}] {1}" -f (Get-Date -Format 'yyyy-MM-dd HH:mm:ss'), $message) -Encoding UTF8 } catch {}
 }
@@ -2132,18 +2280,113 @@ function Stop-RootProcesses {
         if (-not $found) { return }
     }
 }
-function Copy-Overlay([string]$source, [string]$destination) {
+function Remove-PathWithRetry([string]$target) {
+    if (-not (Test-Path -LiteralPath $target)) { return }
+    for ($i = 0; $i -lt 20; $i++) {
+        try {
+            Remove-Item -LiteralPath $target -Recurse -Force -ErrorAction Stop
+            if (-not (Test-Path -LiteralPath $target)) { return }
+        } catch { }
+        Start-Sleep -Milliseconds 300
+    }
+    if (Test-Path -LiteralPath $target) { throw ("Could not remove " + $target) }
+}
+function Copy-FileWithRetry([string]$source, [string]$target) {
+    $parent = Split-Path -Parent $target
+    if ($parent -and -not (Test-Path -LiteralPath $parent -PathType Container)) {
+        New-Item -ItemType Directory -Path $parent -Force -ErrorAction Stop | Out-Null
+    }
+    if (Test-Path -LiteralPath $target -PathType Container) { Remove-PathWithRetry $target }
+    for ($i = 0; $i -lt 20; $i++) {
+        try {
+            Copy-Item -LiteralPath $source -Destination $target -Force -ErrorAction Stop
+            if (Test-Path -LiteralPath $target -PathType Leaf) { return }
+        } catch { }
+        Start-Sleep -Milliseconds 300
+    }
+    throw ("Could not replace " + $target)
+}
+function Sync-PayloadDirectory([string]$source, [string]$destination) {
+    # Mirror the update directory exactly: overwrite every shipped file and
+    # delete destination entries that the new release no longer ships.
     if (-not (Test-Path -LiteralPath $destination -PathType Container)) {
+        if (Test-Path -LiteralPath $destination -PathType Leaf) { Remove-PathWithRetry $destination }
         New-Item -ItemType Directory -Path $destination -Force -ErrorAction Stop | Out-Null
     }
-    foreach ($child in Get-ChildItem -LiteralPath $source -Force -ErrorAction Stop) {
+    $sourceMap = @{}
+    foreach ($child in @(Get-ChildItem -LiteralPath $source -Force -ErrorAction Stop)) {
+        $sourceMap[$child.Name.ToLowerInvariant()] = $child
+    }
+    foreach ($child in @($sourceMap.Values)) {
         $target = Join-Path $destination $child.Name
         if ($child.PSIsContainer) {
-            Copy-Overlay $child.FullName $target
+            Sync-PayloadDirectory $child.FullName $target
         } else {
-            Copy-Item -LiteralPath $child.FullName -Destination $target -Force -ErrorAction Stop
+            Copy-FileWithRetry $child.FullName $target
         }
     }
+    foreach ($existing in @(Get-ChildItem -LiteralPath $destination -Force -ErrorAction Stop)) {
+        $lower = $existing.Name.ToLowerInvariant()
+        if ($sourceMap.ContainsKey($lower)) { continue }
+        if ((-not $existing.PSIsContainer) -and ($protectedStateNames -contains $lower)) { continue }
+        Remove-PathWithRetry $existing.FullName
+    }
+}
+function Get-PayloadRelativePaths([string]$stage) {
+    $list = New-Object System.Collections.Generic.List[string]
+    $stagePrefix = $stage.TrimEnd('\') + '\'
+    foreach ($entry in @(Get-ChildItem -LiteralPath $stage -Force -ErrorAction Stop)) {
+        if ($entry.PSIsContainer) {
+            foreach ($file in @(Get-ChildItem -LiteralPath $entry.FullName -Recurse -Force -ErrorAction Stop | Where-Object { -not $_.PSIsContainer })) {
+                if ($file.FullName.StartsWith($stagePrefix, [System.StringComparison]::OrdinalIgnoreCase)) {
+                    $list.Add($file.FullName.Substring($stagePrefix.Length).Replace('\', '/'))
+                }
+            }
+        } else {
+            $list.Add($entry.Name)
+        }
+    }
+    return $list.ToArray()
+}
+function Remove-RetiredPayloadFiles([string[]]$oldPaths, [string[]]$newPaths) {
+    $newMap = @{}
+    foreach ($item in @($newPaths)) {
+        if ($item) { $newMap[([string]$item).ToLowerInvariant()] = $true }
+    }
+    foreach ($item in @($oldPaths)) {
+        $rel = ([string]$item).Trim().Replace('\', '/')
+        if (-not $rel) { continue }
+        if ($newMap.ContainsKey($rel.ToLowerInvariant())) { continue }
+        if ($rel.StartsWith('/') -or $rel -match '^[A-Za-z]:' -or $rel -match '(^|/)\.\.(/|$)') { continue }
+        $segments = @($rel.Split('/') | Where-Object { $_ })
+        if ($segments.Count -lt 1) { continue }
+        $first = $segments[0].ToLowerInvariant()
+        if (($allowedRootFiles -notcontains $first) -and ($allowedRootDirs -notcontains $first)) { continue }
+        $last = $segments[$segments.Count - 1].ToLowerInvariant()
+        if ($protectedStateNames -contains $last) { continue }
+        if ($segments.Count -eq 1) {
+            $target = Join-Path $Root $segments[0]
+            if (Test-Path -LiteralPath $target -PathType Leaf) { Remove-PathWithRetry $target }
+            continue
+        }
+        $target = Join-Path $Root (($segments[0..($segments.Count - 1)]) -join '\')
+        $full = [System.IO.Path]::GetFullPath($target)
+        if (-not $full.StartsWith($rootPrefix, [System.StringComparison]::OrdinalIgnoreCase)) { continue }
+        if (Test-Path -LiteralPath $full -PathType Leaf) { Remove-PathWithRetry $full }
+    }
+}
+function Write-PayloadManifest([string[]]$paths) {
+    if (-not (Test-Path -LiteralPath $manifestDir -PathType Container)) {
+        New-Item -ItemType Directory -Path $manifestDir -Force -ErrorAction Stop | Out-Null
+    }
+    $sorted = @($paths | Sort-Object -Unique)
+    $temp = $manifestPath + '.tmp'
+    $encoding = New-Object System.Text.UTF8Encoding($false)
+    [System.IO.File]::WriteAllLines($temp, [string[]]$sorted, $encoding)
+    if (Test-Path -LiteralPath $manifestPath -PathType Leaf) {
+        Remove-Item -LiteralPath $manifestPath -Force -ErrorAction Stop
+    }
+    Move-Item -LiteralPath $temp -Destination $manifestPath -Force -ErrorAction Stop
 }
 function Start-TurboSparx {
     $launcher = Join-Path $Root 'run.bat'
@@ -2164,20 +2407,59 @@ try {
     if (-not (Test-Path -LiteralPath $ZipPath -PathType Leaf)) { throw 'Update archive is missing.' }
     if (Test-Path -LiteralPath $stage) { Remove-Item -LiteralPath $stage -Recurse -Force -ErrorAction Stop }
     New-Item -ItemType Directory -Path $stage -Force -ErrorAction Stop | Out-Null
-    Expand-Archive -LiteralPath $ZipPath -DestinationPath $stage -Force -ErrorAction Stop
-    $launcherFile = Join-Path $stage 'run.bat'
-    $appFile = Join-Path $stage 'app\turbosparx_bot.py'
-    if (-not (Test-Path -LiteralPath $launcherFile -PathType Leaf) -or -not (Test-Path -LiteralPath $appFile -PathType Leaf)) {
-        throw 'Update archive is incomplete.'
+    Add-Type -AssemblyName System.IO.Compression.FileSystem -ErrorAction Stop
+    [System.IO.Compression.ZipFile]::ExtractToDirectory($ZipPath, $stage)
+    $topEntries = @(Get-ChildItem -LiteralPath $stage -Force -ErrorAction Stop)
+    foreach ($entry in $topEntries) {
+        $lower = $entry.Name.ToLowerInvariant()
+        if ($entry.PSIsContainer) {
+            if ($allowedRootDirs -notcontains $lower) { throw ("Unexpected folder in update: " + $entry.Name) }
+        } else {
+            if ($allowedRootFiles -notcontains $lower) { throw ("Unexpected file in update: " + $entry.Name) }
+        }
     }
-    Copy-Overlay $stage $Root
+    foreach ($requiredFile in $allowedRootFiles) {
+        if (-not (Test-Path -LiteralPath (Join-Path $stage $requiredFile) -PathType Leaf)) { throw ("Update archive is missing " + $requiredFile) }
+    }
+    foreach ($requiredDir in $allowedRootDirs) {
+        if (-not (Test-Path -LiteralPath (Join-Path $stage $requiredDir) -PathType Container)) { throw ("Update archive is missing " + $requiredDir + "/") }
+    }
+    if (-not (Test-Path -LiteralPath (Join-Path $stage 'app\turbosparx_bot.py') -PathType Leaf)) { throw 'Update archive is incomplete.' }
+    $newPayload = @(Get-PayloadRelativePaths $stage)
+    foreach ($rel in $newPayload) {
+        $relParts = @(([string]$rel).Split('/'))
+        if ($relParts.Count -lt 1) { continue }
+        $leaf = $relParts[$relParts.Count - 1].ToLowerInvariant()
+        if ($protectedStateNames -contains $leaf) { throw 'Update archive must not contain saved user state.' }
+    }
+    $oldPayload = @()
+    if (Test-Path -LiteralPath $manifestPath -PathType Leaf) {
+        try {
+            $oldPayload = @(Get-Content -LiteralPath $manifestPath -ErrorAction Stop | ForEach-Object { ([string]$_).Trim() } | Where-Object { $_ })
+        } catch { $oldPayload = @() }
+    }
+    Sync-PayloadDirectory (Join-Path $stage 'app') (Join-Path $Root 'app')
+    Sync-PayloadDirectory (Join-Path $stage 'launcher') (Join-Path $Root 'launcher')
+    foreach ($rootFile in $allowedRootFiles) {
+        $entry = Get-ChildItem -LiteralPath $stage -Force -ErrorAction Stop | Where-Object { (-not $_.PSIsContainer) -and ($_.Name.ToLowerInvariant() -eq $rootFile.ToLowerInvariant()) } | Select-Object -First 1
+        if (-not $entry) { throw ("Update archive is missing " + $rootFile) }
+        Copy-FileWithRetry $entry.FullName (Join-Path $Root $entry.Name)
+    }
+    Remove-RetiredPayloadFiles $oldPayload $newPayload
+    Write-PayloadManifest $newPayload
     $ok = $true
     Write-UpdateLog 'update applied'
 } catch {
     Write-UpdateLog ("update failed: " + $_.Exception.Message)
 } finally {
     try { if (Test-Path -LiteralPath $stage) { Remove-Item -LiteralPath $stage -Recurse -Force -ErrorAction SilentlyContinue } } catch { }
-    try { if (Test-Path -LiteralPath $ZipPath) { Remove-Item -LiteralPath $ZipPath -Force -ErrorAction SilentlyContinue } } catch { }
+    if ($ok) {
+        try { if (Test-Path -LiteralPath $ZipPath) { Remove-Item -LiteralPath $ZipPath -Force -ErrorAction SilentlyContinue } } catch { }
+        try {
+            $stagedMeta = Join-Path (Split-Path -Parent $ZipPath) 'pending-update.json'
+            if (Test-Path -LiteralPath $stagedMeta -PathType Leaf) { Remove-Item -LiteralPath $stagedMeta -Force -ErrorAction SilentlyContinue }
+        } catch { }
+    }
 }
 if ($ok -or (Test-Path -LiteralPath (Join-Path $Root 'run.bat') -PathType Leaf)) {
     Start-TurboSparx
@@ -2191,7 +2473,7 @@ APP_MAX_POST_BYTES = 1_048_576
 def make_app_handler(store, session_store, usage_store, app_token, on_launched=None,
                      on_maintenance_started=None, schedule_action=None,
                      update_checker=None, update_applier=None, on_update_started=None,
-                     update_state=None):
+                     update_state=None, update_restarter=None):
     """Build the dashboard ``BaseHTTPRequestHandler`` bound to the given state.
 
     Every ``/api/*`` request must present the per-launch token in ``X-App-Token``;
@@ -2208,6 +2490,7 @@ def make_app_handler(store, session_store, usage_store, app_token, on_launched=N
     schedule_action = schedule_action or schedule_post_exit_action
     update_checker = update_checker or check_for_update
     update_applier = update_applier or apply_update
+    update_restarter = update_restarter or restart_to_install_update
     if not isinstance(update_state, dict):
         update_state = _empty_update_state()
 
@@ -2331,18 +2614,32 @@ def make_app_handler(store, session_store, usage_store, app_token, on_launched=N
             elif self.path == "/api/check_update":
                 with UPDATE_STATE_LOCK:
                     applying = bool(update_state.get("applying"))
+                    restarting = bool(update_state.get("restarting"))
+                    ready = bool(update_state.get("ready"))
                     latest_version = str(update_state.get("latest_version") or "")
-                    if not applying:
+                    if not applying and not restarting and not ready:
                         update_state["checking"] = True
-                if applying:
+                if applying or restarting:
                     self._send_json({
                         "ok": True,
-                        "status": "applying",
+                        "status": "applying" if applying else "restarting",
                         "current_version": APP_VERSION,
                         "latest_version": latest_version,
                         "available": False,
                         "release": None,
-                        "message": "An update is already being prepared.",
+                        "message": ("An update is already being prepared." if applying
+                                    else "TurboSparx is restarting to install the update."),
+                    })
+                    return
+                if ready:
+                    self._send_json({
+                        "ok": True,
+                        "status": "ready",
+                        "current_version": APP_VERSION,
+                        "latest_version": latest_version,
+                        "available": False,
+                        "release": None,
+                        "message": _ready_update_message(latest_version),
                     })
                     return
                 try:
@@ -2508,8 +2805,19 @@ def make_app_handler(store, session_store, usage_store, app_token, on_launched=N
 
             elif self.path == "/api/update/apply":
                 with UPDATE_STATE_LOCK:
-                    if update_state.get("applying"):
+                    if update_state.get("applying") or update_state.get("restarting"):
                         self._deny(409, "An update is already being prepared.")
+                        return
+                    if update_state.get("ready"):
+                        staged_version = str(update_state.get("latest_version") or "")
+                        self._send_json({
+                            "ok": True,
+                            "staged": True,
+                            "ready": True,
+                            "closing": False,
+                            "version": staged_version,
+                            "message": _ready_update_message(staged_version),
+                        })
                         return
                     update_state["applying"] = True
                     update_state["error"] = ""
@@ -2532,29 +2840,24 @@ def make_app_handler(store, session_store, usage_store, app_token, on_launched=N
                     applied_version = str(release.get("version") or check.get("latest_version") or "")
                     with UPDATE_STATE_LOCK:
                         update_state["applying"] = False
+                        update_state["restarting"] = False
                         update_state["ready"] = True
                         update_state["checked"] = True
                         update_state["available"] = False
                         update_state["latest_version"] = applied_version
                         update_state["status"] = "ready"
-                        update_state["message"] = (
-                            f"TurboSparx v{applied_version} is ready. Restarting to finish the update..."
-                            if applied_version else "The update is ready. Restarting to finish..."
-                        )
+                        update_state["message"] = _ready_update_message(applied_version)
                         update_state["error"] = ""
                     pending = False
                     self._send_json({
                         "ok": True,
-                        "closing": True,
+                        "staged": True,
+                        "ready": True,
+                        "closing": False,
                         "version": applied_version,
+                        "message": _ready_update_message(applied_version),
                         "release": release,
                     })
-                    try:
-                        self.wfile.flush()
-                    except Exception:
-                        pass
-                    if on_update_started:
-                        on_update_started()
                 except Exception as exc:
                     message = str(exc) or "The update could not be prepared."
                     with UPDATE_STATE_LOCK:
@@ -2565,6 +2868,52 @@ def make_app_handler(store, session_store, usage_store, app_token, on_launched=N
                     if pending:
                         with UPDATE_STATE_LOCK:
                             update_state["applying"] = False
+
+            elif self.path == "/api/update/restart":
+                with UPDATE_STATE_LOCK:
+                    if update_state.get("restarting"):
+                        self._deny(409, "TurboSparx is already restarting to install the update.")
+                        return
+                    if update_state.get("applying"):
+                        self._deny(409, "Wait for the update to finish preparing before restarting.")
+                        return
+                    if not update_state.get("ready"):
+                        self._deny(400, "No staged update is ready to install.")
+                        return
+                    staged_version = str(update_state.get("latest_version") or "")
+                    update_state["restarting"] = True
+                    update_state["error"] = ""
+                try:
+                    ok, err = update_restarter()
+                    if not ok:
+                        raise ValueError(err or "The staged update could not be started.")
+                except Exception as exc:
+                    message = str(exc) or "The staged update could not be started."
+                    with UPDATE_STATE_LOCK:
+                        update_state["restarting"] = False
+                        update_state["error"] = message
+                    self._send_json({"ok": False, "error": message}, 400)
+                    return
+                with UPDATE_STATE_LOCK:
+                    update_state["restarting"] = True
+                    update_state["status"] = "restarting"
+                    update_state["message"] = (
+                        f"Restarting TurboSparx to install v{staged_version}..."
+                        if staged_version else "Restarting TurboSparx to install the update..."
+                    )
+                    update_state["error"] = ""
+                self._send_json({
+                    "ok": True,
+                    "closing": True,
+                    "restarting": True,
+                    "version": staged_version,
+                })
+                try:
+                    self.wfile.flush()
+                except Exception:
+                    pass
+                if on_update_started:
+                    on_update_started()
 
             elif self.path == "/api/reset_usage":
                 scope = str(data.get("scope", "session")).strip().lower()
@@ -2781,6 +3130,7 @@ async def launch_app_screen():
     launch_event = asyncio.Event()
     loop = asyncio.get_running_loop()
     update_state = _empty_update_state()
+    restore_staged_update_state(update_state)
 
     app_token = secrets.token_urlsafe(32)
 
@@ -2802,7 +3152,7 @@ async def launch_app_screen():
             return
         try:
             with UPDATE_STATE_LOCK:
-                if update_state.get("applying") or update_state.get("ready"):
+                if update_state.get("applying") or update_state.get("restarting") or update_state.get("ready"):
                     return
                 update_state["checking"] = True
             try:
@@ -2810,15 +3160,18 @@ async def launch_app_screen():
             finally:
                 with UPDATE_STATE_LOCK:
                     update_state["checking"] = False
-            _apply_update_check_to_state(update_state, check)
             if launch_event.is_set():
                 return
+            with UPDATE_STATE_LOCK:
+                if update_state.get("applying") or update_state.get("restarting") or update_state.get("ready"):
+                    return
+            _apply_update_check_to_state(update_state, check)
             if not (isinstance(check, dict) and check.get("ok") and check.get("available")
                     and isinstance(check.get("release"), dict)):
                 return
             release = check["release"]
             with UPDATE_STATE_LOCK:
-                if update_state.get("applying") or update_state.get("ready"):
+                if update_state.get("applying") or update_state.get("restarting") or update_state.get("ready"):
                     return
                 update_state["applying"] = True
                 update_state["error"] = ""
@@ -2831,16 +3184,16 @@ async def launch_app_screen():
             version = str(release.get("version") or check.get("latest_version") or "")
             with UPDATE_STATE_LOCK:
                 update_state["applying"] = False
+                update_state["restarting"] = False
                 update_state["ready"] = True
+                update_state["checked"] = True
                 update_state["available"] = False
                 update_state["latest_version"] = version
                 update_state["status"] = "ready"
-                update_state["message"] = (
-                    f"TurboSparx v{version} is ready. Restarting to finish the update..."
-                    if version else "The update is ready. Restarting to finish..."
-                )
-            if not launch_event.is_set():
-                loop.call_soon_threadsafe(_on_update_started)
+                update_state["message"] = _ready_update_message(version)
+                update_state["error"] = ""
+            # Staged only: never restart automatically. The yellow header
+            # notice (and the Settings button) performs the manual restart.
         except Exception as exc:
             with UPDATE_STATE_LOCK:
                 update_state["checking"] = False

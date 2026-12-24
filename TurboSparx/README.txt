@@ -1,4 +1,4 @@
-TurboSparx [v0.9.1] - Quick Start
+TurboSparx [v0.9.2] - Quick Start
 =================================
 
 HOW TO RUN
@@ -17,7 +17,9 @@ WHAT YOU GET
   own API key.
 - Saved profiles and queue mode: run several logins in order, with a fresh
   sign-in for each profile.
-- Built-in stable updates from GitHub Releases, plus local-only storage for
+- Built-in stable updates from GitHub Releases: the latest stable ZIP is
+  staged in the background, then a yellow header notice or Settings >
+  Restart to install applies it when you choose. Local-only storage for
   profiles, keys, usage and bookwork codes.
 - A Sound on/off toggle and small red validation shakes; no audio files.
 

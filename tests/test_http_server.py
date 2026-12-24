@@ -9,15 +9,30 @@ from __future__ import annotations
 
 import http.client
 import json
+import os
+import shutil
+import subprocess
 import threading
 import zipfile
 from http.server import ThreadingHTTPServer
+from pathlib import Path
 
 import pytest
 
 import turbosparx_bot as bot
 
 TOKEN = "test-launch-token-0123456789abcdef"
+
+
+def _write_update_zip(path, version="0.10.0"):
+    path = Path(path)
+    with zipfile.ZipFile(path, "w") as archive:
+        archive.writestr("README.md", "TurboSparx Quick Start\n")
+        archive.writestr("image.png", b"\x89PNG\r\n\x1a\n")
+        archive.writestr("run.bat", "@echo off\n")
+        archive.writestr("app/turbosparx_bot.py", f'APP_VERSION = "{version}"\n')
+        archive.writestr("launcher/run_task.ps1", "Write-Output 'ok'\n")
+    return path
 
 
 @pytest.fixture
@@ -643,7 +658,7 @@ def test_update_api_reports_available_and_applies(app_env):
         "asset_url": "https://github.com/x3studios/home/releases/download/v0.10.0/TurboSparx-v0.10.0.zip",
         "asset_size": 1234,
     }
-    calls = {"applied": [], "started": 0}
+    calls = {"applied": [], "started": 0, "restarts": 0}
     state = bot._empty_update_state()
 
     def checker():
@@ -653,6 +668,10 @@ def test_update_api_reports_available_and_applies(app_env):
         calls["applied"].append(item)
         return True, ""
 
+    def restarter():
+        calls["restarts"] += 1
+        return True, ""
+
     handler = bot.make_app_handler(
         store=app_env,
         session_store=bot.load_session_store(),
@@ -660,6 +679,7 @@ def test_update_api_reports_available_and_applies(app_env):
         app_token=TOKEN,
         update_checker=checker,
         update_applier=applier,
+        update_restarter=restarter,
         on_update_started=lambda: calls.__setitem__("started", calls["started"] + 1),
         update_state=state,
     )
@@ -680,17 +700,225 @@ def test_update_api_reports_available_and_applies(app_env):
         snapshot = _json(raw)["update"]
         assert snapshot["checked"] is True and snapshot["available"] is True and snapshot["status"] == "available"
 
+        # Applying only stages the update: it must not close the app or restart it.
         status, _, raw = _post_json(probe, "/api/update/apply", {})
         assert status == 200
         applied = _json(raw)
-        assert applied["ok"] is True and applied["closing"] is True and applied["version"] == "0.10.0"
+        assert applied["ok"] is True and applied["staged"] is True and applied["ready"] is True
+        assert applied["closing"] is False and applied["version"] == "0.10.0"
+        assert "Restart to install" in applied["message"]
         assert calls["applied"] == [release]
-        assert calls["started"] == 1
+        assert calls["started"] == 0 and calls["restarts"] == 0
         assert state["ready"] is True and state["applying"] is False and state["status"] == "ready"
+        assert "Restart to install" in state["message"]
+
+        # A manual check while staged keeps the ready state instead of clearing it.
+        status, _, raw = _request(port, "GET", "/api/check_update", headers={"X-App-Token": TOKEN})
+        assert status == 200
+        ready_check = _json(raw)
+        assert ready_check["ok"] is True and ready_check["status"] == "ready"
+        assert ready_check["latest_version"] == "0.10.0" and ready_check["available"] is False
+        assert state["ready"] is True
+
+        # Only the explicit restart endpoint schedules the helper and closes the app.
+        status, _, raw = _post_json(probe, "/api/update/restart", {})
+        assert status == 200
+        restarted = _json(raw)
+        assert restarted["ok"] is True and restarted["closing"] is True and restarted["restarting"] is True
+        assert restarted["version"] == "0.10.0"
+        assert calls["restarts"] == 1 and calls["started"] == 1
+        assert state["ready"] is True and state["restarting"] is True and state["status"] == "restarting"
+
+        status, _, raw = _post_json(probe, "/api/update/restart", {})
+        assert status == 409
+        assert calls["restarts"] == 1 and calls["started"] == 1
     finally:
         httpd.shutdown()
         httpd.server_close()
         thread.join(timeout=5)
+
+
+def test_update_restart_requires_ready_staged_update_and_surfaces_failure(app_env):
+    state = bot._empty_update_state()
+    calls = {"restarts": 0, "started": 0}
+
+    def restarter():
+        calls["restarts"] += 1
+        return False, "Could not start the update helper."
+
+    handler = bot.make_app_handler(
+        store=app_env,
+        session_store=bot.load_session_store(),
+        usage_store=bot.load_usage_store(),
+        app_token=TOKEN,
+        update_restarter=restarter,
+        on_update_started=lambda: calls.__setitem__("started", calls["started"] + 1),
+        update_state=state,
+    )
+    httpd = ThreadingHTTPServer(("127.0.0.1", 0), handler)
+    port = httpd.server_address[1]
+    thread = threading.Thread(target=httpd.serve_forever, daemon=True)
+    thread.start()
+    probe = {"port": port, "origin": f"http://127.0.0.1:{port}"}
+    try:
+        status, _, raw = _post_json(probe, "/api/update/restart", {})
+        assert status == 400
+        assert "No staged update" in _json(raw)["error"]
+        assert calls["restarts"] == 0 and calls["started"] == 0
+
+        state.update({"ready": True, "latest_version": "0.10.0", "status": "ready"})
+        status, _, raw = _post_json(probe, "/api/update/restart", {})
+        assert status == 400
+        assert "update helper" in _json(raw)["error"]
+        assert calls["restarts"] == 1 and calls["started"] == 0
+        assert state["restarting"] is False and state["ready"] is True
+        assert "update helper" in state["error"]
+    finally:
+        httpd.shutdown()
+        httpd.server_close()
+        thread.join(timeout=5)
+
+
+def test_apply_update_stages_and_persists_until_manual_restart(app_env, tmp_path, monkeypatch):
+    release = {
+        "version": "0.10.0",
+        "asset_name": "TurboSparx-v0.10.0.zip",
+        "asset_url": "https://github.com/x3studios/home/releases/download/v0.10.0/TurboSparx-v0.10.0.zip",
+    }
+    source_zip = _write_update_zip(tmp_path / "downloaded.zip", "0.10.0")
+    downloads = []
+
+    def fake_download(item, dest_dir=None, **kwargs):
+        downloads.append(item)
+        target = Path(dest_dir) / item["asset_name"]
+        shutil.copyfile(source_zip, target)
+        return target
+
+    monkeypatch.setattr(bot, "download_update_zip", fake_download)
+    ok, err = bot.apply_update(release)
+    assert (ok, err) == (True, "")
+    assert downloads == [release]
+
+    zip_path, meta_path = bot._staged_update_paths()
+    assert zip_path.is_file() and meta_path.is_file()
+    staged = bot.load_staged_update()
+    assert staged["version"] == "0.10.0" and staged["files"] == 5
+    assert staged["zip_path"] == zip_path
+
+    state = bot._empty_update_state()
+    assert bot.restore_staged_update_state(state)["version"] == "0.10.0"
+    assert state["ready"] is True and state["available"] is False and state["status"] == "ready"
+    assert state["latest_version"] == "0.10.0"
+    assert state["message"] == "TurboSparx v0.10.0 is ready. Restart to install."
+
+    calls = []
+
+    def fake_schedule(path, wait_pid=None):
+        calls.append(Path(path))
+        return True, ""
+
+    monkeypatch.setattr(bot, "schedule_update_install", fake_schedule)
+    assert bot.restart_to_install_update() == (True, "")
+    assert calls == [zip_path]
+
+    # A staged archive that is not newer than the running app is rejected and cleared.
+    meta = json.loads(meta_path.read_text(encoding="utf-8"))
+    meta["version"] = bot.APP_VERSION
+    meta_path.write_text(json.dumps(meta), encoding="utf-8")
+    assert bot.load_staged_update() is None
+    assert not zip_path.exists() and not meta_path.exists()
+
+
+def test_apply_update_rejects_version_mismatch_without_staging(app_env, tmp_path, monkeypatch):
+    release = {
+        "version": "0.10.0",
+        "asset_name": "TurboSparx-v0.10.0.zip",
+        "asset_url": "https://github.com/x3studios/home/releases/download/v0.10.0/TurboSparx-v0.10.0.zip",
+    }
+    source_zip = _write_update_zip(tmp_path / "wrong.zip", "0.9.0")
+
+    def fake_download(item, dest_dir=None, **kwargs):
+        target = Path(dest_dir) / item["asset_name"]
+        shutil.copyfile(source_zip, target)
+        return target
+
+    monkeypatch.setattr(bot, "download_update_zip", fake_download)
+    ok, err = bot.apply_update(release)
+    assert ok is False and "does not match" in err
+    zip_path, meta_path = bot._staged_update_paths()
+    assert not zip_path.exists() and not meta_path.exists()
+
+
+@pytest.mark.skipif(os.name != "nt", reason="Windows PowerShell update helper")
+def test_update_helper_replaces_all_files_removes_renames_and_keeps_user_state(tmp_path):
+    root = tmp_path / "TurboSparxInstall"
+    (root / "app" / "__pycache__").mkdir(parents=True)
+    (root / "launcher").mkdir()
+    (root / "runtime" / "update_staging").mkdir(parents=True)
+    (root / "profiles.json").write_text('{"keep": true}', encoding="utf-8")
+    (root / "runtime" / "keep.txt").write_text("runtime stays", encoding="utf-8")
+    (root / "run.bat").write_text("@echo off\r\nexit /b 0\r\n", encoding="ascii")
+    (root / "README.md").write_text("old readme\n", encoding="utf-8")
+    (root / "image.png").write_bytes(b"old image")
+    (root / "app" / "turbosparx_bot.py").write_text("old bot\n", encoding="utf-8")
+    (root / "app" / "old_module.py").write_text("old module\n", encoding="utf-8")
+    (root / "app" / "__pycache__" / "junk.pyc").write_bytes(b"pyc")
+    (root / "launcher" / "old_helper.ps1").write_text("old helper\n", encoding="utf-8")
+    (root / "launcher" / "README.txt").write_text("old launcher readme\n", encoding="utf-8")
+    (root / "runtime" / "update_manifest.txt").write_text(
+        "README.md\napp/old_module.py\napp/turbosparx_bot.py\nimage.png\n"
+        "launcher/README.txt\nlauncher/old_helper.ps1\nrun.bat\n",
+        encoding="utf-8",
+    )
+
+    stage = tmp_path / "stage"
+    (stage / "app" / "sub").mkdir(parents=True)
+    (stage / "launcher").mkdir()
+    (stage / "README.md").write_text("new readme\n", encoding="utf-8")
+    (stage / "image.png").write_bytes(b"new image")
+    (stage / "run.bat").write_text("@echo off\r\nexit /b 0\r\n", encoding="ascii")
+    (stage / "app" / "turbosparx_bot.py").write_text("new bot\n", encoding="utf-8")
+    (stage / "app" / "new_module.py").write_text("new module\n", encoding="utf-8")
+    (stage / "app" / "sub" / "nested.py").write_text("nested\n", encoding="utf-8")
+    (stage / "launcher" / "new_helper.ps1").write_text("new helper\n", encoding="utf-8")
+    (stage / "launcher" / "README.txt").write_text("new launcher readme\n", encoding="utf-8")
+
+    zip_path = root / "runtime" / "update_staging" / "pending-update.zip"
+    with zipfile.ZipFile(zip_path, "w") as archive:
+        for file in sorted(stage.rglob("*")):
+            if file.is_file():
+                archive.write(file, file.relative_to(stage).as_posix())
+    (root / "runtime" / "update_staging" / "pending-update.json").write_text(
+        json.dumps({"version": "0.10.0"}), encoding="utf-8"
+    )
+
+    helper = tmp_path / "helper.ps1"
+    helper.write_text(bot._POST_EXIT_UPDATE_SCRIPT, encoding="utf-8-sig")
+    result = subprocess.run(
+        ["powershell.exe", "-NoLogo", "-NoProfile", "-ExecutionPolicy", "Bypass",
+         "-File", str(helper), "-WaitPid", "999999", "-Root", str(root), "-ZipPath", str(zip_path)],
+        capture_output=True, text=True, timeout=120,
+    )
+    assert result.returncode == 0
+
+    assert (root / "profiles.json").read_text(encoding="utf-8") == '{"keep": true}'
+    assert (root / "runtime" / "keep.txt").read_text(encoding="utf-8") == "runtime stays"
+    assert not (root / "app" / "old_module.py").exists()
+    assert not (root / "app" / "__pycache__").exists()
+    assert (root / "app" / "new_module.py").read_text(encoding="utf-8") == "new module\n"
+    assert (root / "app" / "sub" / "nested.py").is_file()
+    assert (root / "app" / "turbosparx_bot.py").read_text(encoding="utf-8") == "new bot\n"
+    assert not (root / "launcher" / "old_helper.ps1").exists()
+    assert (root / "launcher" / "new_helper.ps1").is_file()
+    assert (root / "launcher" / "README.txt").read_text(encoding="utf-8") == "new launcher readme\n"
+    assert (root / "README.md").read_text(encoding="utf-8") == "new readme\n"
+    assert (root / "image.png").read_bytes() == b"new image"
+    assert not zip_path.exists()
+    assert not (root / "runtime" / "update_staging" / "pending-update.json").exists()
+    manifest = (root / "runtime" / "update_manifest.txt").read_text(encoding="utf-8").splitlines()
+    for entry in ("README.md", "app/new_module.py", "app/sub/nested.py", "launcher/new_helper.ps1", "run.bat"):
+        assert entry in manifest
+    assert "app/old_module.py" not in manifest and "launcher/old_helper.ps1" not in manifest
 
 
 def test_update_api_surfaces_apply_failure(app_env):

@@ -2318,6 +2318,33 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
     }
     html[data-theme] .sidebar-nav .nav-btn { justify-content:center !important; padding:0 6px !important; gap:6px !important; }
   }
+
+  /* Staged update reminder: yellow text in the top-right header, directly
+     to the left of the Settings button. Hidden until an update is ready. */
+  .update-header-notice {
+    appearance:none; -webkit-appearance:none;
+    display:inline-flex; align-items:center; flex:0 0 auto;
+    margin:0 2px 0 8px; padding:6px 8px;
+    border:0; border-radius:0; background:transparent; box-shadow:none;
+    color:#f5c542; font-family:var(--sans),sans-serif; font-size:12.5px; font-weight:600;
+    line-height:1.2; white-space:nowrap; cursor:pointer;
+  }
+  .update-header-notice:hover { color:#ffe27a; text-decoration:underline; }
+  .update-header-notice:focus-visible { outline:2px solid #f5c542; outline-offset:2px; }
+  .update-header-notice[disabled] { cursor:default; opacity:.72; }
+  .update-header-notice[hidden] { display:none !important; }
+  html[data-theme] .update-header-notice {
+    display:inline-flex !important; align-items:center !important; flex:0 0 auto !important;
+    order:0; margin:0 2px 0 8px !important; padding:6px 8px !important;
+    border:0 !important; border-radius:0 !important; background:transparent !important; box-shadow:none !important;
+    color:#f5c542 !important; font-family:var(--sans) !important; font-size:12.5px !important;
+    font-weight:600 !important; line-height:1.2 !important; white-space:nowrap !important;
+    text-align:right !important; cursor:pointer !important; box-shadow:none !important;
+  }
+  html[data-theme] .update-header-notice:hover { color:#ffe27a !important; text-decoration:underline !important; }
+  html[data-theme] .update-header-notice:focus-visible { outline:2px solid #f5c542 !important; outline-offset:2px !important; }
+  html[data-theme] .update-header-notice[disabled] { cursor:default !important; opacity:.72 !important; }
+  html[data-theme] .update-header-notice[hidden] { display:none !important; }
 </style>
 </head>
 <body>
@@ -2350,6 +2377,7 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
       </nav>
 
       <div class="sidebar-spacer"></div>
+      <button id="update-header-notice" class="update-header-notice" type="button" hidden aria-live="polite"></button>
       <button id="btn-settings" class="nav-btn nav-settings sidebar-settings" type="button">
         <span class="icon-mask nav-icon icon-settings" aria-hidden="true"></span>
         <span>Settings</span>
@@ -2808,12 +2836,12 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
                 <div class="maint-card update-card" id="update-card">
                   <div class="maint-copy">
                     <div class="maint-title">GitHub updates <span id="update-version-chip" class="sec-badge">v__APP_VERSION__</span></div>
-                    <div class="maint-desc">Checks GitHub for the latest stable release only. Drafts and pre-releases are ignored, and the ZIP is validated before it can install.</div>
+                    <div class="maint-desc">Checks GitHub for the latest stable release only. Drafts and pre-releases are ignored, and the ZIP is validated and staged before it can install. Updates never restart TurboSparx on their own.</div>
                     <div id="update-status-text" class="update-status-text">Not checked yet.</div>
                     <label class="update-toggle-row" for="f-auto-update">
                       <span>
                         <b>Automatic updates</b>
-                        <span class="model-note">Check in the background at startup and prepare the latest stable release.</span>
+                        <span class="model-note">Check in the background at startup and stage the latest stable release. You choose when to restart and install.</span>
                       </span>
                       <input id="f-auto-update" type="checkbox" checked />
                     </label>
@@ -3103,9 +3131,10 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
     queue: [],
     queueEnabled: false,
     autoUpdate: true,
-    update: { checked: false, checking: false, applying: false, ready: false, available: false, latest_version: '', status: '', message: '', error: '' },
+    update: { checked: false, checking: false, applying: false, restarting: false, ready: false, available: false, latest_version: '', status: '', message: '', error: '' },
     launchCancelled: false
   };
+  let updateStateRefreshPending = false;
 
   // ---------- Subtle interface sounds (synthesized, no audio assets) ----------
   let tsUserActive = false;
@@ -3593,12 +3622,26 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
     const msgEl = document.getElementById('update-message');
     const checkBtn = document.getElementById('btn-check-update');
     const applyBtn = document.getElementById('btn-apply-update');
-    const latest = String(u.latest_version || '');
-    const busy = Boolean(u.checking || u.applying);
+    const notice = document.getElementById('update-header-notice');
+    const latest = String(u.latest_version || '').replace(/^v/i, '');
+    const ready = Boolean(u.ready && latest);
+    const restarting = Boolean(u.restarting);
+    if (notice) {
+      notice.hidden = !ready;
+      notice.disabled = restarting;
+      notice.textContent = ready ? ('New update (v' + latest + '). Restart to install') : '';
+      notice.title = ready ? 'Restart TurboSparx to install the staged update' : '';
+      notice.setAttribute('aria-label', notice.textContent || 'Update ready');
+    }
+    const busy = Boolean(u.checking || u.applying || u.restarting);
     let statusText = 'Not checked yet.';
     let cls = 'update-status-text';
-    if (u.applying) statusText = latest ? ('Applying v' + latest + '...') : 'Preparing the update...';
-    else if (u.ready) { statusText = 'Update ready. Restarting to finish installing...'; cls += ' is-available'; }
+    if (u.restarting) statusText = 'Restarting to install the update...';
+    else if (u.applying) statusText = latest ? ('Applying v' + latest + '...') : 'Preparing the update...';
+    else if (u.ready) {
+      statusText = latest ? ('Update v' + latest + ' is staged. Restart to install.') : 'Update ready. Restart to install.';
+      cls += ' is-available';
+    }
     else if (u.checking) statusText = 'Checking GitHub for the latest stable release...';
     else if (u.available) { statusText = 'Update available: v' + (latest || '?') + ' (you have v' + (state.version || '?') + ').'; cls += ' is-available'; }
     else if (u.checked && u.status === 'up_to_date') statusText = 'You are up to date on v' + (state.version || '?') + '.';
@@ -3615,15 +3658,47 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
       checkBtn.textContent = u.checking ? 'Checking...' : 'Check for updates';
     }
     if (applyBtn) {
-      const show = Boolean(u.available || u.applying || u.ready);
+      const show = Boolean(u.available || u.applying || u.ready || u.restarting);
       applyBtn.hidden = !show;
-      applyBtn.disabled = busy || Boolean(u.ready) || !u.available;
-      applyBtn.textContent = u.applying ? 'Preparing...' : (u.ready ? 'Restarting...' : 'Update now');
+      applyBtn.disabled = busy || !(u.available || u.ready);
+      applyBtn.textContent = u.restarting ? 'Restarting...' : (u.applying ? 'Preparing...' : (u.ready ? 'Restart to install' : 'Update now'));
+    }
+  }
+
+  async function refreshUpdateState() {
+    if (updateStateRefreshPending) return;
+    const current = state.update || {};
+    if (current.applying || current.restarting) return;
+    updateStateRefreshPending = true;
+    try {
+      const res = await fetch('/api/state');
+      if (!res.ok) return;
+      const data = await res.json();
+      if (!data || typeof data !== 'object') return;
+      const now = state.update || {};
+      if (now.applying || now.restarting) return;
+      if (data.version) {
+        state.version = data.version;
+        const versionMeta = document.querySelector('meta[name="app-version"]');
+        if (versionMeta) versionMeta.setAttribute('content', data.version);
+      }
+      if (data.auto_update !== undefined) state.autoUpdate = data.auto_update !== false;
+      if (data.update && typeof data.update === 'object') {
+        state.update = Object.assign({
+          checked: false, checking: false, applying: false, restarting: false,
+          ready: false, available: false, latest_version: '', status: '', message: '', error: ''
+        }, data.update);
+        renderUpdateUI();
+      }
+    } catch (err) {
+      // Transient polling errors are retried on the next interval.
+    } finally {
+      updateStateRefreshPending = false;
     }
   }
 
   async function checkForUpdates(silent) {
-    if (state.update && (state.update.checking || state.update.applying)) return;
+    if (state.update && (state.update.checking || state.update.applying || state.update.restarting)) return;
     state.update = Object.assign({}, state.update, { checking: true, error: '' });
     renderUpdateUI();
     try {
@@ -3641,6 +3716,7 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
       });
       if (!silent) {
         if (!data.ok) setSettingsToast(data.message || 'Could not check for updates.', true);
+        else if (data.status === 'ready') setSettingsToast('Update staged. Restart to install it.');
         else if (data.available) setSettingsToast('Update v' + data.latest_version + ' is available.');
         else setSettingsToast('You are on the latest stable release.');
       }
@@ -3656,7 +3732,7 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
 
   async function applyPendingUpdate() {
     if (!state.update || !state.update.available) return;
-    if (state.update.checking || state.update.applying) return;
+    if (state.update.checking || state.update.applying || state.update.restarting) return;
     state.update = Object.assign({}, state.update, { applying: true, error: '' });
     renderUpdateUI();
     try {
@@ -3672,20 +3748,56 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
         setSettingsToast(data.error || 'The update could not be prepared.', true);
         return;
       }
-      const applied = data.version || state.update.latest_version || '';
+      const applied = String(data.version || state.update.latest_version || '').replace(/^v/i, '');
       state.update = Object.assign({}, state.update, {
-        applying: false, ready: true, available: false, latest_version: applied,
+        checking: false,
+        applying: false, restarting: false, ready: true, available: false, latest_version: applied,
         status: 'ready', error: '',
         message: applied
-          ? ('TurboSparx v' + applied + ' is ready. Restarting to finish the update...')
-          : 'The update is ready. Restarting to finish...'
+          ? ('TurboSparx v' + applied + ' is ready. Restart to install.')
+          : 'The update is ready. Restart to install.'
       });
       renderUpdateUI();
-      setSettingsToast('Update ready. The launcher will close to finish installing.');
+      setSettingsToast('Update staged. Restart TurboSparx when you are ready to install it.');
     } catch (err) {
       state.update = Object.assign({}, state.update, { applying: false, error: 'The update request was interrupted.' });
       renderUpdateUI();
       setSettingsToast('The update request was interrupted.', true);
+    }
+  }
+
+  async function restartToInstallUpdate() {
+    if (!state.update || !state.update.ready) return;
+    if (state.update.applying || state.update.restarting) return;
+    state.update = Object.assign({}, state.update, { restarting: true, error: '' });
+    renderUpdateUI();
+    try {
+      const res = await fetch('/api/update/restart', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: '{}'
+      });
+      const data = await res.json();
+      if (!data.ok) {
+        state.update = Object.assign({}, state.update, {
+          restarting: false, error: data.error || 'The staged update could not be started.'
+        });
+        renderUpdateUI();
+        setSettingsToast(data.error || 'The staged update could not be started.', true);
+        return;
+      }
+      state.update = Object.assign({}, state.update, {
+        restarting: true, status: 'restarting', error: '',
+        message: 'Restarting TurboSparx to install the update...'
+      });
+      renderUpdateUI();
+      setSettingsToast('Restarting TurboSparx to install the update...');
+    } catch (err) {
+      state.update = Object.assign({}, state.update, {
+        restarting: false, error: 'The restart request was interrupted.'
+      });
+      renderUpdateUI();
+      setSettingsToast('The restart request was interrupted.', true);
     }
   }
 
@@ -4782,7 +4894,11 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
   });
 
   document.getElementById('btn-check-update').addEventListener('click', () => checkForUpdates(false));
-  document.getElementById('btn-apply-update').addEventListener('click', () => applyPendingUpdate());
+  document.getElementById('btn-apply-update').addEventListener('click', () => {
+    if (state.update && state.update.ready) restartToInstallUpdate();
+    else applyPendingUpdate();
+  });
+  document.getElementById('update-header-notice').addEventListener('click', () => restartToInstallUpdate());
   document.getElementById('f-auto-update').addEventListener('change', async (e) => {
     const value = Boolean(e.target.checked);
     state.autoUpdate = value;
@@ -5711,7 +5827,7 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
     state.queue = Array.isArray(data.queue) ? data.queue.slice() : [];
     state.queueEnabled = Boolean(data.queue_enabled) && state.queue.length > 0;
     state.autoUpdate = data.auto_update !== false;
-    state.update = Object.assign({ checked: false, checking: false, applying: false, ready: false, available: false, latest_version: '', status: '', message: '', error: '' }, data.update || {});
+    state.update = Object.assign({ checked: false, checking: false, applying: false, restarting: false, ready: false, available: false, latest_version: '', status: '', message: '', error: '' }, data.update || {});
     sanitiseQueue();
     renderRecentActivity();
     renderProfilesPage();
@@ -5744,6 +5860,11 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
 
 
   document.querySelectorAll('[data-tip]').forEach(el => { el.setAttribute('aria-label', el.getAttribute('data-tip')); el.setAttribute('title', el.getAttribute('data-tip')); });
+  // The startup auto-update worker stages in the background, so keep the
+  // header reminder in sync while the dashboard stays open.
+  setInterval(() => { refreshUpdateState(); }, 4000);
+  window.addEventListener('focus', () => { refreshUpdateState(); });
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) refreshUpdateState(); });
   init();
 </script>
 </body>

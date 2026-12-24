@@ -89,13 +89,13 @@ def test_readme_matches_repository_layout():
 
 def test_version_and_dependencies_agree_across_sources():
     pyproject = tomllib.loads(_read("pyproject.toml"))
-    assert pyproject["project"]["version"] == "0.9.1"
+    assert pyproject["project"]["version"] == "0.9.2"
     assert pyproject["project"]["dependencies"] == ["google-genai==3.12.0", "playwright==1.66.1"]
     assert pyproject["tool"]["pytest"]["ini_options"]["testpaths"] == ["tests"]
     assert "TurboSparx" in pyproject["tool"]["ruff"]["extend-exclude"]
 
     bot = _read("TurboSparx/app/turbosparx_bot.py")
-    assert bot.count('APP_VERSION = "0.9.1"') == 1
+    assert bot.count('APP_VERSION = "0.9.2"') == 1
     assert 'APP_NAME = f"TurboSparx [v{APP_VERSION}]"' in bot
     assert "latest published stable release" in bot.lower() or "latest GitHub release is not a stable release" in bot
 
@@ -169,7 +169,7 @@ def test_package_readme_is_short_plain_text_and_separate_from_github_readme():
 
     assert package_readme != github_readme
     assert package_readme.strip() != github_readme.strip()
-    assert "TurboSparx [v0.9.1] - Quick Start" in package_readme
+    assert "TurboSparx [v0.9.2] - Quick Start" in package_readme
     assert "HOW TO RUN" in package_readme
     assert "run.bat" in package_readme
     assert "Extract the whole ZIP" in package_readme
@@ -222,7 +222,7 @@ def test_installer_manifest_lists_payload():
             assert f"app/{entry.name}" in manifest, entry.name
 
     readme = _read("TurboSparx/launcher/README.txt")
-    assert "TurboSparx [v0.9.1]" in readme
+    assert "TurboSparx [v0.9.2]" in readme
     assert "download_icons.ps1" in readme
     assert "Queue mode" in readme
     assert "latest published stable release" in readme
@@ -390,7 +390,11 @@ def test_launcher_fills_window_width_without_saved_status_chip():
     ui = _read("TurboSparx/app/launcher_ui.py")
     assert "sidebar-status" not in ui
     assert "Saved on this PC" not in ui
-    assert "<div class=\"sidebar-spacer\"></div>\n      <button id=\"btn-settings\"" in ui
+    assert (
+        '<div class="sidebar-spacer"></div>\n'
+        '      <button id="update-header-notice" class="update-header-notice" type="button" hidden aria-live="polite"></button>\n'
+        '      <button id="btn-settings"'
+    ) in ui
     for required in (
         ".page-content { width:100%; max-width:none; margin:0; }",
         ".page-header {\n    max-width:none;",
@@ -510,6 +514,7 @@ def test_launcher_feedback_validation_sounds_and_queue_updates_ui():
         "/api/save_queue",
         "/api/check_update",
         "/api/update/apply",
+        "/api/update/restart",
     ):
         assert required in ui, required
     assert "__APP_NAME__" in ui and "__APP_VERSION__" in ui
@@ -517,3 +522,80 @@ def test_launcher_feedback_validation_sounds_and_queue_updates_ui():
     bot = _read("TurboSparx/app/turbosparx_bot.py")
     for placeholder in ("__APP_VERSION__", "__APP_NAME__", "__APP_TOKEN__"):
         assert placeholder in bot
+
+
+def test_update_ui_stages_without_auto_restart_and_shows_yellow_header_notice():
+    ui = _read("TurboSparx/app/launcher_ui.py")
+    for required in (
+        'id="update-header-notice"',
+        'class="update-header-notice"',
+        'id="update-header-notice" class="update-header-notice" type="button" hidden aria-live="polite"',
+        "html[data-theme] .update-header-notice",
+        "color:#f5c542 !important",
+        "html[data-theme] .update-header-notice:hover { color:#ffe27a !important;",
+        "html[data-theme] .update-header-notice[hidden] { display:none !important; }",
+        "'New update (v' + latest + '). Restart to install'",
+        "function renderUpdateUI()",
+        "function refreshUpdateState()",
+        "async function restartToInstallUpdate()",
+        "document.getElementById('update-header-notice').addEventListener('click', () => restartToInstallUpdate());",
+        "setInterval(() => { refreshUpdateState(); }, 4000);",
+        "window.addEventListener('focus', () => { refreshUpdateState(); });",
+        "document.addEventListener('visibilitychange', () => { if (!document.hidden) refreshUpdateState(); });",
+        "Update staged. Restart TurboSparx when you are ready to install it.",
+        "restarting: false",
+    ):
+        assert required in ui, required
+    assert "Restarting to finish" not in ui
+    # The notice sits directly to the left of the Settings button.
+    assert ui.index('id="update-header-notice"') < ui.index('id="btn-settings"')
+    assert ui.index('class="sidebar-spacer"') < ui.index('id="update-header-notice"')
+
+    # Settings apply only stages; only the restart action calls the restart endpoint.
+    apply_fn = ui[ui.index("async function applyPendingUpdate()"):ui.index("async function restartToInstallUpdate()")]
+    assert "/api/update/apply" in apply_fn
+    assert "/api/update/restart" not in apply_fn
+    restart_fn = ui[ui.index("async function restartToInstallUpdate()"):]
+    assert "/api/update/restart" in restart_fn
+    assert "closing" not in apply_fn
+
+    bot = _read("TurboSparx/app/turbosparx_bot.py")
+    assert "Restarting to finish" not in bot
+    for required in (
+        "def apply_update(release):",
+        "def restart_to_install_update():",
+        "def load_staged_update():",
+        "def restore_staged_update_state(update_state):",
+        "def clear_staged_update():",
+        'update_state["restarting"] = True',
+        'elif self.path == "/api/update/restart":',
+        "Sync-PayloadDirectory",
+        "Remove-RetiredPayloadFiles",
+        "[System.IO.Compression.ZipFile]::ExtractToDirectory($ZipPath, $stage)",
+        "pending-update.json",
+        "update_manifest.txt",
+        "protectedStateNames",
+        'if update_state.get("applying") or update_state.get("restarting"):',
+    ):
+        assert required in bot, required
+
+    # Staging (apply_update and the startup worker) must never schedule the
+    # post-exit helper or close the app; only /api/update/restart does.
+    apply_fn_bot = bot[bot.index("def apply_update(release):"):bot.index("def restart_to_install_update():")]
+    assert "schedule_update_install" not in apply_fn_bot
+    assert "_POST_EXIT_UPDATE_SCRIPT" not in apply_fn_bot
+    apply_branch = bot[
+        bot.index('elif self.path == "/api/update/apply":'):bot.index('elif self.path == "/api/update/restart":')
+    ]
+    assert "on_update_started" not in apply_branch
+    assert "schedule_update_install" not in apply_branch
+    restart_branch = bot[
+        bot.index('elif self.path == "/api/update/restart":'):bot.index("async def launch_app_screen")
+    ]
+    assert "if on_update_started:" in restart_branch
+    worker_start = bot.index("def _auto_update_worker():")
+    worker = bot[worker_start:bot.index("AppHandler = make_app_handler(", worker_start)]
+    assert "_on_update_started" not in worker
+    assert "schedule_update_install" not in worker
+    assert "apply_update(release)" in worker
+    assert "restore_staged_update_state(update_state)" in bot
