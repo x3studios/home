@@ -19,6 +19,10 @@ jobs:
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          # Fetch by branch/tag ref: this repository uses SHA-256 object IDs,
+          # which the runner's fetch-by-raw-SHA path does not resolve.
+          ref: ${{ github.ref }}
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
