@@ -60,7 +60,7 @@ The Windows installer ships as a `.zip` on **Saturday 9th January 2027 at 15:00 
 4. **Finish the setup wizard.** On first launch TurboSparx walks you through connecting a provider API key (Google Gemini, OpenAI or DeepSeek, with step-by-step help and a **Skip for now** option), creating your first Sparx profile (school, username and password, stored only on this PC), choosing the preferred browser and picking the question HUD position with a live preview. Finishing opens the dashboard; you can change any of these later in **Settings → AI & Usage**, and re-run the wizard from **Settings → Storage & Reset**.
 5. **Keep it updated.** After the first install, updates arrive from GitHub Releases from inside the app.
 
-The installer layout is described in [TurboSparx/launcher/INSTALLER_FILES.txt](TurboSparx/launcher/INSTALLER_FILES.txt): the extracted release ZIP contains only `run.bat`, `image.png`, `README.md`, `launcher/` and `app/` at its top level. Interface icons are not bundled; setup downloads them from this repository. There is no `requirements.txt` in the package (or the repository).
+The installer layout is described in [TurboSparx/launcher/INSTALLER_FILES.txt](TurboSparx/launcher/INSTALLER_FILES.txt): the extracted release ZIP contains only `run.bat`, `image.png`, `README.md`, `launcher/` and `app/` at its top level. The packaged `README.md` is a short plain-text Quick Start copied from `TurboSparx/README.txt`, kept separate from this GitHub `README.md` so it opens cleanly in Notepad without Markdown or HTML syntax. Interface icons are not bundled; setup downloads them from this repository. There is no `requirements.txt` in the package (or the repository).
 
 ## Security & privacy
 
@@ -75,7 +75,7 @@ The installer layout is described in [TurboSparx/launcher/INSTALLER_FILES.txt](T
 ```text
 home/
 |-- index.html                  # Landing page: countdown, FAQ tabs, features, download button (inline favicon)
-|-- README.md                   # This documentation
+|-- README.md                   # GitHub repository documentation (Markdown, not shipped in the ZIP)
 |-- pyproject.toml              # Project metadata, pytest and ruff configuration
 |-- .editorconfig
 |-- .gitignore                  # Keeps keys, profiles, logs and runtime state out of git
@@ -93,6 +93,7 @@ home/
 `-- TurboSparx/                 # Application source; release ZIP stages run.bat, image.png, README.md, launcher/ and app/
     |-- run.bat                 # Only root-level launcher; bootstraps the runtime and starts the app
     |-- image.png               # App logo served by the dashboard
+    |-- README.txt              # Short plain-text Quick Start staged as README.md inside the release ZIP
     |-- app/
     |   |-- turbosparx_bot.py   # Dashboard server, solver workflow, browser control, updater and queue backend
     |   |-- launcher_ui.py      # Self-contained dashboard HTML/CSS/JS
@@ -137,7 +138,7 @@ python scripts/check_links.py
 
 ### Releasing
 
-Pushing a tag such as `v0.9.0` runs `.github/workflows/release.yml`, which executes the test suite, stages only `TurboSparx/app`, `TurboSparx/launcher`, `TurboSparx/run.bat`, `TurboSparx/image.png` and root `README.md`, asserts the ZIP top level is exactly `app`, `image.png`, `launcher`, `README.md` and `run.bat`, creates `TurboSparx-v0.9.0.zip` and attaches it to the GitHub Release. Because `index.html` points at the latest stable GitHub release and the in-app updater ignores prereleases and drafts, the newest published stable release becomes the download automatically. See [TurboSparx/launcher/INSTALLER_FILES.txt](TurboSparx/launcher/INSTALLER_FILES.txt) for the payload manifest.
+Pushing a tag such as `v0.9.0` runs `.github/workflows/release.yml`, which executes the test suite, stages only `TurboSparx/app`, `TurboSparx/launcher`, `TurboSparx/run.bat`, `TurboSparx/image.png` and `TurboSparx/README.txt` (renamed to `README.md` in the ZIP, separate from this GitHub `README.md`), asserts the ZIP top level is exactly `app`, `image.png`, `launcher`, `README.md` and `run.bat`, creates `TurboSparx-v0.9.0.zip` and attaches it to the GitHub Release. Because `index.html` points at the latest stable GitHub release and the in-app updater ignores prereleases and drafts, the newest published stable release becomes the download automatically. See [TurboSparx/launcher/INSTALLER_FILES.txt](TurboSparx/launcher/INSTALLER_FILES.txt) for the payload manifest.
 
 ## FAQ
 

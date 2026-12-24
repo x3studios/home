@@ -2,7 +2,7 @@ TurboSparx [v0.9.0] - Windows package
 =====================================
 
 INSTALL / START
-1. Extract the entire ZIP to a normal writable folder, for example Documents\TurboSparx. The extracted folder contains only run.bat, image.png, README.md, launcher/ and app/.
+1. Extract the entire ZIP to a normal writable folder, for example Documents\TurboSparx. The extracted folder contains only run.bat, image.png, README.md, launcher/ and app/. The root README.md is a short plain-text Quick Start for Notepad; this launcher\README.txt file has the full notes.
 2. Keep the folder structure intact. Do not run app\turbosparx_bot.py directly. There is no requirements.txt and no bundled icons folder.
 3. Double-click run.bat.
 4. The first launch prepares the runtime: installs Python and the pinned packages (google-genai==3.12.0, playwright==1.66.1) directly, downloads the interface SVG icons from GitHub into icons/, and downloads the browser engine you selected. Later launches reuse the runtime and existing icons.

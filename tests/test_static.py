@@ -57,6 +57,7 @@ def test_readme_matches_repository_layout():
         "index.html",
         "pyproject.toml",
         "TurboSparx/run.bat",
+        "TurboSparx/README.txt",
         "TurboSparx/app/turbosparx_bot.py",
         "TurboSparx/app/launcher_ui.py",
         "TurboSparx/app/hud_script.py",
@@ -162,6 +163,37 @@ def test_run_task_installs_pinned_packages_and_downloads_icons():
         assert (icons_dir / name).is_file(), name
 
 
+def test_package_readme_is_short_plain_text_and_separate_from_github_readme():
+    github_readme = _read("README.md")
+    package_readme = _read("TurboSparx/README.txt")
+
+    assert package_readme != github_readme
+    assert package_readme.strip() != github_readme.strip()
+    assert "TurboSparx [v0.9.0] - Quick Start" in package_readme
+    assert "HOW TO RUN" in package_readme
+    assert "run.bat" in package_readme
+    assert "Extract the whole ZIP" in package_readme
+    assert "requirements.txt" in package_readme
+    assert "launcher\\README.txt" in package_readme
+    assert "https://github.com/x3studios/home" in package_readme
+
+    # Plain text only: Notepad has no Markdown or HTML renderer.
+    assert package_readme.isascii()
+    assert "\t" not in package_readme
+    assert len(package_readme) < 3000
+    assert len(package_readme.splitlines()) <= 60
+    for marker in ("```", "**", "](http", "<div", "<details", "<summary", "<code>", "<br", "&nbsp;", "<!--"):
+        assert marker not in package_readme, marker
+    for line in package_readme.splitlines():
+        stripped = line.lstrip()
+        assert not stripped.startswith(("#", "|", "> ", "![")), line
+
+    # The ZIP README.md comes from TurboSparx/README.txt, never the GitHub README.
+    release = _read(".github/workflows/release.yml")
+    assert 'Copy-Item -Path "TurboSparx/README.txt" -Destination (Join-Path $stage "README.md")' in release
+    assert 'Copy-Item -Path "README.md"' not in release
+
+
 def test_installer_manifest_lists_payload():
     manifest = _read("TurboSparx/launcher/INSTALLER_FILES.txt")
     for item in (
@@ -221,6 +253,7 @@ def test_ci_and_release_workflows_cover_the_checks():
         "cache-dependency-path: pyproject.toml",
         "TurboSparx/run.bat",
         "TurboSparx/image.png",
+        "TurboSparx/README.txt",
         "README.md",
         '@("app", "image.png", "launcher", "README.md", "run.bat")',
         'Compare-Object -ReferenceObject $expected -DifferenceObject $actual',

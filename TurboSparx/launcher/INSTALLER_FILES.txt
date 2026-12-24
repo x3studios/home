@@ -4,7 +4,7 @@ TurboSparx [v0.9.0] installer package
 RELEASE ZIP TOP LEVEL (exactly these five entries)
 - run.bat (the only root-level launcher)
 - image.png (app logo served by the dashboard)
-- README.md (copied from the repository root)
+- README.md (short plain-text Quick Start copied from TurboSparx/README.txt, not the GitHub Markdown README.md, so it opens cleanly in Notepad)
 - app/
 - launcher/
 
@@ -33,6 +33,7 @@ Launcher helpers (launcher/):
 NOT BUNDLED IN THE ZIP
 - icons/ is created during setup by launcher/download_icons.ps1, which downloads the 18 Lucide SVG icons plus LICENSE.txt and README.txt from https://raw.githubusercontent.com/x3studios/home/main/TurboSparx/icons into icons/. Existing valid files are reused on later launches. The repository's TurboSparx/icons/ folder is the source for those downloads.
 - requirements.txt is no longer used or shipped. The pinned dependencies (google-genai==3.12.0 and playwright==1.66.1) are installed directly by run_task.ps1.
+- The GitHub README.md is repository documentation and is not shipped. The package README.md is generated from TurboSparx/README.txt as a short plain-text Quick Start with no Markdown or HTML so Notepad displays it cleanly.
 
 SETUP / RUNTIME
 - Uses the official Python Software Foundation Windows installer (Python 3.13.17) when a compatible Python runtime is not already available.

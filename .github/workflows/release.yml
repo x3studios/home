@@ -43,12 +43,14 @@ jobs:
           if (Test-Path $stage) { Remove-Item -LiteralPath $stage -Recurse -Force }
           New-Item -ItemType Directory -Path $stage | Out-Null
           # The extracted ZIP contains only run.bat, image.png, README.md,
-          # launcher/ and app/. Icons and dependencies are fetched by setup.
+          # launcher/ and app/. README.md is the short plain-text Quick Start
+          # from TurboSparx/README.txt, not the GitHub Markdown README.md.
+          # Icons and dependencies are fetched by setup.
           Copy-Item -Path "TurboSparx/app" -Destination (Join-Path $stage "app") -Recurse
           Copy-Item -Path "TurboSparx/launcher" -Destination (Join-Path $stage "launcher") -Recurse
           Copy-Item -Path "TurboSparx/run.bat" -Destination (Join-Path $stage "run.bat")
           Copy-Item -Path "TurboSparx/image.png" -Destination (Join-Path $stage "image.png")
-          Copy-Item -Path "README.md" -Destination (Join-Path $stage "README.md")
+          Copy-Item -Path "TurboSparx/README.txt" -Destination (Join-Path $stage "README.md")
           $junkDirs = Get-ChildItem -Path $stage -Recurse -Directory -Force |
             Where-Object { $_.Name -in @("runtime", "__pycache__", ".pytest_cache") }
           foreach ($dir in $junkDirs) { Remove-Item -LiteralPath $dir.FullName -Recurse -Force -ErrorAction SilentlyContinue }

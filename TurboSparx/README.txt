@@ -1,0 +1,37 @@
+TurboSparx [v0.9.0] - Quick Start
+=================================
+
+HOW TO RUN
+1. Extract the whole ZIP into a normal, writable folder such as
+   Documents\TurboSparx. Do not run it from inside the ZIP or from Program Files.
+2. Keep these items together in the same folder:
+   run.bat, image.png, README.md, app\, launcher\
+3. Double-click run.bat.
+4. The first launch sets up Python, the required packages and the browser
+   automatically. Keep an internet connection available; later launches reuse
+   what was downloaded.
+5. Finish the first-time setup wizard, then start a session from the dashboard.
+
+WHAT YOU GET
+- Automatic Sparx Maths answering with Gemini, OpenAI or DeepSeek using your
+  own API key.
+- Saved profiles and queue mode: run several logins in order, with a fresh
+  sign-in for each profile.
+- Built-in stable updates from GitHub Releases, plus local-only storage for
+  profiles, keys, usage and bookwork codes.
+- A Sound on/off toggle and small red validation shakes; no audio files.
+
+GOOD TO KNOW
+- Windows 10/11 only for now. macOS, Android and iOS are planned later.
+- Interface icons and requirements are fetched by run.bat during setup.
+  There is no requirements.txt and no bundled icons folder.
+- If startup fails, check runtime\startup.log, then run run.bat again.
+- Settings > Storage & Reset has repair and uninstall options.
+
+MORE HELP
+- launcher\README.txt: full setup, queue, update and troubleshooting notes.
+- launcher\INSTALLER_FILES.txt: what is inside this package.
+- GitHub: https://github.com/x3studios/home
+- Issues: https://github.com/x3studios/home/issues
+
+Use TurboSparx responsibly and follow your school's rules.
