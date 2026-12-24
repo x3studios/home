@@ -66,6 +66,366 @@ def _new_gemini_client(api_key):
         return genai.Client(api_key=api_key)
 
 
+# ── Captured Sparx question payloads ─────────────────────────────────────
+# Sparx delivers the live question layout as a JSON array
+#   [{"layout": {...}, "input": {...}, "marks": 0}]
+# embedded in gRPC-Web protobuf responses from Activities/GetActivity and
+# Activities/ActivityAction. Live traffic uses POST for these RPCs; PUT request
+# bodies are also inspected in case Sparx moves the layout to a request payload.
+_SPARX_LAYOUT_ARRAY_RE = re.compile(r'\[\s*\{\s*"layout"\s*:')
+_SPARX_LAYOUT_OBJECT_RE = re.compile(r'\{\s*"layout"\s*:')
+_SPARX_QUESTION_KEY_RE = re.compile(
+    r"packages/[0-9a-fA-F-]{36}/tasks/[0-9a-fA-F-]{36}/items/\d+", re.I
+)
+_SPARX_QUESTION_URL_RE = re.compile(
+    r"/student/package/([0-9a-fA-F-]{36})/task/([0-9a-fA-F-]{36})/item/(\d+)", re.I
+)
+_SPARX_LITERAL_BREAK_RE = re.compile(r"\\n(?=\s|\\|$)")
+
+
+def _grpc_web_payload_texts(raw):
+    """Return decoded text payloads from a gRPC-Web/protobuf body plus the raw body."""
+    if isinstance(raw, str):
+        return [raw]
+    data = bytes(raw or b"")
+    texts = []
+    if len(data) >= 5:
+        offset = 0
+        framed = []
+        valid = True
+        while offset + 5 <= len(data):
+            flags = data[offset]
+            length = int.from_bytes(data[offset + 1:offset + 5], "big")
+            if flags not in (0x00, 0x80) or offset + 5 + length > len(data):
+                valid = False
+                break
+            if not (flags & 0x80):
+                framed.append(data[offset + 5:offset + 5 + length])
+            offset += 5 + length
+        if valid and offset == len(data) and framed:
+            texts.extend(chunk.decode("utf-8", errors="ignore") for chunk in framed)
+    # Raw-body fallback covers plain JSON PUT bodies and responses whose framing
+    # is not a single clean gRPC-Web frame stream.
+    texts.append(data.decode("utf-8", errors="ignore"))
+    return texts
+
+
+def _normalize_layout_items(obj):
+    """Return layout item dicts from a decoded layout array/object, else []."""
+    if isinstance(obj, dict):
+        if isinstance(obj.get("layout"), dict):
+            return [obj]
+        return []
+    if isinstance(obj, list):
+        return [x for x in obj if isinstance(x, dict) and isinstance(x.get("layout"), dict)]
+    return []
+
+
+def _extract_layout_from_text(text):
+    """Find and decode the embedded Sparx layout JSON inside a body text."""
+    if not text:
+        return None
+    if isinstance(text, (bytes, bytearray, memoryview)):
+        text = bytes(text).decode("utf-8", errors="ignore")
+    text = str(text)
+    decoder = json.JSONDecoder()
+    for pattern in (_SPARX_LAYOUT_ARRAY_RE, _SPARX_LAYOUT_OBJECT_RE):
+        for match in pattern.finditer(text):
+            try:
+                obj, _ = decoder.raw_decode(text, match.start())
+            except (TypeError, ValueError):
+                continue
+            items = _normalize_layout_items(obj)
+            if items:
+                return items
+    return None
+
+
+def extract_sparx_question_payload(raw):
+    """Extract the question layout item list from a captured request/response body."""
+    try:
+        texts = _grpc_web_payload_texts(raw)
+    except Exception:
+        return None
+    for text in texts:
+        items = _extract_layout_from_text(text)
+        if items:
+            return items
+    return None
+
+
+def _sparx_question_key_from_url(url):
+    """Map /student/package/<pkg>/task/<task>/item/<n> to its payload key."""
+    match = _SPARX_QUESTION_URL_RE.search(str(url or ""))
+    if not match:
+        return ""
+    return f"packages/{match.group(1).lower()}/tasks/{match.group(2).lower()}/items/{int(match.group(3))}"
+
+
+def _sparx_question_key_from_text(text):
+    """Read packages/<pkg>/tasks/<task>/items/<n> near the layout, ignoring package state."""
+    if isinstance(text, (bytes, bytearray, memoryview)):
+        text = bytes(text).decode("utf-8", errors="ignore")
+    text = str(text or "")
+    matches = list(_SPARX_QUESTION_KEY_RE.finditer(text))
+    if not matches:
+        return ""
+    layout = _SPARX_LAYOUT_ARRAY_RE.search(text) or _SPARX_LAYOUT_OBJECT_RE.search(text)
+    if layout:
+        before = [m for m in matches if m.end() <= layout.start()]
+        if before:
+            # ActivityAction repeats every item key in package state AFTER the
+            # layout; the key immediately before the layout is the live one.
+            return before[-1].group(0).lower()
+    return matches[0].group(0).lower()
+
+
+def _normalize_sparx_text(value):
+    """Turn literal backslash-n breaks into newlines while preserving LaTeX like \\neq."""
+    s = str(value or "").replace("\r\n", "\n").replace("\r", "\n")
+    s = _SPARX_LITERAL_BREAK_RE.sub("\n", s)
+    lines = [re.sub(r"[ \t]+", " ", line).strip() for line in s.split("\n")]
+    return "\n".join(line for line in lines if line)
+
+
+def _collect_layout_text(node, out=None):
+    """Collect normalised text elements below a layout node."""
+    out = [] if out is None else out
+    if isinstance(node, list):
+        for child in node:
+            _collect_layout_text(child, out)
+    elif isinstance(node, dict):
+        if str(node.get("element") or "").lower() == "text":
+            value = _normalize_sparx_text(node.get("text", ""))
+            if value:
+                out.append(value)
+            return out
+        content = node.get("content")
+        if isinstance(content, list):
+            _collect_layout_text(content, out)
+    return out
+
+
+def _strip_outer_math_delimiters(value):
+    s = str(value or "").strip()
+    if len(s) >= 2 and s.startswith("$") and s.endswith("$") and s.count("$") == 2:
+        return s[1:-1].strip()
+    if len(s) >= 4 and s.startswith("\\(") and s.endswith("\\)"):
+        return s[2:-2].strip()
+    return s
+
+
+def _humanize_answer_label(value):
+    s = _strip_outer_math_delimiters(_normalize_sparx_text(value))
+    s = s.replace("\\pound", "£").replace("\\£", "£").replace("\\%", "%").replace("\\$", "$")
+    s = s.replace("\\,", " ").replace("\\;", " ").strip()
+    return s
+
+
+def _figure_description(node):
+    parts = []
+    ref = node.get("ref")
+    if isinstance(ref, str) and ref.strip():
+        parts.append(f"ref {ref.strip()}")
+    figure = node.get("figure") if isinstance(node.get("figure"), dict) else {}
+    for source in (node, figure):
+        for key in ("title", "description", "name"):
+            value = source.get(key)
+            if isinstance(value, str) and value.strip():
+                parts.append(_normalize_sparx_text(value))
+    image = figure.get("image")
+    if isinstance(image, str) and image.strip():
+        parts.append(f"image {image.strip()}")
+    return "; ".join(dict.fromkeys(p for p in parts if p))
+
+
+def _choice_rule_text(choice_groups, choices):
+    if not choices:
+        return ""
+    rules = []
+    if isinstance(choice_groups, dict):
+        for group in choice_groups.values():
+            if not isinstance(group, dict):
+                continue
+            num = int(group.get("num_choice_answers") or 0)
+            minimum = int(group.get("min_choices") or 0)
+            maximum = int(group.get("max_choices") or 0)
+            if num > 0:
+                rules.append(f"select exactly {num} choice{'s' if num != 1 else ''}")
+            elif maximum == 1:
+                rules.append("select exactly 1 choice")
+            elif maximum > 1:
+                rules.append(f"select up to {maximum} choices" + (f" (minimum {minimum})" if minimum > 1 else ""))
+            elif minimum > 0:
+                rules.append(f"select at least {minimum} choice{'s' if minimum != 1 else ''}")
+    rules = list(dict.fromkeys(rules)) or ["select exactly 1 choice"]
+    if rules == ["select exactly 1 choice"]:
+        rules.append("copy the exact option text from CHOICES as the answer")
+    else:
+        rules.append("separate multiple selected option texts with ' | '")
+    return "; ".join(rules)
+
+
+def _format_layout_item(item):
+    layout = item.get("layout") if isinstance(item, dict) else None
+    input_obj = item.get("input") if isinstance(item.get("input"), dict) else {}
+    question_blocks = []
+    visuals = []
+    choices = []
+    input_fields = []
+    answer_parts = []
+
+    def walk_question(node):
+        if isinstance(node, list):
+            for child in node:
+                walk_question(child)
+            return
+        if not isinstance(node, dict):
+            return
+        el = str(node.get("element") or "").lower()
+        types = [str(t).lower() for t in (node.get("type") or [])] if isinstance(node.get("type"), list) else []
+        if "answer" in types or el in ("answer", "choices", "choice", "number-field", "text-field", "slot", "card"):
+            return
+        if el == "text":
+            value = _normalize_sparx_text(node.get("text", ""))
+            if value:
+                question_blocks.append(value)
+            return
+        if el in ("figure-ref", "figure", "image", "diagram") or isinstance(node.get("figure"), dict):
+            desc = _figure_description(node)
+            if desc:
+                visuals.append(desc)
+            return
+        content = node.get("content")
+        if isinstance(content, list):
+            walk_question(content)
+
+    def walk_answer(node, current_part=None):
+        if isinstance(node, list):
+            for child in node:
+                walk_answer(child, current_part)
+            return
+        if not isinstance(node, dict):
+            return
+        el = str(node.get("element") or "").lower()
+        types = [str(t).lower() for t in (node.get("type") or [])] if isinstance(node.get("type"), list) else []
+        if el == "choice":
+            text = _strip_outer_math_delimiters(" ".join(_collect_layout_text(node)))
+            text = re.sub(r"\s+", " ", text).strip()
+            if text and text not in choices:
+                choices.append(text)
+            return
+        if el in ("number-field", "text-field", "text-input", "input", "slot", "card"):
+            field = {
+                "kind": el if el in ("number-field", "text-field", "slot", "card") else "text-field",
+                "ref": str(node.get("ref") or "").strip(),
+                "part": current_part,
+            }
+            input_fields.append(field)
+            if current_part is not None:
+                current_part["fields"].append(field)
+            return
+        if el == "text":
+            if current_part is not None:
+                value = _normalize_sparx_text(node.get("text", ""))
+                if value:
+                    current_part["labels"].append(value)
+            return
+        if "answer-part" in types:
+            part = {"labels": [], "fields": []}
+            answer_parts.append(part)
+            walk_answer(node.get("content") or [], part)
+            return
+        content = node.get("content")
+        if isinstance(content, list):
+            walk_answer(content, current_part)
+
+    walk_question(layout)
+    walk_answer(layout)
+
+    # Fill any inputs declared in the input map but absent from the layout tree.
+    seen_fields = {(f["kind"], f["ref"]) for f in input_fields}
+    for map_key, kind in (("number_fields", "number-field"), ("text_fields", "text-field"),
+                          ("cards", "card"), ("slots", "slot")):
+        values = input_obj.get(map_key)
+        if isinstance(values, dict):
+            for ref in values:
+                if (kind, str(ref)) not in seen_fields:
+                    input_fields.append({"kind": kind, "ref": str(ref), "part": None})
+                    seen_fields.add((kind, str(ref)))
+
+    lines = []
+    blocks = list(dict.fromkeys(b for b in question_blocks if b))
+    if blocks:
+        lines.append("QUESTION: " + "\n".join(blocks))
+    for visual in dict.fromkeys(v for v in visuals if v):
+        lines.append("VISUAL: " + visual)
+    if choices:
+        lines.append("CHOICES: " + " | ".join(choices))
+    choice_rule = _choice_rule_text(input_obj.get("choice_groups"), choices)
+    if choice_rule:
+        lines.append("CHOICE RULE: " + choice_rule)
+    if input_fields:
+        field_descs = []
+        for field in input_fields:
+            desc = field["kind"] + (f" {field['ref']}" if field["ref"] else "")
+            if field.get("part") is not None and len(answer_parts) > 1:
+                desc = f"part {answer_parts.index(field['part']) + 1}: {desc}"
+            field_descs.append(desc)
+        prefix_notes = []
+        for idx, part in enumerate(answer_parts, 1):
+            labels = [_humanize_answer_label(v) for v in part.get("labels", [])]
+            labels = [v for v in labels if v]
+            if labels and part.get("fields"):
+                prefix = " ".join(dict.fromkeys(labels))
+                if len(answer_parts) > 1:
+                    prefix_notes.append(f"part {idx} fixed prefix before input: '{prefix}'")
+                else:
+                    prefix_notes.append(f"fixed prefix before input: '{prefix}'")
+        count = len(field_descs)
+        inputs_line = f"{count} answer input{'s' if count != 1 else ''} in order: " + ", ".join(field_descs)
+        if prefix_notes:
+            inputs_line += "; " + "; ".join(prefix_notes)
+        lines.append("INPUTS: " + inputs_line)
+    return {
+        "lines": lines,
+        "visual": bool(visuals),
+        "choice_count": len(choices),
+        "field_count": len(input_fields),
+    }
+
+
+def format_sparx_question_payload(items):
+    """Format captured layout items into compact labelled AI evidence."""
+    normalized = _normalize_layout_items(items)
+    if not normalized:
+        return {"text": "", "visual": False, "source": "network", "choiceCount": 0, "fieldCount": 0}
+    lines = []
+    visual = False
+    choice_count = 0
+    field_count = 0
+    seen = set()
+    for item in normalized:
+        try:
+            formatted = _format_layout_item(item)
+        except Exception:
+            continue
+        for line in formatted["lines"]:
+            if line not in seen:
+                seen.add(line)
+                lines.append(line)
+        visual = visual or formatted["visual"]
+        choice_count += formatted["choice_count"]
+        field_count += formatted["field_count"]
+    return {
+        "text": "\n".join(lines)[:7000],
+        "visual": visual,
+        "source": "network",
+        "choiceCount": choice_count,
+        "fieldCount": field_count,
+    }
+
+
 API_KEY_FILE     = ROOT_DIR / "apikey.txt"
 API_KEY_ENC_FILE = ROOT_DIR / "apikey.enc"
 USAGE_FILE       = ROOT_DIR / "usage.json"
@@ -1837,6 +2197,12 @@ class SparxBot:
         self.response_cache = _load_response_cache()
         self._last_ai_cache_hit = False
 
+        # Silently captured Sparx question layouts (no DevTools window or UI).
+        self._network_question_payloads = {}
+        self._network_question_by_page = {}
+        self._network_question_latest = None
+        self._network_capture_tasks = set()
+
         # Pause (Alt+H), interruptible AI, and token/credit usage cap tracking
         self.paused               = False
         self._last_hotkey_ts      = 0.0
@@ -2691,24 +3057,33 @@ class SparxBot:
         await school_input.fill("")
         await school_input.press_sequentially(school_name, delay=35)
 
-        options = page.locator(
-            "[role='listbox'] [role='option']:visible, "
-            "[role='option']:visible, "
-            "[class*='MenuList'] > div:visible, "
-            "ul[role='listbox'] li:visible"
-        )
+        # Sparx suggestions are plain divs with CSS-module classes such as
+        # _SchoolResult_1h7n6_1 (no ARIA option roles). Always pick the first
+        # visible result; use a DOM click so cookie overlays cannot intercept it.
+        clicked_school = False
         try:
-            await options.first.wait_for(state="visible", timeout=5000)
-            count = await options.count()
-            target_opt = options.first
-            for i in range(min(count, 10)):
-                txt = (await options.nth(i).inner_text()).strip().lower()
-                if school_name.lower() in txt:
-                    target_opt = options.nth(i)
-                    break
-            await self._safe_click(target_opt)
-            await self._update_hud(page, "Selected school.")
+            await page.locator("[class*='SchoolResult' i]:visible").first.wait_for(state="visible", timeout=5000)
         except Exception:
+            pass
+        for selector in (
+            "[class*='SchoolResult' i]:visible",
+            "[role='listbox'] [role='option']:visible",
+            "[role='option']:visible",
+            "[class*='MenuList'] > div:visible",
+            "ul[role='listbox'] li:visible",
+        ):
+            try:
+                options = page.locator(selector)
+                if await options.count() <= 0:
+                    continue
+                await options.first.evaluate("el => el.click()")
+                clicked_school = True
+                break
+            except Exception:
+                continue
+        if clicked_school:
+            await self._update_hud(page, "Selected school.")
+        else:
             await page.keyboard.press("Enter")
 
         await page.wait_for_timeout(700)
@@ -3347,6 +3722,182 @@ class SparxBot:
         except Exception:
             pass
         return self.current_code or "--"
+
+    def _install_network_question_capture(self, page):
+        """Listen silently to page traffic and cache Sparx question layouts.
+
+        Uses Playwright page events only (no visible DevTools/Inspect window and
+        no extra browser surface). All failures are ignored so capture never
+        interferes with navigation or answering.
+        """
+        try:
+            loop = asyncio.get_running_loop()
+        except RuntimeError:
+            return
+        tasks = getattr(self, "_network_capture_tasks", None)
+        if tasks is None:
+            tasks = self._network_capture_tasks = set()
+
+        def spawn(coro):
+            try:
+                task = loop.create_task(coro)
+            except Exception:
+                return
+
+            def _finish(done_task):
+                tasks.discard(done_task)
+                try:
+                    if not done_task.cancelled():
+                        done_task.exception()
+                except Exception:
+                    pass
+
+            tasks.add(task)
+            task.add_done_callback(_finish)
+
+        def on_request(request):
+            spawn(self._handle_network_request(request, page))
+
+        def on_response(response):
+            spawn(self._handle_network_response(response, page))
+
+        try:
+            page.on("request", on_request)
+            page.on("response", on_response)
+        except Exception:
+            pass
+
+    async def _handle_network_request(self, request, page):
+        try:
+            if str(getattr(request, "method", "") or "").upper() != "PUT":
+                return
+            url = str(getattr(request, "url", "") or "")
+            if "sparx-learning.com" not in url.lower():
+                return
+            raw = None
+            try:
+                raw = request.post_data_buffer
+            except Exception:
+                raw = None
+            if not raw:
+                try:
+                    raw = request.post_data
+                except Exception:
+                    raw = None
+            if not raw:
+                return
+            try:
+                page_url = page.url
+            except Exception:
+                page_url = ""
+            self._record_network_question_payload(url, raw, "PUT request", page_url)
+        except Exception:
+            pass
+
+    async def _handle_network_response(self, response, page):
+        try:
+            url = str(getattr(response, "url", "") or "")
+            lowered = url.lower()
+            if "sparx-learning.com" not in lowered:
+                return
+            # Real Sparx delivery path: gRPC-Web POST responses from the
+            # package-activity service carry the layout JSON. Keep any
+            # Activities/* RPC covered so renamed/new activity methods work.
+            if "/activities/" not in lowered and "packageactivity" not in lowered:
+                return
+            raw = await response.body()
+            if not raw:
+                return
+            try:
+                page_url = page.url
+            except Exception:
+                page_url = ""
+            try:
+                method = str(response.request.method or "").upper()
+            except Exception:
+                method = ""
+            source = f"{method} response".strip() if method else "response"
+            self._record_network_question_payload(url, raw, source, page_url)
+        except Exception:
+            pass
+
+    def _record_network_question_payload(self, url, raw, source, page_url=""):
+        """Parse a captured body and store its formatted question evidence."""
+        if not raw:
+            return False
+        try:
+            items = extract_sparx_question_payload(raw)
+        except Exception:
+            items = None
+        if not items:
+            return False
+        payload_key = ""
+        try:
+            for text in _grpc_web_payload_texts(raw):
+                payload_key = _sparx_question_key_from_text(text)
+                if payload_key:
+                    break
+        except Exception:
+            payload_key = ""
+        url_key = _sparx_question_key_from_url(page_url) or _sparx_question_key_from_url(url)
+        evidence = format_sparx_question_payload(items)
+        if not str(evidence.get("text", "") or "").strip():
+            return False
+        record = {
+            "evidence": evidence,
+            "key": payload_key or url_key,
+            "page_url": str(page_url or ""),
+            "url": str(url or ""),
+            "source": str(source or ""),
+            "captured_at": time.monotonic(),
+        }
+        payloads = getattr(self, "_network_question_payloads", None)
+        if not isinstance(payloads, dict):
+            payloads = self._network_question_payloads = {}
+        by_page = getattr(self, "_network_question_by_page", None)
+        if not isinstance(by_page, dict):
+            by_page = self._network_question_by_page = {}
+        key = payload_key or url_key
+        if key:
+            payloads[key] = record
+        if url_key and not payload_key:
+            payloads[url_key] = record
+        scope = str(page_url or "").split("#", 1)[0].split("?", 1)[0].rstrip("/")
+        if scope:
+            by_page[scope] = record
+        self._network_question_latest = record
+        return True
+
+    async def _network_question_evidence_for_page(self, page):
+        """Return captured layout evidence matching the current page, if available.
+
+        Item URLs key directly to packages/<pkg>/tasks/<task>/items/<n>. Personal
+        Practice keeps a stable /student/personalpractice URL, so its latest
+        captured layout for that page scope is used instead.
+        """
+        try:
+            page_url = str(page.url or "")
+        except Exception:
+            page_url = ""
+        url_key = _sparx_question_key_from_url(page_url)
+        scope = page_url.split("#", 1)[0].split("?", 1)[0].rstrip("/")
+        deadline = time.monotonic() + 1.25
+        while True:
+            payloads = getattr(self, "_network_question_payloads", {}) or {}
+            by_page = getattr(self, "_network_question_by_page", {}) or {}
+            record = payloads.get(url_key) if url_key else by_page.get(scope)
+            if isinstance(record, dict):
+                evidence = record.get("evidence")
+                if isinstance(evidence, dict) and str(evidence.get("text", "") or "").strip():
+                    return dict(evidence)
+            if time.monotonic() >= deadline or getattr(self, "terminate_requested", False):
+                return None
+            try:
+                if page.is_closed():
+                    return None
+            except Exception:
+                pass
+            await asyncio.sleep(0.08)
 
     async def _extract_visible_question_text(self, page):
         """Read the live Sparx question UI, retaining maths, choices and input context.
@@ -5201,8 +5752,13 @@ class SparxBot:
         await self._dismiss_video_support(page)
         await self._set_ai_state(page, "skeleton", f"Code {self.current_code} | Reading question...")
         read_started = time.perf_counter()
-        await self._live_log(page, "Reading question from page text", "process")
-        question_evidence = await self._extract_visible_question_text(page)
+        network_evidence = await self._network_question_evidence_for_page(page)
+        if network_evidence and str(network_evidence.get("text", "") or "").strip():
+            question_evidence = network_evidence
+            await self._live_log(page, "Reading question from captured Sparx payload", "process")
+        else:
+            await self._live_log(page, "Reading question from page text", "process")
+            question_evidence = await self._extract_visible_question_text(page)
         extracted_text = str(question_evidence.get("text", "") or "").strip()
         has_visual_content = bool(question_evidence.get("visual", False))
         # Text-first: only capture/send a screenshot when the page contains a real
@@ -6283,6 +6839,7 @@ class SparxBot:
                 # Closing the browser window is an explicit stop request. The
                 # loop checks this flag and skips follow-up UI on the closed page.
                 page.on("close", lambda *_: setattr(self, "terminate_requested", True))
+                self._install_network_question_capture(page)
                 await maximize_page_window(ctx, page)
                 apply_window_icon_by_title("Sparx", ICON_FILE)
 
