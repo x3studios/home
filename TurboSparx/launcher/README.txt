@@ -6,7 +6,7 @@ INSTALL / START
 2. Keep the folder structure intact. Do not run app\turbosparx_bot.py directly.
 3. Double-click run.bat.
 4. The first launch installs the required Python, AI and browser components. Later launches reuse the runtime folder.
-5. On the very first app launch, TurboSparx opens a short first-time setup wizard in the same 624 x 388 frame as the installer splash. It walks through the fixed Dynamic ASCII Inverted HUD style and its position (with a live preview), connecting a provider API key with step-by-step help for Google Gemini, OpenAI and DeepSeek, and choosing the preferred browser and enabled browsers. Skipping is allowed; the wizard only appears once and can be re-run from Settings > Storage & Reset.
+5. On the very first app launch, TurboSparx opens a short first-time setup wizard in the same 624 x 388 frame as the installer splash. It walks through the question HUD position (with a live preview), connecting a provider API key with step-by-step help for Google Gemini, OpenAI and DeepSeek, and choosing the preferred browser. Skipping is allowed; the wizard only appears once and can be re-run from Settings > Storage & Reset.
 6. After the wizard, create your Sparx profile, then launch the browser session. API keys and models can also be changed later in Settings > AI & Usage.
 
 SETUP AND THEME
@@ -15,9 +15,12 @@ SETUP AND THEME
 - Pause is acknowledged only after the active process tree is suspended; Resume is acknowledged after it is running again. Cancel stops the active process tree and cleans up this installer's matching BITS job. The cancelled state stays visible until you close it.
 - The UI uses a small local set of Lucide SVG icons rendered monochrome from bundled files; no icon font or remote runtime asset is required. Attribution and license are in icons/LICENSE.txt.
 - On the first app run, create a profile on the Profiles page before the dashboard is unlocked. The active profile is shown separately above the list, and the list holds the other saved profiles. New profiles are created and deleted on the Profiles page, not on the dashboard. All profile fields are required with inline validation and disabled buttons until valid. Profiles keep deterministic monochrome accents, and AI model priority is sorted automatically (free first, then vision-capable, then newest).
-- Fresh installs support Microsoft Edge only. Edge is already present on Windows, so setup normally skips all browser downloads. Enable Brave, Chrome or Firefox in Settings if you want setup to download and support them too.
-- The Playwright Chromium engine is kept as an automatic fallback and is downloaded only when no enabled browser is usable (or when Chromium is the preferred browser).
-- Setup and the app use Dynamic ASCII Inverted, the only supported theme: near-black translucent surfaces over a drifting monochrome ASCII glyph field, white/gray text and controls, sharp corners, calm sentence-case sans-serif labels and monospaced numbers. Cards use fine hairline borders, inputs and buttons have clear borders and focus rings, and the workspace avoids nested boxes and uppercase label noise. The Appearance tab documents the theme, and the question HUD follows the same styling in all four layouts (corner, side, top-wide, island).
+- Browser choice is a single preference. Automatic follows the Windows default browser (Edge when it cannot be detected). Pinning Edge, Chrome, Firefox or Brave downloads only that browser during setup; choosing Chromium downloads the Playwright Chromium engine. If the chosen browser is missing at launch, TurboSparx falls back safely to the Windows default, then Edge, Chrome, Brave, and finally Chromium, so startup never breaks.
+- The Playwright Chromium engine is kept as an automatic fallback and is downloaded only when no chosen browser is usable (or when Chromium is the preferred browser).
+- Setup and the app use Dynamic ASCII Inverted, the only theme: near-black surfaces over a drifting monochrome ASCII glyph field, white/gray text and controls, sharp corners, calm sentence-case sans-serif labels and monospaced numbers. Cards use fine hairline borders, inputs and buttons have clear borders and focus rings, and the workspace avoids nested boxes and uppercase label noise. There is no theme picker; the installer splash uses the same monochrome palette.
+- The question HUD follows the same monochrome styling in four layouts: Top bar, Left sidebar, Right sidebar and Corner. The left/right layouts are full-height sidebars attached to the edge of the browser window and also show a live token-activity graph plus session info (profile, model, elapsed time, solved count, daily tokens and session cost). Legacy "side" and "island" layout ids migrate automatically.
+- The launcher uses a horizontal top navigation bar for Dashboard, Profiles, Usage and Settings, with the "Saved on this PC" status and Settings button on the right; below 820px the tabs wrap onto a second row. The installer splash shows only the brand and "Preparing your study workspace" status (no X3 // 01 or DYNAMIC ASCII INVERTED // SETUP kickers).
+- The launcher and Sparx browser windows open as a centered, resizable 16:9 window (about 1200 x 675 DIP, fitted to the Windows work area at the current DPI scale) instead of fullscreen or maximized.
 - Settings > Storage & Reset shows how much disk space the downloaded components use and offers two maintenance actions. "Clear & re-download" closes TurboSparx, deletes runtime\python, runtime\venv, runtime\browsers, runtime\app_profile_*, setup logs and response_cache.json, then reopens run.bat so fresh copies are downloaded. Profiles, API keys, usage history and settings are kept. "Uninstall TurboSparx" closes the app and permanently deletes the whole TurboSparx folder, including profiles, API keys and every downloaded component.
 - Both maintenance actions run from a detached helper in %TEMP% that waits for TurboSparx to exit before touching any files, because Windows cannot remove a folder that a running app still has open. Progress is logged to %TEMP%\turbosparx_maintenance.log. The in-app Setup wizard and the Storage & Reset tab share the `onboarding_complete` flag in profiles.json.
 
@@ -49,7 +52,7 @@ FILES / TROUBLESHOOTING
 - runtime\startup.log: detailed installer output
 - runtime\startup_status.txt: current setup status
 - runtime\browsers: app-managed Playwright engines
-- profiles.json: saved theme/browser preferences and profiles
+- profiles.json: saved HUD position, browser choice and profiles
 - ai_config.json: provider/model configuration (API keys stored encrypted locally on Windows)
 - usage.json: token and cost tracking
 - bookwork_codes.txt: locally saved accepted Bookwork answers

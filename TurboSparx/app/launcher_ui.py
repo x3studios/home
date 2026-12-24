@@ -690,13 +690,7 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
   .model-tag { font-size:10px !important; }
   .model-tier { display:inline-flex !important; padding:2px 7px; margin-top:4px; border-radius:999px;
     background:color-mix(in srgb,var(--surface-hover) 82%,transparent); font-size:9px !important; }
-  .browser-support-grid { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:8px; margin-top:9px; }
-  .browser-support-option { display:flex; align-items:center; gap:8px; min-width:0; padding:10px 11px; border:1px solid var(--card-border);
-    border-radius:11px; background:color-mix(in srgb,var(--card) 62%,transparent); color:var(--text); font-size:11px; cursor:pointer; }
-  .browser-support-option input { accent-color:var(--indigo); width:15px; height:15px; flex:0 0 auto; }
-  .browser-support-option span { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
   .profiles-page { display:none; flex-direction:column; gap:15px; }
-  @media (max-width:820px) { .browser-support-grid { grid-template-columns:repeat(2,minmax(0,1fr)); } }
   .profiles-page.active { display:flex; }
   #recent-activity-wrap { margin:0 0 14px; min-width:0; }
   .activity-row { display:flex; gap:8px; overflow-x:auto; padding:2px 1px 8px; scrollbar-width:thin; }
@@ -857,8 +851,6 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
   .model-opt:focus-visible { outline:2px solid var(--indigo); outline-offset:2px; }
   .model-opt .model-order-num:last-child { opacity:.35; }
   .model-list:empty:after { content:"No supported chat models loaded."; padding:14px 4px; color:var(--muted); font-size:11px; }
-  .browser-support-grid { gap:8px !important; }
-  .browser-support-option { min-height:43px !important; padding:10px 12px !important; }
   .footer-bar { gap:14px !important; }
   .toast { min-width:0; }
   .settings-card .form-grid { grid-template-columns:repeat(2,minmax(0,1fr)) !important; }
@@ -914,7 +906,6 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
   .model-tier { display:inline-flex !important; width:max-content; padding:2px 7px !important; margin-top:4px !important;
     border-radius:999px !important; background:var(--surface-hover) !important; color:var(--muted) !important; font-size:9px !important; }
   .model-empty { padding:15px 3px; }
-  .browser-support-option { border-radius:11px !important; }
   .usage-page > .card,.profiles-page > .card { border:1px solid var(--ts-line) !important; border-radius:var(--ts-radius-xl) !important; background:var(--ts-panel) !important; box-shadow:var(--ts-shadow) !important; }
   .usage-stat { border-radius:13px !important; }
   .profile-item { border-radius:11px !important; }
@@ -957,7 +948,6 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
     .btn-launch { width:100%; }
     .nav-btn { gap:6px !important; padding:0 8px !important; }
     .nav-btn svg { width:14px !important; height:14px !important; }
-    .browser-support-grid { grid-template-columns:repeat(2,minmax(0,1fr)) !important; }
   }
 
   /* Profiles workspace: one calm card, accent-tinted rows, inline selected summary. */
@@ -1087,7 +1077,7 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
   .sidebar { box-shadow:none !important; }
   .modal-head .card-title { letter-spacing:-.35px !important; }
   .settings-card .provider-row, .model-manager-panel, .styles-box, .session-box, .usage-panel, .toggle-input-row, .key-status-box { border-radius:10px !important; }
-  .input, .search-input, select, textarea, .provider-row input, .btn-pill, .btn-launch, .chip-btn, .close-btn, .browser-support-option, .tab-bar, .model-filter-row, .header-metric, .toggle-row, .activity-card, .usage-stat, .dashboard-ai-chip { border-radius:8px !important; }
+  .input, .search-input, select, textarea, .provider-row input, .btn-pill, .btn-launch, .chip-btn, .close-btn, .tab-bar, .model-filter-row, .header-metric, .toggle-row, .activity-card, .usage-stat, .dashboard-ai-chip { border-radius:8px !important; }
   .tab-btn, .model-filter { border-radius:6px !important; }
   .status-chip, .sec-badge { border-radius:6px !important; }
   .model-opt { cursor:pointer !important; }
@@ -1397,7 +1387,6 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
   html[data-theme] input[type="search"]::-webkit-search-cancel-button { -webkit-appearance:none; }
   html[data-theme] input[type="checkbox"], html[data-theme] input[type="radio"] { accent-color:#f2f2f2 !important; width:16px; height:16px; }
   html[data-theme] input[type="range"] { accent-color:#f2f2f2 !important; }
-  html[data-theme] .browser-support-option input { accent-color:#ffffff !important; }
   html[data-theme] .input.invalid, html[data-theme] select.invalid, html[data-theme] textarea.invalid {
     border-color:#c8c8c8 !important; box-shadow:0 0 0 3px rgba(200,200,200,.12) !important;
   }
@@ -1761,15 +1750,6 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
   html[data-theme] .cap-progress-labels { display:flex !important; justify-content:space-between !important; gap:12px !important; font-size:11.5px !important; color:#808080 !important; }
   html[data-theme] .cap-bar-track { width:100% !important; height:4px !important; border-radius:0 !important; background:#2a2a2a !important; overflow:hidden !important; border:0 !important; }
   html[data-theme] .cap-bar-fill { height:100% !important; width:0%; border-radius:0 !important; background:#e0e0e0 !important; transition:width .35s ease !important; }
-  html[data-theme] .browser-support-grid { display:flex !important; flex-wrap:wrap !important; gap:8px !important; margin-top:0 !important; }
-  html[data-theme] .browser-support-option {
-    display:inline-flex !important; align-items:center !important; gap:8px !important; min-width:0 !important;
-    padding:10px 12px !important; border:1px solid #363636 !important; border-radius:0 !important; background:#0f0f0f !important;
-    color:#d6d6d6 !important; font-size:12.5px !important; cursor:pointer !important;
-  }
-  html[data-theme] .browser-support-option:hover { border-color:#505050 !important; background:#1c1c1c !important; }
-  html[data-theme] .browser-support-option input { accent-color:#ffffff !important; margin:0 !important; }
-  html[data-theme] .browser-support-option span { overflow:visible !important; text-overflow:clip !important; white-space:nowrap !important; }
   html[data-theme] .toggle-input-row {
     display:flex !important; align-items:center !important; justify-content:space-between !important; gap:18px !important;
     background:transparent !important; border:0 !important; border-radius:0 !important; padding:0 !important; align-self:end !important;
@@ -1783,16 +1763,6 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
   }
   html[data-theme] .modal-footer-actions { display:flex !important; gap:8px !important; margin-left:auto !important; }
   html[data-theme] #settings-toast { flex:1 1 120px; }
-
-  /* Appearance tab */
-  html[data-theme] .x3-appearance { display:flex !important; flex-direction:column !important; gap:14px !important; padding:26px 0 6px !important; }
-  html[data-theme] .x3-kicker { font-family:var(--sans) !important; font-size:12px !important; font-weight:500 !important; letter-spacing:0 !important; text-transform:none !important; color:#808080 !important; }
-  html[data-theme] .x3-appearance-title { font-size:28px !important; font-weight:600 !important; letter-spacing:-.03em !important; color:#f5f5f5 !important; margin-top:0 !important; }
-  html[data-theme] .x3-appearance-desc { font-size:13.5px !important; line-height:1.65 !important; color:#aaaaaa !important; max-width:62ch; margin:0 !important; }
-  html[data-theme] .x3-palette { display:flex !important; gap:6px !important; margin-top:2px !important; }
-  html[data-theme] .x3-palette i { width:30px !important; height:6px !important; display:block !important; border:1px solid rgba(255,255,255,.08) !important; }
-  html[data-theme] .x3-appearance-note { font-size:12.5px !important; line-height:1.6 !important; color:#808080 !important; margin:2px 0 0 !important; max-width:64ch; }
-  html[data-theme] .x3-appearance-note b { color:#aaaaaa !important; font-weight:500 !important; }
 
   /* Storage & reset tab */
   html[data-theme] .storage-panel { display:flex !important; flex-direction:column !important; gap:18px !important; padding:24px 0 4px !important; }
@@ -1953,17 +1923,17 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
   html[data-theme] .setup-layout-btn.active .setup-layout-glyph { border-color:#f2f2f2; }
   html[data-theme] .setup-layout-glyph::after { content:""; position:absolute; background:currentColor; }
   html[data-theme] .setup-layout-btn[data-layout="top-wide"] .setup-layout-glyph::after { left:1px; right:1px; top:1px; height:4px; }
-  html[data-theme] .setup-layout-btn[data-layout="side"] .setup-layout-glyph::after { right:1px; top:1px; bottom:1px; width:6px; }
+  html[data-theme] .setup-layout-btn[data-layout="side-left"] .setup-layout-glyph::after { left:1px; top:1px; bottom:1px; width:6px; }
+  html[data-theme] .setup-layout-btn[data-layout="side-right"] .setup-layout-glyph::after { right:1px; top:1px; bottom:1px; width:6px; }
   html[data-theme] .setup-layout-btn[data-layout="corner"] .setup-layout-glyph::after { right:1px; bottom:1px; width:7px; height:5px; }
-  html[data-theme] .setup-layout-btn[data-layout="island"] .setup-layout-glyph::after { left:50%; bottom:1px; width:10px; height:5px; transform:translateX(-50%); }
   html[data-theme] .setup-hud-preview {
     display:flex; flex-direction:column; min-height:154px; padding:10px; border:1px solid #2a2a2a; background:#040404;
   }
   html[data-theme] .setup-hud-card { width:192px; padding:8px 9px; border:1px solid #404040; background:#0a0a0a; color:#f5f5f5; display:flex; flex-direction:column; gap:5px; margin-left:auto; }
   html[data-theme] .setup-hud-preview[data-layout="top-wide"] .setup-hud-card { width:100%; }
-  html[data-theme] .setup-hud-preview[data-layout="side"] .setup-hud-card { width:172px; margin-left:auto; }
+  html[data-theme] .setup-hud-preview[data-layout="side-left"] .setup-hud-card { width:172px; margin-right:auto; }
+  html[data-theme] .setup-hud-preview[data-layout="side-right"] .setup-hud-card { width:172px; margin-left:auto; }
   html[data-theme] .setup-hud-preview[data-layout="corner"] .setup-hud-card { width:192px; margin-left:auto; margin-top:auto; }
-  html[data-theme] .setup-hud-preview[data-layout="island"] .setup-hud-card { width:182px; margin:0 auto; }
   html[data-theme] .setup-hud-top { display:flex; align-items:center; gap:6px; }
   html[data-theme] .setup-hud-dot { width:7px; height:7px; flex:0 0 7px; background:#ffffff; }
   html[data-theme] .setup-hud-title { font-family:var(--mono) !important; font-size:8px !important; letter-spacing:.08em; text-transform:uppercase; color:#f5f5f5; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
@@ -2010,13 +1980,6 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
   html[data-theme] .setup-status.pending { color:#f2f2f2; }
   html[data-theme] .setup-saved-note { font-size:11px; line-height:1.45; color:#aaaaaa; }
   html[data-theme] .setup-saved-note b { color:#ffffff; font-weight:500; }
-  html[data-theme] .setup-support-grid { display:grid; grid-template-columns:1fr 1fr; gap:6px; }
-  html[data-theme] .setup-support {
-    display:flex; align-items:center; gap:8px; padding:7px 9px; border:1px solid #363636; background:#0f0f0f;
-    font-size:11.5px; color:#d6d6d6; cursor:pointer; min-height:34px;
-  }
-  html[data-theme] .setup-support:hover { border-color:#505050; }
-  html[data-theme] .setup-support input { margin:0; accent-color:#ffffff; }
   html[data-theme] .setup-summary { border:1px solid #2a2a2a; background:#0a0a0a; }
   html[data-theme] .setup-summary-row { display:grid; grid-template-columns:92px minmax(0,1fr); gap:10px; padding:9px 12px; border-bottom:1px solid #242424; align-items:baseline; }
   html[data-theme] .setup-summary-row:last-child { border-bottom:0; }
@@ -2087,7 +2050,7 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
   html[data-theme] .profile-active-card, html[data-theme] .storage-details, html[data-theme] .activity-card,
   html[data-theme] .profile-item, html[data-theme] .model-opt, html[data-theme] .key-status-box,
   html[data-theme] .setup-tile, html[data-theme] .setup-tutorial, html[data-theme] .setup-summary,
-  html[data-theme] .maint-dialog-list, html[data-theme] .browser-support-option, html[data-theme] .setup-support,
+  html[data-theme] .maint-dialog-list,
   html[data-theme] .maint-dialog, html[data-theme] .activity-dialog, html[data-theme] .ai-launch-card,
   html[data-theme] .ai-launch-dialog {
     background:rgba(14,14,14,.78) !important;
@@ -2110,16 +2073,6 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
   }
   html[data-theme] .profile-selected-avatar .icon-mask { --icon-color:#f5f5f5 !important; }
   html[data-theme] .profile-active-card { border-left:2px solid #f2f2f2 !important; }
-  html[data-theme] .setup-fixed-theme {
-    display:flex; align-items:center; gap:8px; height:34px; padding:0 10px; border:1px solid #363636;
-    background:rgba(15,15,15,.88); color:#f5f5f5; font-size:12px;
-  }
-  html[data-theme] .setup-fixed-dot { width:7px; height:7px; flex:0 0 auto; background:#f5f5f5; }
-  html[data-theme] .setup-fixed-name { flex:1 1 auto; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-  html[data-theme] .setup-fixed-tag {
-    flex:0 0 auto; font-family:var(--mono); font-size:9.5px; letter-spacing:.08em; text-transform:uppercase;
-    color:#8a8a8a; border:1px solid #3a3a3a; padding:2px 6px; line-height:1.2;
-  }
   html[data-theme] .setup-key-row input.setup-input { border-right:1px solid #363636 !important; }
 
   /* Responsive */
@@ -2151,7 +2104,6 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
     html[data-theme] .usage-stat, html[data-theme] .usage-panel .usage-stat { border-right:0 !important; padding:0 16px !important; }
     html[data-theme] .usage-stat:nth-child(odd), html[data-theme] .usage-panel .usage-stat:nth-child(odd) { padding-left:0 !important; }
     html[data-theme] .usage-stat:nth-child(even), html[data-theme] .usage-panel .usage-stat:nth-child(even) { border-left:1px solid #242424 !important; }
-    html[data-theme] .browser-support-grid { display:grid !important; grid-template-columns:repeat(2,minmax(0,1fr)) !important; }
     html[data-theme] .page-header { flex-direction:column !important; align-items:flex-start !important; gap:12px !important; }
     html[data-theme] .footer-bar { align-items:stretch !important; flex-direction:column !important; }
     html[data-theme] .footer-actions { width:100%; }
@@ -2168,6 +2120,73 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
     html[data-theme] .setup-window { height:388px; }
   }
   @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration:.01ms !important; transition-duration:.01ms !important; } }
+
+  /* Top navigation: primary workspace tabs sit in a horizontal bar above the content. */
+  html[data-theme] body { overflow:hidden !important; }
+  html[data-theme] .app-shell {
+    display:flex !important; flex-direction:column !important;
+    width:100vw !important; height:100vh !important; min-height:0 !important;
+    gap:0 !important; overflow:hidden !important;
+  }
+  html[data-theme] .sidebar {
+    position:relative !important; top:auto !important;
+    display:flex !important; flex-direction:row !important; align-items:center !important;
+    flex:0 0 auto !important; width:100% !important; height:62px !important; min-height:62px !important;
+    padding:0 22px !important; gap:16px !important;
+    border-right:0 !important; border-bottom:1px solid #242424 !important;
+    background:#070707 !important; overflow:visible !important;
+  }
+  html[data-theme] .sidebar-brand { padding:0 !important; gap:10px !important; flex:0 0 auto !important; }
+  html[data-theme] .sidebar-brand .brand-sub { display:none !important; }
+  html[data-theme] .sidebar-nav {
+    display:flex !important; flex-direction:row !important; align-items:center !important;
+    flex-wrap:nowrap !important; gap:4px !important; margin-left:8px !important;
+  }
+  html[data-theme] .sidebar-nav .nav-btn,
+  html[data-theme] .sidebar-settings {
+    width:auto !important; flex:0 0 auto !important; min-height:34px !important; padding:0 12px !important; gap:8px !important;
+    white-space:nowrap; box-shadow:none !important;
+  }
+  html[data-theme] .sidebar-nav .nav-btn.active { box-shadow:inset 0 -2px 0 #f2f2f2 !important; }
+  html[data-theme] .sidebar-settings.active { box-shadow:none !important; }
+  html[data-theme] .sidebar-spacer { display:block !important; flex:1 1 auto !important; height:1px; }
+  html[data-theme] .sidebar-status {
+    display:flex !important; align-items:center !important; gap:7px !important;
+    margin:0 !important; padding:0 !important; background:transparent !important; white-space:nowrap; flex:0 0 auto !important;
+    font-size:11.5px !important; color:#808080 !important;
+  }
+  html[data-theme] .sidebar-settings { margin:0 !important; flex:0 0 auto !important; }
+  html[data-theme] .main-content {
+    flex:1 1 auto !important; min-height:0 !important; height:auto !important;
+    overflow-y:auto !important; overflow-x:hidden !important;
+    padding:26px clamp(20px,3vw,44px) 40px !important;
+  }
+  @media (max-width:820px) {
+    html[data-theme] body { overflow:auto !important; }
+    html[data-theme] .app-shell { height:auto !important; min-height:100vh !important; overflow:visible !important; }
+    html[data-theme] .sidebar {
+      position:sticky !important; top:0 !important; z-index:30 !important;
+      flex-wrap:wrap !important; height:auto !important; min-height:0 !important;
+      padding:9px 14px !important; gap:6px 10px !important;
+    }
+    html[data-theme] .sidebar-status { display:none !important; }
+    html[data-theme] .sidebar-nav {
+      order:3 !important; flex:0 0 100% !important; width:100% !important;
+      margin-left:0 !important; flex-wrap:wrap !important;
+    }
+    html[data-theme] .sidebar-settings { margin-left:auto !important; }
+    html[data-theme] .main-content {
+      height:auto !important; overflow:visible !important; padding:22px 16px 32px !important;
+    }
+  }
+  @media (max-width:640px) {
+    html[data-theme] .sidebar { padding:8px 12px !important; }
+    html[data-theme] .sidebar-nav {
+      display:grid !important; grid-template-columns:repeat(3,minmax(0,1fr)) !important;
+      gap:4px !important; width:100% !important;
+    }
+    html[data-theme] .sidebar-nav .nav-btn { justify-content:center !important; padding:0 6px !important; gap:6px !important; }
+  }
 </style>
 </head>
 <body>
@@ -2415,14 +2434,13 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
             <div class="modal-head">
               <div>
                 <div id="settings-title" class="card-title">Settings</div>
-                <div class="card-sub">AI provider, usage limits, browser and app storage.</div>
+                <div class="card-sub">AI provider, usage limits, HUD position, browser and app storage.</div>
               </div>
               <button id="btn-close-settings" class="close-btn" type="button" aria-label="Return to dashboard">&times;</button>
             </div>
 
             <div class="tab-bar" role="tablist">
               <button id="tab-btn-api" class="tab-btn active" type="button" data-tab="api" role="tab">AI &amp; Usage</button>
-              <button id="tab-btn-themes" class="tab-btn" type="button" data-tab="themes" role="tab">Appearance</button>
               <button id="tab-btn-storage" class="tab-btn" type="button" data-tab="storage" role="tab">Storage &amp; Reset</button>
             </div>
 
@@ -2557,26 +2575,20 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
               <section class="settings-section">
                 <div class="section-heading">
                   <div class="section-title">Browser</div>
-                  <div class="section-desc">The browser Sparx opens in. Microsoft Edge works out of the box.</div>
+                  <div class="section-desc">The browser Sparx opens in. Automatic follows your Windows default browser.</div>
                 </div>
                 <div class="form-grid">
                   <div class="field">
-                    <label class="label" for="f-browser">Preferred browser</label>
+                    <label class="label" for="f-browser">Browser</label>
                     <select id="f-browser" class="input">
-                      <option value="auto">Automatic (recommended)</option><option value="brave">Brave</option><option value="edge">Microsoft Edge</option>
-                      <option value="chrome">Google Chrome</option><option value="firefox">Mozilla Firefox</option><option value="chromium">Playwright Chromium</option>
+                      <option value="auto">Automatic - Windows default (recommended)</option>
+                      <option value="edge">Microsoft Edge</option>
+                      <option value="chrome">Google Chrome</option>
+                      <option value="firefox">Mozilla Firefox</option>
+                      <option value="brave">Brave</option>
+                      <option value="chromium">Playwright Chromium</option>
                     </select>
-                    <div class="hint-small">Automatic uses the first usable browser you enable below.</div>
-                  </div>
-                  <div class="field">
-                    <label class="label">Browser support</label>
-                    <div class="browser-support-grid">
-                      <label class="browser-support-option"><input id="support-edge" type="checkbox" checked /><span>Microsoft Edge</span></label>
-                      <label class="browser-support-option"><input id="support-chrome" type="checkbox" /><span>Google Chrome</span></label>
-                      <label class="browser-support-option"><input id="support-firefox" type="checkbox" /><span>Firefox</span></label>
-                      <label class="browser-support-option"><input id="support-brave" type="checkbox" /><span>Brave</span></label>
-                    </div>
-                    <div class="hint-small">Only tick another browser if you want TurboSparx to download and use it.</div>
+                    <div class="hint-small">If your chosen browser is unavailable, TurboSparx falls back to Windows default, then Edge, Chrome, Brave or the built-in Chromium backup.</div>
                   </div>
                 </div>
               </section>
@@ -2584,12 +2596,12 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
               <section class="settings-section">
                 <div class="section-heading">
                   <div class="section-title">Question HUD</div>
-                  <div class="section-desc">The small progress panel shown on screen while a session is running.</div>
+                  <div class="section-desc">Pick where the progress panel sits while a session is running.</div>
                 </div>
                 <div class="form-grid">
                   <div class="field">
                     <label class="label" for="f-layout">Position</label>
-                    <select id="f-layout" class="input"><option value="top-wide">Top - Long</option><option value="side">Side panel</option><option value="corner">Corner</option><option value="island">Floating island</option></select>
+                    <select id="f-layout" class="input"><option value="top-wide">Top - Long</option><option value="side-left">Left sidebar</option><option value="side-right">Right sidebar</option><option value="corner">Corner</option></select>
                     <div class="hint-small">Applies when the next session starts.</div>
                   </div>
                   <div class="toggle-input-row">
@@ -2603,20 +2615,7 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
               </section>
             </div>
 
-            <!-- TAB 2: APPEARANCE -->
-            <div id="tab-pane-themes" class="tab-pane">
-              <div class="x3-appearance">
-                <div class="x3-kicker">Workspace theme</div>
-                <div class="x3-appearance-title">Dynamic ASCII Inverted</div>
-                <p class="x3-appearance-desc">A monochrome workspace with a live ASCII glyph field drifting behind near-black, translucent surfaces. The question HUD uses the same dynamic ASCII inverted style.</p>
-                <div class="x3-palette" aria-hidden="true">
-                  <i style="background:#050505;"></i><i style="background:#2a2a2a;"></i><i style="background:#808080;"></i><i style="background:#f2f2f2;"></i><i style="background:#ffffff;"></i>
-                </div>
-                <p class="x3-appearance-note">This is the only workspace theme. To change where the question HUD sits, open <b>AI &amp; Usage</b> in this tab bar.</p>
-              </div>
-            </div>
-
-            <!-- TAB 3: STORAGE & RESET -->
+            <!-- TAB 2: STORAGE & RESET -->
             <div id="tab-pane-storage" class="tab-pane">
               <div class="storage-panel">
                 <div class="storage-head">
@@ -2649,7 +2648,7 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
                 <div class="maint-card">
                   <div class="maint-copy">
                     <div class="maint-title">Setup wizard</div>
-                    <div class="maint-desc">Walk through appearance, AI provider and browser choice again. Your profiles, keys and history stay.</div>
+                    <div class="maint-desc">Walk through HUD position, AI provider and browser choice again. Your profiles, keys and history stay.</div>
                   </div>
                   <button id="btn-rerun-wizard" class="btn-pill btn-soft" type="button">Run setup again</button>
                 </div>
@@ -2725,33 +2724,25 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
           <h2 class="setup-title">Welcome to TurboSparx</h2>
           <p class="setup-lede">Set up your study workspace in about a minute. Skip anything you like and change it later in Settings.</p>
           <div class="setup-tiles">
-            <div class="setup-tile"><div class="setup-tile-k">01</div><div class="setup-tile-t">HUD position</div><div class="setup-tile-d">Pick where the dynamic ASCII question panel sits on screen.</div></div>
+            <div class="setup-tile"><div class="setup-tile-k">01</div><div class="setup-tile-t">HUD position</div><div class="setup-tile-d">Choose a long sidebar, top bar or corner panel for the HUD.</div></div>
             <div class="setup-tile"><div class="setup-tile-k">02</div><div class="setup-tile-t">AI provider</div><div class="setup-tile-d">Connect a key for Google Gemini, OpenAI or DeepSeek.</div></div>
-            <div class="setup-tile"><div class="setup-tile-k">03</div><div class="setup-tile-t">Browser</div><div class="setup-tile-d">Edge works out of the box. Add another if you prefer.</div></div>
+            <div class="setup-tile"><div class="setup-tile-k">03</div><div class="setup-tile-t">Browser</div><div class="setup-tile-d">Automatic follows your Windows default browser.</div></div>
           </div>
           <p class="setup-privacy">Everything stays on this PC. API keys are stored locally in encrypted form.</p>
         </section>
 
         <section class="setup-step" data-setup-step="theme">
-          <h2 class="setup-title">Appearance</h2>
-          <p class="setup-lede">The question HUD uses the dynamic ASCII inverted style. Choose where it sits during a study session.</p>
+          <h2 class="setup-title">HUD position</h2>
+          <p class="setup-lede">Choose where the question HUD sits during a study session. Long sidebars also show token activity and live session info.</p>
           <div class="setup-cols">
             <div class="setup-stack">
-              <div class="setup-field">
-                <div class="setup-field-label">HUD theme</div>
-                <div class="setup-fixed-theme" id="setup-theme">
-                  <span class="setup-fixed-dot" aria-hidden="true"></span>
-                  <span class="setup-fixed-name">Dynamic ASCII Inverted</span>
-                  <span class="setup-fixed-tag">Only theme</span>
-                </div>
-              </div>
               <div class="setup-field">
                 <div class="setup-field-label">Position</div>
                 <div class="setup-layout-grid" id="setup-layout-grid" role="group" aria-label="Question HUD position">
                   <button class="setup-layout-btn" type="button" data-layout="top-wide"><span class="setup-layout-glyph"></span>Top - Long</button>
-                  <button class="setup-layout-btn" type="button" data-layout="side"><span class="setup-layout-glyph"></span>Side panel</button>
+                  <button class="setup-layout-btn" type="button" data-layout="side-left"><span class="setup-layout-glyph"></span>Left sidebar</button>
+                  <button class="setup-layout-btn" type="button" data-layout="side-right"><span class="setup-layout-glyph"></span>Right sidebar</button>
                   <button class="setup-layout-btn" type="button" data-layout="corner"><span class="setup-layout-glyph"></span>Corner</button>
-                  <button class="setup-layout-btn" type="button" data-layout="island"><span class="setup-layout-glyph"></span>Floating island</button>
                 </div>
               </div>
             </div>
@@ -2799,29 +2790,17 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
         <section class="setup-step" data-setup-step="browser">
           <h2 class="setup-title">Browser</h2>
           <p class="setup-lede">Sparx opens in a browser window that TurboSparx controls.</p>
-          <div class="setup-cols">
-            <div class="setup-field">
-              <label for="setup-browser">Preferred browser</label>
-              <select id="setup-browser" class="setup-select">
-                <option value="auto">Automatic (recommended)</option>
-                <option value="edge">Microsoft Edge</option>
-                <option value="chrome">Google Chrome</option>
-                <option value="firefox">Mozilla Firefox</option>
-                <option value="brave">Brave</option>
-                <option value="chromium">Playwright Chromium</option>
-              </select>
-              <p class="setup-note">Automatic uses the first usable browser you enable. Edge is already installed on most Windows PCs.</p>
-            </div>
-            <div class="setup-field">
-              <div class="setup-field-label">Enabled browsers</div>
-              <div class="setup-support-grid">
-                <label class="setup-support"><input id="setup-support-edge" type="checkbox" checked /><span>Microsoft Edge</span></label>
-                <label class="setup-support"><input id="setup-support-chrome" type="checkbox" /><span>Google Chrome</span></label>
-                <label class="setup-support"><input id="setup-support-firefox" type="checkbox" /><span>Mozilla Firefox</span></label>
-                <label class="setup-support"><input id="setup-support-brave" type="checkbox" /><span>Brave</span></label>
-              </div>
-              <p class="setup-note">Extra browsers download the next time setup runs.</p>
-            </div>
+          <div class="setup-field">
+            <label for="setup-browser">Browser</label>
+            <select id="setup-browser" class="setup-select">
+              <option value="auto">Automatic - Windows default (recommended)</option>
+              <option value="edge">Microsoft Edge</option>
+              <option value="chrome">Google Chrome</option>
+              <option value="firefox">Mozilla Firefox</option>
+              <option value="brave">Brave</option>
+              <option value="chromium">Playwright Chromium</option>
+            </select>
+            <p class="setup-note">Automatic uses your Windows default browser. If your chosen browser is missing, TurboSparx falls back safely to the Windows default, then Edge, Chrome, Brave or the built-in Chromium backup.</p>
           </div>
         </section>
 
@@ -2868,7 +2847,6 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
 
 <script>
   let state = {
-    theme: 'bw-ascii-inverted',
     active_profile: '',
     profiles: {},
     firstRunProfileRequired: false,
@@ -2878,7 +2856,6 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
     modelTierFilter: 'all',
     modelSearch: '',
     preferredBrowser: 'auto',
-    browserSupport: ['edge'],
     recentActivity: [],
     aiConfig: { providers: {}, model_order: [], smart_save: true, layout: 'corner' },
     resume: false,
@@ -3132,9 +3109,15 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
     document.getElementById('u-cap-fill').style.width = Math.min(100, Math.max(0, pct)).toFixed(1) + '%';
   }
 
+  function normalizeHudLayout(value) {
+    const key = String(value || 'corner').toLowerCase().trim();
+    if (key === 'side') return 'side-right';
+    if (key === 'island') return 'corner';
+    return ['top-wide', 'side-left', 'side-right', 'corner'].includes(key) ? key : 'corner';
+  }
+
   function applyTheme() {
-    state.theme = 'bw-ascii-inverted';
-    document.documentElement.setAttribute('data-theme', state.theme);
+    document.documentElement.setAttribute('data-theme', 'bw-ascii-inverted');
     document.documentElement.style.removeProperty('--indigo');
     document.documentElement.style.removeProperty('--mint');
     document.documentElement.style.removeProperty('--ui-accent');
@@ -3142,7 +3125,7 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
   }
 
   function switchSettingsTab(tabName) {
-    const tabs = ['api', 'themes', 'storage'];
+    const tabs = ['api', 'storage'];
     const active = tabs.includes(tabName) ? tabName : 'api';
     tabs.forEach(name => {
       const btn = document.getElementById('tab-btn-' + name);
@@ -3170,13 +3153,8 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
     renderModelOrder();
     refreshApiKeyBadge();
     document.getElementById('f-smart-save').checked = !state.aiConfig || state.aiConfig.smart_save !== false;
-    document.getElementById('f-layout').value = (state.aiConfig && state.aiConfig.layout) || 'corner';
+    document.getElementById('f-layout').value = normalizeHudLayout((state.aiConfig && state.aiConfig.layout) || 'corner');
     document.getElementById('f-browser').value = state.preferredBrowser || 'auto';
-    const enabledBrowsers = new Set(state.browserSupport || ['edge']);
-    ['brave','chrome','firefox','edge'].forEach(id => {
-      const checkbox = document.getElementById('support-' + id);
-      if (checkbox) checkbox.checked = enabledBrowsers.has(id);
-    });
     const u = state.usage || {};
     document.getElementById('f-token-cap').value = u.token_cap || 0;
     document.getElementById('f-spend-cap').value = u.spending_cap_usd || 0;
@@ -3378,7 +3356,7 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
     const heading = document.getElementById('page-heading');
     const description = document.getElementById('page-description');
     if (heading) heading.textContent = settings ? 'Settings' : usage ? 'Usage' : profiles ? 'Profiles' : 'Dashboard';
-    if (description) description.textContent = settings ? 'Manage providers, browser preference and appearance.' : usage ? 'A clear view of API activity, cache savings and provider status.' : profiles ? (state.firstRunProfileRequired ? 'Create your first profile to unlock your study dashboard.' : 'Create, select and manage your saved study profiles.') : 'Your study workspace and session controls.';
+    if (description) description.textContent = settings ? 'Manage providers, usage limits, browser preference and HUD position.' : usage ? 'A clear view of API activity, cache savings and provider status.' : profiles ? (state.firstRunProfileRequired ? 'Create your first profile to unlock your study dashboard.' : 'Create, select and manage your saved study profiles.') : 'Your study workspace and session controls.';
     const eyebrow = document.querySelector('.page-eyebrow');
     if (eyebrow) eyebrow.textContent = settings ? 'PREFERENCES' : usage ? 'ACTIVITY' : profiles ? 'SAVED PROFILES' : 'YOUR WORKSPACE';
     if (usage) renderUsagePage();
@@ -3859,8 +3837,7 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
       smart_save: state.aiConfig.smart_save,
       layout: state.aiConfig.layout,
       resume: state.resume,
-      track_bookwork: state.trackBookwork,
-      theme: state.theme
+      track_bookwork: state.trackBookwork
     };
   }
 
@@ -3872,7 +3849,6 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
   document.getElementById('btn-close-settings').addEventListener('click', closeSettingsModal);
   document.getElementById('btn-cancel-settings').addEventListener('click', closeSettingsModal);
   document.getElementById('tab-btn-api').addEventListener('click', () => switchSettingsTab('api'));
-  document.getElementById('tab-btn-themes').addEventListener('click', () => switchSettingsTab('themes'));
 
   document.querySelectorAll('.chip-btn[data-tok]').forEach(btn => {
     btn.addEventListener('click', () => {
@@ -3930,19 +3906,6 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
     const spendCap = Math.max(0, parseFloat(document.getElementById('f-spend-cap').value || '0') || 0);
     const capAction = document.getElementById('f-cap-action').value || 'pause';
     state.preferredBrowser = document.getElementById('f-browser').value || 'auto';
-    const browserSupport = ['brave','chrome','firefox','edge'].filter(id => {
-      const el = document.getElementById('support-' + id);
-      return Boolean(el && el.checked);
-    });
-    if (['brave','chrome','firefox','edge'].includes(state.preferredBrowser) && !browserSupport.includes(state.preferredBrowser)) {
-      browserSupport.push(state.preferredBrowser);
-      document.getElementById('support-' + state.preferredBrowser).checked = true;
-    }
-    if (!browserSupport.length) {
-      state.preferredBrowser = 'chromium';
-      document.getElementById('f-browser').value = 'chromium';
-    }
-    state.browserSupport = browserSupport;
     const provider = document.getElementById('f-provider').value || 'gemini';
     const typedKey = document.getElementById('f-apikey').value.trim();
     const aiRes = await fetch('/api/save_ai_config', { method:'POST', headers:{'Content-Type':'application/json'},
@@ -3952,8 +3915,8 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
     if (!aiData.ok) { setSettingsToast(aiData.error || 'Could not save provider settings', true); return; }
     if (aiData.ai_config) state.aiConfig = aiData.ai_config;
     const res = await fetch('/api/save_settings', { method:'POST', headers:{'Content-Type':'application/json'},
-      body:JSON.stringify({ theme:state.theme, token_cap:tokenCap, spending_cap_usd:spendCap, cap_action:capAction,
-        preferred_browser:state.preferredBrowser, browser_support:state.browserSupport }) });
+      body:JSON.stringify({ token_cap:tokenCap, spending_cap_usd:spendCap, cap_action:capAction,
+        preferred_browser:state.preferredBrowser }) });
     const data = await res.json();
     if (data.ok) {
       if (data.usage) state.usage = data.usage;
@@ -4030,7 +3993,7 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
     if (input) input.addEventListener('input', () => refreshDashboardValidation());
   });
   document.getElementById('f-layout').addEventListener('change', async () => {
-    const layout = document.getElementById('f-layout').value || 'corner';
+    const layout = normalizeHudLayout(document.getElementById('f-layout').value || 'corner');
     if (state.aiConfig) state.aiConfig.layout = layout;
     const provider = document.getElementById('f-provider').value || 'gemini';
     try {
@@ -4139,8 +4102,8 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
 
   // ---------- First-time setup wizard (624 x 388) ----------
   const SETUP_STEPS = ['welcome', 'theme', 'provider', 'browser', 'done'];
-  const SETUP_PIP_LABELS = ['Welcome', 'Appearance', 'Provider', 'Browser', 'Finish'];
-  const SETUP_LAYOUT_LABELS = { 'top-wide': 'Top - Long', 'side': 'Side panel', 'corner': 'Corner', 'island': 'Floating island' };
+  const SETUP_PIP_LABELS = ['Welcome', 'HUD', 'Provider', 'Browser', 'Finish'];
+  const SETUP_LAYOUT_LABELS = { 'top-wide': 'Top - Long', 'side-left': 'Left sidebar', 'side-right': 'Right sidebar', 'corner': 'Corner' };
   const SETUP_FOOT_NOTES = {
     welcome: 'Takes about a minute',
     theme: 'HUD position can be changed later in Settings',
@@ -4183,7 +4146,7 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
   const SETUP_HUD_THEMES = {
     'bw-ascii-inverted': { name: 'Dynamic ASCII Inverted', bg: 'rgba(11,11,11,.92)', border: 'rgba(255,255,255,.22)', text: '#f5f5f5', muted: '#aaaaaa', dot: '#ffffff', accent: '#f2f2f2', track: 'rgba(255,255,255,.14)', pauseBg: 'rgba(255,255,255,.08)', pauseBorder: 'rgba(255,255,255,.3)', pauseText: '#f5f5f5', stopBg: '#f5f5f5', stopBorder: '#f5f5f5', stopText: '#0a0a0a' }
   };
-  const setupState = { step: 0, provider: 'gemini', theme: 'bw-ascii-inverted', layout: 'corner', providerStatus: {}, busy: false };
+  const setupState = { step: 0, provider: 'gemini', layout: 'corner', providerStatus: {}, busy: false };
 
   function setupRenderPips() {
     const pips = document.getElementById('setup-pips');
@@ -4217,7 +4180,7 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
     const card = document.getElementById('setup-hud-card');
     const preview = document.getElementById('setup-hud-preview');
     if (!card || !preview) return;
-    preview.setAttribute('data-layout', setupState.layout || 'corner');
+    preview.setAttribute('data-layout', normalizeHudLayout(setupState.layout || 'corner'));
     card.style.background = t.bg; card.style.borderColor = t.border; card.style.color = t.text;
     document.getElementById('setup-hud-dot').style.background = t.dot;
     document.getElementById('setup-hud-title').style.color = t.text;
@@ -4281,7 +4244,7 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
   function setupRenderSummary() {
     const wrap = document.getElementById('setup-summary');
     if (!wrap) return;
-    const layoutLabel = SETUP_LAYOUT_LABELS[setupState.layout] || 'Corner';
+    const layoutLabel = SETUP_LAYOUT_LABELS[normalizeHudLayout(setupState.layout)] || 'Corner';
     const provider = setupState.provider;
     const info = (state.aiConfig && state.aiConfig.providers && state.aiConfig.providers[provider]) || {};
     const models = (info.models || []).length;
@@ -4292,13 +4255,12 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
       provSub = models ? (models + ' model' + (models === 1 ? '' : 's') + ' loaded, priority ranked automatically') : 'API key saved';
     }
     const browserSel = document.getElementById('setup-browser');
-    const preferred = browserSel && browserSel.selectedOptions.length ? browserSel.selectedOptions[0].textContent : 'Automatic';
-    const enabled = ['edge', 'chrome', 'firefox', 'brave'].filter(id => {
-      const el = document.getElementById('setup-support-' + id); return el && el.checked;
-    }).map(id => ({ edge: 'Edge', chrome: 'Chrome', firefox: 'Firefox', brave: 'Brave' }[id]));
-    const browserSub = enabled.length ? ('Enabled: ' + enabled.join(', ')) : 'No extra browser enabled - Chromium backup will be downloaded';
+    const preferred = browserSel && browserSel.selectedOptions.length ? browserSel.selectedOptions[0].textContent : 'Automatic - Windows default (recommended)';
+    const browserSub = (browserSel && browserSel.value === 'auto')
+      ? 'Uses your Windows default browser'
+      : 'Falls back to your Windows default browser if unavailable';
     wrap.innerHTML =
-      '<div class="setup-summary-row"><div class="setup-summary-k">Appearance</div><div class="setup-summary-v">Dynamic ASCII Inverted HUD - ' + layoutLabel + '<small>Workspace uses the same dynamic ASCII inverted theme</small></div></div>' +
+      '<div class="setup-summary-row"><div class="setup-summary-k">HUD position</div><div class="setup-summary-v">' + layoutLabel + '<small>Question HUD placement</small></div></div>' +
       '<div class="setup-summary-row"><div class="setup-summary-k">AI provider</div><div class="setup-summary-v">' + provLine + '<small>' + provSub + '</small></div></div>' +
       '<div class="setup-summary-row"><div class="setup-summary-k">Browser</div><div class="setup-summary-v">' + preferred + '<small>' + browserSub + '</small></div></div>';
   }
@@ -4324,15 +4286,10 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
     setupState.busy = false;
     const savedProvider = Object.keys(state.aiConfig.providers || {}).find(name => state.aiConfig.providers[name] && state.aiConfig.providers[name].has_key);
     setupState.provider = savedProvider || 'gemini';
-    setupState.theme = 'bw-ascii-inverted';
-    setupState.layout = (state.aiConfig && SETUP_LAYOUT_LABELS[state.aiConfig.layout]) ? state.aiConfig.layout : 'corner';
+    setupState.layout = normalizeHudLayout((state.aiConfig && state.aiConfig.layout) || 'corner');
     const keyInput = document.getElementById('setup-apikey');
     keyInput.value = ''; keyInput.type = 'password';
     document.getElementById('setup-browser').value = state.preferredBrowser || 'auto';
-    const enabled = new Set(Array.isArray(state.browserSupport) && state.browserSupport.length ? state.browserSupport : ['edge']);
-    ['edge', 'chrome', 'firefox', 'brave'].forEach(id => {
-      const el = document.getElementById('setup-support-' + id); if (el) el.checked = enabled.has(id);
-    });
     setupRenderPips();
     setupRenderLayoutButtons();
     setupRenderHudPreview();
@@ -4395,18 +4352,10 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
     setupGo(setupState.step + 1);
   }
   async function setupComplete(skipped) {
-    const theme = 'bw-ascii-inverted';
     const provider = setupState.provider || 'gemini';
-    const layout = setupState.layout || 'corner';
+    const layout = normalizeHudLayout(setupState.layout || 'corner');
     const preferred = document.getElementById('setup-browser').value || 'auto';
-    let support = ['brave', 'chrome', 'firefox', 'edge'].filter(id => {
-      const el = document.getElementById('setup-support-' + id); return el && el.checked;
-    });
-    if (['brave', 'chrome', 'firefox', 'edge'].includes(preferred) && !support.includes(preferred)) support.push(preferred);
-    if (!support.length) { support = []; }
-    state.theme = theme;
-    state.preferredBrowser = support.length ? preferred : 'chromium';
-    state.browserSupport = support;
+    state.preferredBrowser = preferred;
     if (!state.aiConfig) state.aiConfig = { providers: {}, model_order: [], smart_save: true, layout: 'corner' };
     if (!skipped) state.aiConfig.layout = layout;
     applyTheme();
@@ -4418,7 +4367,7 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
         }).catch(() => null),
         fetch('/api/save_settings', {
           method: 'POST', headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ theme: state.theme, preferred_browser: state.preferredBrowser, browser_support: state.browserSupport })
+          body: JSON.stringify({ preferred_browser: state.preferredBrowser })
         }).catch(() => null)
       ];
       await Promise.all(jobs);
@@ -4463,7 +4412,7 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
   });
   document.querySelectorAll('.setup-layout-btn').forEach(btn => {
     btn.addEventListener('click', () => {
-      setupState.layout = btn.getAttribute('data-layout') || 'corner';
+      setupState.layout = normalizeHudLayout(btn.getAttribute('data-layout') || 'corner');
       setupRenderLayoutButtons(); setupRenderHudPreview();
     });
   });
@@ -4646,7 +4595,6 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
     state.onboardingComplete = data.onboarding_complete !== false;
     state.recentActivity = data.recent_activity || [];
     state.preferredBrowser = data.preferred_browser || 'auto';
-    state.browserSupport = Array.isArray(data.browser_support) ? data.browser_support : ['edge'];
     state.sessions = data.sessions || { default: { questions_solved: 0 }, profiles: {} };
     renderRecentActivity();
     renderProfilesPage();

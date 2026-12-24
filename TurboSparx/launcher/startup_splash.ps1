@@ -142,7 +142,6 @@ Add-Type -AssemblyName PresentationFramework,PresentationCore,WindowsBase,System
             <Grid.ColumnDefinitions>
               <ColumnDefinition Width="Auto"/>
               <ColumnDefinition Width="*"/>
-              <ColumnDefinition Width="Auto"/>
             </Grid.ColumnDefinitions>
             <Border x:Name="BrandTile" Width="54" Height="54" CornerRadius="0" Background="#0F0F0F"
                     BorderBrush="#303030" BorderThickness="1" Margin="0,0,14,0" ClipToBounds="True">
@@ -154,16 +153,8 @@ Add-Type -AssemblyName PresentationFramework,PresentationCore,WindowsBase,System
               </Grid>
             </Border>
             <StackPanel Grid.Column="1" VerticalAlignment="Center">
-              <TextBlock Text="DYNAMIC ASCII INVERTED // SETUP" Foreground="#8A8A8A" FontSize="9" FontWeight="Medium"
-                         FontFamily="Cascadia Mono, Consolas" Margin="0,0,0,4"/>
               <TextBlock Text="TurboSparx" Foreground="#F5F5F5" FontSize="21" FontWeight="SemiBold"/>
               <TextBlock Text="Preparing your study workspace" Foreground="#A3A3A3" FontSize="11.5" Margin="0,2,0,0"/>
-            </StackPanel>
-            <StackPanel Grid.Column="2" VerticalAlignment="Top" HorizontalAlignment="Right" Margin="0,3,0,0">
-              <TextBlock Text="INSTALLER" Foreground="#7A7A7A" FontSize="9" FontFamily="Cascadia Mono, Consolas"
-                         HorizontalAlignment="Right"/>
-              <TextBlock Text="X3 // 01" Foreground="#565656" FontSize="8.5" FontFamily="Cascadia Mono, Consolas"
-                         HorizontalAlignment="Right" Margin="0,3,0,0"/>
             </StackPanel>
           </Grid>
 

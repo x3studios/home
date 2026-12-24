@@ -19,6 +19,30 @@ HUD_SCRIPT = r"""
     }
   };
 
+  const LAYOUT_ALIASES = {
+    'top-wide': 'top-wide',
+    'side-left': 'side-left',
+    'side-right': 'side-right',
+    'side': 'side-right',
+    'corner': 'corner',
+    'island': 'corner'
+  };
+
+  function normalizeLayout(requested) {
+    const key = String(requested == null ? 'corner' : requested).trim().toLowerCase();
+    return LAYOUT_ALIASES[key] || 'corner';
+  }
+
+  function formatElapsed(totalSeconds) {
+    const s = Math.max(0, Math.floor(Number(totalSeconds) || 0));
+    const h = Math.floor(s / 3600);
+    const m = Math.floor((s % 3600) / 60);
+    const sec = s % 60;
+    const mm = String(m).padStart(2, '0');
+    const ss = String(sec).padStart(2, '0');
+    return h > 0 ? h + ':' + mm + ':' + ss : mm + ':' + ss;
+  }
+
   function ensureStyles() {
     if (document.getElementById('ts-hud-styles')) return;
     const style = document.createElement('style');
@@ -53,6 +77,7 @@ HUD_SCRIPT = r"""
         animation: ts-hud-shimmer 1.2s ease-in-out infinite;
       }
       #turbosparx-hud { box-sizing:border-box; display:flex; flex-direction:column; max-width:calc(100vw - 20px); max-height:calc(100vh - 20px); overflow:auto; border-radius:0 !important; }
+      #turbosparx-hud * { box-sizing:border-box; }
       #turbosparx-hud[data-layout="top-wide"] {
         display:grid !important; grid-template-columns:minmax(112px,.72fr) minmax(130px,1fr) minmax(245px,1.45fr);
         align-items:center; column-gap:15px; row-gap:5px; padding:12px 16px !important; border-radius:0 !important;
@@ -67,13 +92,56 @@ HUD_SCRIPT = r"""
       #turbosparx-hud[data-layout="top-wide"] #ts-footer {
         grid-column:1 / -1; margin-top:5px; padding-top:9px; border-top:1px solid #2a2a2a;
       }
-      #turbosparx-hud[data-layout="side"] { width:278px !important; max-height:calc(100vh - 28px); padding:15px !important; border-radius:0 !important; }
-      #turbosparx-hud[data-layout="side"] #ts-stat-grid { grid-template-columns:1fr 1fr !important; }
-      #turbosparx-hud[data-layout="side"] #ts-tile-3 { grid-column:1 / -1; }
-      #turbosparx-hud[data-layout="island"] { width:min(380px, calc(100vw - 30px)) !important; border-radius:0 !important; padding:16px 18px !important; }
-      #turbosparx-hud[data-layout="island"] #ts-drag-header { padding-bottom:11px !important; }
-      #turbosparx-hud[data-layout="island"] #ts-stat-grid { grid-template-columns:1fr 1fr 1.25fr !important; }
+      #turbosparx-hud[data-layout="side-left"],
+      #turbosparx-hud[data-layout="side-right"] {
+        width:304px !important; max-width:304px !important; height:100vh !important; max-height:100vh !important;
+        padding:16px 16px 14px !important; border-radius:0 !important; overflow-y:auto; overflow-x:hidden;
+      }
+      #turbosparx-hud[data-layout="side-left"] #ts-stat-grid,
+      #turbosparx-hud[data-layout="side-right"] #ts-stat-grid { grid-template-columns:1fr 1fr !important; }
+      #turbosparx-hud[data-layout="side-left"] #ts-tile-3,
+      #turbosparx-hud[data-layout="side-right"] #ts-tile-3 { grid-column:1 / -1; }
+      #turbosparx-hud[data-layout="side-left"] #ts-footer,
+      #turbosparx-hud[data-layout="side-right"] #ts-footer {
+        margin-top:auto !important; padding-top:12px; border-top:1px solid rgba(255,255,255,.10);
+      }
+      #turbosparx-hud[data-layout="side-left"] #ts-drag-header,
+      #turbosparx-hud[data-layout="side-right"] #ts-drag-header { padding-bottom:11px !important; }
       #turbosparx-hud[data-layout="corner"] { width:306px !important; border-radius:0 !important; padding:14px 16px !important; }
+
+      /* Sidebar info cards (long sidebar layouts only) */
+      #turbosparx-hud #ts-graph-card,
+      #turbosparx-hud #ts-info-card { display:none; }
+      #turbosparx-hud[data-layout="side-left"] #ts-graph-card,
+      #turbosparx-hud[data-layout="side-right"] #ts-graph-card,
+      #turbosparx-hud[data-layout="side-left"] #ts-info-card,
+      #turbosparx-hud[data-layout="side-right"] #ts-info-card { display:block; }
+      #turbosparx-hud #ts-graph-card { padding:10px 11px !important; margin-bottom:10px !important; }
+      #turbosparx-hud #ts-info-card { padding:10px 11px !important; margin-bottom:12px !important; }
+      #turbosparx-hud .ts-card-head { display:flex; justify-content:space-between; align-items:baseline; gap:8px; margin-bottom:7px; }
+      #turbosparx-hud .ts-card-title {
+        font-family:"Cascadia Mono","SF Mono","Consolas",ui-monospace,monospace !important;
+        font-size:8.5px !important; font-weight:500 !important; letter-spacing:.12em !important; text-transform:uppercase;
+      }
+      #turbosparx-hud #ts-graph-total {
+        font-family:"Cascadia Mono","SF Mono","Consolas",ui-monospace,monospace !important;
+        font-size:10px !important; font-weight:500 !important; letter-spacing:-.01em; font-variant-numeric:tabular-nums;
+      }
+      #turbosparx-hud #ts-token-graph { display:block; width:100%; height:54px; }
+      #turbosparx-hud .ts-info-row {
+        display:flex; justify-content:space-between; align-items:baseline; gap:10px;
+        padding:5px 0; border-bottom:1px solid rgba(255,255,255,.07);
+      }
+      #turbosparx-hud .ts-info-row:last-child { border-bottom:0; padding-bottom:0; }
+      #turbosparx-hud .ts-info-k {
+        font-family:"Cascadia Mono","SF Mono","Consolas",ui-monospace,monospace !important;
+        font-size:8.5px !important; letter-spacing:.10em; text-transform:uppercase; flex:0 0 auto;
+      }
+      #turbosparx-hud .ts-info-v {
+        font-family:"Cascadia Mono","SF Mono","Consolas",ui-monospace,monospace !important;
+        font-size:10.5px !important; font-weight:500 !important; font-variant-numeric:tabular-nums;
+        text-align:right; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; min-width:0;
+      }
 
       /* X3 HUD styling — sharp corners, mono labels, hairline details */
       #turbosparx-hud { -webkit-backdrop-filter:blur(10px) !important; backdrop-filter:blur(10px) !important; }
@@ -130,20 +198,39 @@ HUD_SCRIPT = r"""
     return 'bw-ascii-inverted';
   }
 
+  function currentLayout() {
+    const hud = document.getElementById('turbosparx-hud');
+    return normalizeLayout((hud && hud.dataset.layout) || window.__turbosparx_layout || 'corner');
+  }
+
   function applyTheme() {
     const hud = document.getElementById('turbosparx-hud');
     if (!hud) return;
     const key = 'bw-ascii-inverted';
     const t = THEMES[key];
+    const layout = currentLayout();
     window.__turbosparx_theme = key;
     try { localStorage.setItem('turbosparx_theme', key); } catch (e) {}
 
     hud.style.backgroundColor = t.bg;
     hud.style.backgroundImage = t.bgImage || 'none';
     hud.style.backgroundSize = t.bgSize || 'auto';
-    hud.style.border = '1px solid ' + t.border;
-    hud.style.boxShadow = t.shadow;
     hud.style.color = t.text;
+    if (layout === 'side-right') {
+      hud.style.border = 'none';
+      hud.style.borderLeft = '1px solid ' + t.border;
+      hud.style.borderRadius = '0';
+      hud.style.boxShadow = 'none';
+    } else if (layout === 'side-left') {
+      hud.style.border = 'none';
+      hud.style.borderRight = '1px solid ' + t.border;
+      hud.style.borderRadius = '0';
+      hud.style.boxShadow = 'none';
+    } else {
+      hud.style.border = '1px solid ' + t.border;
+      hud.style.borderRadius = '0';
+      hud.style.boxShadow = t.shadow;
+    }
 
     const header = document.getElementById('ts-drag-header');
     if (header) header.style.borderBottom = '1px solid ' + t.divider;
@@ -154,18 +241,26 @@ HUD_SCRIPT = r"""
     const action = document.getElementById('ts-action');
     if (action) action.style.color = t.muted;
 
-    ['ts-tile-1', 'ts-tile-2', 'ts-tile-3'].forEach(id => {
+    ['ts-tile-1', 'ts-tile-2', 'ts-tile-3', 'ts-graph-card', 'ts-info-card'].forEach(id => {
       const el = document.getElementById(id);
       if (el) {
         el.style.background = t.tileBg;
         el.style.border = '1px solid ' + t.tileBorder;
+        el.style.borderRadius = '0';
       }
     });
 
-    ['ts-lbl-1', 'ts-lbl-2', 'ts-lbl-3', 'ts-hint'].forEach(id => {
+    ['ts-lbl-1', 'ts-lbl-2', 'ts-lbl-3', 'ts-hint', 'ts-graph-total'].forEach(id => {
       const el = document.getElementById(id);
       if (el) el.style.color = t.subtle;
     });
+
+    document.querySelectorAll('#turbosparx-hud .ts-card-title, #turbosparx-hud .ts-info-k').forEach(el => {
+      el.style.color = t.subtle;
+    });
+
+    const graphTotal = document.getElementById('ts-graph-total');
+    if (graphTotal) graphTotal.style.color = t.muted;
 
     const pauseBtn = document.getElementById('ts-btn-pause');
     if (pauseBtn) {
@@ -180,6 +275,70 @@ HUD_SCRIPT = r"""
       stopBtn.style.border = '1px solid ' + t.stopBorder;
       stopBtn.style.color = t.stopText;
     }
+  }
+
+  function drawTokenGraph() {
+    const canvas = document.getElementById('ts-token-graph');
+    if (!canvas) return;
+    const cssW = canvas.clientWidth || 260;
+    const cssH = canvas.clientHeight || 54;
+    const dpr = window.devicePixelRatio || 1;
+    const pxW = Math.max(1, Math.round(cssW * dpr));
+    const pxH = Math.max(1, Math.round(cssH * dpr));
+    if (canvas.width !== pxW || canvas.height !== pxH) {
+      canvas.width = pxW;
+      canvas.height = pxH;
+    }
+    const c2d = canvas.getContext('2d');
+    if (!c2d) return;
+    c2d.setTransform(dpr, 0, 0, dpr, 0, 0);
+    c2d.clearRect(0, 0, cssW, cssH);
+
+    const hist = Array.isArray(window.__tsTokenHistory) ? window.__tsTokenHistory : [];
+    const slots = 24;
+    const gap = 3;
+    const barW = Math.max(2, (cssW - gap * (slots - 1)) / slots);
+    const maxVal = Math.max(1, ...hist.map(v => Number(v) || 0));
+    const start = slots - Math.min(slots, hist.length);
+
+    c2d.fillStyle = 'rgba(232,232,232,0.14)';
+    c2d.fillRect(0, cssH - 1, cssW, 1);
+
+    c2d.fillStyle = '#e8e8e8';
+    hist.slice(-slots).forEach((raw, i) => {
+      const v = Math.max(0, Number(raw) || 0);
+      const h = v > 0 ? Math.max(3, (v / maxVal) * (cssH - 5)) : 1;
+      const x = (start + i) * (barW + gap);
+      c2d.globalAlpha = v > 0 ? 0.92 : 0.26;
+      c2d.fillRect(x, cssH - 1 - h, barW, h);
+    });
+    c2d.globalAlpha = 1;
+  }
+
+  function updateHud(payload) {
+    if (!payload || typeof payload !== 'object') return;
+    const cur = Math.max(0, Number(payload.session_tokens) || 0);
+    const prev = Math.max(0, Number(window.__ts_last_session_tokens) || 0);
+    const delta = cur >= prev ? cur - prev : cur;
+    window.__ts_last_session_tokens = cur;
+    if (!Array.isArray(window.__tsTokenHistory)) window.__tsTokenHistory = [];
+    window.__tsTokenHistory.push(delta);
+    while (window.__tsTokenHistory.length > 24) window.__tsTokenHistory.shift();
+    drawTokenGraph();
+
+    const setText = (id, text, title) => {
+      const el = document.getElementById(id);
+      if (!el) return;
+      el.textContent = text;
+      if (title !== undefined) el.title = title;
+    };
+    setText('ts-graph-total', cur.toLocaleString() + ' tok');
+    setText('ts-info-profile', payload.profile || 'Default profile', payload.profile || 'Default profile');
+    setText('ts-info-model', payload.model || '—', payload.model || '');
+    setText('ts-info-elapsed', formatElapsed(payload.elapsed_sec));
+    setText('ts-info-solved', String(Math.max(0, Number(payload.session_solved) || 0)) + ' / ' + String(Math.max(0, Number(payload.total_solved) || 0)));
+    setText('ts-info-daily', Math.max(0, Number(payload.daily_tokens) || 0).toLocaleString() + ' tok');
+    setText('ts-info-cost', '$' + (Math.max(0, Number(payload.session_cost) || 0)).toFixed(4));
   }
 
   function clearScanOverlay() {
@@ -261,6 +420,7 @@ HUD_SCRIPT = r"""
   window.__turbosparx_apply_theme = applyTheme;
   window.__turbosparx_set_ai_state = setAiState;
   window.__turbosparx_cancel_ai_anim = cancelAiAnimation;
+  window.__turbosparx_update_hud = updateHud;
 
   function mountHud() {
     if (!document.body || document.getElementById('turbosparx-hud')) return;
@@ -274,7 +434,7 @@ HUD_SCRIPT = r"""
     hud.style.width = '306px';
     hud.style.backdropFilter = 'blur(14px)';
     hud.style.WebkitBackdropFilter = 'blur(14px)';
-    hud.style.borderRadius = '20px';
+    hud.style.borderRadius = '0';
     hud.style.fontFamily = '-apple-system, BlinkMacSystemFont, "Segoe UI", Inter, system-ui, sans-serif';
     hud.style.fontSize = '12px';
     hud.style.zIndex = '2147483647';
@@ -306,15 +466,15 @@ HUD_SCRIPT = r"""
       </div>
 
       <div id="ts-stat-grid" style="display:grid; grid-template-columns:1fr 1fr 1.25fr; gap:7px; margin-bottom:10px;">
-        <div id="ts-tile-1" style="padding:7px 9px; border-radius:12px;">
+        <div id="ts-tile-1" style="padding:7px 9px; border-radius:0;">
           <div id="ts-lbl-1" style="font-size:9px; font-weight:600; text-transform:uppercase; letter-spacing:0.6px; margin-bottom:2px;">Solved</div>
           <div id="ts-solved" style="font-size:14px; font-weight:700; font-variant-numeric:tabular-nums;">0</div>
         </div>
-        <div id="ts-tile-2" style="padding:7px 9px; border-radius:12px;">
+        <div id="ts-tile-2" style="padding:7px 9px; border-radius:0;">
           <div id="ts-lbl-2" style="font-size:9px; font-weight:600; text-transform:uppercase; letter-spacing:0.6px; margin-bottom:2px;">Code</div>
           <div id="ts-code" style="font-size:14px; font-weight:700; font-variant-numeric:tabular-nums;">--</div>
         </div>
-        <div id="ts-tile-3" style="padding:7px 9px; border-radius:12px;">
+        <div id="ts-tile-3" style="padding:7px 9px; border-radius:0;">
           <div id="ts-lbl-3" style="font-size:9px; font-weight:600; text-transform:uppercase; letter-spacing:0.6px; margin-bottom:2px;">Credits</div>
           <div id="ts-credits" style="font-size:13.5px; font-weight:700; font-variant-numeric:tabular-nums;">0.0 cr</div>
         </div>
@@ -325,28 +485,43 @@ HUD_SCRIPT = r"""
           <span id="ts-tokens-lbl">0 tok</span>
           <span id="ts-cap-lbl">Cap 0%</span>
         </div>
-        <div style="height:4px; border-radius:99px; background:rgba(128,128,128,0.18); overflow:hidden;">
-          <div id="ts-cap-fill" style="height:100%; width:0%; border-radius:99px; background:linear-gradient(90deg,#d0d0d0,#ffffff); transition:width 0.3s ease;"></div>
+        <div style="height:4px; border-radius:0; background:rgba(128,128,128,0.18); overflow:hidden;">
+          <div id="ts-cap-fill" style="height:100%; width:0%; border-radius:0; background:linear-gradient(90deg,#d0d0d0,#ffffff); transition:width 0.3s ease;"></div>
         </div>
+      </div>
+
+      <div id="ts-graph-card" style="padding:10px 11px; border-radius:0; margin-bottom:10px;">
+        <div class="ts-card-head">
+          <span class="ts-card-title">Token activity</span>
+          <span id="ts-graph-total">0 tok</span>
+        </div>
+        <canvas id="ts-token-graph" width="260" height="54"></canvas>
+      </div>
+
+      <div id="ts-info-card" style="padding:10px 11px; border-radius:0; margin-bottom:12px;">
+        <div class="ts-info-row"><span class="ts-info-k">Profile</span><span class="ts-info-v" id="ts-info-profile">Default profile</span></div>
+        <div class="ts-info-row"><span class="ts-info-k">Model</span><span class="ts-info-v" id="ts-info-model">—</span></div>
+        <div class="ts-info-row"><span class="ts-info-k">Elapsed</span><span class="ts-info-v" id="ts-info-elapsed">00:00</span></div>
+        <div class="ts-info-row"><span class="ts-info-k">Solved</span><span class="ts-info-v" id="ts-info-solved">0 / 0</span></div>
+        <div class="ts-info-row"><span class="ts-info-k">Daily tokens</span><span class="ts-info-v" id="ts-info-daily">0 tok</span></div>
+        <div class="ts-info-row"><span class="ts-info-k">Session cost</span><span class="ts-info-v" id="ts-info-cost">$0.0000</span></div>
       </div>
 
       <div id="ts-footer" style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
         <span id="ts-hint" style="font-size:10px;">Alt+H pause &bull; Ctrl+O stop</span>
         <div style="display:flex; gap:6px;">
-          <button id="ts-btn-pause" style="padding:5px 10px; border-radius:999px; font-size:10.5px; font-weight:600; cursor:pointer;">
+          <button id="ts-btn-pause" style="padding:5px 10px; border-radius:0; font-size:10.5px; font-weight:600; cursor:pointer;">
             Pause
           </button>
-          <button id="ts-btn-terminate" style="padding:5px 11px; border-radius:999px; font-size:10.5px; font-weight:600; cursor:pointer;">
+          <button id="ts-btn-terminate" style="padding:5px 11px; border-radius:0; font-size:10.5px; font-weight:600; cursor:pointer;">
             Stop
           </button>
         </div>
       </div>
     `;
 
-    const allowedLayouts = ['top-wide', 'side', 'corner', 'island'];
     function applyLayout(requested) {
-      const key = String(requested || 'corner').toLowerCase();
-      const layout = allowedLayouts.includes(key) ? key : 'corner';
+      const layout = normalizeLayout(requested);
       window.__turbosparx_layout = layout;
       hud.dataset.layout = layout;
       hud.dataset.layoutApplied = '1';
@@ -354,25 +529,30 @@ HUD_SCRIPT = r"""
       hud.style.left = 'auto'; hud.style.right = 'auto'; hud.style.top = 'auto'; hud.style.bottom = 'auto';
       hud.style.transform = 'none';
       hud.style.width = '306px';
+      hud.style.maxWidth = 'calc(100vw - 20px)';
+      hud.style.height = 'auto';
       hud.style.maxHeight = 'calc(100vh - 20px)';
       if (layout === 'top-wide') {
         hud.style.top='12px'; hud.style.left='50%'; hud.style.right='auto'; hud.style.bottom='auto';
         hud.style.transform='translateX(-50%)'; hud.style.width='min(920px, calc(100vw - 28px))'; hud.style.maxHeight='calc(100vh - 24px)';
-      } else if (layout === 'side') {
-        hud.style.top='50%'; hud.style.right='14px'; hud.style.bottom='auto'; hud.style.left='auto';
-        hud.style.transform='translateY(-50%)'; hud.style.width='278px'; hud.style.maxHeight='calc(100vh - 28px)';
-      } else if (layout === 'island') {
-        hud.style.bottom='20px'; hud.style.left='50%'; hud.style.right='auto'; hud.style.top='auto';
-        hud.style.transform='translateX(-50%)'; hud.style.width='min(380px, calc(100vw - 30px))';
+      } else if (layout === 'side-left') {
+        hud.style.top='0'; hud.style.left='0'; hud.style.right='auto'; hud.style.bottom='0';
+        hud.style.width='304px'; hud.style.maxWidth='304px'; hud.style.height='100vh'; hud.style.maxHeight='100vh';
+      } else if (layout === 'side-right') {
+        hud.style.top='0'; hud.style.right='0'; hud.style.left='auto'; hud.style.bottom='0';
+        hud.style.width='304px'; hud.style.maxWidth='304px'; hud.style.height='100vh'; hud.style.maxHeight='100vh';
       } else {
         hud.style.bottom='20px'; hud.style.right='20px'; hud.style.left='auto'; hud.style.top='auto'; hud.style.width='306px';
       }
       hud.style.display = layout === 'top-wide' ? 'grid' : 'flex';
+      applyTheme();
+      window.requestAnimationFrame(() => drawTokenGraph());
       return layout;
     }
     window.__turbosparx_apply_layout = applyLayout;
     document.body.appendChild(hud);
     applyLayout(window.__turbosparx_layout || 'corner');
+    window.addEventListener('resize', () => { drawTokenGraph(); });
     const consolePanel = document.createElement('div');
     consolePanel.id = 'ts-live-console';
     consolePanel.style.cssText = 'display:none;position:fixed;right:18px;top:18px;bottom:18px;width:min(520px,calc(100vw - 36px));z-index:2147483647;background:rgba(10,10,10,.94);color:#f0f0f0;border:1px solid rgba(255,255,255,.16);border-radius:16px;box-shadow:0 20px 70px rgba(0,0,0,.45);backdrop-filter:blur(22px);font:11px/1.55 ui-monospace,SFMono-Regular,Consolas,monospace;overflow:hidden;';
@@ -394,6 +574,7 @@ HUD_SCRIPT = r"""
     window.__tsToggleLiveConsole = toggleConsole;
     consolePanel.querySelector('#ts-console-close').addEventListener('click',()=>toggleConsole(false));
     applyTheme();
+    drawTokenGraph();
 
     function triggerTerminate() {
       window.__turbosparx_terminated = true;

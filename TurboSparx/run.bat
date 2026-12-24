@@ -246,15 +246,15 @@ if errorlevel 1 (
     if errorlevel 1 >>"%STARTUP_LOG%" echo [TurboSparx setup] Optional keyboard package failed; keyboard shortcuts may be unavailable.
 )
 
-rem Install only the browsers enabled in Settings. The fresh-install default
-rem enables Microsoft Edge only, so typical setups skip all browser downloads.
-call :progress 84 "Checking enabled browser downloads..."
+rem Install only the browser chosen in Settings. Automatic follows the Windows
+rem default browser (Edge when unknown), so typical setups skip browser downloads.
+call :progress 84 "Checking browser downloads..."
 call :refresh_browser_state
 set "NEED_BROWSER_WORK=0"
 for %%B in (brave chrome firefox edge) do (
     if "!BS_ENABLED_%%B!"=="1" if "!BS_INSTALLED_%%B!"=="0" set "NEED_BROWSER_WORK=1"
 )
-if "!NEED_BROWSER_WORK!"=="0" >>"%STARTUP_LOG%" echo [TurboSparx setup] All enabled browsers are already available; no browser downloads needed.
+if "!NEED_BROWSER_WORK!"=="0" >>"%STARTUP_LOG%" echo [TurboSparx setup] Chosen browser is already available; no browser downloads needed.
 call :ensure_browser brave "Brave" "Brave.Brave" "brave" 85
 if "!TASK_RC!"=="1223" goto :cancelled
 call :ensure_browser chrome "Google Chrome" "Google.Chrome" "chrome" 88
@@ -264,8 +264,8 @@ if "!TASK_RC!"=="1223" goto :cancelled
 call :ensure_browser edge "Microsoft Edge" "Microsoft.Edge" "msedge" 91
 if "!TASK_RC!"=="1223" goto :cancelled
 
-rem Download the managed Chromium backup engine only when no enabled browser is
-rem usable or when Chromium is the preferred browser; otherwise it is skipped.
+rem Download the managed Chromium backup engine only when the chosen browser is
+rem not usable or when Chromium is explicitly selected; otherwise it is skipped.
 if not exist "%PLAYWRIGHT_BROWSERS_PATH%" mkdir "%PLAYWRIGHT_BROWSERS_PATH%"
 call :refresh_browser_state
 if "!BS_NEEDCHROMIUM!"=="1" (
@@ -289,13 +289,13 @@ if "!BS_NEEDCHROMIUM!"=="1" (
         >>"%STARTUP_LOG%" echo [TurboSparx setup] Chromium backup could not be installed.
     )
 ) else (
-    if "!BS_USABLE!"=="1" >>"%STARTUP_LOG%" echo [TurboSparx setup] Enabled browser is usable; skipping optional Chromium backup download.
+    if "!BS_USABLE!"=="1" >>"%STARTUP_LOG%" echo [TurboSparx setup] Chosen browser is usable; skipping optional Chromium backup download.
 )
 
 set "CAN_LAUNCH_BROWSER=0"
 if "!BS_USABLE!"=="1" set "CAN_LAUNCH_BROWSER=1"
 if not "!CAN_LAUNCH_BROWSER!"=="1" (
-    call :failed "No usable browser could be prepared. Check runtime\startup.log and enable a browser in Settings."
+    call :failed "No usable browser could be prepared. Check runtime\startup.log and choose a different browser in Settings."
     exit /b 1
 )
 
@@ -364,7 +364,7 @@ if /i "!BROWSER_ID!"=="brave" (
     set "BROWSER_INSTALLED=!BS_INSTALLED_EDGE!"
 )
 if not "!BROWSER_ENABLED!"=="1" (
-    >>"%STARTUP_LOG%" echo [TurboSparx setup] !BROWSER_LABEL! is not enabled in Settings; skipping.
+    >>"%STARTUP_LOG%" echo [TurboSparx setup] !BROWSER_LABEL! is not needed by the current browser choice; skipping.
     exit /b 0
 )
 if "!BROWSER_INSTALLED!"=="1" (
@@ -396,9 +396,9 @@ if "!BROWSER_INSTALLED!"=="1" (
     exit /b 0
 )
 
-rem Firefox has no separate fallback installer: another enabled browser or Chromium will cover it.
+rem Firefox has no separate fallback installer: the Windows default or Chromium backup covers it.
 if /i "!BROWSER_ID!"=="firefox" (
-    >>"%STARTUP_LOG%" echo [TurboSparx setup] !BROWSER_LABEL! could not be installed. Other enabled browsers or Chromium will be used.
+    >>"%STARTUP_LOG%" echo [TurboSparx setup] !BROWSER_LABEL! could not be installed. The Windows default or Chromium backup will be used.
     exit /b 0
 )
 
@@ -419,7 +419,7 @@ if "!BROWSER_INSTALLED!"=="1" (
     >>"%STARTUP_LOG%" echo [TurboSparx setup] !BROWSER_LABEL! installed successfully through Windows Package Manager.
     exit /b 0
 )
->>"%STARTUP_LOG%" echo [TurboSparx setup] !BROWSER_LABEL! could not be installed by Windows Package Manager. Other enabled browsers or Chromium will be used.
+>>"%STARTUP_LOG%" echo [TurboSparx setup] !BROWSER_LABEL! could not be installed by Windows Package Manager. The Windows default or Chromium backup will be used.
 exit /b 0
 
 :install_brave
@@ -460,7 +460,7 @@ set "BROWSER_INSTALLED=!BS_INSTALLED_BRAVE!"
 if "!BROWSER_INSTALLED!"=="1" (
     >>"%STARTUP_LOG%" echo [TurboSparx setup] Brave installed successfully through the signed standalone installer.
 ) else (
-    >>"%STARTUP_LOG%" echo [TurboSparx setup] Brave could not be installed by either method. Other enabled browsers or Chromium will be used.
+    >>"%STARTUP_LOG%" echo [TurboSparx setup] Brave could not be installed by either method. The Windows default or Chromium backup will be used.
 )
 exit /b 0
 

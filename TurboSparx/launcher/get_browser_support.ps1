@@ -4,14 +4,39 @@ param(
     [ValidateSet('brave','chrome','firefox','edge')][string]$Browser = 'brave'
 )
 $ErrorActionPreference = 'Stop'
+function Get-WindowsDefaultBrowser {
+    try {
+        $key = 'HKCU:\Software\Microsoft\Windows\Shell\Associations\UrlAssociations\https\UserChoice'
+        $item = Get-Item -LiteralPath $key -ErrorAction Stop
+        $progId = ([string]$item.GetValue('ProgId')).Trim().ToLowerInvariant()
+    } catch { return '' }
+    if ($progId -eq 'msedgehtm' -or $progId.StartsWith('msedge')) { return 'edge' }
+    if ($progId -eq 'chromehtml' -or $progId.StartsWith('chrome')) { return 'chrome' }
+    if ($progId -eq 'firefoxurl' -or $progId.StartsWith('firefoxurl')) { return 'firefox' }
+    if ($progId -eq 'bravehtml' -or $progId.StartsWith('brave')) { return 'brave' }
+    return ''
+}
+function Get-EnabledForPreference([string]$Preference) {
+    if (@('brave','chrome','firefox','edge') -contains $Preference) { return @($Preference) }
+    if ($Preference -eq 'chromium') { return @() }
+    $detected = Get-WindowsDefaultBrowser
+    if ($detected -and (@('brave','chrome','firefox','edge') -contains $detected)) { return @($detected) }
+    return @('edge')
+}
 try {
     $supported = @('edge')
     if ([System.IO.File]::Exists($ProfilesFile)) {
         try {
             $config = Get-Content -LiteralPath $ProfilesFile -Raw -ErrorAction Stop | ConvertFrom-Json
-            if ($null -ne $config -and $null -ne $config.PSObject.Properties['browser_support']) {
-                $supported = @($config.browser_support | ForEach-Object { ([string]$_).ToLowerInvariant() } |
-                    Where-Object { $_ -in @('brave','chrome','firefox','edge') } | Select-Object -Unique)
+            if ($null -ne $config) {
+                if ($null -ne $config.PSObject.Properties['preferred_browser']) {
+                    $pref = ([string]$config.preferred_browser).Trim().ToLowerInvariant()
+                    if (@('auto','brave','chrome','firefox','edge','chromium') -notcontains $pref) { $pref = 'auto' }
+                    $supported = @(Get-EnabledForPreference $pref)
+                } elseif ($null -ne $config.PSObject.Properties['browser_support']) {
+                    $supported = @($config.browser_support | ForEach-Object { ([string]$_).ToLowerInvariant() } |
+                        Where-Object { $_ -in @('brave','chrome','firefox','edge') } | Select-Object -Unique)
+                }
             }
         } catch { }
     }

@@ -5,11 +5,39 @@ param(
 )
 # Single-pass browser state probe used by run.bat.
 # Emits KEY=VALUE lines so the launcher can avoid repeated PowerShell probes.
+# Enabled browsers follow the single preferred_browser choice:
+#   auto     -> the Windows default browser (Edge when unknown)
+#   edge/chrome/firefox/brave -> that one browser
+#   chromium -> none (the built-in Chromium backup is downloaded instead)
+# Legacy stores with only browser_support are still honoured.
 $ErrorActionPreference = 'SilentlyContinue'
 
 $validBrowsers = @('brave','chrome','firefox','edge')
-$enabled = @('edge')
+$validPreferences = @('auto','brave','chrome','firefox','edge','chromium')
 $preferred = 'auto'
+$hasPreference = $false
+$enabled = @('edge')
+
+function Get-WindowsDefaultBrowser {
+    try {
+        $key = 'HKCU:\Software\Microsoft\Windows\Shell\Associations\UrlAssociations\https\UserChoice'
+        $item = Get-Item -LiteralPath $key -ErrorAction Stop
+        $progId = ([string]$item.GetValue('ProgId')).Trim().ToLowerInvariant()
+    } catch { return '' }
+    if ($progId -eq 'msedgehtm' -or $progId.StartsWith('msedge')) { return 'edge' }
+    if ($progId -eq 'chromehtml' -or $progId.StartsWith('chrome')) { return 'chrome' }
+    if ($progId -eq 'firefoxurl' -or $progId.StartsWith('firefoxurl')) { return 'firefox' }
+    if ($progId -eq 'bravehtml' -or $progId.StartsWith('brave')) { return 'brave' }
+    return ''
+}
+
+function Get-EnabledForPreference([string]$Preference) {
+    if ($validBrowsers -contains $Preference) { return @($Preference) }
+    if ($Preference -eq 'chromium') { return @() }
+    $detected = Get-WindowsDefaultBrowser
+    if ($detected -and ($validBrowsers -contains $detected)) { return @($detected) }
+    return @('edge')
+}
 
 try {
     if (-not [string]::IsNullOrWhiteSpace($ProfilesFile) -and [System.IO.File]::Exists($ProfilesFile)) {
@@ -17,13 +45,14 @@ try {
             $config = Get-Content -LiteralPath $ProfilesFile -Raw -ErrorAction Stop | ConvertFrom-Json
             if ($null -ne $config) {
                 if ($null -ne $config.PSObject.Properties['preferred_browser']) {
+                    $hasPreference = $true
                     $p = ([string]$config.preferred_browser).Trim().ToLowerInvariant()
-                    if ($p -in @('auto','brave','edge','chrome','firefox','chromium')) { $preferred = $p }
-                }
-                if ($null -ne $config.PSObject.Properties['browser_support']) {
+                    if ($validPreferences -contains $p) { $preferred = $p } else { $preferred = 'auto' }
+                    $enabled = @(Get-EnabledForPreference $preferred)
+                } elseif ($null -ne $config.PSObject.Properties['browser_support']) {
                     $raw = @($config.browser_support)
                     $enabled = @($raw | ForEach-Object { ([string]$_).Trim().ToLowerInvariant() } |
-                        Where-Object { $_ -in $validBrowsers } | Select-Object -Unique)
+                        Where-Object { $validBrowsers -contains $_ } | Select-Object -Unique)
                 }
             }
         } catch { }
@@ -53,7 +82,7 @@ function Find-NativeBrowser([string]$Id) {
         foreach ($hive in @('HKCU:','HKLM:')) {
             foreach ($view in @('SOFTWARE\Microsoft\Windows\CurrentVersion\App Paths\','SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\App Paths\')) {
                 try {
-                    $keyPath = $hive + '\' + $view + $exeName
+                    $keyPath = Join-Path $hive ($view + $exeName)
                     $value = (Get-Item -LiteralPath $keyPath -ErrorAction Stop).GetValue('')
                     if ($value -and [System.IO.File]::Exists([string]$value)) { return $true }
                 } catch { }
@@ -112,7 +141,7 @@ if (-not $chromium) {
 $usable = ($enabledUsable -or $chromium)
 
 Write-Output ("PREFERRED=" + $preferred)
-Write-Output ("ENABLED=" + ($enabled -join ','))
+Write-Output ("ENABLED=" + (@($enabled) -join ','))
 foreach ($valid in $validBrowsers) {
     Write-Output ("ENABLED_" + $valid.ToUpperInvariant() + "=" + $(if ($enabled -contains $valid) { '1' } else { '0' }))
 }

@@ -577,6 +577,36 @@ def get_windows_work_area():
     return 0, 0, 1920, 1040
 
 
+def compute_window_bounds(work_area, scale=1.0, max_width=1200, max_height=675, fill=0.92):
+    """Return a centered 16:9 DIP window rectangle (left, top, width, height) inside the work area."""
+    try:
+        area_left, area_top, area_width, area_height = (float(v or 0) for v in work_area)
+    except (TypeError, ValueError):
+        area_left, area_top, area_width, area_height = 0.0, 0.0, 1920.0, 1040.0
+    try:
+        scale = float(scale or 1.0)
+    except (TypeError, ValueError):
+        scale = 1.0
+    if scale <= 0:
+        scale = 1.0
+    work_w = max(1.0, area_width / scale)
+    work_h = max(1.0, area_height / scale)
+    avail_w = max(1.0, work_w * fill)
+    avail_h = max(1.0, work_h * fill)
+
+    width = min(float(max_width), avail_w, avail_h * 16.0 / 9.0)
+    height = width * 9.0 / 16.0
+    if height > max_height:
+        height = float(max_height)
+        width = height * 16.0 / 9.0
+
+    width = max(1, int(round(width)))
+    height = max(1, int(round(height)))
+    left = int(round(area_left / scale + (work_w - width) / 2.0))
+    top = int(round(area_top / scale + (work_h - height) / 2.0))
+    return left, top, width, height
+
+
 def apply_window_icon_by_title(title_substr, icon_path):
     """Apply image.png as the native Windows titlebar and taskbar icon for matching windows."""
     if os.name != "nt" or not icon_path or not Path(icon_path).exists():
@@ -806,6 +836,19 @@ AI_PROVIDERS = {
 }
 
 
+HUD_LAYOUT_IDS = ("top-wide", "side-left", "side-right", "corner")
+
+
+def normalise_hud_layout(value):
+    """Return a supported HUD layout id, migrating the legacy side/island ids."""
+    key = str(value or "").strip().lower()
+    if key == "side":
+        key = "side-right"
+    elif key == "island":
+        key = "corner"
+    return key if key in HUD_LAYOUT_IDS else "corner"
+
+
 def load_ai_config():
     """Load provider credentials and model priority. API keys are decrypted only in memory."""
     raw = {}
@@ -859,7 +902,7 @@ def load_ai_config():
         "providers": providers,
         "model_order": sort_model_entries(clean_order),
         "smart_save": bool(raw.get("smart_save", True)),
-        "layout": str(raw.get("layout", "corner")) if raw.get("layout") in ("top-wide", "side", "corner", "island") else "corner",
+        "layout": normalise_hud_layout(raw.get("layout", "corner")),
     }
 
 
@@ -869,7 +912,7 @@ def save_ai_config(config):
     incoming = config if isinstance(config, dict) else {}
     prov_in = incoming.get("providers", {}) if isinstance(incoming.get("providers"), dict) else {}
     stored = {"providers": {}, "model_order": [], "smart_save": bool(incoming.get("smart_save", current["smart_save"])),
-              "layout": incoming.get("layout", current["layout"])}
+              "layout": normalise_hud_layout(incoming.get("layout", current["layout"]))}
     for provider in AI_PROVIDERS:
         existing_key = current["providers"].get(provider, {}).get("key", "")
         item = prov_in.get(provider, {}) if isinstance(prov_in.get(provider), dict) else {}
@@ -901,8 +944,7 @@ def save_ai_config(config):
                 "vision": bool(item.get("vision", provider == "gemini")),
                 "tier": model_access_tier(provider, model),
             })
-    if stored["layout"] not in ("top-wide", "side", "corner", "island"):
-        stored["layout"] = "corner"
+    stored["layout"] = normalise_hud_layout(stored.get("layout"))
     stored["model_order"] = sort_model_entries(stored["model_order"])
     AI_CONFIG_FILE.write_text(json.dumps(stored, indent=2), encoding="utf-8")
     try:
@@ -1176,7 +1218,14 @@ def reset_usage_store(scope="session"):
 
 
 BROWSER_SUPPORT_IDS = ("brave", "chrome", "firefox", "edge")
+BROWSER_PREFERENCE_IDS = ("auto", "brave", "chrome", "firefox", "edge", "chromium")
 DEFAULT_BROWSER_SUPPORT = ["edge"]
+WINDOWS_BROWSER_USER_CHOICE_KEY = r"Software\Microsoft\Windows\Shell\Associations\UrlAssociations\https\UserChoice"
+
+
+def normalise_browser_preference(value):
+    preference = str(value or "auto").lower().strip()
+    return preference if preference in BROWSER_PREFERENCE_IDS else "auto"
 
 
 def normalise_browser_support(value):
@@ -1190,26 +1239,56 @@ def normalise_browser_support(value):
     return selected
 
 
+def browser_support_for_preference(preference):
+    """Explicit browser choices enable exactly that browser; auto follows Windows."""
+    pref = normalise_browser_preference(preference)
+    if pref in BROWSER_SUPPORT_IDS:
+        return [pref]
+    return []
+
+
+def detect_windows_default_browser():
+    """Return the Windows default https browser id from UserChoice, or None."""
+    if os.name != "nt":
+        return None
+    try:
+        import winreg
+        with winreg.OpenKey(winreg.HKEY_CURRENT_USER, WINDOWS_BROWSER_USER_CHOICE_KEY) as key:
+            prog_id = str(winreg.QueryValueEx(key, "ProgId")[0] or "").strip().lower()
+    except Exception:
+        return None
+    if prog_id == "msedgehtm" or prog_id.startswith("msedge"):
+        return "edge"
+    if prog_id == "chromehtml" or prog_id.startswith("chrome"):
+        return "chrome"
+    if prog_id == "firefoxurl" or prog_id.startswith("firefoxurl"):
+        return "firefox"
+    if prog_id == "bravehtml" or prog_id.startswith("brave"):
+        return "brave"
+    return None
+
+
 APP_ROOT_DIR = (Path(os.environ["SPARX_ROOT"]) if os.environ.get("SPARX_ROOT") else Path(__file__).resolve().parent.parent).resolve()
 
 
 def load_profiles_store():
     default = {"theme": SINGLE_THEME, "active_profile": "", "profiles": {}, "preferred_browser": "auto",
-               "browser_support": list(DEFAULT_BROWSER_SUPPORT), "accent_color": "", "onboarding_complete": False}
+               "browser_support": [], "accent_color": "", "onboarding_complete": False}
     if PROFILES_FILE.exists():
         try:
             data = json.loads(PROFILES_FILE.read_text(encoding="utf-8"))
             if isinstance(data, dict):
                 default["theme"] = normalize_theme(data.get("theme"), SINGLE_THEME)
                 default["active_profile"] = str(data.get("active_profile", ""))
-                browser = str(data.get("preferred_browser", "auto")).lower().strip()
-                default["preferred_browser"] = browser if browser in ("auto", "brave", "edge", "chrome", "firefox", "chromium") else "auto"
-                if "browser_support" in data:
+                pref = normalise_browser_preference(data.get("preferred_browser", "auto"))
+                default["preferred_browser"] = pref
+                if "preferred_browser" in data:
+                    default["browser_support"] = browser_support_for_preference(pref)
+                elif "browser_support" in data:
+                    # Legacy stores only saved the old support checkbox list.
                     default["browser_support"] = normalise_browser_support(data.get("browser_support"))
-                elif default["preferred_browser"] in BROWSER_SUPPORT_IDS:
-                    default["browser_support"] = normalise_browser_support(
-                        [default["preferred_browser"]] + list(DEFAULT_BROWSER_SUPPORT)
-                    )
+                else:
+                    default["browser_support"] = browser_support_for_preference(pref)
                 default["accent_color"] = ""
                 profs = data.get("profiles", {})
                 if isinstance(profs, dict):
@@ -1391,9 +1470,8 @@ def playwright_engine_installed(engine):
 
 
 def resolve_browser(preference="auto", browser_support=None):
-    """Choose an enabled installed browser; use app-managed Chromium as the final fallback."""
-    preference = str(preference or "auto").lower().strip()
-    supported = normalise_browser_support(browser_support)
+    """Prefer the chosen browser, then the Windows default, then safe fallbacks, then Chromium."""
+    preference = normalise_browser_preference(preference)
     paths = find_browser_paths()
 
     def available(browser_id):
@@ -1410,26 +1488,26 @@ def resolve_browser(preference="auto", browser_support=None):
             return playwright_engine_installed("chromium")
         return False
 
-    # Honour the preferred choice when it is enabled and its executable/engine exists.
-    if preference == "chromium" and available("chromium"):
-        return "chromium", None
-    if preference in supported and available(preference):
+    def resolved(browser_id):
         # Chrome and Edge are launched through Playwright's supported channel API.
         # Brave is launched by its detected native executable path.
-        return preference, paths.get(preference) if preference == "brave" else None
+        return browser_id, paths.get(browser_id) if browser_id == "brave" else None
 
-    # If the preferred browser is unavailable, try the other enabled installations.
-    for browser_id in ("brave", "edge", "chrome"):
-        if browser_id in supported and available(browser_id):
-            return browser_id, paths.get(browser_id) if browser_id == "brave" else None
-    if "firefox" in supported and available("firefox"):
-        return "firefox", None
-
-    # Chromium is installed automatically by run.bat and is always the final fallback.
-    if available("chromium"):
+    # Honour the chosen browser when its executable/engine exists.
+    if preference == "chromium" and available("chromium"):
         return "chromium", None
+    if preference in BROWSER_SUPPORT_IDS and available(preference):
+        return resolved(preference)
 
-    # Preserve an actionable result for startup diagnostics if no engine was installed.
+    # Automatic (or a missing explicit choice) follows the Windows default browser.
+    default_browser = detect_windows_default_browser()
+    if default_browser and available(default_browser):
+        return resolved(default_browser)
+
+    # Safe installed fallbacks before the app-managed Chromium runtime.
+    for browser_id in ("edge", "chrome", "brave", "firefox"):
+        if available(browser_id):
+            return resolved(browser_id)
     return "chromium", None
 
 
@@ -1443,14 +1521,25 @@ def find_brave():
     return find_browser_paths().get("brave")
 
 
-async def maximize_page_window(ctx, page):
-    """Maximize the browser window up to the Windows taskbar (not fullscreen)."""
+async def apply_page_window_bounds(ctx, page, max_width=1200, max_height=675, fill=0.92):
+    """Size the browser window to a centered, resizable 16:9 rectangle inside the work area."""
+    try:
+        left, top, width, height = compute_window_bounds(
+            get_windows_work_area(), get_windows_dpi_scale(),
+            max_width=max_width, max_height=max_height, fill=fill,
+        )
+    except Exception:
+        return
     try:
         cdp = await ctx.new_cdp_session(page)
         win = await cdp.send("Browser.getWindowForTarget")
         await cdp.send("Browser.setWindowBounds", {
             "windowId": win["windowId"],
-            "bounds": {"windowState": "maximized"},
+            "bounds": {"windowState": "normal"},
+        })
+        await cdp.send("Browser.setWindowBounds", {
+            "windowId": win["windowId"],
+            "bounds": {"left": left, "top": top, "width": width, "height": height},
         })
     except Exception:
         if os.name == "nt":
@@ -1459,6 +1548,7 @@ async def maximize_page_window(ctx, page):
                 from ctypes import wintypes
                 user32 = ctypes.windll.user32
                 enum_cb_type = ctypes.WINFUNCTYPE(ctypes.c_bool, wintypes.HWND, wintypes.LPARAM)
+
                 def _enum(hwnd, _):
                     if not user32.IsWindowVisible(hwnd):
                         return True
@@ -1466,8 +1556,10 @@ async def maximize_page_window(ctx, page):
                     user32.GetWindowTextW(hwnd, buf, 512)
                     title = buf.value.lower()
                     if "turbosparx" in title or "sparx maths" in title or "sparx" in title:
-                        user32.ShowWindow(hwnd, 3)
+                        user32.ShowWindow(hwnd, 9)
+                        user32.MoveWindow(hwnd, left, top, width, height, True)
                     return True
+
                 user32.EnumWindows(enum_cb_type(_enum), 0)
             except Exception:
                 pass
@@ -1686,8 +1778,8 @@ def make_app_handler(store, session_store, usage_store, app_token, on_launched=N
                     "track_bookwork": store.get("track_bookwork", True),
                     "sessions": session_store,
                     "session": get_profile_session(session_store, store.get("active_profile", "")),
-                    "preferred_browser": store.get("preferred_browser", "auto"),
-                    "browser_support": normalise_browser_support(store.get("browser_support", DEFAULT_BROWSER_SUPPORT)),
+                    "preferred_browser": normalise_browser_preference(store.get("preferred_browser", "auto")),
+                    "browser_support": browser_support_for_preference(store.get("preferred_browser", "auto")),
                     "recent_activity": load_recent_activity(),
                     "onboarding_complete": bool(store.get("onboarding_complete", False)),
                 })
@@ -1756,7 +1848,7 @@ def make_app_handler(store, session_store, usage_store, app_token, on_launched=N
                 if "smart_save" in data:
                     current_ai["smart_save"] = bool(data.get("smart_save"))
                 if "layout" in data:
-                    current_ai["layout"] = str(data.get("layout"))
+                    current_ai["layout"] = normalise_hud_layout(data.get("layout"))
                 saved = save_ai_config(current_ai)
                 self._send_json({"ok":True,"ai_config":public_ai_config(saved)})
 
@@ -1790,13 +1882,12 @@ def make_app_handler(store, session_store, usage_store, app_token, on_launched=N
                 if "cap_action" in data:
                     act = str(data.get("cap_action", "pause")).strip().lower()
                     u["cap_action"] = act if act in ("pause", "stop") else "pause"
-                if "browser_support" in data:
-                    store["browser_support"] = normalise_browser_support(data.get("browser_support"))
                 if "preferred_browser" in data:
-                    choice = str(data.get("preferred_browser", "auto")).lower().strip()
-                    store["preferred_browser"] = choice if choice in ("auto", "brave", "edge", "chrome", "firefox", "chromium") else "auto"
-                    if choice in BROWSER_SUPPORT_IDS and choice not in store.get("browser_support", []):
-                        store.setdefault("browser_support", []).append(choice)
+                    store["preferred_browser"] = normalise_browser_preference(data.get("preferred_browser"))
+                    store["browser_support"] = browser_support_for_preference(store["preferred_browser"])
+                elif "browser_support" in data:
+                    # Legacy clients may still send the old support list.
+                    store["browser_support"] = normalise_browser_support(data.get("browser_support"))
                 save_profiles_store(store)
                 save_usage_store(u)
                 usage_store.clear()
@@ -1806,8 +1897,8 @@ def make_app_handler(store, session_store, usage_store, app_token, on_launched=N
                     "theme": SINGLE_THEME,
                     "key_info": get_api_key_storage_info(),
                     "usage": u,
-                    "preferred_browser": store.get("preferred_browser", "auto"),
-                    "browser_support": normalise_browser_support(store.get("browser_support", DEFAULT_BROWSER_SUPPORT)),
+                    "preferred_browser": normalise_browser_preference(store.get("preferred_browser", "auto")),
+                    "browser_support": normalise_browser_support(store.get("browser_support", [])),
                 })
 
             elif self.path == "/api/reset_usage":
@@ -1885,7 +1976,7 @@ def make_app_handler(store, session_store, usage_store, app_token, on_launched=N
                     return
                 api_key = ai_config["providers"].get("gemini", {}).get("key", "")
                 selected_browser_id, selected_browser_path = resolve_browser(
-                    store.get("preferred_browser", "auto"), store.get("browser_support", DEFAULT_BROWSER_SUPPORT))
+                    store.get("preferred_browser", "auto"))
                 pname = str(data.get("profile_name", "")).strip()
                 if not pname or pname not in store.get("profiles", {}):
                     self._send_json({"ok": False, "error": "Create or select a saved profile before starting a session."}, 400)
@@ -1955,7 +2046,7 @@ async def launch_app_screen():
     session_store = load_session_store()
     usage_store = load_usage_store()
     preferred_browser = store.get("preferred_browser", "auto")
-    browser_id, browser_path = resolve_browser(preferred_browser, store.get("browser_support", DEFAULT_BROWSER_SUPPORT))
+    browser_id, browser_path = resolve_browser(preferred_browser)
 
     result = {"cfg": None}
     launch_event = asyncio.Event()
@@ -1997,16 +2088,14 @@ async def launch_app_screen():
     app_url = f"http://127.0.0.1:{port}/"
     app_profile_dir = RUNTIME_DIR / f"app_profile_{browser_id}"
     app_profile_dir.mkdir(parents=True, exist_ok=True)
-    _, _, work_w, work_h = get_windows_work_area()
-    os_scale = get_windows_dpi_scale()
-    dip_w = max(900, int(work_w / os_scale))
-    dip_h = max(650, int(work_h / os_scale))
+    win_left, win_top, win_w, win_h = compute_window_bounds(
+        get_windows_work_area(), get_windows_dpi_scale(),
+    )
 
     app_args = [
         f"--app={app_url}",
-        "--start-maximized",
-        "--window-position=0,0",
-        f"--window-size={dip_w},{dip_h}",
+        f"--window-position={win_left},{win_top}",
+        f"--window-size={win_w},{win_h}",
     ]
     ctx = None
     fallback_browser = None
@@ -2048,7 +2137,7 @@ async def launch_app_screen():
                     except Exception as exc:
                         launch_errors.append(str(exc))
                 if ctx is None:
-                    normal_args = ["--start-maximized", "--window-position=0,0", f"--window-size={dip_w},{dip_h}"]
+                    normal_args = [f"--window-position={win_left},{win_top}", f"--window-size={win_w},{win_h}"]
                     fallback_options = {"headless": False, "args": normal_args}
                     if browser_path:
                         fallback_options["executable_path"] = browser_path
@@ -2082,7 +2171,7 @@ async def launch_app_screen():
                 STARTUP_STATUS_FILE.write_text("READY", encoding="utf-8")
             except Exception:
                 pass
-            await maximize_page_window(ctx, page)
+            await apply_page_window_bounds(ctx, page)
             await page.wait_for_timeout(300)
             apply_window_icon_by_title("TurboSparx", ICON_FILE)
 
@@ -2153,8 +2242,7 @@ class SparxBot:
         self.ai_config           = cfg.get("ai_config") or load_ai_config()
         self.model_order         = cfg.get("model_order") or self.ai_config.get("model_order", [])
         self.smart_save          = bool(cfg.get("smart_save", self.ai_config.get("smart_save", True)))
-        requested_layout         = str(cfg.get("layout", self.ai_config.get("layout", "corner"))).lower().strip()
-        self.display_layout      = requested_layout if requested_layout in ("top-wide", "side", "corner", "island") else "corner"
+        self.display_layout      = normalise_hud_layout(cfg.get("layout", self.ai_config.get("layout", "corner")))
         self.base_model          = cfg.get("model") or (self.model_order[0]["provider"] + ":" + self.model_order[0]["model"] if self.model_order else "")
         self.model_name          = self.base_model
 
@@ -2342,6 +2430,17 @@ class SparxBot:
         if self.spending_cap_usd > 0:
             pct = max(pct, min(100.0, (self.session_usage["cost_usd"] / self.spending_cap_usd) * 100.0))
         return round(pct, 1)
+
+    def _daily_token_total(self):
+        today = datetime.date.today().isoformat()
+        total = 0
+        for item in self.usage_store.get("history", []) or []:
+            if isinstance(item, dict) and item.get("date") == today:
+                try:
+                    total += int(item.get("tokens", 0) or 0)
+                except (TypeError, ValueError):
+                    pass
+        return total
 
     async def _sync_hud_controls(self, page):
         try:
@@ -2549,6 +2648,23 @@ class SparxBot:
                 cap_lbl,
                 self.paused,
             ])
+
+            hud_payload = {
+                "session_tokens": int(self.session_usage.get("total_tokens", 0) or 0),
+                "session_credits": float(self.session_usage.get("credits", 0.0) or 0.0),
+                "session_cost": float(self.session_usage.get("cost_usd", 0.0) or 0.0),
+                "elapsed_sec": max(0, int(time.time() - self.session_started_at)),
+                "session_solved": int(self.session_solved or 0),
+                "total_solved": int(self.solved or 0),
+                "profile": self.profile_name or "Default profile",
+                "model": self.model_name or self.base_model or "",
+                "daily_tokens": self._daily_token_total(),
+                "token_cap": int(self.token_cap or 0),
+            }
+            await page.evaluate(
+                "(payload) => { if (typeof window.__turbosparx_update_hud === 'function') window.__turbosparx_update_hud(payload); }",
+                hud_payload,
+            )
         except Exception:
             pass
 
@@ -6747,9 +6863,10 @@ class SparxBot:
 
     async def _launch_browser(self, pw):
         target_dsf = get_target_device_scale_factor()
+        win_left, win_top, win_w, win_h = compute_window_bounds(
+            get_windows_work_area(), target_dsf,
+        )
         _, _, work_w, work_h = get_windows_work_area()
-        dip_w = max(900, int(work_w / target_dsf))
-        dip_h = max(650, int(work_h / target_dsf))
         browser_id = self.cfg.get("browser_id", "chromium")
         browser_path = self.cfg.get("browser_path")
         print(f"  [i] Browser: {browser_id} · scale {target_dsf} · work area {work_w}x{work_h}.")
@@ -6759,7 +6876,7 @@ class SparxBot:
             if browser_path:
                 firefox_options["executable_path"] = browser_path
             return await pw.firefox.launch(**firefox_options)
-        args = ["--start-maximized", "--window-position=0,0", f"--window-size={dip_w},{dip_h}", f"--force-device-scale-factor={target_dsf}"]
+        args = [f"--window-position={win_left},{win_top}", f"--window-size={win_w},{win_h}", f"--force-device-scale-factor={target_dsf}"]
         base = {"headless":False,"slow_mo":50,"args":args,"chromium_sandbox":True,"ignore_default_args":["--no-sandbox"]}
         channel = browser_playwright_channel(browser_id, browser_path)
         if channel:
@@ -6830,7 +6947,7 @@ class SparxBot:
                 # loop checks this flag and skips follow-up UI on the closed page.
                 page.on("close", lambda *_: setattr(self, "terminate_requested", True))
                 self._install_network_question_capture(page)
-                await maximize_page_window(ctx, page)
+                await apply_page_window_bounds(ctx, page)
                 apply_window_icon_by_title("Sparx", ICON_FILE)
 
                 await self._login(page)

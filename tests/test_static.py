@@ -155,3 +155,71 @@ def test_ci_and_release_workflows_cover_the_checks():
     release = _read(".github/workflows/release.yml")
     for needle in ("pytest", "requirements.txt", "Compress-Archive", "gh release create", "TurboSparx-"):
         assert needle in release, needle
+
+
+def test_launcher_single_theme_and_single_browser_select():
+    ui = _read("TurboSparx/app/launcher_ui.py")
+    for removed in (
+        "tab-btn-themes",
+        "x3-appearance",
+        'data-tab="themes"',
+        "browser-support-grid",
+        "browser-support-option",
+        "setup-support-",
+        "state.theme",
+        "setupState.theme",
+        'data-layout="island"',
+        '<option value="side"',
+    ):
+        assert removed not in ui, removed
+
+    for required in (
+        'id="f-browser"',
+        'id="setup-browser"',
+        'data-layout="top-wide"',
+        'data-layout="side-left"',
+        'data-layout="side-right"',
+        'data-layout="corner"',
+        "bw-ascii-inverted",
+        "Top navigation: primary workspace tabs sit in a horizontal bar above the content.",
+        "flex-direction:row !important",
+    ):
+        assert required in ui, required
+
+
+def test_hud_script_has_sidebar_layout_and_live_cards():
+    hud = _read("TurboSparx/app/hud_script.py")
+    for required in (
+        "side-left",
+        "side-right",
+        "ts-graph-card",
+        "ts-token-graph",
+        "ts-info-card",
+        "__turbosparx_update_hud",
+        "drawTokenGraph",
+        "borderLeft",
+        "borderRight",
+        "height:100vh",
+    ):
+        assert required in hud, required
+    assert 'data-layout="island"]' not in hud
+    assert 'data-layout="side"]' not in hud
+
+
+def test_installer_splash_removes_brand_kickers():
+    splash = _read("TurboSparx/launcher/startup_splash.ps1")
+    assert "X3 // 01" not in splash
+    assert "DYNAMIC ASCII INVERTED // SETUP" not in splash
+    assert "Preparing your study workspace" in splash
+
+
+def test_browser_scripts_follow_single_preference():
+    state = _read("TurboSparx/launcher/browser_state.ps1")
+    support = _read("TurboSparx/launcher/get_browser_support.ps1")
+    for script in (state, support):
+        assert "preferred_browser" in script
+        assert "UserChoice" in script
+        assert "Get-WindowsDefaultBrowser" in script
+    assert "Get-EnabledForPreference" in state
+    assert "browser_support" in state
+    assert "browser_support" in support

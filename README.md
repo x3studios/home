@@ -30,7 +30,9 @@ The Windows installer ships as a `.zip` on **January 1, 2027 at 00:00 GMT**. mac
 | **Sparx workflow** | Processes the latest homework dropdown in order, including revision questions, times tables, flashcards, interactive questions and Bookwork Checks. |
 | **Bookwork tracking** | Records each question's bookwork code locally and auto-fills checks when they appear. |
 | **Natural pacing** | Configurable delays and human-like input timing instead of instant-submitting answers. |
-| **Configurable HUD** | Corner or side question HUD layouts, targeted screenshots and helper tooltips while the solver runs. |
+| **Configurable HUD** | Four monochrome question HUD positions — full-height left or right sidebar (with live token-activity graph and session info), a top bar or a compact corner panel — plus targeted screenshots and helper tooltips while the solver runs. |
+| **Single clean theme** | Dynamic ASCII Inverted everywhere: near-black surfaces over a drifting monochrome ASCII glyph field, white/gray text and hairline borders, with no theme picker. |
+| **Resizable 16:9 window** | The launcher and Sparx browser open as a centered, resizable 16:9 window that fits the Windows work area instead of starting fullscreen or maximized. |
 | **Usage controls** | Provider-reported token tracking, session and lifetime usage, plus token and spending caps with pause or stop actions. |
 | **Profiles** | Multiple Sparx logins per PC with per-profile session progress. |
 | **Built-in updater** | After the initial `.zip` install, TurboSparx checks GitHub Releases and updates itself automatically. |
@@ -42,7 +44,7 @@ The Windows installer ships as a `.zip` on **January 1, 2027 at 00:00 GMT**. mac
 | --- | --- | --- |
 | **Operating systems** | Windows 10 / 11 (x86 / x64) | macOS, Android |
 | **AI providers** | Gemini, OpenAI, DeepSeek | Claude, Grok |
-| **Browsers driven** | Microsoft Edge (enabled by default), plus optional Chrome, Brave, Firefox and a bundled Chromium fallback | — |
+| **Browsers driven** | One browser choice: Automatic follows the Windows default browser (Edge when unknown); you can also pin Edge, Chrome, Firefox, Brave or the bundled Chromium fallback | — |
 
 ## Getting started (Windows)
 
@@ -52,7 +54,7 @@ The Windows installer ships as a `.zip` on **January 1, 2027 at 00:00 GMT**. mac
    - installs Python 3.13.17 from python.org when no compatible Python is available (SHA-256 and Authenticode verified);
    - bootstraps pip from a commit-pinned `get-pip.py` whose SHA-256 is verified;
    - installs the packages pinned in [requirements.txt](requirements.txt) (`google-genai==3.12.0`, `playwright==1.66.1`) and the optional `keyboard` shortcut package;
-   - downloads only the browsers you have enabled in Settings.
+   - downloads only the browser you chose in Settings; Automatic follows the Windows default browser (Edge when unknown), and other browsers are fetched only when selected.
 4. **Open the dashboard** that appears when setup finishes. Under **Settings → AI**, paste your API key and verify models. Add a Sparx profile with your school, username and password.
 5. **Keep it updated.** After the first install, updates arrive from GitHub Releases from inside the app.
 
@@ -135,7 +137,7 @@ python scripts/check_links.py
 
 ### Releasing
 
-Pushing a tag such as `v0.8.2` runs `.github/workflows/release.yml`, which executes the test suite, stages the payload listed in [TurboSparx/launcher/INSTALLER_FILES.txt](TurboSparx/launcher/INSTALLER_FILES.txt) plus root `requirements.txt`, creates `TurboSparx-v0.8.2.zip` and attaches it to the GitHub Release. Because `index.html` and the README point at `releases/latest`, the newest published release becomes the download automatically.
+Pushing a tag such as `v0.8.4` runs `.github/workflows/release.yml`, which executes the test suite, stages the payload listed in [TurboSparx/launcher/INSTALLER_FILES.txt](TurboSparx/launcher/INSTALLER_FILES.txt) plus root `requirements.txt`, creates `TurboSparx-v0.8.4.zip` and attaches it to the GitHub Release. Because `index.html` and the README point at `releases/latest`, the newest published release becomes the download automatically.
 
 ## FAQ
 
@@ -158,9 +160,9 @@ Settings → Storage → Uninstall asks you to type <code>UNINSTALL</code>. The 
 </details>
 
 <details>
-<summary><strong>Why only Edge by default?</strong></summary>
+<summary><strong>How is the browser chosen?</strong></summary>
 <br />
-Fresh installs enable Microsoft Edge because it ships with Windows. Additional browsers are downloaded only when you enable them in Settings, which keeps the first-run download small. A Playwright Chromium backup is fetched only if no enabled browser is usable.
+Settings has a single Browser choice. <strong>Automatic</strong> follows your Windows default browser (Microsoft Edge when it cannot be detected). You can also pin Edge, Chrome, Firefox, Brave or the built-in Chromium backup. Only the chosen browser is downloaded during setup, and if it is missing at launch TurboSparx safely falls back to the Windows default, then Edge, Chrome, Brave, or the Chromium backup instead of failing.
 </details>
 
 <details>
