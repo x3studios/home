@@ -32,7 +32,7 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
   };
 })();
 </script>
-<title>__APP_NAME__ - Study Workspace</title>
+<title>__APP_NAME__</title>
 <link id="app-favicon" rel="icon" type="image/svg+xml" href="/icons/sparkles.svg" />
 <style>
   /* ── B&W DYNAMIC ASCII INVERTED (ONLY THEME) ── */
@@ -171,10 +171,13 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
   .model-tag { font-size:10.5px; color:var(--muted); }
   .session-box { background:var(--surface); border-radius:20px; padding:15px 16px; display:flex; flex-direction:column; justify-content:space-between; gap:12px; }
   .toggle-row { display:flex; align-items:center; justify-content:space-between; gap:10px; padding:10px 12px; border-radius:14px; background:var(--card); cursor:pointer; }
-  .switch { width:38px; height:22px; border-radius:999px; background:var(--surface-hover); position:relative; transition:background .2s; flex-shrink:0; }
+  .toggle-row.is-busy { cursor:default; }
+  .switch { width:44px; height:24px; padding:0; border:1px solid var(--card-border); border-radius:999px; background:var(--surface-hover); position:relative; flex-shrink:0; cursor:pointer; appearance:none; -webkit-appearance:none; transition:background-color .18s ease, border-color .18s ease, opacity .18s ease; }
   .switch.on { background:var(--mint); }
-  .switch::after { content:""; position:absolute; width:16px; height:16px; border-radius:50%; background:#fff; top:3px; left:3px; transition:transform .2s; box-shadow:0 2px 5px rgba(0,0,0,.2); }
-  .switch.on::after { transform:translateX(16px); }
+  .switch::after { content:""; position:absolute; width:16px; height:16px; border-radius:50%; background:#fff; top:50%; left:3px; transform:translateY(-50%); transition:left .18s ease; box-shadow:0 2px 5px rgba(0,0,0,.2); }
+  .switch.on::after { left:calc(100% - 19px); }
+  .switch:focus-visible { outline:2px solid var(--text); outline-offset:3px; }
+  .switch:disabled { cursor:default; opacity:.55; }
   .footer-bar { margin-top:20px; padding-top:16px; border-top:1px solid var(--card-border); display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; }
   .footer-actions { display:flex; align-items:center; gap:8px; }
   .btn-launch { border:none; border-radius:999px; padding:12px 26px; background:var(--pill-bg); color:var(--pill-text); font-size:13.5px; font-weight:700; cursor:pointer; box-shadow:var(--shadow-sm); transition:transform .15s,opacity .15s; }
@@ -512,10 +515,10 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
   .model-tag { color:#8a949f; font-size:9px; }
   .model-note { color:#838d98; font-size:10.5px; line-height:1.55; }
   .toggle-row { padding:10px 9px; border:1px solid #e7eaee; border-radius:7px; background:#fff; }
-  .switch { width:30px; height:17px; border-radius:99px; background:#d6dbe1; box-shadow:none; }
-  .switch::after { width:13px; height:13px; top:2px; left:2px; }
-  .switch.on { background:#557b69; }
-  .switch.on::after { transform:translateX(13px); }
+  .toggle-row.is-busy { opacity:.7; }
+  .switch { background:#d6dbe1; border-color:#c6ced7; box-shadow:none; }
+  .switch::after { background:#fff; box-shadow:0 1px 3px rgba(0,0,0,.18); }
+  .switch.on { background:#557b69; border-color:#557b69; }
   .footer-bar {
     display:flex;
     align-items:center;
@@ -1545,22 +1548,27 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
     display:flex !important; align-items:center !important; justify-content:space-between !important; gap:16px !important;
     background:transparent !important; border:0 !important; border-bottom:1px solid #242424 !important; border-radius:0 !important;
     padding:11px 0 !important; min-height:54px !important; box-shadow:none !important;
+    backdrop-filter:none !important; -webkit-backdrop-filter:none !important;
   }
+  html[data-theme] .toggle-row.is-busy { cursor:default !important; }
   html[data-theme] .toggle-row:last-child { border-bottom:0 !important; }
   html[data-theme] .toggle-title { display:inline-flex !important; align-items:center !important; gap:7px !important; font-size:13px !important; font-weight:500 !important; color:#f5f5f5 !important; }
-  html[data-theme] #resume-sub, html[data-theme] #bookwork-sub { font-family:var(--sans) !important; font-size:11.5px !important; color:#808080 !important; margin-top:2px !important; letter-spacing:0 !important; }
+  html[data-theme] #resume-sub, html[data-theme] #bookwork-sub, html[data-theme] #queue-mode-sub { font-family:var(--sans) !important; font-size:11.5px !important; color:#808080 !important; margin-top:2px !important; letter-spacing:0 !important; }
   html[data-theme] .switch {
-    width:38px !important; height:22px !important; flex:0 0 38px !important; border-radius:0 !important;
+    width:44px !important; height:24px !important; flex:0 0 44px !important; padding:0 !important; border-radius:0 !important;
     background:#181818 !important; border:1px solid #484848 !important; position:relative !important; cursor:pointer !important;
-    transition:background-color .15s ease, border-color .15s ease !important;
+    appearance:none !important; -webkit-appearance:none !important; box-shadow:none !important; transform:none !important;
+    transition:background-color .15s ease, border-color .15s ease, opacity .15s ease !important;
   }
   html[data-theme] .switch::after {
-    content:"" !important; position:absolute !important; width:14px !important; height:14px !important; border-radius:0 !important;
-    top:3px !important; left:3px !important; background:#808080 !important; box-shadow:none !important; transform:none !important;
-    transition:transform .15s ease, background-color .15s ease !important;
+    content:"" !important; position:absolute !important; width:16px !important; height:16px !important; border-radius:0 !important;
+    top:50% !important; left:3px !important; background:#808080 !important; box-shadow:none !important;
+    transform:translateY(-50%) !important; transition:left .15s ease, background-color .15s ease !important;
   }
   html[data-theme] .switch.on { background:rgba(255,255,255,.12) !important; border-color:#ffffff !important; }
-  html[data-theme] .switch.on::after { transform:translateX(16px) !important; background:#ffffff !important; }
+  html[data-theme] .switch.on::after { left:calc(100% - 19px) !important; transform:translateY(-50%) !important; background:#ffffff !important; }
+  html[data-theme] .switch:focus-visible { outline:2px solid #f5f5f5 !important; outline-offset:3px !important; }
+  html[data-theme] .switch:disabled { opacity:.55 !important; cursor:default !important; }
   html[data-theme] .footer-bar {
     margin-top:22px !important; padding-top:18px !important; border-top:1px solid #242424 !important;
     display:flex !important; align-items:center !important; justify-content:space-between !important; gap:14px !important; flex-wrap:wrap !important;
@@ -1871,7 +1879,8 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
   html[data-theme] .queue-foot { display:flex !important; align-items:center !important; justify-content:space-between !important; gap:14px !important; flex-wrap:wrap !important; padding-top:14px !important; border-top:1px solid #242424 !important; }
   html[data-theme] .queue-enable-row { display:flex !important; align-items:center !important; justify-content:space-between !important; gap:14px !important; flex:1 1 320px !important; min-width:0 !important; cursor:pointer !important; font-family:var(--sans) !important; font-size:12.5px !important; color:#f5f5f5 !important; }
   html[data-theme] .queue-enable-row b { display:block !important; font-size:13px !important; font-weight:600 !important; color:#f5f5f5 !important; }
-  html[data-theme] .queue-enable-row input { width:17px !important; height:17px !important; accent-color:#ffffff !important; flex:0 0 auto !important; }
+  html[data-theme] .queue-enable-row.is-busy { cursor:default !important; }
+  html[data-theme] .queue-enable-row .switch { margin-left:auto !important; }
   html[data-theme] .queue-actions { display:flex !important; align-items:center !important; justify-content:flex-end !important; gap:10px !important; flex-wrap:wrap !important; }
   html[data-theme] .queue-actions .btn-pill { border-radius:0 !important; min-height:36px !important; margin:0 !important; }
   html[data-theme] #queue-message { font-family:var(--sans) !important; font-size:11.5px !important; color:#9a9a9a !important; }
@@ -1889,7 +1898,6 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
   html[data-theme] .update-message.is-error { color:#e6b3b3 !important; }
   html[data-theme] .update-actions { display:flex !important; flex-direction:column !important; align-items:stretch !important; gap:8px !important; flex:0 0 auto !important; }
   html[data-theme] .update-actions .btn-pill { border-radius:0 !important; margin:0 !important; white-space:nowrap !important; }
-  html[data-theme] .queue-mode-row-disabled { opacity:.6 !important; }
 
   /* Scrollbars */
   html[data-theme] * { scrollbar-width:thin; scrollbar-color:#404040 transparent; }
@@ -2357,7 +2365,6 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
         <span id="brand-icon-fallback" class="brand-icon icon-mask icon-brand" aria-hidden="true"></span>
         <div class="sidebar-brand-copy">
           <div class="brand-title">__APP_NAME__</div>
-          <div class="brand-sub">Study workspace</div>
         </div>
       </div>
 
@@ -2488,21 +2495,21 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
                     <div class="toggle-title">Resume previous</div>
                     <div id="resume-sub">0 solved</div>
                   </div>
-                  <div id="resume-switch" class="switch"></div>
+                  <button id="resume-switch" class="switch" type="button" role="switch" aria-checked="false" aria-label="Resume previous"></button>
                 </div>
                 <div id="queue-mode-row" class="toggle-row">
                   <div>
                     <div class="toggle-title">Run saved queue</div>
                     <div id="queue-mode-sub">Run queued profiles one after another</div>
                   </div>
-                  <div id="queue-mode-switch" class="switch" role="switch" aria-checked="false" aria-label="Run saved queue" tabindex="0"></div>
+                  <button id="queue-mode-switch" class="switch" type="button" role="switch" aria-checked="false" aria-label="Run saved queue"></button>
                 </div>
                 <div id="bookwork-row" class="toggle-row">
                   <div>
                     <div class="toggle-title">Track bookwork codes</div>
                     <div id="bookwork-sub">Save answers and download a text file</div>
                   </div>
-                  <div id="bookwork-switch" class="switch on"></div>
+                  <button id="bookwork-switch" class="switch on" type="button" role="switch" aria-checked="true" aria-label="Track bookwork codes"></button>
                 </div>
               </div>
             </div>
@@ -2534,13 +2541,13 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
             </div>
             <div id="queue-list-page" class="queue-list" aria-label="Queued profiles"></div>
             <div class="queue-foot">
-              <label class="queue-enable-row" for="f-queue-enabled-page">
+              <div id="queue-enable-row" class="queue-enable-row">
                 <span>
                   <b>Enable queue mode</b>
                   <span class="model-note">Runs every queued profile in order and changes the dashboard button to Start queue.</span>
                 </span>
-                <input id="f-queue-enabled-page" type="checkbox" />
-              </label>
+                <button id="queue-enable-switch" class="switch" type="button" role="switch" aria-checked="false" aria-label="Enable queue mode"></button>
+              </div>
               <div class="queue-actions">
                 <span id="queue-message" class="toast" role="status"></span>
                 <button id="btn-queue-save" class="btn-pill btn-dark" type="button">Save queue</button>
@@ -3130,6 +3137,7 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
     version: '__APP_VERSION__',
     queue: [],
     queueEnabled: false,
+    queueSaving: false,
     autoUpdate: true,
     update: { checked: false, checking: false, applying: false, restarting: false, ready: false, available: false, latest_version: '', status: '', message: '', error: '' },
     launchCancelled: false
@@ -3473,20 +3481,38 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
     el.className = 'toast' + (isErr ? ' err' : '');
   }
 
+  function syncSwitch(el, on) {
+    if (!el) return;
+    el.classList.toggle('on', Boolean(on));
+    el.setAttribute('aria-checked', on ? 'true' : 'false');
+  }
+
   function refreshQueueModeUI() {
     const profiles = state.profiles || {};
     const queue = (state.queue || []).filter(name => profiles[name]);
     const enabled = Boolean(state.queueEnabled) && queue.length > 0;
+    const saving = Boolean(state.queueSaving);
     const sw = document.getElementById('queue-mode-switch');
+    const pageSw = document.getElementById('queue-enable-switch');
+    const row = document.getElementById('queue-mode-row');
+    const pageRow = document.getElementById('queue-enable-row');
     const sub = document.getElementById('queue-mode-sub');
     const label = document.getElementById('btn-launch-label');
     if (sw) {
-      sw.classList.toggle('on', enabled);
-      sw.setAttribute('aria-checked', enabled ? 'true' : 'false');
+      syncSwitch(sw, enabled);
+      sw.disabled = saving;
+      sw.setAttribute('aria-disabled', saving ? 'true' : 'false');
     }
+    if (pageSw) {
+      syncSwitch(pageSw, enabled);
+      pageSw.disabled = saving;
+      pageSw.setAttribute('aria-disabled', saving ? 'true' : 'false');
+    }
+    if (row) row.classList.toggle('is-busy', saving);
+    if (pageRow) pageRow.classList.toggle('is-busy', saving);
     if (sub) {
       if (!queue.length) sub.textContent = 'Add profiles to the queue on the Profiles page';
-      else if (enabled) sub.textContent = queue.length + (queue.length === 1 ? ' profile' : ' profiles') + ': ' + queue.join(' → ');
+      else if (enabled) sub.textContent = queue.length + (queue.length === 1 ? ' profile' : ' profiles') + ': ' + queue.join(', ');
       else sub.textContent = queue.length + (queue.length === 1 ? ' profile' : ' profiles') + ' queued. Switch on to run them in order.';
     }
     if (label) label.textContent = enabled ? ('Start queue (' + queue.length + ')') : 'Start session';
@@ -3498,17 +3524,18 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
     sanitiseQueue();
     const profiles = state.profiles || {};
     const queue = state.queue || [];
+    const saving = Boolean(state.queueSaving);
     const select = document.getElementById('queue-profile-select');
-    const enabledInput = document.getElementById('f-queue-enabled-page');
     const countEl = document.getElementById('queue-count');
     const addBtn = document.getElementById('btn-queue-add');
     const clearBtn = document.getElementById('btn-queue-clear');
+    const saveBtn = document.getElementById('btn-queue-save');
     if (countEl) countEl.textContent = queue.length ? (queue.length + (queue.length === 1 ? ' profile' : ' profiles')) : 'Empty';
-    if (enabledInput) {
-      enabledInput.checked = Boolean(state.queueEnabled);
-      enabledInput.disabled = queue.length === 0;
+    if (clearBtn) clearBtn.disabled = saving || queue.length === 0;
+    if (saveBtn) {
+      saveBtn.disabled = saving;
+      saveBtn.textContent = saving ? 'Saving...' : 'Save queue';
     }
-    if (clearBtn) clearBtn.disabled = queue.length === 0;
     if (select) {
       const previous = select.value;
       const available = Object.keys(profiles).filter(name => !queue.includes(name));
@@ -3526,11 +3553,11 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
           opt.textContent = name + (queuedProfileIncomplete(name) ? ' (incomplete)' : '');
           select.appendChild(opt);
         });
-        select.disabled = false;
+        select.disabled = saving;
         if (available.includes(previous)) select.value = previous;
       }
     }
-    if (addBtn) addBtn.disabled = !select || select.disabled || !select.value;
+    if (addBtn) addBtn.disabled = saving || !select || select.disabled || !select.value;
 
     if (!queue.length) {
       list.innerHTML = '<div class="queue-empty">No profiles queued yet. Add a saved profile above, then enable queue mode to run them in order.</div>';
@@ -3550,10 +3577,13 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
           : [p.school || 'No school', p.username || 'No username'].join(' · ');
         const up = row.querySelector('[data-queue-action="up"]');
         const down = row.querySelector('[data-queue-action="down"]');
-        if (up) up.disabled = index === 0;
-        if (down) down.disabled = index === queue.length - 1;
+        const remove = row.querySelector('[data-queue-action="remove"]');
+        if (up) up.disabled = saving || index === 0;
+        if (down) down.disabled = saving || index === queue.length - 1;
+        if (remove) remove.disabled = saving;
         row.querySelectorAll('[data-queue-action]').forEach(btn => {
           btn.addEventListener('click', () => {
+            if (state.queueSaving) return;
             const action = btn.getAttribute('data-queue-action');
             const current = state.queue.slice();
             const at = current.indexOf(name);
@@ -3573,42 +3603,64 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
   }
 
   async function persistQueue() {
-    const res = await fetch('/api/save_queue', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ queue: (state.queue || []).slice(), queue_enabled: Boolean(state.queueEnabled) })
-    });
-    const data = await res.json();
-    if (!data.ok) throw new Error(data.error || 'Could not save queue.');
-    state.queue = Array.isArray(data.queue) ? data.queue.slice() : state.queue;
-    state.queueEnabled = Boolean(data.queue_enabled) && state.queue.length > 0;
+    if (state.queueSaving) throw new Error('A queue save is already in progress.');
+    state.queueSaving = true;
     renderQueuePage();
     refreshDashboardValidation();
-    return data;
+    try {
+      const res = await fetch('/api/save_queue', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ queue: (state.queue || []).slice(), queue_enabled: Boolean(state.queueEnabled) })
+      });
+      const data = await res.json();
+      if (!data.ok) throw new Error(data.error || 'Could not save queue.');
+      state.queue = Array.isArray(data.queue) ? data.queue.slice() : (state.queue || []).slice();
+      state.queueEnabled = Boolean(data.queue_enabled) && state.queue.length > 0;
+      sanitiseQueue();
+      return data;
+    } finally {
+      state.queueSaving = false;
+      renderQueuePage();
+      refreshDashboardValidation();
+    }
   }
 
-  function setQueueMode(enabled, persist) {
+  async function setQueueMode(enabled, persist) {
+    if (state.queueSaving) return false;
     const wants = Boolean(enabled);
-    const previous = Boolean(state.queueEnabled);
     const queue = (state.queue || []).filter(name => (state.profiles || {})[name]);
     if (wants && !queue.length) {
       state.queueEnabled = false;
-      setToast('Add at least one profile to the queue on the Profiles page first.', true);
-    } else {
-      state.queueEnabled = wants;
-      if (persist) {
-        persistQueue()
-          .then(() => setToast(state.queueEnabled ? ('Queue mode on: ' + state.queue.length + ' queued') : 'Queue mode off'))
-          .catch(err => {
-            state.queueEnabled = previous;
-            renderQueuePage();
-            refreshDashboardValidation();
-            setToast(err.message || 'Could not save queue mode.', true);
-          });
-      }
+      renderQueuePage();
+      refreshDashboardValidation();
+      const message = 'Add at least one profile to the queue on the Profiles page first.';
+      setToast(message, true);
+      setQueueMessage(message, true);
+      return false;
     }
-    refreshQueueModeUI();
+    const snapshotQueue = (state.queue || []).slice();
+    const snapshotEnabled = Boolean(state.queueEnabled);
+    state.queueEnabled = wants;
+    renderQueuePage();
     refreshDashboardValidation();
+    if (!persist) return true;
+    try {
+      await persistQueue();
+      const message = state.queueEnabled ? ('Queue mode on: ' + state.queue.length + ' queued') : 'Queue mode off';
+      setToast(message);
+      setQueueMessage(state.queueEnabled ? 'Queue mode enabled and saved.' : 'Queue mode disabled and saved.');
+      return true;
+    } catch (err) {
+      state.queue = snapshotQueue;
+      state.queueEnabled = snapshotEnabled;
+      sanitiseQueue();
+      renderQueuePage();
+      refreshDashboardValidation();
+      setToast(err.message || 'Could not save queue mode.', true);
+      setQueueMessage(err.message || 'Could not save queue.', true);
+      return false;
+    }
   }
 
   // ---------- GitHub stable release updates ----------
@@ -4152,7 +4204,7 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
 
   function setResumeToggle(enabled) {
     state.resume = Boolean(enabled);
-    document.getElementById('resume-switch').classList.toggle('on', state.resume);
+    syncSwitch(document.getElementById('resume-switch'), state.resume);
   }
 
   function getSolvedForProfile(name) {
@@ -4173,7 +4225,7 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
 
   function setBookworkToggle(enabled) {
     state.trackBookwork = (enabled !== false);
-    document.getElementById('bookwork-switch').classList.toggle('on', state.trackBookwork);
+    syncSwitch(document.getElementById('bookwork-switch'), state.trackBookwork);
     document.getElementById('bookwork-sub').innerText = state.trackBookwork
       ? 'Save answers & download .txt'
       : 'Off: solve checks from the live question';
@@ -4221,7 +4273,8 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
     const profiles = state.profiles || {};
     const queue = (state.queue || []).filter(name => profiles[name]);
     const queueIncomplete = queue.filter(queuedProfileIncomplete);
-    const queueEnabled = Boolean(state.queueEnabled);
+    const queueSaving = Boolean(state.queueSaving);
+    const queueEnabled = Boolean(state.queueEnabled) && queue.length > 0;
     const queueReady = !queueEnabled || (queue.length > 0 && queueIncomplete.length === 0);
     const launchLabel = document.getElementById('btn-launch-label');
     if (launchLabel) launchLabel.textContent = queueEnabled ? ('Start queue (' + queue.length + ')') : 'Start session';
@@ -4229,9 +4282,12 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
     const launchBtn = document.getElementById('btn-launch');
     const hint = document.getElementById('dashboard-validation-hint');
     if (saveBtn) saveBtn.disabled = !formValid;
-    if (launchBtn) launchBtn.disabled = !(formValid && aiReady && queueReady);
+    if (launchBtn) launchBtn.disabled = queueSaving || !(formValid && aiReady && queueReady);
     if (hint) {
-      if (!profile) {
+      if (queueSaving) {
+        hint.textContent = 'Saving queue...';
+        hint.className = 'validation-hint';
+      } else if (!profile) {
         hint.textContent = 'Create or select a profile on the Profiles page to continue.';
         hint.className = 'validation-hint is-error';
       } else if (!formValid) {
@@ -4831,14 +4887,13 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
   document.getElementById('resume-row').addEventListener('click', () => setResumeToggle(!state.resume));
   document.getElementById('bookwork-row').addEventListener('click', () => setBookworkToggle(!state.trackBookwork));
   document.getElementById('queue-mode-row').addEventListener('click', () => setQueueMode(!state.queueEnabled, true));
-  document.getElementById('queue-mode-row').addEventListener('keydown', (e) => {
-    if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setQueueMode(!state.queueEnabled, true); }
-  });
+  document.getElementById('queue-enable-row').addEventListener('click', () => setQueueMode(!state.queueEnabled, true));
   document.getElementById('queue-profile-select').addEventListener('change', (e) => {
     const addBtn = document.getElementById('btn-queue-add');
-    if (addBtn) addBtn.disabled = !e.target.value;
+    if (addBtn) addBtn.disabled = Boolean(state.queueSaving) || !e.target.value;
   });
   document.getElementById('btn-queue-add').addEventListener('click', () => {
+    if (state.queueSaving) return;
     const select = document.getElementById('queue-profile-select');
     const name = select ? select.value : '';
     if (!name || !state.profiles || !state.profiles[name]) {
@@ -4852,7 +4907,7 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
     refreshDashboardValidation();
   });
   document.getElementById('btn-queue-clear').addEventListener('click', () => {
-    if (!(state.queue || []).length) return;
+    if (state.queueSaving || !(state.queue || []).length) return;
     state.queue = [];
     state.queueEnabled = false;
     setQueueMessage('Queue cleared. Save queue to keep it.');
@@ -4860,8 +4915,7 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
     refreshDashboardValidation();
   });
   document.getElementById('btn-queue-save').addEventListener('click', async () => {
-    const btn = document.getElementById('btn-queue-save');
-    if (btn) btn.disabled = true;
+    if (state.queueSaving) return;
     setQueueMessage('Saving queue...');
     try {
       await persistQueue();
@@ -4870,26 +4924,7 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
     } catch (err) {
       setQueueMessage(err.message || 'Could not save queue.', true);
     } finally {
-      if (btn) btn.disabled = false;
       renderQueuePage();
-    }
-  });
-  document.getElementById('f-queue-enabled-page').addEventListener('change', async (e) => {
-    const previous = Boolean(state.queueEnabled);
-    const wants = Boolean(e.target.checked) && (state.queue || []).length > 0;
-    state.queueEnabled = wants;
-    if (e.target.checked && !wants) setQueueMessage('Add at least one profile before enabling queue mode.', true);
-    else setQueueMessage(wants ? 'Enabling queue mode...' : 'Disabling queue mode...');
-    renderQueuePage();
-    refreshDashboardValidation();
-    try {
-      await persistQueue();
-      setQueueMessage(wants ? 'Queue mode enabled and saved.' : 'Queue mode disabled and saved.');
-    } catch (err) {
-      state.queueEnabled = previous;
-      renderQueuePage();
-      refreshDashboardValidation();
-      setQueueMessage(err.message || 'Could not save queue.', true);
     }
   });
 
@@ -5817,7 +5852,7 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
     state.sessions = data.sessions || { default: { questions_solved: 0 }, profiles: {} };
     if (data.app_name) {
       state.appName = data.app_name;
-      document.title = data.app_name + ' - Study Workspace';
+      document.title = data.app_name;
     }
     if (data.version) {
       state.version = data.version;

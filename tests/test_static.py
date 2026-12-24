@@ -89,13 +89,13 @@ def test_readme_matches_repository_layout():
 
 def test_version_and_dependencies_agree_across_sources():
     pyproject = tomllib.loads(_read("pyproject.toml"))
-    assert pyproject["project"]["version"] == "0.9.2"
+    assert pyproject["project"]["version"] == "0.9.3"
     assert pyproject["project"]["dependencies"] == ["google-genai==3.12.0", "playwright==1.66.1"]
     assert pyproject["tool"]["pytest"]["ini_options"]["testpaths"] == ["tests"]
     assert "TurboSparx" in pyproject["tool"]["ruff"]["extend-exclude"]
 
     bot = _read("TurboSparx/app/turbosparx_bot.py")
-    assert bot.count('APP_VERSION = "0.9.2"') == 1
+    assert bot.count('APP_VERSION = "0.9.3"') == 1
     assert 'APP_NAME = f"TurboSparx [v{APP_VERSION}]"' in bot
     assert "latest published stable release" in bot.lower() or "latest GitHub release is not a stable release" in bot
 
@@ -169,7 +169,7 @@ def test_package_readme_is_short_plain_text_and_separate_from_github_readme():
 
     assert package_readme != github_readme
     assert package_readme.strip() != github_readme.strip()
-    assert "TurboSparx [v0.9.2] - Quick Start" in package_readme
+    assert "TurboSparx [v0.9.3] - Quick Start" in package_readme
     assert "HOW TO RUN" in package_readme
     assert "run.bat" in package_readme
     assert "Extract the whole ZIP" in package_readme
@@ -222,7 +222,7 @@ def test_installer_manifest_lists_payload():
             assert f"app/{entry.name}" in manifest, entry.name
 
     readme = _read("TurboSparx/launcher/README.txt")
-    assert "TurboSparx [v0.9.2]" in readme
+    assert "TurboSparx [v0.9.3]" in readme
     assert "download_icons.ps1" in readme
     assert "Queue mode" in readme
     assert "latest published stable release" in readme
@@ -501,10 +501,12 @@ def test_launcher_feedback_validation_sounds_and_queue_updates_ui():
         "tsUserActive = true",
         'id="queue-mode-row"',
         'id="queue-mode-switch"',
+        'id="queue-mode-sub"',
+        'id="queue-enable-row"',
+        'id="queue-enable-switch"',
         'id="queue-card"',
         'id="queue-profile-select"',
         'id="btn-queue-add"',
-        'id="f-queue-enabled-page"',
         'id="btn-queue-save"',
         'id="update-version-chip"',
         'id="update-status-text"',
@@ -597,5 +599,72 @@ def test_update_ui_stages_without_auto_restart_and_shows_yellow_header_notice():
     worker = bot[worker_start:bot.index("AppHandler = make_app_handler(", worker_start)]
     assert "_on_update_started" not in worker
     assert "schedule_update_install" not in worker
-    assert "apply_update(release)" in worker
+    assert "_run_auto_update_worker(store, update_state, worker_stop)" in worker
+    assert "worker_stop = threading.Event()" in bot
     assert "restore_staged_update_state(update_state)" in bot
+    worker_body_start = bot.index("def _run_auto_update_worker(")
+    worker_body = bot[worker_body_start:bot.index("_POST_EXIT_UPDATE_SCRIPT = r\"\"\"param(", worker_body_start)]
+    assert "update_applier = update_applier or apply_update" in worker_body
+    assert "update_applier(release)" in worker_body
+    assert "schedule_update_install" not in worker_body
+    assert "_on_update_started" not in worker_body
+    assert "AUTO_UPDATE_INTERVAL_SECONDS = 30" in bot
+    assert "class _NoRedirectHandler(HTTPRedirectHandler):" in bot
+    assert "def fetch_latest_stable_version(timeout=10, opener=None):" in bot
+    assert "def _update_check_for_latest_version(latest_version, current_version=None):" in bot
+    assert 'method="HEAD"' in bot
+
+
+def test_title_session_switches_and_queue_ui_polish():
+    ui = _read("TurboSparx/app/launcher_ui.py")
+    # Window title and header name are just the app name.
+    assert "<title>__APP_NAME__</title>" in ui
+    assert "Study Workspace" not in ui
+    assert 'class="brand-sub">Study workspace' not in ui
+    assert "document.title = data.app_name;" in ui
+    assert "document.title = data.app_name +" not in ui
+
+    # Session option rows share transparent surfaces and identical subtext styling.
+    toggle_rule = ui[ui.index("html[data-theme] .toggle-row {"):ui.index("html[data-theme] .toggle-row.is-busy")]
+    assert "background:transparent !important" in toggle_rule
+    assert "backdrop-filter:none !important" in toggle_rule
+    assert "-webkit-backdrop-filter:none !important" in toggle_rule
+    sub_rule = ui[ui.index("html[data-theme] #resume-sub"):ui.index("html[data-theme] #resume-sub") + 300]
+    assert "#queue-mode-sub" in sub_rule
+    assert "font-family:var(--sans) !important; font-size:11.5px !important; color:#808080 !important" in sub_rule
+
+    # Real switch buttons with a centered knob and a focus/disabled state.
+    for switch_id in ("resume-switch", "queue-mode-switch", "bookwork-switch", "queue-enable-switch"):
+        marker = ui.index(f'id="{switch_id}"')
+        tag_start = ui.rindex("<", 0, marker)
+        assert ui[tag_start:tag_start + len("<button")] == "<button", switch_id
+        assert 'role="switch"' in ui[marker:marker + 180], switch_id
+    assert 'id="f-queue-enabled-page"' not in ui
+    assert "html[data-theme] .switch {" in ui
+    switch_theme = ui[ui.index("html[data-theme] .switch {"):ui.index("html[data-theme] .footer-bar {")]
+    assert "width:44px !important; height:24px !important;" in switch_theme
+    assert "top:50% !important; left:3px !important;" in switch_theme
+    assert "left:calc(100% - 19px) !important" in switch_theme
+    assert "html[data-theme] .switch:focus-visible" in ui
+    assert "html[data-theme] .switch:disabled" in ui
+    assert "html[data-theme] .toggle-row.is-busy" in ui
+    assert "html[data-theme] .queue-enable-row.is-busy" in ui
+
+    # Queue switches save safely, share state, and row clicks toggle exactly once.
+    for needed in (
+        "function syncSwitch(el, on)",
+        "queueSaving: false",
+        "await persistQueue();",
+        "const snapshotQueue = (state.queue || []).slice();",
+        "const snapshotEnabled = Boolean(state.queueEnabled);",
+        "state.queueSaving = true;",
+        "if (state.queueSaving) throw new Error('A queue save is already in progress.');",
+        "document.getElementById('queue-enable-row').addEventListener('click', () => setQueueMode(!state.queueEnabled, true));",
+        "document.getElementById('queue-mode-row').addEventListener('click', () => setQueueMode(!state.queueEnabled, true));",
+        "Add at least one profile to the queue on the Profiles page first.",
+        "if (launchBtn) launchBtn.disabled = queueSaving || !(formValid && aiReady && queueReady);",
+    ):
+        assert needed in ui, needed
+    assert "document.getElementById('queue-mode-row').addEventListener('keydown'" not in ui
+    assert "f-queue-enabled-page" not in ui
+    assert "queue-mode-row-disabled" not in ui

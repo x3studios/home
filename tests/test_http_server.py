@@ -16,6 +16,7 @@ import threading
 import zipfile
 from http.server import ThreadingHTTPServer
 from pathlib import Path
+from urllib.error import HTTPError
 
 import pytest
 
@@ -616,6 +617,273 @@ def test_stable_version_and_release_helpers(monkeypatch):
     assert same["ok"] is True and same["available"] is False and same["status"] == "up_to_date"
     invalid = bot.check_for_update("0.9.0", release={"version": "1.0.0-beta"})
     assert invalid["ok"] is False and invalid["available"] is False
+
+
+def test_release_redirect_probe_helpers_do_not_touch_api(monkeypatch):
+    assert bot._stable_version_from_release_location(
+        "https://github.com/x3studios/home/releases/tag/v0.9.3"
+    ) == "0.9.3"
+    assert bot._stable_version_from_release_location(
+        "https://www.github.com/x3studios/home/releases/tag/1.2.0"
+    ) == "1.2.0"
+    assert bot._stable_version_from_release_location(
+        "/x3studios/home/releases/tag/v0.10.0"
+    ) == "0.10.0"
+    for invalid in (
+        "",
+        "https://github.com/x3studios/home/releases/tag/v0.10.0-beta",
+        "https://github.com/x3studios/home/releases/tag/not-a-version",
+        "https://github.com/x3studios/other/releases/tag/v0.10.0",
+        "https://github.com/x3studios/home/releases/latest",
+        "https://github.com/x3studios/home/releases/tag/v0.10.0/extra",
+        "http://github.com/x3studios/home/releases/tag/v0.10.0",
+        "https://github.com.evil.example/x3studios/home/releases/tag/v0.10.0",
+    ):
+        assert bot._stable_version_from_release_location(invalid) is None, invalid
+
+    def api_forbidden(*args, **kwargs):
+        raise AssertionError("GitHub REST API must not be used by the redirect probe")
+
+    monkeypatch.setattr(bot, "urlopen", api_forbidden)
+
+    class FakeResponse:
+        def __init__(self, status, headers):
+            self.status = status
+            self.headers = headers
+            self.closed = False
+
+        def close(self):
+            self.closed = True
+
+    class FakeOpener:
+        def __init__(self, response=None, error=None):
+            self.response = response
+            self.error = error
+            self.requests = []
+            self.timeouts = []
+
+        def open(self, request, timeout=None):
+            self.requests.append(request)
+            self.timeouts.append(timeout)
+            if self.error is not None:
+                raise self.error
+            return self.response
+
+    response = FakeResponse(302, {"Location": "https://github.com/x3studios/home/releases/tag/v0.10.0"})
+    opener = FakeOpener(response=response)
+    assert bot.fetch_latest_stable_version(timeout=7, opener=opener) == "0.10.0"
+    assert len(opener.requests) == 1
+    request = opener.requests[0]
+    assert request.full_url == bot.GITHUB_RELEASES_LATEST_URL
+    assert request.get_method() == "HEAD"
+    assert f"TurboSparx/{bot.APP_VERSION}" in request.get_header("User-agent")
+    assert opener.timeouts == [7]
+    assert response.closed is True
+
+    # urllib raises HTTPError for the 302 when redirects are disabled.
+    http_error = HTTPError(
+        bot.GITHUB_RELEASES_LATEST_URL, 302, "Found",
+        {"Location": "https://github.com/x3studios/home/releases/tag/v0.11.0"}, None,
+    )
+    opener = FakeOpener(error=http_error)
+    assert bot.fetch_latest_stable_version(opener=opener) == "0.11.0"
+    assert len(opener.requests) == 1
+
+    with pytest.raises(ValueError):
+        bot.fetch_latest_stable_version(opener=FakeOpener(response=FakeResponse(200, {})))
+    with pytest.raises(ValueError):
+        bot.fetch_latest_stable_version(opener=FakeOpener(response=FakeResponse(
+            302, {"Location": "https://github.com/x3studios/home/releases/tag/v1.0.0-rc1"}
+        )))
+    not_found = HTTPError(bot.GITHUB_RELEASES_LATEST_URL, 404, "Not Found", {}, None)
+    with pytest.raises(HTTPError):
+        bot.fetch_latest_stable_version(opener=FakeOpener(error=not_found))
+
+
+class _FakeStopEvent:
+    def __init__(self, waits_until_stop=None):
+        self.waits_until_stop = waits_until_stop
+        self.set_flag = False
+        self.wait_calls = []
+
+    def is_set(self):
+        return self.set_flag
+
+    def set(self):
+        self.set_flag = True
+
+    def wait(self, timeout=None):
+        self.wait_calls.append(timeout)
+        if self.waits_until_stop is not None and len(self.wait_calls) >= self.waits_until_stop:
+            self.set_flag = True
+        return self.set_flag
+
+
+def test_auto_update_worker_polls_redirect_every_30_seconds_and_stays_quiet_when_current():
+    state = bot._empty_update_state()
+    stop = _FakeStopEvent(waits_until_stop=1)
+    calls = {"probe": 0, "check": 0, "apply": 0}
+
+    def probe():
+        calls["probe"] += 1
+        return "0.9.3"
+
+    def checker():
+        calls["check"] += 1
+        return bot.check_for_update("0.9.3", release={"version": "0.10.0"})
+
+    def applier(release):
+        calls["apply"] += 1
+        return True, ""
+
+    bot._run_auto_update_worker(
+        {"auto_update": True}, state, stop,
+        probe=probe, update_checker=checker, update_applier=applier,
+        current_version="0.9.3",
+    )
+    assert bot.AUTO_UPDATE_INTERVAL_SECONDS == 30
+    assert calls == {"probe": 1, "check": 0, "apply": 0}
+    assert stop.wait_calls == [30.0]
+    assert state["checked"] is True
+    assert state["available"] is False
+    assert state["status"] == "up_to_date"
+    assert state["latest_version"] == "0.9.3"
+    assert state["error"] == ""
+
+
+def test_auto_update_worker_stages_newer_version_once_and_never_restarts():
+    state = bot._empty_update_state()
+    release = {
+        "version": "0.10.0",
+        "tag": "v0.10.0",
+        "asset_name": "TurboSparx-v0.10.0.zip",
+        "asset_url": "https://github.com/x3studios/home/releases/download/v0.10.0/TurboSparx-v0.10.0.zip",
+    }
+    stop = _FakeStopEvent()
+    calls = {"probe": 0, "check": 0, "apply": []}
+
+    def probe():
+        calls["probe"] += 1
+        return "0.10.0"
+
+    def checker():
+        calls["check"] += 1
+        return bot.check_for_update("0.9.3", release=release)
+
+    def applier(item):
+        calls["apply"].append(item)
+        return True, ""
+
+    bot._run_auto_update_worker(
+        {"auto_update": True}, state, stop,
+        probe=probe, update_checker=checker, update_applier=applier,
+        current_version="0.9.3",
+    )
+    assert calls == {"probe": 1, "check": 1, "apply": [release]}
+    assert stop.wait_calls == []
+    assert state["ready"] is True
+    assert state["applying"] is False
+    assert state["restarting"] is False
+    assert state["available"] is False
+    assert state["checked"] is True
+    assert state["latest_version"] == "0.10.0"
+    assert state["status"] == "ready"
+    assert "Restart to install" in state["message"]
+    assert state["error"] == ""
+
+
+def test_auto_update_worker_does_not_retry_a_failed_version_every_tick():
+    state = bot._empty_update_state()
+    release = {"version": "0.10.0"}
+    stop = _FakeStopEvent(waits_until_stop=3)
+    calls = {"probe": 0, "check": 0, "apply": 0}
+
+    def probe():
+        calls["probe"] += 1
+        return "0.10.0"
+
+    def checker():
+        calls["check"] += 1
+        return bot.check_for_update("0.9.3", release=release)
+
+    def applier(item):
+        calls["apply"] += 1
+        return False, "download corrupted"
+
+    bot._run_auto_update_worker(
+        {"auto_update": True}, state, stop,
+        probe=probe, update_checker=checker, update_applier=applier,
+        current_version="0.9.3",
+    )
+    assert calls == {"probe": 3, "check": 1, "apply": 1}
+    assert stop.wait_calls == [30.0, 30.0, 30.0]
+    assert state["ready"] is False
+    assert state["applying"] is False
+    assert state["available"] is True
+    assert state["latest_version"] == "0.10.0"
+    assert state["error"] == "download corrupted"
+
+
+def test_auto_update_worker_respects_toggle_stop_and_probe_errors():
+    # Disabled in the live store: waits without probing.
+    state = bot._empty_update_state()
+    stop = _FakeStopEvent(waits_until_stop=2)
+    probes = []
+    bot._run_auto_update_worker(
+        {"auto_update": False}, state, stop,
+        probe=lambda: probes.append("probe") or "0.10.0",
+        current_version="0.9.3",
+    )
+    assert probes == []
+    assert stop.wait_calls == [30.0, 30.0]
+    assert state["checked"] is False
+
+    # Already stopped: exits before any work or wait.
+    state = bot._empty_update_state()
+    stop = _FakeStopEvent()
+    stop.set()
+    probes = []
+    bot._run_auto_update_worker(
+        {"auto_update": True}, state, stop,
+        probe=lambda: probes.append("probe") or "0.10.0",
+        current_version="0.9.3",
+    )
+    assert probes == []
+    assert stop.wait_calls == []
+
+    # Probe errors surface in state, then retry on the next interval.
+    state = bot._empty_update_state()
+    stop = _FakeStopEvent(waits_until_stop=2)
+    probe_errors = []
+
+    def failing_probe():
+        probe_errors.append("offline")
+        raise OSError("offline")
+
+    bot._run_auto_update_worker(
+        {"auto_update": True}, state, stop,
+        probe=failing_probe, current_version="0.9.3",
+    )
+    assert probe_errors == ["offline", "offline"]
+    assert stop.wait_calls == [30.0, 30.0]
+    assert state["checked"] is True
+    assert state["available"] is False
+    assert state["status"] == "error"
+    assert state["error"] == "Could not check GitHub releases: offline"
+    assert state["message"] == "Could not check GitHub releases: offline"
+
+    # Ready state is terminal: the worker exits instead of probing again.
+    state = bot._empty_update_state()
+    state["ready"] = True
+    stop = _FakeStopEvent()
+    probes = []
+    bot._run_auto_update_worker(
+        {"auto_update": True}, state, stop,
+        probe=lambda: probes.append("probe") or "0.10.0",
+        current_version="0.9.3",
+    )
+    assert probes == []
+    assert stop.wait_calls == []
 
 
 def test_validate_update_zip_requires_stable_payload(tmp_path):

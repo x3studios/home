@@ -32,8 +32,9 @@ import subprocess
 import zipfile
 from pathlib import Path
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-from urllib.request import Request, urlopen
+from urllib.request import HTTPRedirectHandler, Request, build_opener, urlopen
 from urllib.error import HTTPError, URLError
+from urllib.parse import unquote, urljoin, urlparse
 
 warnings.filterwarnings("ignore", category=SyntaxWarning)
 print("  [*] Loading TurboSparx modules...", flush=True)
@@ -58,7 +59,7 @@ from pricing import MODEL_PRICING_PER_1M, compute_call_cost_and_credits
 from theme_data import SINGLE_THEME, THEME_MODAL_PALETTES, VALID_THEMES
 
 
-APP_VERSION = "0.9.2"
+APP_VERSION = "0.9.3"
 APP_NAME = f"TurboSparx [v{APP_VERSION}]"
 GITHUB_REPO = "x3studios/home"
 GITHUB_LATEST_RELEASE_API = f"https://api.github.com/repos/{GITHUB_REPO}/releases/latest"
@@ -66,6 +67,7 @@ GITHUB_RELEASES_LATEST_URL = f"https://github.com/{GITHUB_REPO}/releases/latest"
 GITHUB_DOWNLOAD_PREFIX = f"https://github.com/{GITHUB_REPO}/releases/download/"
 MAX_UPDATE_ZIP_BYTES = 256 * 1024 * 1024
 MAX_UPDATE_UNCOMPRESSED_BYTES = 300 * 1024 * 1024
+AUTO_UPDATE_INTERVAL_SECONDS = 30
 UPDATE_STAGING_DIRNAME = "update_staging"
 UPDATE_STAGED_ZIP_NAME = "pending-update.zip"
 UPDATE_STAGED_META_NAME = "pending-update.json"
@@ -1852,6 +1854,116 @@ def fetch_latest_stable_release(timeout=15):
     return _stable_release_info(payload)
 
 
+_RELEASE_REDIRECT_CODES = frozenset({301, 302, 303, 307, 308})
+
+
+class _NoRedirectHandler(HTTPRedirectHandler):
+    """Stop urllib from following GitHub's release redirect for HEAD probes."""
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        return None
+
+
+def _stable_version_from_release_location(location):
+    """Extract the stable ``X.Y.Z`` version from a GitHub release redirect."""
+    text = str(location or "").strip()
+    if not text:
+        return None
+    try:
+        target = urlparse(urljoin(GITHUB_RELEASES_LATEST_URL, text))
+    except Exception:
+        return None
+    if target.scheme != "https":
+        return None
+    if (target.hostname or "").lower() not in ("github.com", "www.github.com"):
+        return None
+    path = unquote(target.path or "")
+    segments = [segment for segment in path.split("/") if segment]
+    if len(segments) != 5:
+        return None
+    if [segment.lower() for segment in segments[:4]] != ["x3studios", "home", "releases", "tag"]:
+        return None
+    parsed = parse_stable_version(segments[4])
+    if parsed is None:
+        return None
+    return ".".join(str(part) for part in parsed)
+
+
+def fetch_latest_stable_version(timeout=10, opener=None):
+    """Resolve the latest published stable version with one HEAD redirect probe.
+
+    GitHub answers ``/releases/latest`` with a lightweight 302 to
+    ``/releases/tag/vX.Y.Z``. Reading only that Location header avoids the REST
+    API (and its hourly unauthenticated quota) while 30-second polling runs.
+    """
+    opener = opener or build_opener(_NoRedirectHandler())
+    request = Request(GITHUB_RELEASES_LATEST_URL, method="HEAD", headers={
+        "User-Agent": f"TurboSparx/{APP_VERSION}",
+        "Accept": "text/html",
+    })
+    response = None
+    try:
+        try:
+            response = opener.open(request, timeout=timeout)
+        except HTTPError as exc:
+            try:
+                if exc.code not in _RELEASE_REDIRECT_CODES:
+                    raise
+                headers = getattr(exc, "headers", None)
+                location = headers.get("Location") if headers is not None else None
+                version = _stable_version_from_release_location(location)
+                if not version:
+                    raise ValueError("GitHub's latest release redirect was not a stable TurboSparx release.")
+                return version
+            finally:
+                try:
+                    exc.close()
+                except Exception:
+                    pass
+        status = getattr(response, "status", None)
+        if status is None:
+            status = getattr(response, "code", None)
+        if status not in _RELEASE_REDIRECT_CODES:
+            raise ValueError("GitHub did not return a latest release redirect.")
+        headers = getattr(response, "headers", None)
+        location = headers.get("Location") if headers is not None else None
+        version = _stable_version_from_release_location(location)
+        if not version:
+            raise ValueError("GitHub's latest release redirect was not a stable TurboSparx release.")
+        return version
+    finally:
+        if response is not None:
+            try:
+                response.close()
+            except Exception:
+                pass
+
+
+def _update_check_for_latest_version(latest_version, current_version=None):
+    """Build check_for_update-style result from the redirect version alone."""
+    current = str(current_version or APP_VERSION).strip()
+    current_parsed = parse_stable_version(current)
+    if current_parsed is None:
+        current = APP_VERSION
+        current_parsed = parse_stable_version(current)
+    current = ".".join(str(part) for part in current_parsed)
+    latest_parsed = parse_stable_version(str(latest_version or "").strip())
+    if latest_parsed is None:
+        raise ValueError("The latest release version is not a stable version.")
+    latest = ".".join(str(part) for part in latest_parsed)
+    available = _version_newer(latest, current)
+    return {
+        "ok": True,
+        "status": "available" if available else "up_to_date",
+        "current_version": current,
+        "latest_version": latest,
+        "available": available,
+        "release": None,
+        "message": (f"TurboSparx v{latest} is available." if available
+                    else f"TurboSparx is up to date (v{current})."),
+    }
+
+
 def check_for_update(current_version=None, release=None):
     """Return a JSON-safe update check result for the current app version."""
     current = str(current_version or APP_VERSION).strip()
@@ -2221,6 +2333,168 @@ def restart_to_install_update():
     if not staged:
         return False, "No staged update is ready to install."
     return schedule_update_install(staged["zip_path"])
+
+
+def _run_auto_update_worker(store, update_state, stop_event, probe=None,
+                            update_checker=None, update_applier=None,
+                            current_version=None,
+                            interval=AUTO_UPDATE_INTERVAL_SECONDS):
+    """Poll GitHub every ``interval`` seconds and stage newer stable releases.
+
+    The loop only issues a lightweight HEAD redirect probe until a newer
+    version is detected, then runs the full release lookup and staging once
+    per candidate version. It never restarts the app; a staged update waits
+    for the manual Restart action. The worker is testable through the
+    ``probe``, ``update_checker``, ``update_applier`` and ``stop_event`` hooks.
+    """
+    probe = probe or fetch_latest_stable_version
+    if update_checker is None:
+        update_checker = lambda: check_for_update(current_version)  # noqa: E731
+    update_applier = update_applier or apply_update
+    try:
+        wait_seconds = float(interval)
+    except (TypeError, ValueError):
+        wait_seconds = float(AUTO_UPDATE_INTERVAL_SECONDS)
+    if wait_seconds <= 0:
+        wait_seconds = float(AUTO_UPDATE_INTERVAL_SECONDS)
+    attempted_versions = set()
+
+    def _wait():
+        return bool(stop_event.wait(wait_seconds))
+
+    while not stop_event.is_set():
+        if not bool(store.get("auto_update", True)):
+            if _wait():
+                return
+            continue
+        with UPDATE_STATE_LOCK:
+            if (update_state.get("ready") or update_state.get("applying")
+                    or update_state.get("restarting")):
+                return
+        try:
+            latest_version = probe()
+            check = _update_check_for_latest_version(latest_version, current_version)
+        except Exception as exc:
+            message = str(exc) or "Could not check for updates."
+            failure = {
+                "ok": False,
+                "status": "error",
+                "available": False,
+                "message": f"Could not check GitHub releases: {message}",
+            }
+            with UPDATE_STATE_LOCK:
+                blocked = bool(update_state.get("ready") or update_state.get("applying")
+                               or update_state.get("restarting"))
+            if blocked:
+                return
+            _apply_update_check_to_state(update_state, failure)
+            if _wait():
+                return
+            continue
+        if not check.get("available"):
+            with UPDATE_STATE_LOCK:
+                blocked = bool(update_state.get("ready") or update_state.get("applying")
+                               or update_state.get("restarting"))
+            if blocked:
+                return
+            _apply_update_check_to_state(update_state, check)
+            if _wait():
+                return
+            continue
+
+        candidate_version = str(check.get("latest_version") or "")
+        if not candidate_version or candidate_version in attempted_versions:
+            if _wait():
+                return
+            continue
+        attempted_versions.add(candidate_version)
+        if stop_event.is_set():
+            return
+        with UPDATE_STATE_LOCK:
+            if (update_state.get("ready") or update_state.get("applying")
+                    or update_state.get("restarting")):
+                return
+            update_state["checking"] = True
+        try:
+            full_check = update_checker()
+        except Exception as exc:
+            with UPDATE_STATE_LOCK:
+                update_state["checking"] = False
+            message = str(exc) or "Could not check for updates."
+            failure = {
+                "ok": False,
+                "status": "error",
+                "available": False,
+                "message": f"Could not check GitHub releases: {message}",
+            }
+            with UPDATE_STATE_LOCK:
+                blocked = bool(update_state.get("ready") or update_state.get("applying")
+                               or update_state.get("restarting"))
+            if blocked:
+                return
+            _apply_update_check_to_state(update_state, failure)
+            if _wait():
+                return
+            continue
+        with UPDATE_STATE_LOCK:
+            update_state["checking"] = False
+            blocked = bool(update_state.get("ready") or update_state.get("applying")
+                           or update_state.get("restarting"))
+        if blocked:
+            return
+        if not isinstance(full_check, dict):
+            full_check = {
+                "ok": False,
+                "status": "error",
+                "available": False,
+                "latest_version": "",
+                "release": None,
+                "message": "The update check returned an invalid result.",
+            }
+        _apply_update_check_to_state(update_state, full_check)
+        if not (full_check.get("ok") and full_check.get("available")
+                and isinstance(full_check.get("release"), dict)):
+            if _wait():
+                return
+            continue
+        release = full_check["release"]
+        version = str(release.get("version") or full_check.get("latest_version")
+                      or candidate_version)
+        if stop_event.is_set():
+            return
+        with UPDATE_STATE_LOCK:
+            if (update_state.get("ready") or update_state.get("applying")
+                    or update_state.get("restarting")):
+                return
+            update_state["applying"] = True
+            update_state["error"] = ""
+        try:
+            ok, err = update_applier(release)
+        except Exception as exc:
+            ok, err = False, str(exc) or "The update could not be prepared."
+        if not ok:
+            with UPDATE_STATE_LOCK:
+                update_state["applying"] = False
+                update_state["checked"] = True
+                update_state["error"] = str(err or "The update could not be prepared.")
+            # Keep this version in attempted_versions so a broken asset is not
+            # downloaded again every 30 seconds.
+            if _wait():
+                return
+            continue
+        with UPDATE_STATE_LOCK:
+            update_state["applying"] = False
+            update_state["restarting"] = False
+            update_state["ready"] = True
+            update_state["checked"] = True
+            update_state["available"] = False
+            update_state["latest_version"] = version
+            update_state["status"] = "ready"
+            update_state["message"] = _ready_update_message(version)
+            update_state["error"] = ""
+        # Staged only: never restart automatically. The yellow header notice
+        # (and Settings) performs the manual restart once the user is ready.
+        return
 
 
 _POST_EXIT_UPDATE_SCRIPT = r"""param(
@@ -3137,70 +3411,30 @@ async def launch_app_screen():
     launch_event = asyncio.Event()
     loop = asyncio.get_running_loop()
     update_state = _empty_update_state()
+    worker_stop = threading.Event()
     restore_staged_update_state(update_state)
 
     app_token = secrets.token_urlsafe(32)
 
     def _on_launched(cfg):
+        worker_stop.set()
         result["cfg"] = cfg
         loop.call_soon_threadsafe(launch_event.set)
 
     def _on_maintenance_started():
+        worker_stop.set()
         threading.Timer(0.9, lambda: loop.call_soon_threadsafe(launch_event.set)).start()
 
     def _on_update_started():
+        worker_stop.set()
         threading.Timer(0.9, lambda: loop.call_soon_threadsafe(launch_event.set)).start()
 
     def _auto_update_worker():
         disabled = str(os.environ.get("TURBOSPARX_DISABLE_UPDATE", "")).strip().lower()
         if disabled in ("1", "true", "yes", "on"):
             return
-        if not bool(store.get("auto_update", True)):
-            return
         try:
-            with UPDATE_STATE_LOCK:
-                if update_state.get("applying") or update_state.get("restarting") or update_state.get("ready"):
-                    return
-                update_state["checking"] = True
-            try:
-                check = check_for_update()
-            finally:
-                with UPDATE_STATE_LOCK:
-                    update_state["checking"] = False
-            if launch_event.is_set():
-                return
-            with UPDATE_STATE_LOCK:
-                if update_state.get("applying") or update_state.get("restarting") or update_state.get("ready"):
-                    return
-            _apply_update_check_to_state(update_state, check)
-            if not (isinstance(check, dict) and check.get("ok") and check.get("available")
-                    and isinstance(check.get("release"), dict)):
-                return
-            release = check["release"]
-            with UPDATE_STATE_LOCK:
-                if update_state.get("applying") or update_state.get("restarting") or update_state.get("ready"):
-                    return
-                update_state["applying"] = True
-                update_state["error"] = ""
-            ok, err = apply_update(release)
-            if not ok:
-                with UPDATE_STATE_LOCK:
-                    update_state["applying"] = False
-                    update_state["error"] = str(err or "The update could not be prepared.")
-                return
-            version = str(release.get("version") or check.get("latest_version") or "")
-            with UPDATE_STATE_LOCK:
-                update_state["applying"] = False
-                update_state["restarting"] = False
-                update_state["ready"] = True
-                update_state["checked"] = True
-                update_state["available"] = False
-                update_state["latest_version"] = version
-                update_state["status"] = "ready"
-                update_state["message"] = _ready_update_message(version)
-                update_state["error"] = ""
-            # Staged only: never restart automatically. The yellow header
-            # notice (and the Settings button) performs the manual restart.
+            _run_auto_update_worker(store, update_state, worker_stop)
         except Exception as exc:
             with UPDATE_STATE_LOCK:
                 update_state["checking"] = False
@@ -3324,8 +3558,13 @@ async def launch_app_screen():
             apply_window_icon_by_title(APP_NAME, ICON_FILE)
 
             closed_event = asyncio.Event()
-            page.on("close", lambda *_: loop.call_soon_threadsafe(closed_event.set))
-            ctx.on("close", lambda *_: loop.call_soon_threadsafe(closed_event.set))
+
+            def _on_dashboard_closed(*_):
+                worker_stop.set()
+                loop.call_soon_threadsafe(closed_event.set)
+
+            page.on("close", _on_dashboard_closed)
+            ctx.on("close", _on_dashboard_closed)
             threading.Thread(
                 target=_auto_update_worker, name="TurboSparxAutoUpdate", daemon=True
             ).start()
@@ -3350,6 +3589,7 @@ async def launch_app_screen():
                 except Exception as close_error:
                     print(f"[Shutdown] Fallback browser close note: {close_error}")
     finally:
+        worker_stop.set()
         # shutdown() waits for serve_forever() to leave its loop. Run it off the
         # event-loop thread and bound the wait so a stuck HTTP handler cannot
         # keep TurboSparx open after the dashboard is closed.
