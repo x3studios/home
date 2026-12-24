@@ -228,6 +228,14 @@ function Format-Command {
                 Arguments = @('-m','pip','install','--disable-pip-version-check','--no-warn-script-location','--retries','3','--timeout','90','--progress-bar','raw',$target)
             }
         }
+        'pip-install-reqs' {
+            $requirements = Join-Path $root 'requirements.txt'
+            if (-not [System.IO.File]::Exists($requirements)) { throw "requirements.txt is missing: $requirements" }
+            return @{
+                FileName = $exe
+                Arguments = @('-m','pip','install','--disable-pip-version-check','--no-warn-script-location','--retries','3','--timeout','90','--progress-bar','raw','-r',$requirements)
+            }
+        }
         'playwright-install' {
             if ($target -notin @('chromium','firefox','webkit','chrome','msedge')) { throw "Unsupported Playwright engine '$target'." }
             return @{
@@ -249,6 +257,7 @@ function Format-Command {
 
 $defaultLabel = switch ($kind.ToLowerInvariant()) {
     'pip-install'        { "Installing $target" }
+    'pip-install-reqs'   { 'Installing required Python packages' }
     'playwright-install' { "Downloading $target browser" }
     'python-installer'   { 'Installing Python 3.13.17' }
     'pip-bootstrap'      { 'Installing pip' }
@@ -263,6 +272,7 @@ if (-not [string]::IsNullOrWhiteSpace($Label)) { $defaultLabel = Clean-Text $Lab
 # whenever a tool prints nothing numeric. Real parsed percentages always win.
 $expectedByKind = @{
     'pip-install'        = 26.0
+    'pip-install-reqs'   = 32.0
     'pip-bootstrap'      = 18.0
     'playwright-install' = 70.0
     'winget-install'     = 80.0
@@ -343,7 +353,7 @@ function Process-OutputSegment([string]$RawLine) {
     $script:lastActivity = [DateTime]::UtcNow
     $lowerKind = $kind.ToLowerInvariant()
 
-    if ($lowerKind -eq 'pip-install' -or $lowerKind -eq 'pip-bootstrap') {
+    if ($lowerKind -eq 'pip-install' -or $lowerKind -eq 'pip-install-reqs' -or $lowerKind -eq 'pip-bootstrap') {
         if ($line -match '(?i)^Collecting\s+(.{2,90})') {
             $pkg = ($Matches[1] -replace '[^\p{L}\p{N} ._+()@=/-]','').Trim()
             Start-ProgressPhase "Collecting $pkg" 9.0 $true

@@ -213,30 +213,24 @@ if exist "%PYDIR%\Scripts" set "PATH=%PYDIR%\Scripts;%PATH%"
 set "TASK_PYTHON=!PYTHON!"
 
 call :progress 64 "Checking required AI and browser components..."
+set "REQS_MISSING=0"
 "%PYTHON%" -m pip show playwright >nul 2>&1
-if errorlevel 1 (
-    call :progress 68 "Downloading and installing Playwright..."
-    set "TASK_KIND=pip-install"
-    set "TASK_TARGET=playwright"
-    set "TASK_EXE=!PYTHON!"
-    call :managed_task "Downloading and installing Playwright..." 68 1800 150 7
-    if "!TASK_RC!"=="1223" goto :cancelled
-    if errorlevel 1 (
-        call :failed "Could not install Playwright. See runtime\startup.log."
+if errorlevel 1 set "REQS_MISSING=1"
+"%PYTHON%" -m pip show google-genai >nul 2>&1
+if errorlevel 1 set "REQS_MISSING=1"
+if "!REQS_MISSING!"=="1" (
+    if not exist "%ROOT%requirements.txt" (
+        call :failed "requirements.txt is missing from the install folder. Re-extract the full ZIP."
         exit /b 1
     )
-)
-
-"%PYTHON%" -m pip show google-genai >nul 2>&1
-if errorlevel 1 (
-    call :progress 76 "Downloading and installing Google GenAI..."
-    set "TASK_KIND=pip-install"
-    set "TASK_TARGET=google-genai"
+    call :progress 68 "Installing required Python packages..."
+    set "TASK_KIND=pip-install-reqs"
+    set "TASK_TARGET=requirements"
     set "TASK_EXE=!PYTHON!"
-    call :managed_task "Downloading and installing Google GenAI..." 76 1500 150 5
+    call :managed_task "Installing required Python packages..." 68 1800 150 7
     if "!TASK_RC!"=="1223" goto :cancelled
     if errorlevel 1 (
-        call :failed "Could not install Google GenAI. See runtime\startup.log."
+        call :failed "Could not install the Python requirements. See runtime\startup.log."
         exit /b 1
     )
 )
@@ -548,7 +542,7 @@ exit /b 0
 
 :check_required_files
 set "MISSING_INSTALLER_FILE="
-for %%F in (app\turbosparx_bot.py launcher\startup.ps1 launcher\startup_splash.ps1 launcher\run_task.ps1 launcher\download_file.ps1 launcher\browser_state.ps1 launcher\check_engine.ps1 launcher\get_browser_support.ps1 launcher\run_hidden.vbs launcher\check_python.ps1 launcher\INSTALLER_FILES.txt icons\README.txt icons\LICENSE.txt icons\layout-dashboard.svg icons\users-round.svg icons\chart-no-axes-column-increasing.svg icons\settings-2.svg icons\key-round.svg icons\bot.svg icons\timer.svg icons\circle-check.svg icons\shield-check.svg icons\wand-sparkles.svg icons\book-open-check.svg icons\folder-plus.svg icons\external-link.svg icons\search.svg icons\sparkles.svg icons\layers-2.svg icons\play.svg icons\triangle.svg) do (
+for %%F in (requirements.txt app\turbosparx_bot.py app\launcher_ui.py app\hud_script.py app\maintenance_script.py app\pricing.py app\theme_data.py launcher\startup.ps1 launcher\startup_splash.ps1 launcher\run_task.ps1 launcher\download_file.ps1 launcher\browser_state.ps1 launcher\check_engine.ps1 launcher\get_browser_support.ps1 launcher\run_hidden.vbs launcher\check_python.ps1 launcher\INSTALLER_FILES.txt icons\README.txt icons\LICENSE.txt icons\layout-dashboard.svg icons\users-round.svg icons\chart-no-axes-column-increasing.svg icons\settings-2.svg icons\key-round.svg icons\bot.svg icons\timer.svg icons\circle-check.svg icons\shield-check.svg icons\wand-sparkles.svg icons\book-open-check.svg icons\folder-plus.svg icons\external-link.svg icons\search.svg icons\sparkles.svg icons\layers-2.svg icons\play.svg icons\triangle.svg) do (
     if not exist "%ROOT%%%F" (
         echo [MISSING] %%F
         set "MISSING_INSTALLER_FILE=1"

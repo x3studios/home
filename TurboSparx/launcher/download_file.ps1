@@ -24,7 +24,9 @@ switch ($Kind) {
         $description = 'python-3.13.17-amd64.exe'
     }
     'pip' {
-        $uri = 'https://bootstrap.pypa.io/get-pip.py'
+        # Immutable, commit-pinned get-pip.py (pip 26.3.1). The download is
+        # verified against its SHA-256 in Test-DownloadedFile before execution.
+        $uri = 'https://raw.githubusercontent.com/pypa/get-pip/3897b07008457fda1295d51757966f9190d612b1/public/get-pip.py'
         $destination = Join-Path $runtime 'get-pip.py'
         $description = 'get-pip.py'
     }
@@ -136,10 +138,27 @@ Set-DownloadPhase ("$description - checking file size") 6
 Write-DownloadStatus -ItemPercent -1 -Received 0 -Total 0 -Name ("$description - checking file size")
 $knownRemoteLength = Get-RemoteContentLength
 
+function Get-Sha256Hex([string]$Path) {
+    $sha = [System.Security.Cryptography.SHA256]::Create()
+    $hashStream = $null
+    try {
+        $hashStream = [System.IO.File]::OpenRead($Path)
+        $hashBytes = $sha.ComputeHash($hashStream)
+        return ([System.BitConverter]::ToString($hashBytes) -replace '-', '').ToLowerInvariant()
+    } finally {
+        if ($hashStream) { $hashStream.Dispose() }
+        $sha.Dispose()
+    }
+}
+
 function Test-DownloadedFile([string]$Path) {
     $file = Get-Item -LiteralPath $Path -ErrorAction Stop
     if ($file.Length -lt 1024) { throw "Downloaded file is too small ($($file.Length) bytes)." }
     if ($Kind -eq 'pip') {
+        $expectedHash = '5e94c07a6edd97b0253953e677990add4f01a9ae5a56ee3ff00fbfa17156985f'
+        # Hash with .NET directly so verification never depends on module autoloading.
+        $actualHash = Get-Sha256Hex $Path
+        if ($actualHash -ne $expectedHash) { throw "get-pip.py SHA-256 mismatch (received $actualHash)." }
         $text = [System.IO.File]::ReadAllText($Path)
         if ($text.Length -lt 1000 -or $text -notmatch 'pip') { throw 'Downloaded pip bootstrap is not a valid Python script.' }
         return
@@ -148,16 +167,7 @@ function Test-DownloadedFile([string]$Path) {
         $expectedSigner = 'Python Software Foundation'
         $expectedHash = '5da012101ba2e17113a9a1cd901e9ce1441086f2b7ecb5de06ec94163899a190'
         # Hash with .NET directly so verification never depends on module autoloading.
-        $sha = [System.Security.Cryptography.SHA256]::Create()
-        $hashStream = $null
-        try {
-            $hashStream = [System.IO.File]::OpenRead($Path)
-            $hashBytes = $sha.ComputeHash($hashStream)
-            $actualHash = ([System.BitConverter]::ToString($hashBytes) -replace '-', '').ToLowerInvariant()
-        } finally {
-            if ($hashStream) { $hashStream.Dispose() }
-            $sha.Dispose()
-        }
+        $actualHash = Get-Sha256Hex $Path
         if ($actualHash -ne $expectedHash) { throw "Python installer SHA-256 mismatch (received $actualHash)." }
     } else {
         $expectedSigner = 'Brave Software'

@@ -1,116 +1,180 @@
 <div align="center">
 
-  <h1>Turbo Sparx</h1>
+  # TurboSparx
 
-  <p>
-    <strong>An automatic Sparx Maths homework completer with AI — open source, local-first, and built with automatic updates.</strong>
-  </p>
+  **An automatic Sparx Maths homework assistant with AI — free, open source, local-first, and built for Windows.**
 
-  <p>
-    <a href="https://x3studios.github.io/home/"><strong>Live Website</strong></a>
-    &nbsp;&nbsp;·&nbsp;&nbsp;
-    <a href="https://github.com/x3studios/home"><strong>Repository</strong></a>
-    &nbsp;&nbsp;·&nbsp;&nbsp;
-    <a href="https://github.com/x3studios/home/releases"><strong>Releases</strong></a>
-    &nbsp;&nbsp;·&nbsp;&nbsp;
-    <a href="https://github.com/x3studios/home/issues"><strong>Issues</strong></a>
-  </p>
+  [Live website](https://x3studios.github.io/home/) &nbsp;·&nbsp;
+  [Repository](https://github.com/x3studios/home) &nbsp;·&nbsp;
+  [Releases](https://github.com/x3studios/home/releases) &nbsp;·&nbsp;
+  [Issues](https://github.com/x3studios/home/issues)
 
-  <p>
-    <img src="https://img.shields.io/badge/Release-Jan%201%2C%202027%2000%3A00%20GMT-f87171?style=flat-square&labelColor=0b0b0d" alt="Release Date" />
-    <img src="https://img.shields.io/badge/OS-Windows%2010%20%2F%2011%20(x86%20%2F%20x64)-60a5fa?style=flat-square&labelColor=0b0b0d" alt="Target OS" />
-    <img src="https://img.shields.io/badge/Package-Installer%20(.zip)-22d3ee?style=flat-square&labelColor=0b0b0d" alt="Package Format" />
-    <img src="https://img.shields.io/badge/License-Open%20Source-4ade80?style=flat-square&labelColor=0b0b0d" alt="Open Source" />
-  </p>
+  ![Release date](https://img.shields.io/badge/Release-Jan%201%2C%202027%2000%3A00%20GMT-f87171?style=flat-square&labelColor=0b0b0d)
+  ![Target OS](https://img.shields.io/badge/OS-Windows%2010%20%2F%2011%20(x86%20%2F%20x64)-60a5fa?style=flat-square&labelColor=0b0b0d)
+  ![Package](https://img.shields.io/badge/Package-Installer%20(.zip)-22d3ee?style=flat-square&labelColor=0b0b0d)
+  ![AI providers](https://img.shields.io/badge/AI-Gemini%20%2F%20OpenAI%20%2F%20DeepSeek-a78bfa?style=flat-square&labelColor=0b0b0d)
 
 </div>
 
----
+## What is TurboSparx?
 
-## Overview
+TurboSparx is a desktop assistant that reads Sparx Maths questions in a real browser and solves them with an AI model of your choice. You bring your own API key; the app is free, the source is public, and nothing is sent anywhere except your AI provider and Sparx itself.
 
-**Turbo Sparx** is a completely open-source Windows desktop application designed to automate Sparx Maths homework cleanly using your own AI API key. It launches on **January 1, 2027 at 00:00 GMT** as a Windows `.zip` installer archive (`x86` & `x64`), with **Mac** and **Android** builds planned for later releases.
+The Windows installer ships as a `.zip` on **January 1, 2027 at 00:00 GMT**. macOS and Android are planned for later. This repository holds both the landing page and the complete application source.
 
-Track the live release countdown and unlock the download when it goes live at **[x3studios.github.io/home](https://x3studios.github.io/home/)**.
+## Features
 
----
+| | |
+| --- | --- |
+| **Multi-provider AI** | Gemini, OpenAI and DeepSeek with your own key, model discovery, drag-ordered fallback and Smart Save routing. Claude and Grok are planned. |
+| **Sparx workflow** | Processes the latest homework dropdown in order, including revision questions, times tables, flashcards, interactive questions and Bookwork Checks. |
+| **Bookwork tracking** | Records each question's bookwork code locally and auto-fills checks when they appear. |
+| **Natural pacing** | Configurable delays and human-like input timing instead of instant-submitting answers. |
+| **Configurable HUD** | Corner or side question HUD layouts, targeted screenshots and helper tooltips while the solver runs. |
+| **Usage controls** | Provider-reported token tracking, session and lifetime usage, plus token and spending caps with pause or stop actions. |
+| **Profiles** | Multiple Sparx logins per PC with per-profile session progress. |
+| **Built-in updater** | After the initial `.zip` install, TurboSparx checks GitHub Releases and updates itself automatically. |
+| **Local-first** | No telemetry. Profiles, bookwork codes, usage stats and cached answers stay on your machine. |
 
-## Core Features
+## Platforms & AI providers
 
-| Feature | Details |
-| :--- | :--- |
-| **Multi-Provider AI (BYOK)** | Plug in your own local API key for **Gemini**, **OpenAI**, or **DeepSeek** — no subscriptions or middleman servers. |
-| **Built-In Auto-Updater** | Checks for new GitHub releases automatically inside the app after the initial `.zip` installation. |
-| **Bookwork & Step Handling** | Tracks every question's bookwork code locally on your device to auto-fill bookwork checks and multi-step maths inputs. |
-| **Configurable Pacing** | Adjustable delays and natural input timing instead of instant-submitting answers. |
-| **Open Source & Private** | Full source transparency on GitHub, zero telemetry, and API keys stay strictly on your machine. |
+| | Now | Planned |
+| --- | --- | --- |
+| **Operating systems** | Windows 10 / 11 (x86 / x64) | macOS, Android |
+| **AI providers** | Gemini, OpenAI, DeepSeek | Claude, Grok |
+| **Browsers driven** | Microsoft Edge (enabled by default), plus optional Chrome, Brave, Firefox and a bundled Chromium fallback | — |
 
----
+## Getting started (Windows)
 
-## Platform & AI Support
+1. **Download** `TurboSparx-<version>.zip` from [Releases](https://github.com/x3studios/home/releases). The release goes live on January 1, 2027 at 00:00 GMT; until then the website's download button stays disabled.
+2. **Extract** the whole archive into a writable folder (for example `Documents\TurboSparx`). Do not run it from inside the ZIP or from `Program Files`.
+3. **Run `run.bat`** from the extracted folder. On first launch it prepares a private runtime inside `runtime\`:
+   - installs Python 3.13.17 from python.org when no compatible Python is available (SHA-256 and Authenticode verified);
+   - bootstraps pip from a commit-pinned `get-pip.py` whose SHA-256 is verified;
+   - installs the packages pinned in [requirements.txt](requirements.txt) (`google-genai==3.12.0`, `playwright==1.66.1`) and the optional `keyboard` shortcut package;
+   - downloads only the browsers you have enabled in Settings.
+4. **Open the dashboard** that appears when setup finishes. Under **Settings → AI**, paste your API key and verify models. Add a Sparx profile with your school, username and password.
+5. **Keep it updated.** After the first install, updates arrive from GitHub Releases from inside the app.
 
-### Platforms
+The installer layout is described in [TurboSparx/launcher/INSTALLER_FILES.txt](TurboSparx/launcher/INSTALLER_FILES.txt): the ZIP root contains `run.bat` and `requirements.txt`, with `app/`, `icons/` and `launcher/` alongside them.
 
-| Platform | Architecture | Format | Status |
-| :--- | :--- | :--- | :--- |
-| **Windows 10 / 11** | `x86` / `x64` | Installer (`.zip`) | **Launching Jan 1, 2027** |
-| **macOS** | — | — | Coming Later |
-| **Android** | — | — | Coming Later |
+## Security & privacy
 
-### AI Providers
+- **Your keys stay local.** API keys are stored encrypted in `TurboSparx/app/apikey.enc` (Windows DPAPI, with a local HMAC-encrypted fallback on other systems). A legacy plaintext `apikey.txt` is migrated automatically on first load and replaced with a placeholder note. The `GEMINI_API_KEY` environment variable is still read as a fallback when no stored key exists.
+- **Locked-down local dashboard.** The dashboard server listens on `127.0.0.1` only. Every `/api/*` request must carry the random per-launch token (`X-App-Token`), and state-changing `POST` requests must also present a same-origin `Origin` header. Request bodies are capped at 1 MiB.
+- **Deliberate uninstall.** `POST /api/uninstall` requires the body `{"confirm": "UNINSTALL"}` (the typed confirmation from the Settings → Storage tab is checked on the server, not just in the UI).
+- **Verified downloads.** The Python installer is checked against its SHA-256 and Authenticode signer; `get-pip.py` comes from a pinned commit and is checked against its SHA-256; the Brave standalone installer is Authenticode-checked before it runs.
+- **No telemetry.** The only network calls are to the AI provider you configure, Sparx Maths, GitHub Releases for updates, and the download hosts used during setup.
 
-| Provider | Key Type | Notes | Status |
-| :--- | :--- | :--- | :--- |
-| **Gemini** | Local API Key (BYOK) | Free tier available via Google AI Studio | **Supported at Launch** |
-| **OpenAI** | Local API Key (BYOK) | Paid API key | **Supported at Launch** |
-| **DeepSeek** | Local API Key (BYOK) | Local API key | **Supported at Launch** |
-| **Claude** | — | — | Coming Later |
-| **Grok** | — | — | Coming Later |
-
----
-
-## Getting Started (At Launch)
-
-1. Visit **[x3studios.github.io/home](https://x3studios.github.io/home/)** or the **[Releases](https://github.com/x3studios/home/releases)** page once the countdown reaches zero.
-2. Download the Windows **Installer (`.zip`)** archive for your system (`x86` or `x64`).
-3. Extract the `.zip` archive and run the installer.
-4. Open **Turbo Sparx**, enter your **Gemini**, **OpenAI**, or **DeepSeek** API key, and set your preferred pacing delays.
-5. Future updates will be fetched automatically from within the app.
-
----
-
-## FAQ
-
-<details open>
-<summary><strong>[01] How much does Turbo Sparx cost?</strong></summary>
-<br />
-The app itself is completely free and open source. You just plug in your own Gemini, OpenAI, or DeepSeek API key — and Gemini offers a free tier.
-</details>
-
-<details>
-<summary><strong>[02] How does it handle Sparx bookwork checks?</strong></summary>
-<br />
-Turbo Sparx tracks every question's bookwork code locally on your device and auto-fills bookwork checks when prompted.
-</details>
-
-<details>
-<summary><strong>[03] Does it submit answers instantly?</strong></summary>
-<br />
-No — it includes configurable delays and natural input timing instead of instant-submitting.
-</details>
-
-<details>
-<summary><strong>[04] How do updates work after installing?</strong></summary>
-<br />
-After the initial <code>.zip</code> install, Turbo Sparx automatically checks for new GitHub releases inside the app.
-</details>
-
----
-
-## Repository Contents
+## Repository contents
 
 ```text
 home/
-├── index.html   # Turbo Sparx landing page, countdown, interactive FAQ tabs & ASCII wave field
-├── icon.svg     # Vector icon & browser favicon
-└── README.md    # Documentation
+├── index.html                  # Landing page: countdown, FAQ tabs, features, download button (inline favicon)
+├── README.md                   # This documentation
+├── requirements.txt            # Pinned runtime dependencies installed by run.bat
+├── pyproject.toml              # Project metadata, pytest and ruff configuration
+├── .editorconfig
+├── .gitignore                  # Keeps keys, profiles, logs and runtime state out of git
+├── .github/
+│   └── workflows/
+│       ├── ci.yml              # Tests, lint, PowerShell parse check and link check
+│       └── release.yml         # Builds the ZIP and attaches it to a tagged GitHub Release
+├── scripts/
+│   └── check_links.py          # Offline/online check of index.html and README.md
+├── tests/
+│   ├── conftest.py
+│   ├── test_extract.py         # Answer extraction and pricing helpers
+│   ├── test_http_server.py     # Dashboard HTTP hardening (token, origin, typed confirm, body cap)
+│   └── test_static.py          # Landing page, README, launcher and manifest invariants
+└── TurboSparx/                 # Application payload shipped in the release ZIP
+    ├── run.bat                 # Only root-level launcher; bootstraps the runtime and starts the app
+    ├── image.png               # App logo served by the dashboard
+    ├── app/
+    │   ├── turbosparx_bot.py   # Dashboard server, solver workflow and browser control
+    │   ├── launcher_ui.py      # Self-contained dashboard HTML/CSS/JS
+    │   ├── hud_script.py       # In-page question HUD overlay script
+    │   ├── maintenance_script.py # Detached post-exit clear-cache / uninstall helper
+    │   ├── pricing.py          # Model pricing table and cost/credit helper
+    │   └── theme_data.py       # Supported theme ids and modal preview palettes
+    ├── icons/                  # Local Lucide SVG icons plus README.txt and LICENSE.txt
+    └── launcher/               # PowerShell/VBS setup helpers, INSTALLER_FILES.txt and README.txt
+```
+
+The favicon is an inline SVG data URI inside `index.html`; there is no separate icon file at the repository root. Images such as `TurboSparx/image.png` are not used by the landing page.
+
+## Development & testing
+
+Requirements: Python 3.11 or newer (CI runs 3.12 and 3.13; the Windows launcher provisions Python 3.13.17). Tests never launch a browser, call an AI provider or touch a real Sparx account.
+
+```powershell
+git clone https://github.com/x3studios/home.git
+cd home
+python -m venv .venv
+.\.venv\Scripts\Activate.ps1
+python -m pip install -r requirements.txt pytest ruff
+python -m pytest -q
+ruff check scripts tests
+python scripts/check_links.py
+```
+
+- **`pytest`** covers answer extraction (`tests/test_extract.py`), the dashboard HTTP server's token/origin/confirmation/body-limit rules (`tests/test_http_server.py`) and static invariants of the landing page, README, launcher and packaging manifest (`tests/test_static.py`). Server tests bind an ephemeral port on `127.0.0.1` and redirect all state files into a temporary directory.
+- **`ruff check scripts tests`** lints the tooling and tests. The application bundle under `TurboSparx/` is excluded from ruff in [pyproject.toml](pyproject.toml) because it contains large embedded HTML/JS assets and legacy formatting.
+- **`python scripts/check_links.py`** validates meta/Open Graph tags, the inline favicon, the download URL, the Buy Me a Coffee placeholder, the accessible countdown markup, local file references and external URL allowlist. Add `--online` to also request every external URL.
+- **PowerShell syntax check** (same as CI, run from the repository root):
+
+  ```powershell
+  Get-ChildItem TurboSparx/launcher -Filter *.ps1 | ForEach-Object {
+      $tokens = $null; $errors = $null
+      [void][System.Management.Automation.Language.Parser]::ParseFile($_.FullName, [ref]$tokens, [ref]$errors)
+      if ($errors.Count) { $errors | ForEach-Object { Write-Error $_.Message } }
+  }
+  ```
+
+`app/launcher_ui.py`, `app/hud_script.py` and `app/maintenance_script.py` hold large embedded HTML/JS strings; treat them as generated assets. When changing the dashboard markup, keep the `__APP_TOKEN__` meta placeholder intact — `make_app_handler()` replaces it per launch and the page's fetch wrapper sends it as `X-App-Token` on every `/api/*` call.
+
+### Releasing
+
+Pushing a tag such as `v0.8.2` runs `.github/workflows/release.yml`, which executes the test suite, stages the payload listed in [TurboSparx/launcher/INSTALLER_FILES.txt](TurboSparx/launcher/INSTALLER_FILES.txt) plus root `requirements.txt`, creates `TurboSparx-v0.8.2.zip` and attaches it to the GitHub Release. Because `index.html` and the README point at `releases/latest`, the newest published release becomes the download automatically.
+
+## FAQ
+
+<details>
+<summary><strong>Is TurboSparx free?</strong></summary>
+<br />
+Yes. The app is open source and free to use. You only pay your AI provider for usage if you choose a paid model; Gemini has a free tier and the dashboard tracks token and spending caps for you.
+</details>
+
+<details>
+<summary><strong>Where is my data stored?</strong></summary>
+<br />
+Everything machine-local lives under <code>TurboSparx/app/</code>: encrypted keys in <code>apikey.enc</code>, provider settings and model order in <code>ai_config.json</code>, Sparx profiles in <code>profiles.json</code>, bookwork codes in <code>bookwork_codes.txt</code>, usage stats in <code>usage.json</code>, progress in <code>session.json</code>, and the answer cache in <code>response_cache.json</code>. Baseline names are in <code>.gitignore</code> so they are never committed. The Settings → Storage tab shows exactly what "Clear &amp; re-download" removes and what it keeps.
+</details>
+
+<details>
+<summary><strong>What happens when I uninstall from the app?</strong></summary>
+<br />
+Settings → Storage → Uninstall asks you to type <code>UNINSTALL</code>. The browser sends that text to <code>/api/uninstall</code>, which rejects any request without the exact confirmation, a valid per-launch token and a same-origin <code>Origin</code>. A detached helper then waits for TurboSparx to exit and removes the install folder.
+</details>
+
+<details>
+<summary><strong>Why only Edge by default?</strong></summary>
+<br />
+Fresh installs enable Microsoft Edge because it ships with Windows. Additional browsers are downloaded only when you enable them in Settings, which keeps the first-run download small. A Playwright Chromium backup is fetched only if no enabled browser is usable.
+</details>
+
+<details>
+<summary><strong>Can I use it on macOS or Android?</strong></summary>
+<br />
+Not yet. The first release is Windows 10/11 only; macOS and Android are planned for later.
+</details>
+
+<details>
+<summary><strong>What if setup fails?</strong></summary>
+<br />
+Check <code>runtime\startup.log</code> inside the TurboSparx folder. Make sure the whole ZIP was extracted, the folder is writable and the browser installation is not blocked by policy. If the problem persists, open an issue at <a href="https://github.com/x3studios/home/issues">github.com/x3studios/home/issues</a> with the relevant log lines (never include API keys or passwords).
+</details>
+
+---
+
+TurboSparx automates Sparx Maths homework. Use it responsibly and in line with your school's rules.

@@ -1,0 +1,46 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "turbosparx"
+version = "0.8.1"
+description = "Open-source, local-first Sparx Maths AI assistant for Windows."
+readme = "README.md"
+requires-python = ">=3.11"
+license = { text = "See repository" }
+authors = [{ name = "x3studios" }]
+dependencies = [
+    "google-genai==3.12.0",
+    "playwright==1.66.1",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8",
+    "ruff>=0.6",
+    "pillow>=10",
+]
+shortcuts = ["keyboard"]
+
+[tool.setuptools]
+packages = []
+py-modules = []
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-ra"
+
+[tool.ruff]
+line-length = 120
+target-version = "py311"
+# The app is a standalone Windows bundle with large embedded HTML/JS assets and
+# legacy formatting; lint the tooling and tests that this repo owns instead.
+extend-exclude = ["TurboSparx"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I"]
+ignore = ["E501"]
+
+[tool.ruff.lint.isort]
+known-first-party = ["check_links", "turbosparx_bot"]

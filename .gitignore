@@ -1,0 +1,42 @@
+# ── Secrets & local API keys ────────────────────────────────────────────────
+apikey.enc
+apikey.txt
+**/apikey.enc
+**/apikey.txt
+.env
+.env.*
+!.env.example
+
+# ── TurboSparx runtime state (machine-local) ────────────────────────────────
+TurboSparx/runtime/
+TurboSparx/app/runtime/
+**/ai_config.json
+**/profiles.json
+**/session.json
+**/usage.json
+**/bookwork_codes.txt
+**/recent_activity.json
+**/response_cache.json
+*.jsonl
+*.log
+
+# ── Python ──────────────────────────────────────────────────────────────────
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+env/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.coverage
+htmlcov/
+build/
+dist/
+
+# ── Editors / OS ────────────────────────────────────────────────────────────
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

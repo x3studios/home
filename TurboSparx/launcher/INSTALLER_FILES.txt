@@ -2,9 +2,15 @@ TurboSparx 4.0 installer package
 
 Root:
 - run.bat (the only root-level launcher)
+- requirements.txt (pinned google-genai and playwright packages installed by run.bat)
 
 Application:
-- app/turbosparx_bot.py
+- app/turbosparx_bot.py (dashboard server, solver workflow and browser control)
+- app/launcher_ui.py (self-contained launcher dashboard HTML/CSS/JS)
+- app/hud_script.py (in-page question HUD overlay script)
+- app/maintenance_script.py (detached post-exit cleanup/uninstall helper script)
+- app/pricing.py (model pricing table and cost/credit helper)
+- app/theme_data.py (supported theme ids and modal preview palettes)
 
 Local icon assets:
 - icons/*.svg (selected Lucide line icons served locally and tinted per UI function)
@@ -27,18 +33,17 @@ Launcher helpers:
 Runtime setup:
 - Uses the official Python Software Foundation Windows installer (Python 3.13.17) when a compatible Python runtime is not already available.
 - Prefers a private isolated Python environment when reusing a system Python installation.
-- Installs Playwright, google-genai and the optional keyboard shortcut package only when missing.
+- Installs the pinned packages listed in requirements.txt (google-genai, playwright) only when missing, plus the optional keyboard shortcut package.
 - Fresh installs enable Microsoft Edge only. Other browsers are downloaded only when enabled in Settings.
 - The Playwright Chromium backup engine is downloaded only when no enabled browser is usable or Chromium is selected as the preferred browser.
 - One launcher/browser_state.ps1 probe reports enabled/installed browser state for run.bat, so the "Checking enabled browser downloads..." stage always advances and does not stall on repeated probes.
-- Python installer SHA-256 and Authenticode signer checks are performed by download_file.ps1.
-- Brave's standalone installer is Authenticode-checked before execution.
+- Python installer SHA-256 and Authenticode signer checks, get-pip.py SHA-256 pinning (commit-pinned raw GitHub URL) and Brave's Authenticode check are performed by download_file.ps1.
 
 Theme and UI:
 - Setup splash and the entire app use the X3 Carbon theme (#070708 background, #0b0b0d surfaces, #101013 elevated, #1e1e22 / #2e2e34 borders, #f4f4f5 text, #a1a1aa secondary, #71717a muted, with cyan #22d3ee, blue #60a5fa, green #4ade80 and red #f87171 accents). Corners are square; the workspace uses sentence-case sans-serif labels, monospaced numbers and fine hairline borders for a calm, uncluttered layout, and the installer background carries a faint dot grid.
 - An optional root-level image.png is used for the app logo/favicon/native icon and as the large square logo in the installer splash; if absent or invalid, bundled icon fallbacks are shown. The logo tile becomes borderless once the image loads. image.png is not required by preflight.
 - First-time setup wizard: a 624 x 388 X3 Carbon panel shown inside the launcher on the first run (tracked by `onboarding_complete` in profiles.json). Steps cover welcome, HUD style/position with a live preview, provider API key with per-provider tutorial links for Google Gemini (aistudio.google.com/apikey), OpenAI (platform.openai.com/api-keys) and DeepSeek (platform.deepseek.com/api_keys) plus key verification, browser preference and enabled browsers, and a summary. It can be skipped and re-run from Settings > Storage & Reset.
-- Settings has three tabs: AI & Usage (provider key, models, usage limits, session usage, browser and question HUD), Appearance (X3 Carbon palette) and Storage & Reset. Storage & Reset shows one freed-space summary with a collapsible "See what gets removed and kept" breakdown (removables: Python runtime, Python packages, browser engines, browser session data, setup logs, AI response cache; kept: profiles, API keys, usage history) and flat maintenance rows. "Clear & re-download" and "Uninstall TurboSparx" are confirmed in short X3 dialogs (uninstall requires typing UNINSTALL); both schedule a detached %TEMP% PowerShell helper that waits for the app to exit, closes any leftover processes tied to the install folder, clears read-only attributes and retries deletion, then clears runtime/response_cache and relaunches run.bat, or deletes the entire app folder. The helper starts from %TEMP% so its own working directory never locks the install folder.
+- Settings has four tabs: AI (provider key, models and verification), Limits (token/spending caps and session usage), Browser & HUD (preferred browser, enabled browsers and question HUD layout) and Storage (one freed-space summary with a collapsible "See what gets removed and kept" breakdown, plus Clear & re-download and Uninstall TurboSparx). "Clear & re-download" and "Uninstall TurboSparx" are confirmed in short X3 dialogs (uninstall requires typing UNINSTALL); both schedule a detached %TEMP% PowerShell helper that waits for the app to exit, closes any leftover processes tied to the install folder, clears read-only attributes and retries deletion, then clears runtime/response_cache and relaunches run.bat, or deletes the entire app folder. The helper starts from %TEMP% so its own working directory never locks the install folder.
 - The overall setup bar stays neutral. The active-download line is dynamically split into actual download-part segments: completed parts retain distinct colours, the active part fills in its own colour, and skipped downloads do not appear as fake progress. Python is cyan, pip green, Playwright indigo, Google GenAI blue, and each browser download has its own amber/teal/coral/pink accent.
 - Pause is not shown as complete until the active process tree (and any matching BITS job) is suspended; Resume waits for running progress. Cancel terminates the worker tree, removes its matching BITS job and stays visible for confirmation.
 - Selected Lucide SVG icons are bundled locally and given distinct semantic colours (blue dashboard, cyan profiles, green usage, muted settings); see icons/LICENSE.txt.

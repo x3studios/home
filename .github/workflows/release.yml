@@ -1,0 +1,68 @@
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Tag to publish (for example v0.8.2)"
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    name: Test and package the Windows ZIP
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: requirements.txt
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r requirements.txt pytest
+      - name: Run tests
+        run: python -m pytest -q
+      - name: Build release ZIP
+        shell: pwsh
+        run: |
+          $tag = "${{ github.ref_name }}"
+          if ("${{ github.event_name }}" -eq "workflow_dispatch") { $tag = "${{ inputs.tag }}" }
+          $stage = Join-Path $env:RUNNER_TEMP "TurboSparx"
+          if (Test-Path $stage) { Remove-Item -LiteralPath $stage -Recurse -Force }
+          New-Item -ItemType Directory -Path $stage | Out-Null
+          Copy-Item -Path "TurboSparx/*" -Destination $stage -Recurse
+          Copy-Item -Path "requirements.txt" -Destination $stage
+          $junkDirs = Get-ChildItem -Path $stage -Recurse -Directory -Force |
+            Where-Object { $_.Name -in @("runtime", "__pycache__", ".pytest_cache") }
+          foreach ($dir in $junkDirs) { Remove-Item -LiteralPath $dir.FullName -Recurse -Force -ErrorAction SilentlyContinue }
+          $junkFiles = Get-ChildItem -Path $stage -Recurse -File -Force |
+            Where-Object { $_.Extension -in @(".pyc", ".jsonl") -or $_.Name -in @("apikey.txt", "apikey.enc") }
+          foreach ($file in $junkFiles) { Remove-Item -LiteralPath $file.FullName -Force -ErrorAction SilentlyContinue }
+          $zip = Join-Path $env:GITHUB_WORKSPACE "TurboSparx-$tag.zip"
+          Compress-Archive -Path (Join-Path $stage "*") -DestinationPath $zip -Force
+          "ZIP_PATH=$zip" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          "TAG=$tag" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          Write-Host "Packaged $zip"
+      - name: Publish GitHub Release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $tag = $env:TAG
+          $repo = $env:GITHUB_REPOSITORY
+          $zip = $env:ZIP_PATH
+          $existing = gh release view $tag --repo $repo 2>$null
+          if ($LASTEXITCODE -eq 0) {
+            gh release upload $tag $zip --repo $repo --clobber
+          } else {
+            gh release create $tag $zip --repo $repo --target $env:GITHUB_SHA --title "TurboSparx $tag" --generate-notes
+          }
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
