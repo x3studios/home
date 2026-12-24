@@ -55,9 +55,15 @@ jobs:
         run: |
           python -m pytest -q *> pytest-output.txt
           if ($LASTEXITCODE -ne 0) {
-            Get-Content pytest-output.txt -Tail 40 | ForEach-Object {
-              $line = ($_ -replace '%', '%25' -replace '\r', '%0D' -replace '\n', '%0A')
-              Write-Host "::error::$line"
+            $lines = @(Get-Content pytest-output.txt)
+            $start = 0
+            for ($i = 0; $i -lt $lines.Count; $i++) {
+              if ($lines[$i] -match '^=+ FAILURES') { $start = $i; break }
+            }
+            $end = [Math]::Min($lines.Count - 1, $start + 110)
+            for ($i = $start; $i -le $end; $i++) {
+              $line = ($lines[$i] -replace '%', '%25' -replace '\r', '%0D' -replace '\n', '%0A')
+              if ($line.Trim()) { Write-Host "::error::$line" }
             }
             exit 1
           }
