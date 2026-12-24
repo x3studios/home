@@ -195,6 +195,15 @@ function Format-Command {
                 Arguments = @('-NoLogo','-NoProfile','-ExecutionPolicy','Bypass','-File',$script,'-Kind',$target,'-StatusFile',$StatusFile,'-BasePercent',[string]$Percent,'-ProgressSpan',[string]$ProgressSpan)
             }
         }
+        'icons-download' {
+            $script = Join-Path $PSScriptRoot 'download_icons.ps1'
+            if (-not [System.IO.File]::Exists($script)) { throw "Icon downloader is missing: $script" }
+            $iconsDir = Join-Path $root 'icons'
+            return @{
+                FileName = (Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe')
+                Arguments = @('-NoLogo','-NoProfile','-ExecutionPolicy','Bypass','-File',$script,'-TargetDir',$iconsDir)
+            }
+        }
         'winget-install' {
             # Resolve winget once and fail this task cleanly (never the whole setup) if absent.
             $wingetCmd = Get-Command 'winget.exe' -ErrorAction SilentlyContinue
@@ -229,11 +238,11 @@ function Format-Command {
             }
         }
         'pip-install-reqs' {
-            $requirements = Join-Path $root 'requirements.txt'
-            if (-not [System.IO.File]::Exists($requirements)) { throw "requirements.txt is missing: $requirements" }
+            # Dependencies are pinned here so the release ZIP does not need a
+            # separate requirements file at its root.
             return @{
                 FileName = $exe
-                Arguments = @('-m','pip','install','--disable-pip-version-check','--no-warn-script-location','--retries','3','--timeout','90','--progress-bar','raw','-r',$requirements)
+                Arguments = @('-m','pip','install','--disable-pip-version-check','--no-warn-script-location','--retries','3','--timeout','90','--progress-bar','raw','google-genai==3.12.0','playwright==1.66.1')
             }
         }
         'playwright-install' {
@@ -264,6 +273,7 @@ $defaultLabel = switch ($kind.ToLowerInvariant()) {
     'winget-install'     { "Installing $target" }
     'brave-installer'    { 'Installing Brave Browser' }
     'download-file'      { "Downloading $target" }
+    'icons-download'     { 'Downloading interface icons' }
     default              { "Running $kind" }
 }
 if (-not [string]::IsNullOrWhiteSpace($Label)) { $defaultLabel = Clean-Text $Label }
@@ -278,6 +288,7 @@ $expectedByKind = @{
     'winget-install'     = 80.0
     'python-installer'   = 55.0
     'brave-installer'    = 40.0
+    'icons-download'     = 8.0
 }
 $expectedPhase = 20.0
 if ($expectedByKind.ContainsKey($kind.ToLowerInvariant())) { $expectedPhase = [double]$expectedByKind[$kind.ToLowerInvariant()] }

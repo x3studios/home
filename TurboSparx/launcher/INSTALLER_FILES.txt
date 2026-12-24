@@ -1,27 +1,27 @@
-TurboSparx 4.0 installer package
+TurboSparx [v0.9.0] installer package
+=====================================
 
-Root:
+RELEASE ZIP TOP LEVEL (exactly these five entries)
 - run.bat (the only root-level launcher)
-- requirements.txt (pinned google-genai and playwright packages installed by run.bat)
+- image.png (app logo served by the dashboard)
+- README.md (copied from the repository root)
+- app/
+- launcher/
 
-Application:
-- app/turbosparx_bot.py (dashboard server, solver workflow and browser control)
+Application (app/):
+- app/turbosparx_bot.py (dashboard server, solver workflow, browser control, stable GitHub updater and queue backend)
 - app/launcher_ui.py (self-contained launcher dashboard HTML/CSS/JS)
 - app/hud_script.py (in-page question HUD overlay script)
 - app/maintenance_script.py (detached post-exit cleanup/uninstall helper script)
 - app/pricing.py (model pricing table and cost/credit helper)
 - app/theme_data.py (single theme constants and modal palette)
 
-Local icon assets:
-- icons/*.svg (selected Lucide line icons served locally and tinted per UI function)
-- icons/README.txt
-- icons/LICENSE.txt
-
-Launcher helpers:
+Launcher helpers (launcher/):
 - launcher/startup.ps1
 - launcher/startup_splash.ps1
 - launcher/run_task.ps1
 - launcher/download_file.ps1
+- launcher/download_icons.ps1 (downloads the interface icon set during setup)
 - launcher/browser_state.ps1
 - launcher/check_engine.ps1
 - launcher/check_python.ps1
@@ -30,45 +30,24 @@ Launcher helpers:
 - launcher/INSTALLER_FILES.txt
 - launcher/README.txt
 
-Runtime setup:
+NOT BUNDLED IN THE ZIP
+- icons/ is created during setup by launcher/download_icons.ps1, which downloads the 18 Lucide SVG icons plus LICENSE.txt and README.txt from https://raw.githubusercontent.com/x3studios/home/main/TurboSparx/icons into icons/. Existing valid files are reused on later launches. The repository's TurboSparx/icons/ folder is the source for those downloads.
+- requirements.txt is no longer used or shipped. The pinned dependencies (google-genai==3.12.0 and playwright==1.66.1) are installed directly by run_task.ps1.
+
+SETUP / RUNTIME
 - Uses the official Python Software Foundation Windows installer (Python 3.13.17) when a compatible Python runtime is not already available.
 - Prefers a private isolated Python environment when reusing a system Python installation.
-- Installs the pinned packages listed in requirements.txt (google-genai, playwright) only when missing, plus the optional keyboard shortcut package.
+- Installs the pinned packages directly only when missing, plus the optional keyboard shortcut package, then downloads interface icons from GitHub at 96%.
 - Browser choice is a single preference. Automatic follows the Windows default browser (Edge when it cannot be detected). Pinning Edge, Chrome, Firefox or Brave downloads only that browser during setup; choosing Chromium downloads the Playwright Chromium engine.
 - The Playwright Chromium backup engine is downloaded only when the chosen browser is unusable or Chromium is the selected browser; otherwise setup skips it.
 - One launcher/browser_state.ps1 probe reports the preference and installed/usable browser state for run.bat, so the "Checking browser downloads..." stage always advances and does not stall on repeated probes.
 - Python installer SHA-256 and Authenticode signer checks, get-pip.py SHA-256 pinning (commit-pinned raw GitHub URL) and Brave's Authenticode check are performed by download_file.ps1.
 
-Theme and UI:
-- Setup splash and the entire app use Dynamic ASCII Inverted, the only supported theme: near-black translucent surfaces over a drifting monochrome ASCII glyph field, white/gray text and controls, sharp corners, hairline borders, sentence-case sans-serif labels and monospaced numbers. The installer splash uses the same palette and glyph field, showing only the brand and the "Preparing your study workspace" status line (the X3 // 01 and DYNAMIC ASCII INVERTED // SETUP kickers were removed).
-- The launcher dashboard fills the full window width with no centered max-width cap, uses a horizontal top navigation bar (Dashboard, Profiles, Usage, Settings) with the Settings button on the right and no "Saved on this PC" status chip, and adapts to small or minimized windows: below 820px the brand stays visible and the nav tabs wrap onto a second row. The question HUD supports four layouts: top-wide (bar), side-left and side-right (full-height 304px sidebars attached to the window edge with live token-activity graph, profile/model/elapsed/solved/daily-tokens/session-cost rows and footer pinned to the bottom), and corner. Legacy "side" (-> side-right) and "island" (-> corner) ids migrate automatically. The launcher and Sparx browser windows open centered and resizable in a 16:9 rectangle (up to 1200 x 675 DIP, scaled to the work area and DPI) rather than fullscreen or maximized.
-- An optional root-level image.png is used for the app logo/favicon/native icon and as the large square logo in the installer splash; if absent or invalid, bundled icon fallbacks are shown. The logo tile becomes borderless once the image loads. image.png is not required by preflight.
-- First-time setup wizard: a 680 x 448 monochrome panel shown inside the launcher on the first run (max-width/max-height 100%, with the body scrolling internally on short windows; tracked by `onboarding_complete` in profiles.json). Five steps in order: API key, Profile, Browser, HUD position and a summary, starting directly on the API key (no welcome slide) and with no whole-wizard skip. The API key step has per-provider tutorial links for Google Gemini (aistudio.google.com/apikey), OpenAI (platform.openai.com/api-keys) and DeepSeek (platform.deepseek.com/api_keys), verifies a typed key, and offers a provider-only "Skip for now" that advances without verifying and never closes the wizard. The first profile is required inside the wizard (name, school, Sparx username and password, validated inline with duplicate names rejected); re-running the wizard shows the saved profile card plus "Add another profile", and a blank Continue keeps the existing profile. The HUD step renders a live preview for Top bar, Left sidebar, Right sidebar and Corner that updates on selection. It can be re-run from Settings > Storage & Reset.
-- Settings has two tabs: AI & Usage (provider key, models, verification, token/spending caps, single browser preference, HUD layout and session usage) and Storage & Reset (one freed-space summary with a collapsible "See what gets removed and kept" breakdown, plus Clear & re-download and Uninstall TurboSparx). There is no Appearance/theme picker because only Dynamic ASCII Inverted is supported. "Clear & re-download" and "Uninstall TurboSparx" are confirmed in short monochrome dialogs (uninstall requires typing UNINSTALL); both schedule a detached %TEMP% PowerShell helper that waits for the app to exit, closes any leftover processes tied to the install folder, clears read-only attributes and retries deletion, then clears runtime/response_cache and relaunches run.bat, or deletes the entire app folder. The helper starts from %TEMP% so its own working directory never locks the install folder.
-- The overall setup bar stays neutral. The active-download line is dynamically split into actual download-part segments in monochrome: completed parts stay bright, the active part fills in white, and skipped downloads do not appear as fake progress.
-- Pause is not shown as complete until the active process tree (and any matching BITS job) is suspended; Resume waits for running progress. Cancel terminates the worker tree, removes its matching BITS job and stays visible for confirmation.
-- Selected Lucide SVG icons are bundled locally and rendered monochrome; see icons/LICENSE.txt.
-- The first profile is created inside the first-run setup wizard; afterwards profiles are created and deleted on the Profiles page, while the dashboard only configures the selected profile. Profiles keep deterministic monochrome accents, and AI model priority is automatic (free, then vision, then newest).
-- Decluttered workspace: square corners, hairline cards, stronger input and button borders, visible focus rings and no double borders. Labels are sentence case (no uppercase or monospaced label noise), info-tip icons are hidden, nested boxes are flattened into dividers, the dashboard shows one active profile with a plain AI summary, the profiles page hides the search/list header when there is nothing to search, and Show/Clear key controls never overlap the input text.
+v0.9.0 APP BEHAVIOUR
+- The app name, window title and brand read TurboSparx [v0.9.0].
+- Queue mode lets you order saved profiles on the Profiles page and enable queue mode on the dashboard or Profiles page. Queued profiles run sequentially; TurboSparx explicitly signs out between runs and signs in fresh with the next profile, without per-session download popups blocking the queue.
+- The built-in updater checks GitHub Releases and only offers the latest published stable release (never prereleases or drafts). Auto-update, Check for updates and Apply update controls live in Settings.
+- Invalid form/input fields get a small red outline and a short shake; quiet synthesized WebAudio tones play for hover, click and validation feedback with no audio assets. A Sound on/off toggle in the header persists the preference locally.
+- The single Dynamic ASCII Inverted theme is unchanged.
 
-Question-reading and answer workflow:
-- Reads the actual visible Sparx page UI in one DOM pass: question text, equations/TeX/MathML, tables, labels, visible choices, feedback messages, keypad presence and input order, alongside accessible diagram descriptions.
-- Text-first solving: normal questions are sent to the AI as extracted text with no screenshot attached, enabling text-only models and avoiding image tokens. A focused crop is captured only for detected diagrams/images/canvases or very thin text, with a full visual fallback when the text pass cannot read the question.
-- The solver reuses the extraction within a solve instead of re-reading the page for each model call.
-- Automatic model priority tries free models first, then vision-capable models, then newer versions; later compatible models are automatic fallbacks and the model list is no longer manually dragged.
-- Answer parsing accepts labelled answers, inline answers, JSON responses and boxed/final-line fallbacks; multiple blanks stay separated with "|".
-- Supports numeric/text inputs, keypad entry, dropdowns, multiple choice, drag-and-drop, unit selection and mouse-based interactive work.
-- Retries incorrect or unreadable questions rather than marking them complete after a fixed two-attempt limit.
-- Bookwork Checks reuse a saved answer for the matching code or solve the live check with the visible option list. The program does not randomly choose an answer.
-- A question is counted as solved only after the page indicates acceptance/advancement.
-- Flashcard self-rating remains a learner choice.
-
-Progress, recovery and shutdown:
-- Startup window begins at 0% and shows numeric overall setup progress. A second per-item download bar appears only while a real file download is active; repeat launches that only verify components show a single bar. Indeterminate "..." states are not used.
-- Downloads report real byte progress when the size is known and time/phase-based progress otherwise. pip and Playwright tasks publish parsed command-line progress when available.
-- Direct installer downloads support resumable transfers and Windows BITS fallback.
-- Setup tasks have total and idle timeouts and publish explicit progress/waiting status when a command is quiet, rather than appearing silently frozen.
-- Pause/resume and cancel controls communicate through atomic runtime control/status files. Active task descendants are suspended/resumed together; BITS jobs are suspended/resumed and cleaned up with the task.
-- A cancellation received from a setup checkpoint exits the hidden worker rather than returning to later setup steps. Closing the startup window requests cancellation and force-stops the worker tree if acknowledgement does not arrive.
-- Python runtime probes are bounded to 8 seconds.
-- The dashboard HTTP server, browser contexts and keyboard hooks are cleaned up on exit.
+See launcher/README.txt for full setup, theme, queue and maintenance notes.

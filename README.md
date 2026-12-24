@@ -9,7 +9,7 @@
   [Releases](https://github.com/x3studios/home/releases) &nbsp;·&nbsp;
   [Issues](https://github.com/x3studios/home/issues)
 
-  ![Release date](https://img.shields.io/badge/Release-Jan%201%2C%202027%2000%3A00%20GMT-f87171?style=flat-square&labelColor=0b0b0d)
+  ![Release date](https://img.shields.io/badge/Release-Jan%209%2C%202027%2015%3A00%20GMT-f87171?style=flat-square&labelColor=0b0b0d)
   ![Target OS](https://img.shields.io/badge/OS-Windows%2010%20%2F%2011%20(x86%20%2F%20x64)-60a5fa?style=flat-square&labelColor=0b0b0d)
   ![Package](https://img.shields.io/badge/Package-Installer%20(.zip)-22d3ee?style=flat-square&labelColor=0b0b0d)
   ![AI providers](https://img.shields.io/badge/AI-Gemini%20%2F%20OpenAI%20%2F%20DeepSeek-a78bfa?style=flat-square&labelColor=0b0b0d)
@@ -20,7 +20,7 @@
 
 TurboSparx is a desktop assistant that reads Sparx Maths questions in a real browser and solves them with an AI model of your choice. You bring your own API key; the app is free, the source is public, and nothing is sent anywhere except your AI provider and Sparx itself.
 
-The Windows installer ships as a `.zip` on **January 1, 2027 at 00:00 GMT**. macOS and Android are planned for later. This repository holds both the landing page and the complete application source.
+The Windows installer ships as a `.zip` on **Saturday 9th January 2027 at 15:00 GMT**. macOS, Android and iOS are planned for later. This repository holds both the landing page and the complete application source.
 
 ## Features
 
@@ -35,30 +35,32 @@ The Windows installer ships as a `.zip` on **January 1, 2027 at 00:00 GMT**. mac
 | **Resizable 16:9 window** | The launcher and Sparx browser open as a centered, resizable 16:9 window that fits the Windows work area instead of starting fullscreen or maximized. |
 | **Usage controls** | Provider-reported token tracking, session and lifetime usage, plus token and spending caps with pause or stop actions. |
 | **Profiles** | Multiple Sparx logins per PC with per-profile session progress. |
-| **Built-in updater** | After the initial `.zip` install, TurboSparx checks GitHub Releases and updates itself automatically. |
+| **Queue mode** | Order saved profiles and run them one after another; TurboSparx signs out between runs and signs in fresh with the next profile, without per-session download popups blocking the queue. |
+| **Built-in updater** | After the initial `.zip` install, TurboSparx checks GitHub Releases and updates itself automatically to the latest published **stable** release only (never prereleases or drafts). Manual Check for updates and Apply update controls live in Settings. |
+| **Subtle feedback** | Small shakes and red outlines flag invalid form fields, with quiet synthesized hover, click and validation tones (no audio assets) and a Sound on/off toggle in the header. |
 | **Local-first** | No telemetry. Profiles, bookwork codes, usage stats and cached answers stay on your machine. |
 
 ## Platforms & AI providers
 
 | | Now | Planned |
 | --- | --- | --- |
-| **Operating systems** | Windows 10 / 11 (x86 / x64) | macOS, Android |
+| **Operating systems** | Windows 10 / 11 (x86 / x64) | macOS, Android, iOS |
 | **AI providers** | Gemini, OpenAI, DeepSeek | Claude, Grok |
 | **Browsers driven** | One browser choice: Automatic follows the Windows default browser (Edge when unknown); you can also pin Edge, Chrome, Firefox, Brave or the bundled Chromium fallback | — |
 
 ## Getting started (Windows)
 
-1. **Download** `TurboSparx-<version>.zip` from [Releases](https://github.com/x3studios/home/releases). The release goes live on January 1, 2027 at 00:00 GMT; until then the website's download button stays disabled.
+1. **Download** `TurboSparx-<version>.zip` from [Releases](https://github.com/x3studios/home/releases). The release goes live on Saturday 9th January 2027 at 15:00 GMT; until then the website's GitHub and download controls stay locked.
 2. **Extract** the whole archive into a writable folder (for example `Documents\TurboSparx`). Do not run it from inside the ZIP or from `Program Files`.
 3. **Run `run.bat`** from the extracted folder. On first launch it prepares a private runtime inside `runtime\`:
    - installs Python 3.13.17 from python.org when no compatible Python is available (SHA-256 and Authenticode verified);
    - bootstraps pip from a commit-pinned `get-pip.py` whose SHA-256 is verified;
-   - installs the packages pinned in [requirements.txt](requirements.txt) (`google-genai==3.12.0`, `playwright==1.66.1`) and the optional `keyboard` shortcut package;
-   - downloads only the browser you chose in Settings; Automatic follows the Windows default browser (Edge when unknown), and other browsers are fetched only when selected.
+   - installs the pinned packages directly (`google-genai==3.12.0`, `playwright==1.66.1`) and the optional `keyboard` shortcut package;
+   - downloads the interface's SVG icons from GitHub into `icons/` and downloads only the browser you chose in Settings; Automatic follows the Windows default browser (Edge when unknown), and other browsers are fetched only when selected.
 4. **Finish the setup wizard.** On first launch TurboSparx walks you through connecting a provider API key (Google Gemini, OpenAI or DeepSeek, with step-by-step help and a **Skip for now** option), creating your first Sparx profile (school, username and password, stored only on this PC), choosing the preferred browser and picking the question HUD position with a live preview. Finishing opens the dashboard; you can change any of these later in **Settings → AI & Usage**, and re-run the wizard from **Settings → Storage & Reset**.
 5. **Keep it updated.** After the first install, updates arrive from GitHub Releases from inside the app.
 
-The installer layout is described in [TurboSparx/launcher/INSTALLER_FILES.txt](TurboSparx/launcher/INSTALLER_FILES.txt): the ZIP root contains `run.bat` and `requirements.txt`, with `app/`, `icons/` and `launcher/` alongside them.
+The installer layout is described in [TurboSparx/launcher/INSTALLER_FILES.txt](TurboSparx/launcher/INSTALLER_FILES.txt): the extracted release ZIP contains only `run.bat`, `image.png`, `README.md`, `launcher/` and `app/` at its top level. Interface icons are not bundled; setup downloads them from this repository. There is no `requirements.txt` in the package (or the repository).
 
 ## Security & privacy
 
@@ -72,35 +74,34 @@ The installer layout is described in [TurboSparx/launcher/INSTALLER_FILES.txt](T
 
 ```text
 home/
-├── index.html                  # Landing page: countdown, FAQ tabs, features, download button (inline favicon)
-├── README.md                   # This documentation
-├── requirements.txt            # Pinned runtime dependencies installed by run.bat
-├── pyproject.toml              # Project metadata, pytest and ruff configuration
-├── .editorconfig
-├── .gitignore                  # Keeps keys, profiles, logs and runtime state out of git
-├── .github/
-│   └── workflows/
-│       ├── ci.yml              # Tests, lint, PowerShell parse check and link check
-│       └── release.yml         # Builds the ZIP and attaches it to a tagged GitHub Release
-├── scripts/
-│   └── check_links.py          # Offline/online check of index.html and README.md
-├── tests/
-│   ├── conftest.py
-│   ├── test_extract.py         # Answer extraction and pricing helpers
-│   ├── test_http_server.py     # Dashboard HTTP hardening (token, origin, typed confirm, body cap)
-│   └── test_static.py          # Landing page, README, launcher and manifest invariants
-└── TurboSparx/                 # Application payload shipped in the release ZIP
-    ├── run.bat                 # Only root-level launcher; bootstraps the runtime and starts the app
-    ├── image.png               # App logo served by the dashboard
-    ├── app/
-    │   ├── turbosparx_bot.py   # Dashboard server, solver workflow and browser control
-    │   ├── launcher_ui.py      # Self-contained dashboard HTML/CSS/JS
-    │   ├── hud_script.py       # In-page question HUD overlay script
-    │   ├── maintenance_script.py # Detached post-exit clear-cache / uninstall helper
-    │   ├── pricing.py          # Model pricing table and cost/credit helper
-    │   └── theme_data.py       # Single theme constants and modal palette
-    ├── icons/                  # Local Lucide SVG icons plus README.txt and LICENSE.txt
-    └── launcher/               # PowerShell/VBS setup helpers, INSTALLER_FILES.txt and README.txt
+|-- index.html                  # Landing page: countdown, FAQ tabs, features, download button (inline favicon)
+|-- README.md                   # This documentation
+|-- pyproject.toml              # Project metadata, pytest and ruff configuration
+|-- .editorconfig
+|-- .gitignore                  # Keeps keys, profiles, logs and runtime state out of git
+|-- .github/
+|   `-- workflows/
+|       |-- ci.yml              # Tests, lint, PowerShell parse check and link check
+|       `-- release.yml         # Builds the ZIP and attaches it to a tagged GitHub Release
+|-- scripts/
+|   `-- check_links.py          # Offline/online check of index.html and README.md
+|-- tests/
+|   |-- conftest.py
+|   |-- test_extract.py         # Answer extraction and pricing helpers
+|   |-- test_http_server.py     # Dashboard HTTP hardening, update and queue API tests
+|   `-- test_static.py          # Landing page, README, launcher and release payload invariants
+`-- TurboSparx/                 # Application source; release ZIP stages run.bat, image.png, README.md, launcher/ and app/
+    |-- run.bat                 # Only root-level launcher; bootstraps the runtime and starts the app
+    |-- image.png               # App logo served by the dashboard
+    |-- app/
+    |   |-- turbosparx_bot.py   # Dashboard server, solver workflow, browser control, updater and queue backend
+    |   |-- launcher_ui.py      # Self-contained dashboard HTML/CSS/JS
+    |   |-- hud_script.py       # In-page question HUD overlay script
+    |   |-- maintenance_script.py # Detached post-exit clear-cache / uninstall helper
+    |   |-- pricing.py          # Model pricing table and cost/credit helper
+    |   `-- theme_data.py       # Single theme constants and modal palette
+    |-- icons/                  # Source Lucide SVG icons downloaded during setup (not bundled in the release ZIP)
+    `-- launcher/               # PowerShell/VBS setup helpers including download_icons.ps1, INSTALLER_FILES.txt and README.txt
 ```
 
 The favicon is an inline SVG data URI inside `index.html`; there is no separate icon file at the repository root. Images such as `TurboSparx/image.png` are not used by the landing page.
@@ -114,7 +115,6 @@ git clone https://github.com/x3studios/home.git
 cd home
 python -m venv .venv
 .\.venv\Scripts\Activate.ps1
-python -m pip install -r requirements.txt pytest ruff
 python -m pytest -q
 ruff check scripts tests
 python scripts/check_links.py
@@ -137,7 +137,7 @@ python scripts/check_links.py
 
 ### Releasing
 
-Pushing a tag such as `v0.8.5` runs `.github/workflows/release.yml`, which executes the test suite, stages the payload listed in [TurboSparx/launcher/INSTALLER_FILES.txt](TurboSparx/launcher/INSTALLER_FILES.txt) plus root `requirements.txt`, creates `TurboSparx-v0.8.5.zip` and attaches it to the GitHub Release. Because `index.html` and the README point at `releases/latest`, the newest published release becomes the download automatically.
+Pushing a tag such as `v0.9.0` runs `.github/workflows/release.yml`, which executes the test suite, stages only `TurboSparx/app`, `TurboSparx/launcher`, `TurboSparx/run.bat`, `TurboSparx/image.png` and root `README.md`, asserts the ZIP top level is exactly `app`, `image.png`, `launcher`, `README.md` and `run.bat`, creates `TurboSparx-v0.9.0.zip` and attaches it to the GitHub Release. Because `index.html` points at the latest stable GitHub release and the in-app updater ignores prereleases and drafts, the newest published stable release becomes the download automatically. See [TurboSparx/launcher/INSTALLER_FILES.txt](TurboSparx/launcher/INSTALLER_FILES.txt) for the payload manifest.
 
 ## FAQ
 
@@ -166,9 +166,9 @@ Settings has a single Browser choice. <strong>Automatic</strong> follows your Wi
 </details>
 
 <details>
-<summary><strong>Can I use it on macOS or Android?</strong></summary>
+<summary><strong>Can I use it on macOS, Android or iOS?</strong></summary>
 <br />
-Not yet. The first release is Windows 10/11 only; macOS and Android are planned for later.
+Not yet. The first release is Windows 10/11 only; macOS, Android and iOS are planned for later.
 </details>
 
 <details>

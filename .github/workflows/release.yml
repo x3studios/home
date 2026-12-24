@@ -27,11 +27,11 @@ jobs:
         with:
           python-version: "3.12"
           cache: pip
-          cache-dependency-path: requirements.txt
+          cache-dependency-path: pyproject.toml
       - name: Install dependencies
         run: |
           python -m pip install --upgrade pip
-          python -m pip install -r requirements.txt pytest
+          python -m pip install "google-genai==3.12.0" "playwright==1.66.1" pytest
       - name: Run tests
         run: python -m pytest -q
       - name: Build release ZIP
@@ -42,14 +42,24 @@ jobs:
           $stage = Join-Path $env:RUNNER_TEMP "TurboSparx"
           if (Test-Path $stage) { Remove-Item -LiteralPath $stage -Recurse -Force }
           New-Item -ItemType Directory -Path $stage | Out-Null
-          Copy-Item -Path "TurboSparx/*" -Destination $stage -Recurse
-          Copy-Item -Path "requirements.txt" -Destination $stage
+          # The extracted ZIP contains only run.bat, image.png, README.md,
+          # launcher/ and app/. Icons and dependencies are fetched by setup.
+          Copy-Item -Path "TurboSparx/app" -Destination (Join-Path $stage "app") -Recurse
+          Copy-Item -Path "TurboSparx/launcher" -Destination (Join-Path $stage "launcher") -Recurse
+          Copy-Item -Path "TurboSparx/run.bat" -Destination (Join-Path $stage "run.bat")
+          Copy-Item -Path "TurboSparx/image.png" -Destination (Join-Path $stage "image.png")
+          Copy-Item -Path "README.md" -Destination (Join-Path $stage "README.md")
           $junkDirs = Get-ChildItem -Path $stage -Recurse -Directory -Force |
             Where-Object { $_.Name -in @("runtime", "__pycache__", ".pytest_cache") }
           foreach ($dir in $junkDirs) { Remove-Item -LiteralPath $dir.FullName -Recurse -Force -ErrorAction SilentlyContinue }
           $junkFiles = Get-ChildItem -Path $stage -Recurse -File -Force |
             Where-Object { $_.Extension -in @(".pyc", ".jsonl") -or $_.Name -in @("apikey.txt", "apikey.enc") }
           foreach ($file in $junkFiles) { Remove-Item -LiteralPath $file.FullName -Force -ErrorAction SilentlyContinue }
+          $expected = @("app", "image.png", "launcher", "README.md", "run.bat") | Sort-Object
+          $actual = @(Get-ChildItem -LiteralPath $stage -Force | ForEach-Object { $_.Name } | Sort-Object)
+          if (Compare-Object -ReferenceObject $expected -DifferenceObject $actual) {
+            throw "Unexpected release payload: $($actual -join ', ')"
+          }
           $zip = Join-Path $env:GITHUB_WORKSPACE "TurboSparx-$tag.zip"
           Compress-Archive -Path (Join-Path $stage "*") -DestinationPath $zip -Force
           "ZIP_PATH=$zip" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8

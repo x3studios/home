@@ -6,17 +6,17 @@
   <meta name="color-scheme" content="dark" />
   <meta name="theme-color" content="#070708" />
   <title>Turbo Sparx - 00 days 00 hours 00 mins 00 seconds</title>
-  <meta name="description" content="Turbo Sparx is a free, open-source Windows assistant for Sparx Maths homework. Bring your own Gemini, OpenAI or DeepSeek API key. Launches January 1, 2027." />
+  <meta name="description" content="Turbo Sparx is a free, open-source Windows assistant for Sparx Maths homework. Bring your own Gemini, OpenAI or DeepSeek API key. Launches Saturday 9th January 2027 15:00 GMT." />
   <link rel="canonical" href="https://x3studios.github.io/home/" />
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23101013'/%3E%3Cpath d='M36 8 18 36h11l-3 20 20-30H34z' fill='%23fafafa'/%3E%3C/svg%3E" />
   <meta property="og:type" content="website" />
   <meta property="og:site_name" content="Turbo Sparx" />
   <meta property="og:title" content="Turbo Sparx - Automatic Sparx Maths AI assistant" />
-  <meta property="og:description" content="Free and open source on GitHub. Automatic Sparx Maths homework help with your own AI key. Windows installer launching January 1, 2027." />
+  <meta property="og:description" content="Free and open source on GitHub. Automatic Sparx Maths homework help with your own AI key. Windows installer launching Saturday 9th January 2027 15:00 GMT." />
   <meta property="og:url" content="https://x3studios.github.io/home/" />
   <meta name="twitter:card" content="summary" />
   <meta name="twitter:title" content="Turbo Sparx - Automatic Sparx Maths AI assistant" />
-  <meta name="twitter:description" content="Free and open source on GitHub. Bring your own AI key. Windows installer launching January 1, 2027." />
+  <meta name="twitter:description" content="Free and open source on GitHub. Bring your own AI key. Windows installer launching Saturday 9th January 2027 15:00 GMT." />
   <style>
     :root {
       --bg: #070708;
@@ -478,6 +478,7 @@
     .chip.grok svg { color: var(--text-secondary); }
     .chip.macos svg { color: var(--text-secondary); }
     .chip.android svg { color: var(--green); opacity: 0.8; }
+    .chip.ios svg { color: var(--text-secondary); }
 
     .soon-tag {
       font-family: var(--mono);
@@ -550,6 +551,17 @@
     .btn-github:hover {
       border-color: #52525b;
       background: var(--surface-hover);
+    }
+
+    .btn-github.is-locked,
+    .btn-github[aria-disabled="true"] {
+      background: #0e0e11;
+      border-color: #1f1f24;
+      color: #71717a;
+      opacity: 0.72;
+      cursor: not-allowed;
+      filter: grayscale(1);
+      pointer-events: none;
     }
 
     /* =========================================================
@@ -966,7 +978,7 @@
 
         <div class="status-pill">
           <span id="status-dot" class="dot"></span>
-          <span id="status-text">Releases Jan 1, 2027 00:00 GMT</span>
+          <span id="status-text">Releases Jan 9, 2027 15:00 GMT</span>
         </div>
       </div>
     </header>
@@ -983,7 +995,7 @@
           </div>
           <h1>Turbo Sparx</h1>
           <p class="lead">
-            An <strong>automatic Sparx Maths homework completer with AI, but better</strong>. Completely open source on GitHub with built-in updates, launching as a Windows <code>.zip</code> archive containing the installer. With <strong>Mac</strong> and <strong>Android</strong> support coming later.
+            An <strong>automatic Sparx Maths homework completer with AI, but better</strong>. Completely open source on GitHub with built-in updates, launching as a Windows <code>.zip</code> archive containing the installer. With <strong>Mac</strong>, <strong>Android</strong> and <strong>iOS</strong> support coming later.
           </p>
         </section>
 
@@ -997,7 +1009,7 @@
           </button>
 
           <!-- Replace href with your live GitHub repository URL -->
-          <a id="github-btn" class="btn-github" href="https://github.com/x3studios/home" target="_blank" rel="noopener noreferrer">
+          <a id="github-btn" class="btn-github is-locked" href="https://github.com/x3studios/home" target="_blank" rel="noopener noreferrer" aria-disabled="true" tabindex="-1" title="Unlocks Saturday 9th January 2027 15:00 GMT">
             <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true">
               <path fill="currentColor" d="M12 .5C5.37.5 0 5.87 0 12.5c0 5.31 3.44 9.8 8.21 11.39.6.11.82-.26.82-.58v-2.05c-3.34.73-4.04-1.61-4.04-1.61-.55-1.39-1.34-1.76-1.34-1.76-1.09-.75.08-.73.08-.73 1.21.08 1.85 1.24 1.85 1.24 1.07 1.84 2.81 1.31 3.5 1 .11-.78.42-1.31.76-1.61-2.67-.3-5.47-1.33-5.47-5.93 0-1.31.47-2.38 1.24-3.22-.12-.3-.54-1.52.12-3.18 0 0 1.01-.32 3.3 1.23a11.5 11.5 0 0 1 6 0c2.29-1.55 3.3-1.23 3.3-1.23.66 1.66.24 2.88.12 3.18.77.84 1.24 1.91 1.24 3.22 0 4.61-2.81 5.63-5.48 5.92.43.37.81 1.1.81 2.22v3.29c0 .32.22.7.82.58C20.57 22.3 24 17.81 24 12.5 24 5.87 18.63.5 12 .5z"/>
             </svg>
@@ -1075,7 +1087,7 @@
 
       <section class="panel" aria-label="Release Countdown, Platforms, AI Models, and Package Details">
         <div class="panel-top">
-          <span>Release window - <span id="target-label">Jan 1, 2027 00:00 GMT</span></span>
+          <span>Release window - <span id="target-label">Jan 9, 2027 15:00 GMT</span></span>
           <button id="tz-switch" class="tz-switch" type="button" title="Toggle between GMT and your local timezone">GMT</button>
         </div>
 
@@ -1151,6 +1163,14 @@
                   <path fill="currentColor" d="M17.523 15.341a1 1 0 1 1 0-2 1 1 0 0 1 0 2m-11.046 0a1 1 0 1 1 0-2 1 1 0 0 1 0 2m11.405-6.02 1.997-3.46a.416.416 0 0 0-.152-.567.416.416 0 0 0-.568.152L17.137 8.95a11.47 11.47 0 0 0-5.137-1.19c-1.843 0-3.588.436-5.137 1.19L4.841 5.446a.416.416 0 0 0-.568-.152.416.416 0 0 0-.152.567l1.997 3.46C2.688 11.186.343 14.658 0 18.761h24c-.344-4.103-2.688-7.575-6.118-9.44"/>
                 </svg>
                 <span>Android</span>
+                <span class="soon-tag">Soon</span>
+              </span>
+              <!-- iOS -->
+              <span class="chip upcoming ios">
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <path fill="currentColor" d="M16.37 12.6c-.02-2.3 1.88-3.4 1.96-3.45-1.07-1.56-2.73-1.78-3.32-1.8-1.41-.14-2.75.83-3.47.83-.72 0-1.82-.81-2.99-.79-1.54.02-2.96.9-3.75 2.28-1.6 2.77-.41 6.87 1.15 9.12.76 1.1 1.67 2.34 2.86 2.3 1.15-.05 1.58-.74 2.97-.74 1.38 0 1.77.74 2.98.72 1.23-.02 2.01-1.12 2.77-2.23.87-1.27 1.23-2.5 1.25-2.57-.03-.01-2.4-.92-2.41-3.67zM14.13 5.85c.63-.77 1.05-1.83.94-2.89-.91.04-2.01.61-2.66 1.37-.58.67-1.09 1.75-.95 2.79 1.01.08 2.05-.51 2.67-1.27z"/>
+                </svg>
+                <span>iOS</span>
                 <span class="soon-tag">Soon</span>
               </span>
             </div>
@@ -1429,10 +1449,13 @@
       requestAnimationFrame(loop);
 
       /* =========================================================
-         2. COUNTDOWN TO JAN 1, 2027 00:00:00 GMT
+         2. COUNTDOWN TO SATURDAY 9TH JANUARY 2027 15:00:00 GMT
          ========================================================= */
-      const RELEASE_TIMESTAMP_MS = Date.UTC(2027, 0, 1, 0, 0, 0);
+      const RELEASE_TIMESTAMP_MS = Date.UTC(2027, 0, 9, 15, 0, 0);
       const DOWNLOAD_URL = "https://github.com/x3studios/home/releases/latest";
+      const GITHUB_LATEST_RELEASE_API = "https://api.github.com/repos/x3studios/home/releases/latest";
+      const RELEASE_ASSET_PREFIX = "https://github.com/x3studios/home/releases/download/";
+      const RELEASE_ZIP_PATTERN = /^TurboSparx-[A-Za-z0-9._-]+\.zip$/;
       const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
       const elDays = document.getElementById("cd-days");
@@ -1448,6 +1471,7 @@
       const dlBtn = document.getElementById("dl-btn");
       const dlIcon = document.getElementById("dl-icon");
       const dlLabel = document.getElementById("dl-label");
+      const githubBtn = document.getElementById("github-btn");
       const countdownLive = document.getElementById("countdown-live");
 
       let showLocalLabel = false;
@@ -1505,6 +1529,12 @@
             dlBtn.classList.add("unlocked");
             dlLabel.textContent = "Download Installer (.zip)";
             dlIcon.innerHTML = '<path d="M12 3v12"></path><path d="M7 10l5 5 5-5"></path><path d="M5 20h14"></path>';
+            if (githubBtn) {
+              githubBtn.classList.remove("is-locked");
+              githubBtn.removeAttribute("aria-disabled");
+              githubBtn.removeAttribute("tabindex");
+              githubBtn.title = "Open x3studios/home on GitHub";
+            }
             if (countdownLive) countdownLive.textContent = "Turbo Sparx is available now.";
           }
           return;
@@ -1529,15 +1559,63 @@
         tzSwitch.textContent = showLocalLabel ? "Local" : "GMT";
         targetLabel.textContent = showLocalLabel
           ? formatLocalTarget()
-          : "Jan 1, 2027 00:00 GMT";
+          : "Jan 9, 2027 15:00 GMT";
       });
 
       tick();
       setInterval(tick, 250);
 
-      dlBtn.addEventListener("click", function () {
+      function setDownloadBusy(busy) {
         if (!unlocked) return;
-        window.location.href = DOWNLOAD_URL;
+        dlBtn.disabled = busy;
+        dlBtn.setAttribute("aria-disabled", busy ? "true" : "false");
+        dlLabel.textContent = busy ? "Finding latest stable release..." : "Download Installer (.zip)";
+      }
+
+      async function resolveLatestStableZipUrl() {
+        try {
+          const res = await fetch(GITHUB_LATEST_RELEASE_API, {
+            headers: { Accept: "application/vnd.github+json" },
+            cache: "no-store"
+          });
+          if (!res.ok) return DOWNLOAD_URL;
+          const release = await res.json();
+          if (!release || release.draft || release.prerelease) return DOWNLOAD_URL;
+          const assets = Array.isArray(release.assets) ? release.assets : [];
+          const asset = assets.find(function (item) {
+            return item
+              && typeof item.name === "string"
+              && RELEASE_ZIP_PATTERN.test(item.name)
+              && typeof item.browser_download_url === "string"
+              && item.browser_download_url.indexOf(RELEASE_ASSET_PREFIX) === 0;
+          });
+          return asset ? asset.browser_download_url : DOWNLOAD_URL;
+        } catch (e) {
+          return DOWNLOAD_URL;
+        }
+      }
+
+      if (githubBtn) {
+        githubBtn.addEventListener("click", function (e) {
+          if (!unlocked) {
+            e.preventDefault();
+            e.stopPropagation();
+          }
+        });
+      }
+
+      dlBtn.addEventListener("click", async function () {
+        if (!unlocked || dlBtn.disabled) return;
+        setDownloadBusy(true);
+        const url = await resolveLatestStableZipUrl();
+        if (!unlocked) {
+          setDownloadBusy(false);
+          return;
+        }
+        window.location.href = url;
+        setTimeout(function () {
+          if (unlocked) setDownloadBusy(false);
+        }, 4000);
       });
 
       /* =========================================================

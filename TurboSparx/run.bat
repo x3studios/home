@@ -219,10 +219,6 @@ if errorlevel 1 set "REQS_MISSING=1"
 "%PYTHON%" -m pip show google-genai >nul 2>&1
 if errorlevel 1 set "REQS_MISSING=1"
 if "!REQS_MISSING!"=="1" (
-    if not exist "%ROOT%requirements.txt" (
-        call :failed "requirements.txt is missing from the install folder. Re-extract the full ZIP."
-        exit /b 1
-    )
     call :progress 68 "Installing required Python packages..."
     set "TASK_KIND=pip-install-reqs"
     set "TASK_TARGET=requirements"
@@ -296,6 +292,17 @@ set "CAN_LAUNCH_BROWSER=0"
 if "!BS_USABLE!"=="1" set "CAN_LAUNCH_BROWSER=1"
 if not "!CAN_LAUNCH_BROWSER!"=="1" (
     call :failed "No usable browser could be prepared. Check runtime\startup.log and choose a different browser in Settings."
+    exit /b 1
+)
+
+call :progress 96 "Downloading interface icons from GitHub..."
+set "TASK_KIND=icons-download"
+set "TASK_TARGET=icons"
+set "TASK_EXE=%SystemRoot%\System32\WindowsPowerShell\v1.0\powershell.exe"
+call :managed_task "Downloading interface icons from GitHub..." 96 420 120 1
+if "!TASK_RC!"=="1223" goto :cancelled
+if errorlevel 1 (
+    call :failed "Could not download the TurboSparx interface icons from GitHub. Check your connection and runtime\startup.log."
     exit /b 1
 )
 
@@ -542,7 +549,7 @@ exit /b 0
 
 :check_required_files
 set "MISSING_INSTALLER_FILE="
-for %%F in (requirements.txt app\turbosparx_bot.py app\launcher_ui.py app\hud_script.py app\maintenance_script.py app\pricing.py app\theme_data.py launcher\startup.ps1 launcher\startup_splash.ps1 launcher\run_task.ps1 launcher\download_file.ps1 launcher\browser_state.ps1 launcher\check_engine.ps1 launcher\get_browser_support.ps1 launcher\run_hidden.vbs launcher\check_python.ps1 launcher\INSTALLER_FILES.txt icons\README.txt icons\LICENSE.txt icons\layout-dashboard.svg icons\users-round.svg icons\chart-no-axes-column-increasing.svg icons\settings-2.svg icons\key-round.svg icons\bot.svg icons\timer.svg icons\circle-check.svg icons\shield-check.svg icons\wand-sparkles.svg icons\book-open-check.svg icons\folder-plus.svg icons\external-link.svg icons\search.svg icons\sparkles.svg icons\layers-2.svg icons\play.svg icons\triangle.svg) do (
+for %%F in (app\turbosparx_bot.py app\launcher_ui.py app\hud_script.py app\maintenance_script.py app\pricing.py app\theme_data.py launcher\startup.ps1 launcher\startup_splash.ps1 launcher\run_task.ps1 launcher\download_file.ps1 launcher\download_icons.ps1 launcher\browser_state.ps1 launcher\check_engine.ps1 launcher\get_browser_support.ps1 launcher\run_hidden.vbs launcher\check_python.ps1 launcher\INSTALLER_FILES.txt) do (
     if not exist "%ROOT%%%F" (
         echo [MISSING] %%F
         set "MISSING_INSTALLER_FILE=1"

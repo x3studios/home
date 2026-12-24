@@ -12,6 +12,7 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 <meta name="color-scheme" content="dark" />
 <meta name="app-token" content="__APP_TOKEN__" />
+<meta name="app-version" content="__APP_VERSION__" />
 <script>
 (function () {
   var meta = document.querySelector('meta[name="app-token"]');
@@ -31,7 +32,7 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
   };
 })();
 </script>
-<title>TurboSparx - Study Workspace</title>
+<title>__APP_NAME__ - Study Workspace</title>
 <link id="app-favicon" rel="icon" type="image/svg+xml" href="/icons/sparkles.svg" />
 <style>
   /* ── B&W DYNAMIC ASCII INVERTED (ONLY THEME) ── */
@@ -406,6 +407,17 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
   .header-metric .dot { width:7px; height:7px; background:#65a184 !important; }
   .header-metric strong { display:block; font-size:11.5px; font-weight:680; font-variant-numeric:tabular-nums; }
   .header-metric small { display:block; margin-top:2px; color:#929aa4; font-size:8px; font-weight:700; letter-spacing:.75px; }
+  .header-metric.sound-toggle {
+    min-width:0; padding:7px 10px; gap:6px; border:1px solid var(--ui-border); border-radius:8px;
+    background:transparent; color:var(--ui-text); cursor:pointer; font:inherit;
+    transition:border-color .15s ease, color .15s ease, opacity .15s ease;
+  }
+  .header-metric.sound-toggle:hover { border-color:#8a939e; }
+  .header-metric.sound-toggle:focus-visible { outline:2px solid #8a939e; outline-offset:2px; }
+  .header-metric.sound-toggle svg { width:13px; height:13px; flex:0 0 13px; }
+  .header-metric.sound-toggle strong { font-size:11px; font-weight:600; }
+  .header-metric.sound-toggle.is-off { opacity:.58; }
+  .header-metric.sound-toggle.is-off .sound-waves { opacity:.2; }
   .page-content { width:100%; max-width:none; margin:0; }
   .dashboard-page { display:none; }
   .dashboard-page.active { display:block; }
@@ -1169,10 +1181,23 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
   .profile-selected-actions { align-items:center !important; gap:9px !important; }
   .btn-launch .launch-arrow { margin-left:1px; }
 
-  /* Inline form validation. */
+  /* Inline form validation: small red outline + brief shake on invalid fields. */
   .input.invalid, select.invalid, textarea.invalid {
-    border-color:var(--error, #f17471) !important;
-    box-shadow:0 0 0 3px color-mix(in srgb,var(--error, #f17471) 14%,transparent) !important;
+    border-color:#e5484d !important;
+    outline:1px solid #e5484d !important;
+    outline-offset:1px !important;
+    box-shadow:0 0 0 2px rgba(229,72,77,.20) !important;
+  }
+  @keyframes ts-shake {
+    0%, 100% { transform:translateX(0); }
+    20% { transform:translateX(-3px); }
+    40% { transform:translateX(3px); }
+    60% { transform:translateX(-2px); }
+    80% { transform:translateX(2px); }
+  }
+  .shake { animation:ts-shake .26s ease !important; }
+  @media (prefers-reduced-motion:reduce) {
+    .shake { animation:none !important; }
   }
   .field-error { min-height:13px; margin-top:-2px; font-size:10px; line-height:1.3; color:var(--error, #f17471); }
   .validation-hint { flex:1 1 180px; min-width:0; font-size:11px; line-height:1.4; color:var(--muted); text-align:right; }
@@ -1316,6 +1341,14 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
   html[data-theme] .header-metric .dot { width:6px !important; height:6px !important; background:#ffffff !important; flex:0 0 6px !important; }
   html[data-theme] .header-metric strong { display:inline !important; font-family:var(--mono) !important; font-size:12px !important; font-weight:500 !important; color:#f5f5f5 !important; letter-spacing:0 !important; }
   html[data-theme] .header-metric small { display:inline !important; margin:0 !important; font-family:var(--sans) !important; font-size:11.5px !important; font-weight:400 !important; letter-spacing:0 !important; color:#808080 !important; }
+  html[data-theme] .header-metric.sound-toggle {
+    padding:5px 8px !important; gap:6px !important; border:1px solid #2e2e2e !important;
+    border-radius:0 !important; color:#bdbdbd !important; cursor:pointer;
+  }
+  html[data-theme] .header-metric.sound-toggle:hover { border-color:#555555 !important; color:#ffffff !important; }
+  html[data-theme] .header-metric.sound-toggle:focus-visible { outline:1px solid #f2f2f2 !important; outline-offset:2px !important; }
+  html[data-theme] .header-metric.sound-toggle strong { font-family:var(--sans) !important; font-size:11px !important; font-weight:500 !important; color:inherit !important; }
+  html[data-theme] .header-metric.sound-toggle.is-off { color:#777777 !important; }
 
   /* Cards */
   html[data-theme] .card, html[data-theme] .grid > .card, html[data-theme] .settings-card,
@@ -1370,7 +1403,10 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
   html[data-theme] input[type="checkbox"], html[data-theme] input[type="radio"] { accent-color:#f2f2f2 !important; width:16px; height:16px; }
   html[data-theme] input[type="range"] { accent-color:#f2f2f2 !important; }
   html[data-theme] .input.invalid, html[data-theme] select.invalid, html[data-theme] textarea.invalid {
-    border-color:#c8c8c8 !important; box-shadow:0 0 0 3px rgba(200,200,200,.12) !important;
+    border-color:#e5484d !important;
+    outline:1px solid #e5484d !important;
+    outline-offset:1px !important;
+    box-shadow:0 0 0 2px rgba(229,72,77,.20) !important;
   }
   html[data-theme] .field-error { font-family:var(--sans) !important; font-size:12px !important; color:#c8c8c8 !important; letter-spacing:0 !important; line-height:1.4; }
   html[data-theme] .field-error:empty { display:none !important; }
@@ -1815,6 +1851,46 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
   html[data-theme] .ai-wave span { background:#f5f5f5 !important; }
   html[data-theme] .ai-launch-skeleton { width:100%; display:flex; flex-direction:column; gap:7px; }
 
+  /* Profile queue + GitHub updates */
+  html[data-theme] .queue-card { padding:24px !important; display:flex !important; flex-direction:column !important; gap:16px !important; }
+  html[data-theme] .queue-card .card-head { margin-bottom:0 !important; align-items:flex-start !important; gap:12px !important; }
+  html[data-theme] .queue-add-row { display:flex !important; align-items:stretch !important; gap:10px !important; flex-wrap:wrap !important; }
+  html[data-theme] .queue-add-row select { flex:1 1 220px !important; min-width:0 !important; }
+  html[data-theme] .queue-add-row .btn-pill { border-radius:0 !important; min-height:38px !important; }
+  html[data-theme] .queue-list { display:flex !important; flex-direction:column !important; gap:8px !important; }
+  html[data-theme] .queue-empty { padding:16px !important; border:1px dashed #2e2e2e !important; color:#8a8a8a !important; font-family:var(--sans) !important; font-size:12.5px !important; line-height:1.55 !important; }
+  html[data-theme] .queue-item { display:flex !important; align-items:center !important; gap:12px !important; padding:10px 12px !important; border:1px solid #2a2a2a !important; background:rgba(16,16,16,.78) !important; border-radius:0 !important; }
+  html[data-theme] .queue-item.is-incomplete { border-color:#5c4d27 !important; }
+  html[data-theme] .queue-order { font-family:var(--mono) !important; font-size:11px !important; color:#8a8a8a !important; flex:0 0 24px !important; }
+  html[data-theme] .queue-copy { flex:1 1 auto !important; min-width:0 !important; display:flex !important; flex-direction:column !important; gap:2px !important; }
+  html[data-theme] .queue-name { font-family:var(--sans) !important; font-size:13px !important; font-weight:600 !important; color:#f5f5f5 !important; overflow:hidden !important; text-overflow:ellipsis !important; white-space:nowrap !important; }
+  html[data-theme] .queue-meta { font-family:var(--sans) !important; font-size:11.5px !important; color:#8a8a8a !important; overflow:hidden !important; text-overflow:ellipsis !important; white-space:nowrap !important; }
+  html[data-theme] .queue-item.is-incomplete .queue-meta { color:#d0b07a !important; white-space:normal !important; }
+  html[data-theme] .queue-item-actions { display:flex !important; align-items:center !important; gap:6px !important; flex:0 0 auto !important; }
+  html[data-theme] .queue-item-actions .btn-pill { min-height:30px !important; padding:5px 9px !important; font-size:11px !important; border-radius:0 !important; margin:0 !important; }
+  html[data-theme] .queue-foot { display:flex !important; align-items:center !important; justify-content:space-between !important; gap:14px !important; flex-wrap:wrap !important; padding-top:14px !important; border-top:1px solid #242424 !important; }
+  html[data-theme] .queue-enable-row { display:flex !important; align-items:center !important; justify-content:space-between !important; gap:14px !important; flex:1 1 320px !important; min-width:0 !important; cursor:pointer !important; font-family:var(--sans) !important; font-size:12.5px !important; color:#f5f5f5 !important; }
+  html[data-theme] .queue-enable-row b { display:block !important; font-size:13px !important; font-weight:600 !important; color:#f5f5f5 !important; }
+  html[data-theme] .queue-enable-row input { width:17px !important; height:17px !important; accent-color:#ffffff !important; flex:0 0 auto !important; }
+  html[data-theme] .queue-actions { display:flex !important; align-items:center !important; justify-content:flex-end !important; gap:10px !important; flex-wrap:wrap !important; }
+  html[data-theme] .queue-actions .btn-pill { border-radius:0 !important; min-height:36px !important; margin:0 !important; }
+  html[data-theme] #queue-message { font-family:var(--sans) !important; font-size:11.5px !important; color:#9a9a9a !important; }
+  html[data-theme] #queue-message.err { color:#f0b7b7 !important; }
+  html[data-theme] #queue-count { font-family:var(--mono) !important; font-size:11px !important; color:#8a8a8a !important; white-space:nowrap !important; }
+  html[data-theme] .update-card .maint-copy { display:flex !important; flex-direction:column !important; gap:8px !important; }
+  html[data-theme] .update-card .maint-title { display:flex !important; align-items:center !important; gap:10px !important; flex-wrap:wrap !important; }
+  html[data-theme] .update-status-text { font-family:var(--sans) !important; font-size:12.5px !important; line-height:1.5 !important; color:#dcdcdc !important; }
+  html[data-theme] .update-status-text.is-available { color:#ffffff !important; font-weight:600 !important; }
+  html[data-theme] .update-status-text.is-error { color:#e6b3b3 !important; }
+  html[data-theme] .update-toggle-row { display:flex !important; align-items:center !important; justify-content:space-between !important; gap:14px !important; padding:10px 12px !important; border:1px solid #2a2a2a !important; background:rgba(16,16,16,.72) !important; cursor:pointer !important; font-family:var(--sans) !important; font-size:12.5px !important; color:#f5f5f5 !important; max-width:560px !important; }
+  html[data-theme] .update-toggle-row b { display:block !important; font-size:12.5px !important; font-weight:600 !important; color:#f5f5f5 !important; }
+  html[data-theme] .update-toggle-row input { width:17px !important; height:17px !important; accent-color:#ffffff !important; flex:0 0 auto !important; }
+  html[data-theme] .update-message { font-family:var(--sans) !important; font-size:11.5px !important; line-height:1.5 !important; color:#8f8f8f !important; min-height:1.5em !important; }
+  html[data-theme] .update-message.is-error { color:#e6b3b3 !important; }
+  html[data-theme] .update-actions { display:flex !important; flex-direction:column !important; align-items:stretch !important; gap:8px !important; flex:0 0 auto !important; }
+  html[data-theme] .update-actions .btn-pill { border-radius:0 !important; margin:0 !important; white-space:nowrap !important; }
+  html[data-theme] .queue-mode-row-disabled { opacity:.6 !important; }
+
   /* Scrollbars */
   html[data-theme] * { scrollbar-width:thin; scrollbar-color:#404040 transparent; }
   html[data-theme] ::-webkit-scrollbar { width:10px; height:10px; }
@@ -1978,7 +2054,12 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
   html[data-theme] .setup-profile-grid input.setup-input { height:32px; }
   html[data-theme] .setup-field-err { font-family:var(--sans) !important; font-size:10.5px !important; line-height:1.35 !important; color:#d6d6d6; }
   html[data-theme] .setup-field-err:empty { display:none !important; }
-  html[data-theme] .setup-window input.setup-input.invalid { border-color:#8a8a8a !important; box-shadow:0 0 0 3px rgba(200,200,200,.12) !important; }
+  html[data-theme] .setup-window input.setup-input.invalid {
+    border-color:#e5484d !important;
+    outline:1px solid #e5484d !important;
+    outline-offset:1px !important;
+    box-shadow:0 0 0 2px rgba(229,72,77,.20) !important;
+  }
   html[data-theme] #setup-profile-message { min-height:0; }
   html[data-theme] #setup-profile-message:empty { display:none !important; }
   html[data-theme] .setup-provider-tabs { display:flex; gap:4px; border:0; border-bottom:1px solid #242424; background:transparent; }
@@ -2245,10 +2326,10 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
   <div class="app-shell">
     <aside class="sidebar" aria-label="Primary navigation">
       <div class="sidebar-brand">
-        <img id="brand-img" class="brand-icon" alt="TurboSparx" style="display:none;" onload="this.style.display='block';document.getElementById('brand-icon-fallback').style.display='none';var f=document.getElementById('app-favicon');if(f)f.href='/image.png';" onerror="this.style.display='none';document.getElementById('brand-icon-fallback').style.display='block';" />
+        <img id="brand-img" class="brand-icon" alt="__APP_NAME__" style="display:none;" onload="this.style.display='block';document.getElementById('brand-icon-fallback').style.display='none';var f=document.getElementById('app-favicon');if(f)f.href='/image.png';" onerror="this.style.display='none';document.getElementById('brand-icon-fallback').style.display='block';" />
         <span id="brand-icon-fallback" class="brand-icon icon-mask icon-brand" aria-hidden="true"></span>
         <div class="sidebar-brand-copy">
-          <div class="brand-title">TurboSparx</div>
+          <div class="brand-title">__APP_NAME__</div>
           <div class="brand-sub">Study workspace</div>
         </div>
       </div>
@@ -2283,6 +2364,10 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
           <p id="page-description">Manage profiles, connect a model and start a study session.</p>
         </div>
         <div class="page-header-actions">
+          <button id="btn-sound-toggle" class="header-metric sound-toggle" type="button" aria-pressed="true" title="Toggle subtle interface sounds">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4z"></path><path class="sound-waves" d="M15.5 8.5a5 5 0 0 1 0 7"></path><path class="sound-waves" d="M18.5 5.5a9 9 0 0 1 0 13"></path></svg>
+            <strong id="sound-toggle-label">Sound on</strong>
+          </button>
           <div id="top-credits-pill" class="header-metric" title="Credits used this session">
             <span class="dot"></span>
             <strong id="top-credits-text">0.0 cr</strong>
@@ -2377,6 +2462,13 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
                   </div>
                   <div id="resume-switch" class="switch"></div>
                 </div>
+                <div id="queue-mode-row" class="toggle-row">
+                  <div>
+                    <div class="toggle-title">Run saved queue</div>
+                    <div id="queue-mode-sub">Run queued profiles one after another</div>
+                  </div>
+                  <div id="queue-mode-switch" class="switch" role="switch" aria-checked="false" aria-label="Run saved queue" tabindex="0"></div>
+                </div>
                 <div id="bookwork-row" class="toggle-row">
                   <div>
                     <div class="toggle-title">Track bookwork codes</div>
@@ -2393,12 +2485,41 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
                 <span id="toast" class="toast"></span>
               </div>
               <span id="dashboard-validation-hint" class="validation-hint" role="status"></span>
-              <button id="btn-launch" class="btn-launch" type="button" disabled><span class="icon-mask button-icon icon-launch" aria-hidden="true"></span><span>Start session</span><span class="launch-arrow" aria-hidden="true">&rarr;</span></button>
+              <button id="btn-launch" class="btn-launch" type="button" disabled><span class="icon-mask button-icon icon-launch" aria-hidden="true"></span><span id="btn-launch-label">Start session</span><span class="launch-arrow" aria-hidden="true">&rarr;</span></button>
             </div>
           </div>
         </section>
 
         <section id="profiles-page" class="profiles-page">
+          <div class="card queue-card" id="queue-card">
+            <div class="card-head">
+              <div>
+                <div class="card-title">Profile queue</div>
+                <div class="card-sub">Add saved profiles in the order they should run. TurboSparx signs out after each profile and signs in with the next one.</div>
+              </div>
+              <span id="queue-count" class="model-note">0 profiles</span>
+            </div>
+            <div class="queue-add-row">
+              <select id="queue-profile-select" class="input" aria-label="Profile to add to queue"></select>
+              <button id="btn-queue-add" class="btn-pill btn-soft" type="button">Add to queue</button>
+              <button id="btn-queue-clear" class="btn-pill btn-soft" type="button">Clear</button>
+            </div>
+            <div id="queue-list-page" class="queue-list" aria-label="Queued profiles"></div>
+            <div class="queue-foot">
+              <label class="queue-enable-row" for="f-queue-enabled-page">
+                <span>
+                  <b>Enable queue mode</b>
+                  <span class="model-note">Runs every queued profile in order and changes the dashboard button to Start queue.</span>
+                </span>
+                <input id="f-queue-enabled-page" type="checkbox" />
+              </label>
+              <div class="queue-actions">
+                <span id="queue-message" class="toast" role="status"></span>
+                <button id="btn-queue-save" class="btn-pill btn-dark" type="button">Save queue</button>
+              </div>
+            </div>
+          </div>
+
           <div class="card profiles-card">
             <div class="card-head">
               <div>
@@ -2683,6 +2804,26 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
                   </div>
                 </details>
 
+                <div class="maint-section-label">Updates</div>
+                <div class="maint-card update-card" id="update-card">
+                  <div class="maint-copy">
+                    <div class="maint-title">GitHub updates <span id="update-version-chip" class="sec-badge">v__APP_VERSION__</span></div>
+                    <div class="maint-desc">Checks GitHub for the latest stable release only. Drafts and pre-releases are ignored, and the ZIP is validated before it can install.</div>
+                    <div id="update-status-text" class="update-status-text">Not checked yet.</div>
+                    <label class="update-toggle-row" for="f-auto-update">
+                      <span>
+                        <b>Automatic updates</b>
+                        <span class="model-note">Check in the background at startup and prepare the latest stable release.</span>
+                      </span>
+                      <input id="f-auto-update" type="checkbox" checked />
+                    </label>
+                    <div id="update-message" class="update-message" role="status"></div>
+                  </div>
+                  <div class="update-actions">
+                    <button id="btn-check-update" class="btn-pill btn-soft" type="button">Check for updates</button>
+                    <button id="btn-apply-update" class="btn-pill btn-dark" type="button" hidden disabled>Update now</button>
+                  </div>
+                </div>
                 <div class="maint-section-label">Maintenance</div>
                 <div class="maint-card">
                   <div class="maint-copy">
@@ -2758,7 +2899,7 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
           <span class="setup-brand-tile" aria-hidden="true"><span class="icon-mask icon-brand"></span></span>
           <div>
             <div class="setup-kicker">Quick setup</div>
-            <div class="setup-brand-name" id="setup-wizard-title">TurboSparx</div>
+            <div class="setup-brand-name" id="setup-wizard-title">__APP_NAME__</div>
           </div>
         </div>
         <div class="setup-step-count">Step <b id="setup-step-now">1</b> of <span id="setup-step-total">5</span></div>
@@ -2957,8 +3098,183 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
       last_session: { prompt_tokens: 0, output_tokens: 0, total_tokens: 0, credits: 0, cost_usd: 0, api_calls: 0, crop_samples: 0, crop_saved_pct_sum: 0 },
       lifetime: { prompt_tokens: 0, output_tokens: 0, total_tokens: 0, credits: 0, cost_usd: 0, api_calls: 0 }
     },
+    appName: '__APP_NAME__',
+    version: '__APP_VERSION__',
+    queue: [],
+    queueEnabled: false,
+    autoUpdate: true,
+    update: { checked: false, checking: false, applying: false, ready: false, available: false, latest_version: '', status: '', message: '', error: '' },
     launchCancelled: false
   };
+
+  // ---------- Subtle interface sounds (synthesized, no audio assets) ----------
+  let tsUserActive = false;
+  const Sound = (() => {
+    let ctx = null;
+    let master = null;
+    let enabled = true;
+    try { enabled = localStorage.getItem('turbosparx.sound') !== 'off'; } catch (e) {}
+    let lastHover = 0;
+    let lastInvalid = 0;
+    let lastValid = 0;
+    let lastClick = 0;
+
+    function ensure() {
+      if (!enabled) return null;
+      if (!ctx) {
+        const AC = window.AudioContext || window.webkitAudioContext;
+        if (!AC) return null;
+        try {
+          ctx = new AC();
+          master = ctx.createGain();
+          master.gain.value = 0.16;
+          master.connect(ctx.destination);
+        } catch (e) { ctx = null; master = null; return null; }
+      }
+      if (ctx.state === 'suspended') { try { Promise.resolve(ctx.resume()).catch(() => {}); } catch (e) {} }
+      return ctx;
+    }
+    function tone(freq, offset, duration, gain, type, slideTo) {
+      const c = ensure();
+      if (!c || !master) return;
+      try {
+        const t0 = c.currentTime + offset;
+        const osc = c.createOscillator();
+        const g = c.createGain();
+        osc.type = type || 'sine';
+        osc.frequency.setValueAtTime(freq, t0);
+        if (slideTo) osc.frequency.exponentialRampToValueAtTime(slideTo, t0 + duration);
+        g.gain.setValueAtTime(0.0001, t0);
+        g.gain.exponentialRampToValueAtTime(Math.max(0.0002, gain), t0 + 0.012);
+        g.gain.exponentialRampToValueAtTime(0.0001, t0 + duration);
+        osc.connect(g);
+        g.connect(master);
+        osc.start(t0);
+        osc.stop(t0 + duration + 0.03);
+      } catch (e) {}
+    }
+    return {
+      get enabled() { return enabled; },
+      setEnabled(value) {
+        enabled = Boolean(value);
+        try { localStorage.setItem('turbosparx.sound', enabled ? 'on' : 'off'); } catch (e) {}
+        if (!enabled && ctx && ctx.state === 'running') { try { Promise.resolve(ctx.suspend()).catch(() => {}); } catch (e) {} }
+        if (enabled && tsUserActive) ensure();
+      },
+      unlock() { if (enabled) ensure(); },
+      hover() {
+        if (!enabled || !tsUserActive) return;
+        const now = performance.now();
+        if (now - lastHover < 85) return;
+        lastHover = now;
+        tone(1320, 0, 0.032, 0.028, 'sine');
+      },
+      click() {
+        if (!enabled) return;
+        const now = performance.now();
+        if (now - lastClick < 55) return;
+        lastClick = now;
+        tone(520, 0, 0.045, 0.065, 'triangle', 390);
+      },
+      invalid() {
+        if (!enabled) return;
+        const now = performance.now();
+        if (now - lastInvalid < 240) return;
+        lastInvalid = now;
+        tone(226, 0, 0.10, 0.10, 'sine', 186);
+        tone(176, 0.075, 0.12, 0.07, 'sine', 148);
+      },
+      valid() {
+        if (!enabled) return;
+        const now = performance.now();
+        if (now - lastValid < 160) return;
+        lastValid = now;
+        tone(660, 0, 0.065, 0.065, 'sine');
+        tone(880, 0.06, 0.10, 0.055, 'sine');
+      },
+      toggle() { tone(720, 0, 0.06, 0.06, 'sine'); }
+    };
+  })();
+
+  const tsFieldInvalid = new WeakSet();
+  const tsShakeTimers = new WeakMap();
+  function shakeField(el) {
+    if (!el || !el.classList || !tsUserActive) return;
+    if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    el.classList.remove('shake');
+    void el.offsetWidth;
+    el.classList.add('shake');
+    const previous = tsShakeTimers.get(el);
+    if (previous) clearTimeout(previous);
+    tsShakeTimers.set(el, setTimeout(() => {
+      el.classList.remove('shake');
+      tsShakeTimers.delete(el);
+    }, 320));
+  }
+  function setFieldInvalid(input, invalid, opts = {}) {
+    if (!input || !input.classList) return;
+    const flag = Boolean(invalid);
+    const was = tsFieldInvalid.has(input);
+    input.classList.toggle('invalid', flag);
+    input.setAttribute('aria-invalid', flag ? 'true' : 'false');
+    if (flag) {
+      if (!was) {
+        tsFieldInvalid.add(input);
+        if (!opts.silent) { shakeField(input); Sound.invalid(); }
+      } else if (opts.force && !opts.silent) {
+        shakeField(input);
+        Sound.invalid();
+      }
+    } else if (was) {
+      tsFieldInvalid.delete(input);
+      if (!opts.silent) Sound.valid();
+    }
+  }
+  function resetFieldInvalid(input) {
+    if (!input || !input.classList) return;
+    tsFieldInvalid.delete(input);
+    input.classList.remove('invalid', 'shake');
+    input.setAttribute('aria-invalid', 'false');
+    const timer = tsShakeTimers.get(input);
+    if (timer) { clearTimeout(timer); tsShakeTimers.delete(input); }
+  }
+
+  document.addEventListener('pointerdown', () => { tsUserActive = true; Sound.unlock(); }, { capture: true, passive: true });
+  document.addEventListener('keydown', () => { tsUserActive = true; Sound.unlock(); }, { capture: true, passive: true });
+  document.addEventListener('pointerover', (e) => {
+    const target = e.target && e.target.closest
+      ? e.target.closest('button, a[href], [role="button"], [role="switch"], .toggle-row, .setup-layout-btn, .setup-provider-btn')
+      : null;
+    if (!target) return;
+    if (target.disabled || target.getAttribute('aria-disabled') === 'true') return;
+    if (e.relatedTarget && target.contains(e.relatedTarget)) return;
+    Sound.hover();
+  }, { capture: true, passive: true });
+  document.addEventListener('click', (e) => {
+    const target = e.target && e.target.closest
+      ? e.target.closest('button, a[href], [role="button"], [role="switch"], .toggle-row')
+      : null;
+    if (!target) return;
+    if (target.disabled || target.getAttribute('aria-disabled') === 'true') return;
+    Sound.click();
+  }, true);
+
+  const soundToggleBtn = document.getElementById('btn-sound-toggle');
+  function renderSoundToggle() {
+    if (!soundToggleBtn) return;
+    const on = Sound.enabled;
+    soundToggleBtn.setAttribute('aria-pressed', on ? 'true' : 'false');
+    soundToggleBtn.classList.toggle('is-off', !on);
+    soundToggleBtn.title = on ? 'Interface sounds on' : 'Interface sounds off';
+    const label = document.getElementById('sound-toggle-label');
+    if (label) label.textContent = on ? 'Sound on' : 'Sound off';
+  }
+  if (soundToggleBtn) soundToggleBtn.addEventListener('click', () => {
+    Sound.setEnabled(!Sound.enabled);
+    renderSoundToggle();
+    if (Sound.enabled) Sound.toggle();
+  });
+  renderSoundToggle();
 
   const asciiEngine = (() => {
     const canvas = document.getElementById('bg-ascii-canvas');
@@ -3103,6 +3419,276 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
     el.className = 'toast' + (isErr ? ' err' : '');
   }
 
+  // ---------- Profile queue ----------
+  function sanitiseQueue() {
+    const profiles = state.profiles || {};
+    const seen = new Set();
+    state.queue = (Array.isArray(state.queue) ? state.queue : []).filter(name => {
+      if (!name || !profiles[name] || seen.has(name)) return false;
+      seen.add(name);
+      return true;
+    });
+    if (!state.queue.length) state.queueEnabled = false;
+    return state.queue;
+  }
+
+  function queuedProfileIncomplete(name) {
+    const p = (state.profiles || {})[name] || {};
+    return !String(p.school || '').trim() || !String(p.username || '').trim() || !String(p.password || '');
+  }
+
+  function setQueueMessage(msg, isErr) {
+    const el = document.getElementById('queue-message');
+    if (!el) return;
+    el.textContent = msg || '';
+    el.className = 'toast' + (isErr ? ' err' : '');
+  }
+
+  function refreshQueueModeUI() {
+    const profiles = state.profiles || {};
+    const queue = (state.queue || []).filter(name => profiles[name]);
+    const enabled = Boolean(state.queueEnabled) && queue.length > 0;
+    const sw = document.getElementById('queue-mode-switch');
+    const sub = document.getElementById('queue-mode-sub');
+    const label = document.getElementById('btn-launch-label');
+    if (sw) {
+      sw.classList.toggle('on', enabled);
+      sw.setAttribute('aria-checked', enabled ? 'true' : 'false');
+    }
+    if (sub) {
+      if (!queue.length) sub.textContent = 'Add profiles to the queue on the Profiles page';
+      else if (enabled) sub.textContent = queue.length + (queue.length === 1 ? ' profile' : ' profiles') + ': ' + queue.join(' → ');
+      else sub.textContent = queue.length + (queue.length === 1 ? ' profile' : ' profiles') + ' queued. Switch on to run them in order.';
+    }
+    if (label) label.textContent = enabled ? ('Start queue (' + queue.length + ')') : 'Start session';
+  }
+
+  function renderQueuePage() {
+    const list = document.getElementById('queue-list-page');
+    if (!list) return;
+    sanitiseQueue();
+    const profiles = state.profiles || {};
+    const queue = state.queue || [];
+    const select = document.getElementById('queue-profile-select');
+    const enabledInput = document.getElementById('f-queue-enabled-page');
+    const countEl = document.getElementById('queue-count');
+    const addBtn = document.getElementById('btn-queue-add');
+    const clearBtn = document.getElementById('btn-queue-clear');
+    if (countEl) countEl.textContent = queue.length ? (queue.length + (queue.length === 1 ? ' profile' : ' profiles')) : 'Empty';
+    if (enabledInput) {
+      enabledInput.checked = Boolean(state.queueEnabled);
+      enabledInput.disabled = queue.length === 0;
+    }
+    if (clearBtn) clearBtn.disabled = queue.length === 0;
+    if (select) {
+      const previous = select.value;
+      const available = Object.keys(profiles).filter(name => !queue.includes(name));
+      select.innerHTML = '';
+      if (!available.length) {
+        const opt = document.createElement('option');
+        opt.value = '';
+        opt.textContent = Object.keys(profiles).length ? 'All saved profiles are queued' : 'Create a profile first';
+        select.appendChild(opt);
+        select.disabled = true;
+      } else {
+        available.forEach(name => {
+          const opt = document.createElement('option');
+          opt.value = name;
+          opt.textContent = name + (queuedProfileIncomplete(name) ? ' (incomplete)' : '');
+          select.appendChild(opt);
+        });
+        select.disabled = false;
+        if (available.includes(previous)) select.value = previous;
+      }
+    }
+    if (addBtn) addBtn.disabled = !select || select.disabled || !select.value;
+
+    if (!queue.length) {
+      list.innerHTML = '<div class="queue-empty">No profiles queued yet. Add a saved profile above, then enable queue mode to run them in order.</div>';
+    } else {
+      list.innerHTML = '';
+      queue.forEach((name, index) => {
+        const p = profiles[name] || {};
+        const incomplete = queuedProfileIncomplete(name);
+        const row = document.createElement('div');
+        row.className = 'queue-item' + (incomplete ? ' is-incomplete' : '');
+        row.dataset.queueProfile = name;
+        row.innerHTML = '<span class="queue-order"></span><span class="queue-copy"><span class="queue-name"></span><span class="queue-meta"></span></span><span class="queue-item-actions"><button type="button" class="btn-pill btn-soft" data-queue-action="up" aria-label="Move up">&#8593;</button><button type="button" class="btn-pill btn-soft" data-queue-action="down" aria-label="Move down">&#8595;</button><button type="button" class="btn-pill btn-danger-outline" data-queue-action="remove">Remove</button></span>';
+        row.querySelector('.queue-order').textContent = String(index + 1).padStart(2, '0');
+        row.querySelector('.queue-name').textContent = name;
+        row.querySelector('.queue-meta').textContent = incomplete
+          ? 'Incomplete: add school, username and password to this saved profile before queueing.'
+          : [p.school || 'No school', p.username || 'No username'].join(' · ');
+        const up = row.querySelector('[data-queue-action="up"]');
+        const down = row.querySelector('[data-queue-action="down"]');
+        if (up) up.disabled = index === 0;
+        if (down) down.disabled = index === queue.length - 1;
+        row.querySelectorAll('[data-queue-action]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            const action = btn.getAttribute('data-queue-action');
+            const current = state.queue.slice();
+            const at = current.indexOf(name);
+            if (action === 'remove') state.queue = current.filter(n => n !== name);
+            else if (action === 'up' && at > 0) { [current[at - 1], current[at]] = [current[at], current[at - 1]]; state.queue = current; }
+            else if (action === 'down' && at >= 0 && at < current.length - 1) { [current[at + 1], current[at]] = [current[at], current[at + 1]]; state.queue = current; }
+            sanitiseQueue();
+            setQueueMessage('Queue changed. Save queue to keep it.');
+            renderQueuePage();
+            refreshDashboardValidation();
+          });
+        });
+        list.appendChild(row);
+      });
+    }
+    refreshQueueModeUI();
+  }
+
+  async function persistQueue() {
+    const res = await fetch('/api/save_queue', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ queue: (state.queue || []).slice(), queue_enabled: Boolean(state.queueEnabled) })
+    });
+    const data = await res.json();
+    if (!data.ok) throw new Error(data.error || 'Could not save queue.');
+    state.queue = Array.isArray(data.queue) ? data.queue.slice() : state.queue;
+    state.queueEnabled = Boolean(data.queue_enabled) && state.queue.length > 0;
+    renderQueuePage();
+    refreshDashboardValidation();
+    return data;
+  }
+
+  function setQueueMode(enabled, persist) {
+    const wants = Boolean(enabled);
+    const previous = Boolean(state.queueEnabled);
+    const queue = (state.queue || []).filter(name => (state.profiles || {})[name]);
+    if (wants && !queue.length) {
+      state.queueEnabled = false;
+      setToast('Add at least one profile to the queue on the Profiles page first.', true);
+    } else {
+      state.queueEnabled = wants;
+      if (persist) {
+        persistQueue()
+          .then(() => setToast(state.queueEnabled ? ('Queue mode on: ' + state.queue.length + ' queued') : 'Queue mode off'))
+          .catch(err => {
+            state.queueEnabled = previous;
+            renderQueuePage();
+            refreshDashboardValidation();
+            setToast(err.message || 'Could not save queue mode.', true);
+          });
+      }
+    }
+    refreshQueueModeUI();
+    refreshDashboardValidation();
+  }
+
+  // ---------- GitHub stable release updates ----------
+  function renderUpdateUI() {
+    const u = state.update || {};
+    const chip = document.getElementById('update-version-chip');
+    if (chip) chip.textContent = 'v' + (state.version || '');
+    const auto = document.getElementById('f-auto-update');
+    if (auto) auto.checked = state.autoUpdate !== false;
+    const statusEl = document.getElementById('update-status-text');
+    const msgEl = document.getElementById('update-message');
+    const checkBtn = document.getElementById('btn-check-update');
+    const applyBtn = document.getElementById('btn-apply-update');
+    const latest = String(u.latest_version || '');
+    const busy = Boolean(u.checking || u.applying);
+    let statusText = 'Not checked yet.';
+    let cls = 'update-status-text';
+    if (u.applying) statusText = latest ? ('Applying v' + latest + '...') : 'Preparing the update...';
+    else if (u.ready) { statusText = 'Update ready. Restarting to finish installing...'; cls += ' is-available'; }
+    else if (u.checking) statusText = 'Checking GitHub for the latest stable release...';
+    else if (u.available) { statusText = 'Update available: v' + (latest || '?') + ' (you have v' + (state.version || '?') + ').'; cls += ' is-available'; }
+    else if (u.checked && u.status === 'up_to_date') statusText = 'You are up to date on v' + (state.version || '?') + '.';
+    else if (u.checked && (u.status === 'error' || u.error)) { statusText = 'Update check failed.'; cls += ' is-error'; }
+    else if (u.checked && u.status === 'applying') statusText = 'An update is already being prepared.';
+    if (statusEl) { statusEl.textContent = statusText; statusEl.className = cls; }
+    const detail = u.error || u.message || '';
+    if (msgEl) {
+      msgEl.textContent = detail;
+      msgEl.className = 'update-message' + (u.error ? ' is-error' : '');
+    }
+    if (checkBtn) {
+      checkBtn.disabled = busy;
+      checkBtn.textContent = u.checking ? 'Checking...' : 'Check for updates';
+    }
+    if (applyBtn) {
+      const show = Boolean(u.available || u.applying || u.ready);
+      applyBtn.hidden = !show;
+      applyBtn.disabled = busy || Boolean(u.ready) || !u.available;
+      applyBtn.textContent = u.applying ? 'Preparing...' : (u.ready ? 'Restarting...' : 'Update now');
+    }
+  }
+
+  async function checkForUpdates(silent) {
+    if (state.update && (state.update.checking || state.update.applying)) return;
+    state.update = Object.assign({}, state.update, { checking: true, error: '' });
+    renderUpdateUI();
+    try {
+      const res = await fetch('/api/check_update');
+      const data = await res.json();
+      state.update = Object.assign({}, state.update, {
+        checking: false,
+        checked: true,
+        available: Boolean(data.available) && !(state.update && state.update.ready),
+        latest_version: data.latest_version || '',
+        status: data.status || '',
+        message: data.message || '',
+        error: data.ok ? '' : (data.message || 'Could not check for updates.'),
+        release: data.release || null
+      });
+      if (!silent) {
+        if (!data.ok) setSettingsToast(data.message || 'Could not check for updates.', true);
+        else if (data.available) setSettingsToast('Update v' + data.latest_version + ' is available.');
+        else setSettingsToast('You are on the latest stable release.');
+      }
+    } catch (err) {
+      state.update = Object.assign({}, state.update, {
+        checking: false, checked: true, status: 'error', available: false,
+        error: 'Could not check for updates.', message: ''
+      });
+      if (!silent) setSettingsToast('Could not check for updates.', true);
+    }
+    renderUpdateUI();
+  }
+
+  async function applyPendingUpdate() {
+    if (!state.update || !state.update.available) return;
+    if (state.update.checking || state.update.applying) return;
+    state.update = Object.assign({}, state.update, { applying: true, error: '' });
+    renderUpdateUI();
+    try {
+      const res = await fetch('/api/update/apply', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: '{}'
+      });
+      const data = await res.json();
+      if (!data.ok) {
+        state.update = Object.assign({}, state.update, { applying: false, error: data.error || 'The update could not be prepared.' });
+        renderUpdateUI();
+        setSettingsToast(data.error || 'The update could not be prepared.', true);
+        return;
+      }
+      const applied = data.version || state.update.latest_version || '';
+      state.update = Object.assign({}, state.update, {
+        applying: false, ready: true, available: false, latest_version: applied,
+        status: 'ready', error: '',
+        message: applied
+          ? ('TurboSparx v' + applied + ' is ready. Restarting to finish the update...')
+          : 'The update is ready. Restarting to finish...'
+      });
+      renderUpdateUI();
+      setSettingsToast('Update ready. The launcher will close to finish installing.');
+    } catch (err) {
+      state.update = Object.assign({}, state.update, { applying: false, error: 'The update request was interrupted.' });
+      renderUpdateUI();
+      setSettingsToast('The update request was interrupted.', true);
+    }
+  }
+
   function refreshApiKeyBadge() {
     const providers = (state.aiConfig && state.aiConfig.providers) || {};
     const hasKey = Object.values(providers).some(p => p && p.has_key) || Boolean((state.savedApiKey || '').trim());
@@ -3221,7 +3807,7 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
       if (btn) btn.classList.toggle('active', name === active);
       if (pane) pane.classList.toggle('active', name === active);
     });
-    if (active === 'storage') loadStorageInfo();
+    if (active === 'storage') { loadStorageInfo(); renderUpdateUI(); }
     const saveBtn = document.getElementById('btn-save-settings');
     if (saveBtn) saveBtn.hidden = active !== 'api';
   }
@@ -3248,6 +3834,7 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
     document.getElementById('f-spend-cap').value = u.spending_cap_usd || 0;
     document.getElementById('f-cap-action').value = u.cap_action || 'pause';
     refreshUsageUI();
+    renderUpdateUI();
     switchSettingsTab(tabName || 'api');
     showPage('settings');
     setSettingsToast(msg || '', isErr);
@@ -3480,7 +4067,7 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
       : 'Off: solve checks from the live question';
   }
 
-  function refreshDashboardValidation() {
+  function refreshDashboardValidation(force = false) {
     const name = state.active_profile;
     const profile = name && state.profiles ? state.profiles[name] : null;
     const fieldDefs = [
@@ -3497,8 +4084,7 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
       if (profile && !input.value.trim()) msg = field.msg;
       if (msg) formValid = false;
       errEl.textContent = msg;
-      input.classList.toggle('invalid', Boolean(msg));
-      input.setAttribute('aria-invalid', msg ? 'true' : 'false');
+      setFieldInvalid(input, Boolean(msg), { force });
     });
     const delayInput = document.getElementById('f-delay');
     const delayErr = document.getElementById('err-delay');
@@ -3511,21 +4097,27 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
         formValid = false;
       }
       if (delayErr) delayErr.textContent = delayMsg;
-      delayInput.classList.toggle('invalid', Boolean(delayMsg));
-      delayInput.setAttribute('aria-invalid', delayMsg ? 'true' : 'false');
+      setFieldInvalid(delayInput, Boolean(delayMsg), { force });
     } else if (delayErr) {
       delayErr.textContent = '';
-      if (delayInput) { delayInput.classList.remove('invalid'); delayInput.setAttribute('aria-invalid', 'false'); }
+      if (delayInput) resetFieldInvalid(delayInput);
     }
     const providers = (state.aiConfig && state.aiConfig.providers) || {};
     const hasProviderKey = Object.values(providers).some(p => p && p.has_key);
     const order = (state.aiConfig && state.aiConfig.model_order) || [];
     const aiReady = hasProviderKey && order.length > 0 && Boolean(state.selectedModel);
+    const profiles = state.profiles || {};
+    const queue = (state.queue || []).filter(name => profiles[name]);
+    const queueIncomplete = queue.filter(queuedProfileIncomplete);
+    const queueEnabled = Boolean(state.queueEnabled);
+    const queueReady = !queueEnabled || (queue.length > 0 && queueIncomplete.length === 0);
+    const launchLabel = document.getElementById('btn-launch-label');
+    if (launchLabel) launchLabel.textContent = queueEnabled ? ('Start queue (' + queue.length + ')') : 'Start session';
     const saveBtn = document.getElementById('btn-save-profile');
     const launchBtn = document.getElementById('btn-launch');
     const hint = document.getElementById('dashboard-validation-hint');
     if (saveBtn) saveBtn.disabled = !formValid;
-    if (launchBtn) launchBtn.disabled = !(formValid && aiReady);
+    if (launchBtn) launchBtn.disabled = !(formValid && aiReady && queueReady);
     if (hint) {
       if (!profile) {
         hint.textContent = 'Create or select a profile on the Profiles page to continue.';
@@ -3536,6 +4128,15 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
       } else if (!aiReady) {
         hint.textContent = 'Add a provider API key and load a model in Settings to start a session.';
         hint.className = 'validation-hint is-error';
+      } else if (queueEnabled && !queue.length) {
+        hint.textContent = 'Add at least one profile to the queue on the Profiles page to run queue mode.';
+        hint.className = 'validation-hint is-error';
+      } else if (queueEnabled && queueIncomplete.length) {
+        hint.textContent = 'Complete these queued profiles before starting: ' + queueIncomplete.join(', ') + '.';
+        hint.className = 'validation-hint is-error';
+      } else if (queueEnabled) {
+        hint.textContent = 'Ready to run ' + queue.length + ' queued profile' + (queue.length === 1 ? '' : 's') + ' in order.';
+        hint.className = 'validation-hint is-ready';
       } else {
         hint.textContent = 'Ready to start a session.';
         hint.className = 'validation-hint is-ready';
@@ -3696,6 +4297,7 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
     const configureButton = document.getElementById('btn-open-dashboard-profile');
     if (deleteButton) deleteButton.disabled = !activeExists;
     if (configureButton) configureButton.disabled = !activeExists;
+    renderQueuePage();
     refreshDashboardValidation();
   }
 
@@ -3721,7 +4323,7 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
     return errors;
   }
 
-  function refreshCreateValidation(showAll = false) {
+  function refreshCreateValidation(showAll = false, force = false) {
     const errors = getCreateProfileErrors();
     const touched = state.createTouched || {};
     CREATE_PROFILE_FIELDS.forEach(field => {
@@ -3730,8 +4332,7 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
       if (!input || !errEl) return;
       const visible = Boolean(errors[field.id]) && (showAll || touched[field.id]);
       errEl.textContent = visible ? errors[field.id] : '';
-      input.classList.toggle('invalid', visible);
-      input.setAttribute('aria-invalid', visible ? 'true' : 'false');
+      setFieldInvalid(input, visible, { force });
     });
     const button = document.getElementById('btn-create-profile');
     if (button) button.disabled = Boolean(state.createProfileBusy) || Object.keys(errors).length > 0;
@@ -3757,7 +4358,7 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
     document.getElementById('profile-create-message').className = 'toast';
     CREATE_PROFILE_FIELDS.forEach(field => {
       const input = document.getElementById(field.id);
-      if (input) { input.value = ''; input.classList.remove('invalid'); input.setAttribute('aria-invalid', 'false'); }
+      if (input) { input.value = ''; resetFieldInvalid(input); }
       const errEl = document.getElementById(field.err);
       if (errEl) errEl.textContent = '';
     });
@@ -3776,7 +4377,7 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
     const message = document.getElementById('profile-create-message');
     state.createTouched = {};
     CREATE_PROFILE_FIELDS.forEach(field => { state.createTouched[field.id] = true; });
-    const errors = refreshCreateValidation(true);
+    const errors = refreshCreateValidation(true, true);
     const firstInvalidId = Object.keys(errors)[0];
     if (firstInvalidId) {
       message.textContent = 'Complete all required fields to create the profile.';
@@ -3894,6 +4495,9 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
     const data = await res.json();
     state.profiles = data.profiles || {};
     if (data.sessions) state.sessions = data.sessions;
+    if (Array.isArray(data.queue)) state.queue = data.queue.slice();
+    if (data.queue_enabled !== undefined) state.queueEnabled = Boolean(data.queue_enabled);
+    sanitiseQueue();
     if (state.active_profile === name) {
       const next = Object.keys(state.profiles)[0];
       if (next) loadFormFromProfile(next);
@@ -3925,7 +4529,9 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
       smart_save: state.aiConfig.smart_save,
       layout: state.aiConfig.layout,
       resume: state.resume,
-      track_bookwork: state.trackBookwork
+      track_bookwork: state.trackBookwork,
+      queue_mode: Boolean(state.queueEnabled),
+      queue: (state.queue || []).slice()
     };
   }
 
@@ -4112,6 +4718,90 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
 
   document.getElementById('resume-row').addEventListener('click', () => setResumeToggle(!state.resume));
   document.getElementById('bookwork-row').addEventListener('click', () => setBookworkToggle(!state.trackBookwork));
+  document.getElementById('queue-mode-row').addEventListener('click', () => setQueueMode(!state.queueEnabled, true));
+  document.getElementById('queue-mode-row').addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setQueueMode(!state.queueEnabled, true); }
+  });
+  document.getElementById('queue-profile-select').addEventListener('change', (e) => {
+    const addBtn = document.getElementById('btn-queue-add');
+    if (addBtn) addBtn.disabled = !e.target.value;
+  });
+  document.getElementById('btn-queue-add').addEventListener('click', () => {
+    const select = document.getElementById('queue-profile-select');
+    const name = select ? select.value : '';
+    if (!name || !state.profiles || !state.profiles[name]) {
+      setQueueMessage('Choose a saved profile to add.', true);
+      return;
+    }
+    if (!(state.queue || []).includes(name)) state.queue = (state.queue || []).concat(name);
+    sanitiseQueue();
+    setQueueMessage('Added "' + name + '". Save queue to keep it.');
+    renderQueuePage();
+    refreshDashboardValidation();
+  });
+  document.getElementById('btn-queue-clear').addEventListener('click', () => {
+    if (!(state.queue || []).length) return;
+    state.queue = [];
+    state.queueEnabled = false;
+    setQueueMessage('Queue cleared. Save queue to keep it.');
+    renderQueuePage();
+    refreshDashboardValidation();
+  });
+  document.getElementById('btn-queue-save').addEventListener('click', async () => {
+    const btn = document.getElementById('btn-queue-save');
+    if (btn) btn.disabled = true;
+    setQueueMessage('Saving queue...');
+    try {
+      await persistQueue();
+      setQueueMessage('Queue saved');
+      setToast('Queue saved');
+    } catch (err) {
+      setQueueMessage(err.message || 'Could not save queue.', true);
+    } finally {
+      if (btn) btn.disabled = false;
+      renderQueuePage();
+    }
+  });
+  document.getElementById('f-queue-enabled-page').addEventListener('change', async (e) => {
+    const previous = Boolean(state.queueEnabled);
+    const wants = Boolean(e.target.checked) && (state.queue || []).length > 0;
+    state.queueEnabled = wants;
+    if (e.target.checked && !wants) setQueueMessage('Add at least one profile before enabling queue mode.', true);
+    else setQueueMessage(wants ? 'Enabling queue mode...' : 'Disabling queue mode...');
+    renderQueuePage();
+    refreshDashboardValidation();
+    try {
+      await persistQueue();
+      setQueueMessage(wants ? 'Queue mode enabled and saved.' : 'Queue mode disabled and saved.');
+    } catch (err) {
+      state.queueEnabled = previous;
+      renderQueuePage();
+      refreshDashboardValidation();
+      setQueueMessage(err.message || 'Could not save queue.', true);
+    }
+  });
+
+  document.getElementById('btn-check-update').addEventListener('click', () => checkForUpdates(false));
+  document.getElementById('btn-apply-update').addEventListener('click', () => applyPendingUpdate());
+  document.getElementById('f-auto-update').addEventListener('change', async (e) => {
+    const value = Boolean(e.target.checked);
+    state.autoUpdate = value;
+    renderUpdateUI();
+    try {
+      const res = await fetch('/api/save_settings', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ auto_update: value })
+      });
+      const data = await res.json();
+      if (!data.ok) throw new Error(data.error || 'Could not save update preference.');
+      state.autoUpdate = data.auto_update !== false;
+      setSettingsToast(state.autoUpdate ? 'Automatic updates enabled' : 'Automatic updates disabled');
+    } catch (err) {
+      state.autoUpdate = !value;
+      setSettingsToast(err.message || 'Could not save update preference.', true);
+    }
+    renderUpdateUI();
+  });
 
   document.getElementById('btn-save-profile').addEventListener('click', async () => {
     const name = state.active_profile;
@@ -4121,7 +4811,7 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
       if (!Object.keys(state.profiles || {}).length) openProfileCreate(true);
       return;
     }
-    if (!refreshDashboardValidation()) {
+    if (!refreshDashboardValidation(true)) {
       setToast('Complete all required fields before saving.', true);
       return;
     }
@@ -4164,6 +4854,20 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
       return;
     }
     const payload = gatherPayload();
+    if (state.queueEnabled) {
+      const queue = (state.queue || []).filter(name => state.profiles && state.profiles[name]);
+      if (!queue.length) {
+        setToast('Add at least one profile to the queue before starting queue mode.', true);
+        showPage('profiles');
+        return;
+      }
+      const incomplete = queue.filter(queuedProfileIncomplete);
+      if (incomplete.length) {
+        setToast('Complete these queued profiles first: ' + incomplete.join(', ') + '.', true);
+        showPage('profiles');
+        return;
+      }
+    }
     const providers = (state.aiConfig && state.aiConfig.providers) || {};
     const hasProviderKey = Object.values(providers).some(p => p && p.has_key);
     if (!hasProviderKey || !payload.model_order.length || !state.selectedModel) {
@@ -4428,7 +5132,7 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
     }
     return errors;
   }
-  function setupRenderProfileErrors(errors, showAll) {
+  function setupRenderProfileErrors(errors, showAll, force = false) {
     SETUP_PROFILE_FIELDS.forEach(field => {
       const input = document.getElementById(field.id);
       const errEl = document.getElementById(field.err);
@@ -4436,14 +5140,13 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
       const message = errors[field.key] || '';
       const visible = Boolean(message) && (showAll || setupState.profileTouched);
       errEl.textContent = visible ? message : '';
-      input.classList.toggle('invalid', visible);
-      input.setAttribute('aria-invalid', visible ? 'true' : 'false');
+      setFieldInvalid(input, visible, { force });
     });
   }
   function setupClearProfileFields() {
     SETUP_PROFILE_FIELDS.forEach(field => {
       const input = document.getElementById(field.id);
-      if (input) { input.value = ''; input.classList.remove('invalid'); input.setAttribute('aria-invalid', 'false'); }
+      if (input) { input.value = ''; resetFieldInvalid(input); }
       const errEl = document.getElementById(field.err);
       if (errEl) errEl.textContent = '';
     });
@@ -4631,8 +5334,13 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
     const provider = setupState.provider;
     const keyEl = document.getElementById('setup-apikey');
     const key = (keyEl.value || '').trim();
-    if (!key) { if (advance) setupGo(setupState.step + 1); return; }
+    if (!key) {
+      resetFieldInvalid(keyEl);
+      if (advance) setupGo(setupState.step + 1);
+      return;
+    }
     const status = document.getElementById('setup-key-status');
+    resetFieldInvalid(keyEl);
     setupSetBusy(true);
     status.className = 'setup-status pending';
     status.textContent = 'Checking the key with ' + SETUP_PROVIDERS[provider].name + '...';
@@ -4660,9 +5368,11 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
       setupState.providerStatus[provider] = { ok: false, error: (data && data.error) || 'Could not verify this key.' };
       status.className = 'setup-status err';
       status.textContent = setupState.providerStatus[provider].error;
+      setFieldInvalid(keyEl, true, { force: true });
     } catch (e) {
       status.className = 'setup-status err';
       status.textContent = 'Could not reach the provider. Check your connection, then try again or leave the key blank.';
+      setFieldInvalid(keyEl, true, { force: true });
     }
     const note = document.getElementById('setup-foot-note');
     if (note) note.textContent = 'Fix the key, or clear the field to continue without one';
@@ -4684,7 +5394,7 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
       if (!editing && !dirty) { setupGo(setupState.step + 1); return; }
       setupState.profileTouched = true;
       const errors = setupProfileErrors();
-      setupRenderProfileErrors(errors, true);
+      setupRenderProfileErrors(errors, true, true);
       const firstKey = Object.keys(errors)[0];
       if (firstKey) {
         setupProfileMessage('Complete all required fields to create the profile.', 'err');
@@ -4792,8 +5502,7 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
       } else {
         const errEl = document.getElementById(field.err);
         if (errEl) errEl.textContent = '';
-        input.classList.remove('invalid');
-        input.setAttribute('aria-invalid', 'false');
+        resetFieldInvalid(input);
       }
     });
     input.addEventListener('blur', () => {
@@ -4803,8 +5512,7 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
       const message = (errors[field.key] && (value || setupState.profileTouched)) ? errors[field.key] : '';
       const errEl = document.getElementById(field.err);
       if (errEl) errEl.textContent = message;
-      input.classList.toggle('invalid', Boolean(message));
-      input.setAttribute('aria-invalid', message ? 'true' : 'false');
+      setFieldInvalid(input, Boolean(message));
     });
     input.addEventListener('keydown', (e) => {
       if (e.key === 'Enter') { e.preventDefault(); setupNext(); }
@@ -4813,6 +5521,7 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
   document.getElementById('setup-apikey').addEventListener('input', () => {
     const next = document.getElementById('setup-next'); if (next) next.textContent = setupNextLabel();
     const status = document.getElementById('setup-key-status');
+    resetFieldInvalid(document.getElementById('setup-apikey'));
     if (status && status.classList.contains('err')) {
       status.className = 'setup-status'; status.textContent = 'Keys are stored locally in encrypted form on this Windows account.';
     }
@@ -4990,8 +5699,23 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
     state.recentActivity = data.recent_activity || [];
     state.preferredBrowser = data.preferred_browser || 'auto';
     state.sessions = data.sessions || { default: { questions_solved: 0 }, profiles: {} };
+    if (data.app_name) {
+      state.appName = data.app_name;
+      document.title = data.app_name + ' - Study Workspace';
+    }
+    if (data.version) {
+      state.version = data.version;
+      const versionMeta = document.querySelector('meta[name="app-version"]');
+      if (versionMeta) versionMeta.setAttribute('content', data.version);
+    }
+    state.queue = Array.isArray(data.queue) ? data.queue.slice() : [];
+    state.queueEnabled = Boolean(data.queue_enabled) && state.queue.length > 0;
+    state.autoUpdate = data.auto_update !== false;
+    state.update = Object.assign({ checked: false, checking: false, applying: false, ready: false, available: false, latest_version: '', status: '', message: '', error: '' }, data.update || {});
+    sanitiseQueue();
     renderRecentActivity();
     renderProfilesPage();
+    renderUpdateUI();
     state.active_profile = data.active_profile || '';
     state.savedApiKey = data.api_key || '';
     state.aiConfig = data.ai_config || state.aiConfig;

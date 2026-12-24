@@ -55,7 +55,6 @@ def test_readme_matches_repository_layout():
     assert readme.count("```") % 2 == 0
     for relative in (
         "index.html",
-        "requirements.txt",
         "pyproject.toml",
         "TurboSparx/run.bat",
         "TurboSparx/app/turbosparx_bot.py",
@@ -65,6 +64,9 @@ def test_readme_matches_repository_layout():
         "TurboSparx/app/pricing.py",
         "TurboSparx/app/theme_data.py",
         "TurboSparx/launcher/INSTALLER_FILES.txt",
+        "TurboSparx/launcher/download_icons.ps1",
+        "TurboSparx/launcher/run_task.ps1",
+        "TurboSparx/launcher/startup.ps1",
         "scripts/check_links.py",
         "tests/test_extract.py",
         "tests/test_http_server.py",
@@ -73,22 +75,34 @@ def test_readme_matches_repository_layout():
         ".github/workflows/release.yml",
     ):
         assert (ROOT / relative).is_file(), relative
+    assert not (ROOT / "requirements.txt").exists()
+    assert "-r requirements.txt" not in readme
+    assert "[requirements.txt]" not in readme
+    assert "Saturday 9th January 2027 at 15:00 GMT" in readme
+    assert "macOS, Android and iOS" in readme
+    assert "Queue mode" in readme
+    assert "latest published **stable** release only" in readme
     assert not (ROOT / "icon.svg").exists()
     assert not (ROOT / "LICENSE").exists()
 
 
-def test_requirements_and_pyproject_agree():
-    requirements = [
-        line.strip()
-        for line in _read("requirements.txt").splitlines()
-        if line.strip() and not line.strip().startswith("#")
-    ]
-    assert requirements == ["google-genai==3.12.0", "playwright==1.66.1"]
-
+def test_version_and_dependencies_agree_across_sources():
     pyproject = tomllib.loads(_read("pyproject.toml"))
-    assert pyproject["project"]["dependencies"] == requirements
+    assert pyproject["project"]["version"] == "0.9.0"
+    assert pyproject["project"]["dependencies"] == ["google-genai==3.12.0", "playwright==1.66.1"]
     assert pyproject["tool"]["pytest"]["ini_options"]["testpaths"] == ["tests"]
     assert "TurboSparx" in pyproject["tool"]["ruff"]["extend-exclude"]
+
+    bot = _read("TurboSparx/app/turbosparx_bot.py")
+    assert bot.count('APP_VERSION = "0.9.0"') == 1
+    assert 'APP_NAME = f"TurboSparx [v{APP_VERSION}]"' in bot
+    assert "latest published stable release" in bot.lower() or "latest GitHub release is not a stable release" in bot
+
+    task = _read("TurboSparx/launcher/run_task.ps1")
+    assert "google-genai==3.12.0" in task
+    assert "playwright==1.66.1" in task
+    assert "'-r',$requirements" not in task
+    assert "Join-Path $root 'requirements.txt'" not in task
 
 
 def test_gitignore_blocks_secrets_and_runtime_state():
@@ -97,10 +111,17 @@ def test_gitignore_blocks_secrets_and_runtime_state():
         assert entry in lines, entry
 
 
-def test_run_bat_uses_requirements_and_checks_new_modules():
+def test_run_bat_checks_payload_and_downloads_icons_during_setup():
     run_bat = _read("TurboSparx/run.bat")
-    assert "requirements.txt" in run_bat
+    assert "requirements.txt" not in run_bat
     assert "TASK_KIND=pip-install-reqs" in run_bat
+    assert "TASK_KIND=icons-download" in run_bat
+    assert "Downloading interface icons from GitHub..." in run_bat
+    assert "launcher\\download_icons.ps1" in run_bat
+    preflight = run_bat[run_bat.index(":check_required_files"):]
+    assert "requirements.txt" not in preflight
+    assert "launcher\\download_icons.ps1" in preflight
+    assert "icons\\" not in preflight
     assert "pip show playwright" in run_bat
     assert "pip show google-genai" in run_bat
     for module in ("launcher_ui.py", "hud_script.py", "maintenance_script.py", "pricing.py", "theme_data.py"):
@@ -117,18 +138,38 @@ def test_get_pip_is_commit_pinned_and_sha256_verified():
     assert "get-pip.py SHA-256 mismatch" in download
 
 
-def test_run_task_handles_requirements_install():
+def test_run_task_installs_pinned_packages_and_downloads_icons():
     task = _read("TurboSparx/launcher/run_task.ps1")
     assert "pip-install-reqs" in task
-    assert "requirements.txt" in task
-    assert "'-r',$requirements" in task
+    assert "google-genai==3.12.0" in task
+    assert "playwright==1.66.1" in task
+    assert "requirements.txt" not in task
+    assert "icons-download" in task
+    assert "download_icons.ps1" in task
+    assert "'-TargetDir',$iconsDir" in task
+    assert "'Downloading interface icons'" in task
+
+    downloader = _read("TurboSparx/launcher/download_icons.ps1")
+    assert "https://raw.githubusercontent.com/x3studios/home/main/TurboSparx/icons" in downloader
+    assert "TargetDir" in downloader
+    assert "Test-IconFile" in downloader
+    assert "-le 3" in downloader
+    icons_dir = TURBOSPARX / "icons"
+    svgs = sorted(path.name for path in icons_dir.glob("*.svg"))
+    assert len(svgs) == 18
+    for name in svgs + ["LICENSE.txt", "README.txt"]:
+        assert f"'{name}'" in downloader, name
+        assert (icons_dir / name).is_file(), name
 
 
 def test_installer_manifest_lists_payload():
     manifest = _read("TurboSparx/launcher/INSTALLER_FILES.txt")
     for item in (
-        "requirements.txt",
         "run.bat",
+        "image.png",
+        "README.md",
+        "app/",
+        "launcher/",
         "app/turbosparx_bot.py",
         "app/launcher_ui.py",
         "app/hud_script.py",
@@ -137,6 +178,8 @@ def test_installer_manifest_lists_payload():
         "app/theme_data.py",
         "launcher/run_task.ps1",
         "launcher/download_file.ps1",
+        "launcher/download_icons.ps1",
+        "created during setup",
     ):
         assert item in manifest, item
     for entry in sorted((TURBOSPARX / "launcher").iterdir()):
@@ -146,15 +189,45 @@ def test_installer_manifest_lists_payload():
         if entry.is_file() and entry.suffix == ".py":
             assert f"app/{entry.name}" in manifest, entry.name
 
+    readme = _read("TurboSparx/launcher/README.txt")
+    assert "TurboSparx [v0.9.0]" in readme
+    assert "download_icons.ps1" in readme
+    assert "Queue mode" in readme
+    assert "latest published stable release" in readme
+    assert "red outline" in readme
+    assert "There is no requirements.txt" in readme
+
 
 def test_ci_and_release_workflows_cover_the_checks():
     ci = _read(".github/workflows/ci.yml")
-    for needle in ("pytest", "ruff check scripts tests", "scripts/check_links.py --online", "Parser]::ParseFile"):
+    for needle in (
+        "pytest",
+        "ruff check scripts tests",
+        "scripts/check_links.py --online",
+        "Parser]::ParseFile",
+        "cache-dependency-path: pyproject.toml",
+        'google-genai==3.12.0',
+        'playwright==1.66.1',
+    ):
         assert needle in ci, needle
+    assert "requirements.txt" not in ci
 
     release = _read(".github/workflows/release.yml")
-    for needle in ("pytest", "requirements.txt", "Compress-Archive", "gh release create", "TurboSparx-"):
+    for needle in (
+        "pytest",
+        "Compress-Archive",
+        "gh release create",
+        "TurboSparx-",
+        "cache-dependency-path: pyproject.toml",
+        "TurboSparx/run.bat",
+        "TurboSparx/image.png",
+        "README.md",
+        '@("app", "image.png", "launcher", "README.md", "run.bat")',
+        'Compare-Object -ReferenceObject $expected -DifferenceObject $actual',
+    ):
         assert needle in release, needle
+    assert "requirements.txt" not in release
+    assert 'Copy-Item -Path "TurboSparx/*"' not in release
 
 
 def test_launcher_single_theme_and_single_browser_select():
@@ -327,3 +400,87 @@ def test_browser_scripts_follow_single_preference():
     assert "Get-EnabledForPreference" in state
     assert "browser_support" in state
     assert "browser_support" in support
+
+def test_landing_release_date_locked_controls_and_ios_platform():
+    html = _read("index.html")
+    assert "const RELEASE_TIMESTAMP_MS = Date.UTC(2027, 0, 9, 15, 0, 0);" in html
+    assert 'const DOWNLOAD_URL = "https://github.com/x3studios/home/releases/latest";' in html
+    assert 'const GITHUB_LATEST_RELEASE_API = "https://api.github.com/repos/x3studios/home/releases/latest";' in html
+    for needle in (
+        "Saturday 9th January 2027 15:00 GMT",
+        "Jan 9, 2027 15:00 GMT",
+        "Jan 9, 2027 15:00 GMT",
+        '<span id="status-text">Releases Jan 9, 2027 15:00 GMT</span>',
+        'id="github-btn" class="btn-github is-locked"',
+        'aria-disabled="true" tabindex="-1"',
+        'title="Unlocks Saturday 9th January 2027 15:00 GMT"',
+        "githubBtn.classList.remove(\"is-locked\")",
+        "githubBtn.removeAttribute(\"aria-disabled\")",
+        "githubBtn.removeAttribute(\"tabindex\")",
+        "if (!unlocked) {\n            e.preventDefault();",
+        "release.draft || release.prerelease",
+        "RELEASE_ASSET_PREFIX",
+        "RELEASE_ZIP_PATTERN",
+        "resolveLatestStableZipUrl",
+        "window.location.href = url;",
+        '<span class="chip upcoming ios">',
+        "<span>Android</span>",
+        "<span>iOS</span>",
+        ".chip.ios svg",
+    ):
+        assert needle in html, needle
+    # The GitHub button must start locked and only unlock inside the release tick.
+    assert '.btn-github.is-locked' in html
+    assert "pointer-events: none" in html.split(".btn-github.is-locked", 1)[1][:500]
+    # iOS is a separate later platform chip, not merged with macOS.
+    chip_block = html[html.index("<!-- iOS -->"):html.index("<!-- iOS -->") + 260]
+    assert "iOS" in chip_block
+    assert "Mac" not in chip_block
+
+
+def test_launcher_feedback_validation_sounds_and_queue_updates_ui():
+    ui = _read("TurboSparx/app/launcher_ui.py")
+    for required in (
+        "--error",
+        "#e5484d",
+        "@keyframes ts-shake",
+        ".shake { animation:ts-shake",
+        "@media (prefers-reduced-motion:reduce)",
+        "function shakeField(el)",
+        "function setFieldInvalid(input, invalid, opts = {})",
+        "function resetFieldInvalid(input)",
+        "const Sound = (() => {",
+        "AudioContext",
+        "createOscillator",
+        "localStorage.getItem('turbosparx.sound')",
+        "localStorage.setItem('turbosparx.sound'",
+        'id="btn-sound-toggle"',
+        'id="sound-toggle-label"',
+        "function renderSoundToggle()",
+        "Sound.invalid()",
+        "Sound.valid()",
+        "Sound.hover()",
+        "Sound.click()",
+        "tsUserActive = true",
+        'id="queue-mode-row"',
+        'id="queue-mode-switch"',
+        'id="queue-card"',
+        'id="queue-profile-select"',
+        'id="btn-queue-add"',
+        'id="f-queue-enabled-page"',
+        'id="btn-queue-save"',
+        'id="update-version-chip"',
+        'id="update-status-text"',
+        'id="f-auto-update"',
+        'id="btn-check-update"',
+        'id="btn-apply-update"',
+        "/api/save_queue",
+        "/api/check_update",
+        "/api/update/apply",
+    ):
+        assert required in ui, required
+    assert "__APP_NAME__" in ui and "__APP_VERSION__" in ui
+    # Existing markup placeholders are substituted from the backend constants.
+    bot = _read("TurboSparx/app/turbosparx_bot.py")
+    for placeholder in ("__APP_VERSION__", "__APP_NAME__", "__APP_TOKEN__"):
+        assert placeholder in bot

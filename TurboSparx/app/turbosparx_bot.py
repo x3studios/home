@@ -29,6 +29,7 @@ import secrets
 import threading
 import traceback
 import subprocess
+import zipfile
 from pathlib import Path
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.request import Request, urlopen
@@ -55,6 +56,67 @@ from launcher_ui import LAUNCHER_HTML
 from maintenance_script import _POST_EXIT_MAINTENANCE_SCRIPT
 from pricing import MODEL_PRICING_PER_1M, compute_call_cost_and_credits
 from theme_data import SINGLE_THEME, THEME_MODAL_PALETTES, VALID_THEMES
+
+
+APP_VERSION = "0.9.0"
+APP_NAME = f"TurboSparx [v{APP_VERSION}]"
+GITHUB_REPO = "x3studios/home"
+GITHUB_LATEST_RELEASE_API = f"https://api.github.com/repos/{GITHUB_REPO}/releases/latest"
+GITHUB_RELEASES_LATEST_URL = f"https://github.com/{GITHUB_REPO}/releases/latest"
+GITHUB_DOWNLOAD_PREFIX = f"https://github.com/{GITHUB_REPO}/releases/download/"
+MAX_UPDATE_ZIP_BYTES = 256 * 1024 * 1024
+MAX_UPDATE_UNCOMPRESSED_BYTES = 300 * 1024 * 1024
+UPDATE_STATE_FILENAMES = frozenset({
+    "profiles.json", "session.json", "usage.json", "bookwork_codes.txt",
+    "ai_config.json", "apikey.enc", "apikey.txt", "recent_activity.json",
+    "response_cache.json", "startup_status.txt",
+})
+UPDATE_STATE_LOCK = threading.Lock()
+
+
+def _empty_update_state():
+    return {
+        "checking": False,
+        "applying": False,
+        "ready": False,
+        "checked": False,
+        "available": False,
+        "latest_version": "",
+        "status": "",
+        "message": "",
+        "error": "",
+    }
+
+
+def _update_state_snapshot(update_state):
+    source = update_state if isinstance(update_state, dict) else {}
+    with UPDATE_STATE_LOCK:
+        snapshot = _empty_update_state()
+        snapshot.update({key: source.get(key, value) for key, value in snapshot.items()})
+        snapshot["checking"] = bool(snapshot.get("checking"))
+        snapshot["applying"] = bool(snapshot.get("applying"))
+        snapshot["ready"] = bool(snapshot.get("ready"))
+        snapshot["checked"] = bool(snapshot.get("checked"))
+        snapshot["available"] = bool(snapshot.get("available"))
+        snapshot["latest_version"] = str(snapshot.get("latest_version") or "")
+        snapshot["status"] = str(snapshot.get("status") or "")
+        snapshot["message"] = str(snapshot.get("message") or "")
+        snapshot["error"] = str(snapshot.get("error") or "")
+        return snapshot
+
+
+def _apply_update_check_to_state(update_state, result):
+    if not isinstance(update_state, dict):
+        return
+    if not isinstance(result, dict):
+        result = {}
+    with UPDATE_STATE_LOCK:
+        update_state["checked"] = True
+        update_state["available"] = bool(result.get("available"))
+        update_state["latest_version"] = str(result.get("latest_version") or "")
+        update_state["status"] = str(result.get("status") or "")
+        update_state["message"] = str(result.get("message") or "")
+        update_state["error"] = "" if result.get("ok") else str(result.get("message") or "Could not check for updates.")
 
 
 def _new_gemini_client(api_key):
@@ -1273,7 +1335,8 @@ APP_ROOT_DIR = (Path(os.environ["SPARX_ROOT"]) if os.environ.get("SPARX_ROOT") e
 
 def load_profiles_store():
     default = {"theme": SINGLE_THEME, "active_profile": "", "profiles": {}, "preferred_browser": "auto",
-               "browser_support": [], "accent_color": "", "onboarding_complete": False}
+               "browser_support": [], "accent_color": "", "onboarding_complete": False,
+               "queue": [], "queue_enabled": False, "auto_update": True}
     if PROFILES_FILE.exists():
         try:
             data = json.loads(PROFILES_FILE.read_text(encoding="utf-8"))
@@ -1299,8 +1362,24 @@ def load_profiles_store():
                     # Existing installs that already hold profiles keep their workspace
                     # as-is; a fresh install (no profiles.json) starts the setup wizard.
                     default["onboarding_complete"] = bool(default["profiles"])
+                profiles = default["profiles"] if isinstance(default["profiles"], dict) else {}
+                queue = []
+                raw_queue = data.get("queue", [])
+                if isinstance(raw_queue, list):
+                    for item in raw_queue:
+                        qname = str(item or "").strip()
+                        if qname and qname in profiles and qname not in queue:
+                            queue.append(qname)
+                default["queue"] = queue
+                default["queue_enabled"] = bool(data.get("queue_enabled", False)) and bool(queue)
+                default["auto_update"] = bool(data.get("auto_update", True))
         except Exception:
             pass
+    if not isinstance(default.get("profiles"), dict):
+        default["profiles"] = {}
+    if not isinstance(default.get("queue"), list):
+        default["queue"] = []
+    default["queue_enabled"] = bool(default.get("queue_enabled")) and bool(default["queue"])
     return default
 
 
@@ -1674,11 +1753,445 @@ def schedule_post_exit_action(action):
     return True, ""
 
 
+def parse_stable_version(raw_version):
+    """Parse a stable ``X.Y`` or ``X.Y.Z`` version into a 3-tuple.
+
+    Tags may carry a leading ``v``. Prerelease and build suffixes (``-beta``,
+    ``+build``) and versions with more than three parts are rejected.
+    """
+    text = str(raw_version or "").strip()
+    match = re.fullmatch(r"[vV]?(\d+(?:\.\d+){1,2})", text)
+    if not match:
+        return None
+    parts = [int(part) for part in match.group(1).split(".")]
+    while len(parts) < 3:
+        parts.append(0)
+    return tuple(parts)
+
+
+def _version_newer(latest, current):
+    latest_tuple = parse_stable_version(latest)
+    current_tuple = parse_stable_version(current)
+    if latest_tuple is None or current_tuple is None:
+        return False
+    return latest_tuple > current_tuple
+
+
+def _stable_release_info(payload):
+    """Pick the stable TurboSparx ZIP from a GitHub ``releases/latest`` payload."""
+    if not isinstance(payload, dict):
+        raise ValueError("GitHub returned an invalid release payload.")
+    if payload.get("draft") or payload.get("prerelease"):
+        raise ValueError("The latest GitHub release is not a stable release.")
+    tag = str(payload.get("tag_name", "")).strip()
+    parsed = parse_stable_version(tag)
+    if parsed is None:
+        raise ValueError("The latest GitHub release has no stable version tag.")
+    version = ".".join(str(part) for part in parsed)
+    assets = payload.get("assets") if isinstance(payload.get("assets"), list) else []
+    candidates = []
+    for asset in assets:
+        if not isinstance(asset, dict):
+            continue
+        name = str(asset.get("name", "")).strip()
+        url = str(asset.get("browser_download_url", "")).strip()
+        if not re.fullmatch(r"TurboSparx-[A-Za-z0-9._-]+\.zip", name):
+            continue
+        if not url.startswith(GITHUB_DOWNLOAD_PREFIX):
+            continue
+        candidates.append((name, url, asset))
+    if not candidates:
+        raise ValueError("The latest GitHub release has no downloadable TurboSparx ZIP asset.")
+    preferred_names = {f"TurboSparx-{tag}.zip", f"TurboSparx-v{version}.zip", f"TurboSparx-{version}.zip"}
+    candidates.sort(key=lambda item: (0 if item[0] in preferred_names else 1, item[0].lower()))
+    name, url, asset = candidates[0]
+    try:
+        asset_size = max(0, int(asset.get("size") or 0))
+    except Exception:
+        asset_size = 0
+    return {
+        "version": version,
+        "tag": tag,
+        "name": str(payload.get("name") or f"TurboSparx v{version}"),
+        "html_url": str(payload.get("html_url") or GITHUB_RELEASES_LATEST_URL),
+        "published_at": str(payload.get("published_at") or ""),
+        "asset_name": name,
+        "asset_url": url,
+        "asset_size": asset_size,
+    }
+
+
+def fetch_latest_stable_release(timeout=15):
+    """Ask the GitHub API for the latest published stable release."""
+    request = Request(GITHUB_LATEST_RELEASE_API, headers={
+        "User-Agent": f"TurboSparx/{APP_VERSION}",
+        "Accept": "application/vnd.github+json",
+        "X-GitHub-Api-Version": "2022-11-28",
+    })
+    response = urlopen(request, timeout=timeout)
+    try:
+        raw = response.read(2_000_001)
+    finally:
+        try:
+            response.close()
+        except Exception:
+            pass
+    if len(raw) > 2_000_000:
+        raise ValueError("GitHub release response was too large.")
+    try:
+        payload = json.loads(raw.decode("utf-8"))
+    except Exception as exc:
+        raise ValueError(f"GitHub returned unreadable release data: {exc}") from exc
+    return _stable_release_info(payload)
+
+
+def check_for_update(current_version=None, release=None):
+    """Return a JSON-safe update check result for the current app version."""
+    current = str(current_version or APP_VERSION).strip()
+    current_parsed = parse_stable_version(current)
+    if current_parsed is None:
+        current = APP_VERSION
+        current_parsed = parse_stable_version(current)
+    current = ".".join(str(part) for part in current_parsed)
+    result = {
+        "ok": False,
+        "status": "error",
+        "current_version": current,
+        "latest_version": "",
+        "available": False,
+        "release": None,
+        "message": "",
+    }
+    try:
+        if release is None:
+            release = fetch_latest_stable_release()
+        if not isinstance(release, dict) or not release.get("version"):
+            raise ValueError("GitHub returned release data without a version.")
+        latest_parsed = parse_stable_version(str(release.get("version")))
+        if latest_parsed is None:
+            raise ValueError("The latest release version is not a stable version.")
+        latest = ".".join(str(part) for part in latest_parsed)
+        available = _version_newer(latest, current)
+        result.update({
+            "ok": True,
+            "status": "available" if available else "up_to_date",
+            "latest_version": latest,
+            "available": available,
+            "release": release if available else None,
+            "message": (f"TurboSparx v{latest} is available." if available
+                        else f"TurboSparx is up to date (v{current})."),
+        })
+    except Exception as exc:
+        result["message"] = f"Could not check GitHub releases: {exc}"
+    return result
+
+
+def validate_update_zip(zip_path, expected_version=None):
+    """Validate a downloaded release ZIP before it is allowed to overlay the app.
+
+    Rejects path traversal, symlinks, user-state files, duplicate entries and
+    oversized archives. Requires the root launcher and main app module, and
+    verifies the embedded ``APP_VERSION`` when ``expected_version`` is given.
+    """
+    zip_path = Path(zip_path)
+    expected = None
+    if expected_version is not None:
+        expected = parse_stable_version(str(expected_version))
+        if expected is None:
+            raise ValueError("Expected update version is not a stable version.")
+    try:
+        archive = zipfile.ZipFile(zip_path)
+    except Exception as exc:
+        raise ValueError(f"Update archive could not be opened: {exc}") from exc
+    with archive:
+        infos = archive.infolist()
+        if not infos:
+            raise ValueError("Update archive is empty.")
+        if len(infos) > 5000:
+            raise ValueError("Update archive contains too many entries.")
+        names = set()
+        total_size = 0
+        file_count = 0
+        for info in infos:
+            raw = info.filename
+            if not raw or "\x00" in raw or "\\" in raw or raw.startswith("/"):
+                raise ValueError("Update archive contains an unsafe path.")
+            is_dir = raw.endswith("/")
+            clean = raw.rstrip("/")
+            parts = clean.split("/")
+            if not parts or any(part in ("", ".", "..") for part in parts):
+                raise ValueError("Update archive contains path traversal.")
+            if re.match(r"^[A-Za-z]:", parts[0]):
+                raise ValueError("Update archive contains an absolute path.")
+            mode = (info.external_attr >> 16) & 0xFFFF
+            if (mode & 0o170000) == 0o120000:
+                raise ValueError("Update archive contains a symbolic link.")
+            lowered = parts[-1].lower()
+            if lowered in UPDATE_STATE_FILENAMES:
+                raise ValueError("Update archive must not overwrite saved user state.")
+            normalized = "/".join(parts)
+            if normalized in names:
+                raise ValueError("Update archive contains duplicate paths.")
+            names.add(normalized)
+            total_size += max(0, int(info.file_size or 0))
+            if total_size > MAX_UPDATE_UNCOMPRESSED_BYTES:
+                raise ValueError("Update archive is larger than the allowed limit.")
+            if info.flag_bits & 0x1:
+                raise ValueError("Update archive must not be encrypted.")
+            if not is_dir:
+                file_count += 1
+        for required in ("run.bat", "app/turbosparx_bot.py"):
+            if required not in names:
+                raise ValueError(f"Update archive is missing {required}.")
+        try:
+            source = archive.read("app/turbosparx_bot.py")
+        except Exception as exc:
+            raise ValueError(f"Could not read the app version from the update: {exc}") from exc
+        match = re.search(rb'^APP_VERSION\s*=\s*["\']([^"\']+)["\']', source, re.M)
+        found_raw = match.group(1).decode("utf-8", "replace") if match else ""
+        found_tuple = parse_stable_version(found_raw)
+        if expected is not None:
+            if found_tuple != expected:
+                raise ValueError("Update archive version does not match the latest release.")
+        found_version = ".".join(str(part) for part in found_tuple) if found_tuple else ""
+        version = found_version or (".".join(str(part) for part in expected) if expected else "")
+    return {"ok": True, "version": version, "files": file_count, "size": total_size}
+
+
+def _download_url(url, target, *, timeout=30, max_bytes=MAX_UPDATE_ZIP_BYTES, headers=None):
+    """Stream one URL to ``target`` with a hard byte cap."""
+    request = Request(url, headers=headers or {"User-Agent": f"TurboSparx/{APP_VERSION}"})
+    part_path = target.with_name(target.name + ".part")
+    response = urlopen(request, timeout=timeout)
+    try:
+        raw_length = None
+        try:
+            raw_length = response.headers.get("Content-Length")
+        except Exception:
+            raw_length = None
+        if raw_length is not None:
+            try:
+                if int(raw_length) > max_bytes:
+                    raise ValueError("Download is larger than the allowed limit.")
+            except ValueError as exc:
+                if "larger" in str(exc):
+                    raise
+        total = 0
+        with open(part_path, "wb") as handle:
+            while True:
+                chunk = response.read(64 * 1024)
+                if not chunk:
+                    break
+                total += len(chunk)
+                if total > max_bytes:
+                    raise ValueError("Download is larger than the allowed limit.")
+                handle.write(chunk)
+    except Exception:
+        try:
+            part_path.unlink(missing_ok=True)
+        except Exception:
+            pass
+        raise
+    finally:
+        try:
+            response.close()
+        except Exception:
+            pass
+    if total <= 0:
+        try:
+            part_path.unlink(missing_ok=True)
+        except Exception:
+            pass
+        raise ValueError("Downloaded update archive was empty.")
+    part_path.replace(target)
+    return target
+
+
+def download_update_zip(release, dest_dir=None, timeout=30, max_bytes=MAX_UPDATE_ZIP_BYTES):
+    """Download the release ZIP asset into a private temporary folder."""
+    if not isinstance(release, dict):
+        raise ValueError("Release information is missing.")
+    url = str(release.get("asset_url") or "").strip()
+    name = str(release.get("asset_name") or "").strip()
+    if not url.startswith(GITHUB_DOWNLOAD_PREFIX):
+        raise ValueError("Update download URL is not a trusted GitHub release asset.")
+    if not re.fullmatch(r"TurboSparx-[A-Za-z0-9._-]+\.zip", name):
+        raise ValueError("Update asset name is invalid.")
+    if dest_dir is None:
+        dest_dir = Path(tempfile.mkdtemp(prefix="turbosparx_update_"))
+    dest_dir = Path(dest_dir)
+    dest_dir.mkdir(parents=True, exist_ok=True)
+    target = dest_dir / name
+    _download_url(url, target, timeout=timeout, max_bytes=max_bytes)
+    return target
+
+
+def schedule_update_install(zip_path, wait_pid=None):
+    """Start a detached helper that waits for TurboSparx to exit, applies the
+    already-downloaded update ZIP and relaunches the app."""
+    root = APP_ROOT_DIR
+    if not (root / "run.bat").is_file() or not (root / "app" / "turbosparx_bot.py").is_file():
+        return False, "TurboSparx could not verify its install folder. Updates are only available from a complete install."
+    if len(str(root)) < 8 or root == Path(root.anchor):
+        return False, "Refusing to update a drive root."
+    zip_path = Path(zip_path)
+    if not zip_path.is_file():
+        return False, "The downloaded update archive could not be found."
+    try:
+        temp_dir = Path(os.environ.get("TEMP") or tempfile.gettempdir())
+        helper = temp_dir / f"turbosparx_update_{os.getpid()}.ps1"
+        helper.write_text(_POST_EXIT_UPDATE_SCRIPT, encoding="utf-8-sig")
+        flags = getattr(subprocess, "DETACHED_PROCESS", 0) | getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0)
+        subprocess.Popen(
+            ["powershell.exe", "-NoLogo", "-NoProfile", "-ExecutionPolicy", "Bypass", "-WindowStyle", "Hidden",
+             "-File", str(helper), "-WaitPid", str(wait_pid if wait_pid is not None else os.getpid()),
+             "-Root", str(root), "-ZipPath", str(zip_path)],
+            stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+            cwd=str(temp_dir), creationflags=flags, close_fds=True,
+        )
+    except Exception as exc:
+        return False, f"Could not start the update helper: {exc}"
+    return True, ""
+
+
+def apply_update(release):
+    """Download, validate and hand the release ZIP to the post-exit helper.
+
+    Returns ``(ok, error_message)``. Network, validation and scheduling errors
+    are reported as a normal failed result rather than raised to the handler.
+    """
+    zip_path = None
+    try:
+        zip_path = download_update_zip(release)
+        validate_update_zip(zip_path, expected_version=release.get("version"))
+        ok, err = schedule_update_install(zip_path)
+        if not ok:
+            try:
+                Path(zip_path).unlink(missing_ok=True)
+            except Exception:
+                pass
+            return False, err
+        return True, ""
+    except Exception as exc:
+        if zip_path is not None:
+            try:
+                Path(zip_path).unlink(missing_ok=True)
+            except Exception:
+                pass
+        return False, str(exc) or "The update could not be prepared."
+
+
+_POST_EXIT_UPDATE_SCRIPT = r"""param(
+    [Parameter(Mandatory=$true)][int]$WaitPid,
+    [Parameter(Mandatory=$true)][string]$Root,
+    [Parameter(Mandatory=$true)][string]$ZipPath
+)
+$ErrorActionPreference = 'SilentlyContinue'
+$logFile = Join-Path $env:TEMP 'turbosparx_update.log'
+$Root = [System.IO.Path]::GetFullPath($Root).TrimEnd('\')
+$ZipPath = [System.IO.Path]::GetFullPath($ZipPath)
+$rootPrefix = $Root + '\'
+function Write-UpdateLog([string]$message) {
+    try { Add-Content -LiteralPath $logFile -Value ("[{0}] {1}" -f (Get-Date -Format 'yyyy-MM-dd HH:mm:ss'), $message) -Encoding UTF8 } catch {}
+}
+function Wait-TurboSparxExit {
+    $deadline = (Get-Date).AddSeconds(60)
+    while ((Get-Date) -lt $deadline) {
+        if (-not (Get-Process -Id $WaitPid -ErrorAction SilentlyContinue)) { return }
+        Start-Sleep -Milliseconds 250
+    }
+    Write-UpdateLog ("TurboSparx process {0} did not exit in time; stopping it." -f $WaitPid)
+    try { Stop-Process -Id $WaitPid -Force -ErrorAction SilentlyContinue } catch { }
+    Start-Sleep -Milliseconds 800
+}
+function Stop-RootProcesses {
+    for ($round = 0; $round -lt 5; $round++) {
+        $found = $false
+        try {
+            $procs = Get-CimInstance Win32_Process -ErrorAction SilentlyContinue | Where-Object {
+                if (-not $_ -or $_.ProcessId -eq $PID) { return $false }
+                if ($_.Name -match '^(explorer|winlogon|csrss|wininit|services|lsass|smss|System|Idle|dwm|sihost|taskhostw|fontdrvhost)\.exe$') { return $false }
+                $exe = [string]$_.ExecutablePath
+                $cmd = [string]$_.CommandLine
+                if ($exe -and $exe.StartsWith($rootPrefix, [System.StringComparison]::OrdinalIgnoreCase)) { return $true }
+                if ($cmd -and $cmd.IndexOf($Root, [System.StringComparison]::OrdinalIgnoreCase) -ge 0 -and $cmd.IndexOf('turbosparx_update', [System.StringComparison]::OrdinalIgnoreCase) -lt 0) { return $true }
+                return $false
+            }
+            foreach ($proc in @($procs)) {
+                $found = $true
+                try {
+                    Write-UpdateLog ("Stopping leftover process {0} ({1})." -f $proc.Name, $proc.ProcessId)
+                    & "$env:SystemRoot\System32\taskkill.exe" /PID $proc.ProcessId /T /F 2>$null | Out-Null
+                    if (Get-Process -Id $proc.ProcessId -ErrorAction SilentlyContinue) {
+                        Stop-Process -Id $proc.ProcessId -Force -ErrorAction SilentlyContinue
+                    }
+                } catch { }
+            }
+        } catch { }
+        Start-Sleep -Milliseconds 450
+        if (-not $found) { return }
+    }
+}
+function Copy-Overlay([string]$source, [string]$destination) {
+    if (-not (Test-Path -LiteralPath $destination -PathType Container)) {
+        New-Item -ItemType Directory -Path $destination -Force -ErrorAction Stop | Out-Null
+    }
+    foreach ($child in Get-ChildItem -LiteralPath $source -Force -ErrorAction Stop) {
+        $target = Join-Path $destination $child.Name
+        if ($child.PSIsContainer) {
+            Copy-Overlay $child.FullName $target
+        } else {
+            Copy-Item -LiteralPath $child.FullName -Destination $target -Force -ErrorAction Stop
+        }
+    }
+}
+function Start-TurboSparx {
+    $launcher = Join-Path $Root 'run.bat'
+    if (-not (Test-Path -LiteralPath $launcher -PathType Leaf)) { return }
+    try {
+        Start-Sleep -Milliseconds 500
+        Start-Process -FilePath $env:ComSpec -ArgumentList ('/d /c call "' + $launcher + '"') -WorkingDirectory $env:TEMP -WindowStyle Hidden
+        Write-UpdateLog 'Reloaded run.bat'
+    } catch { Write-UpdateLog ("Failed to reload run.bat: " + $_.Exception.Message) }
+}
+Wait-TurboSparxExit
+Start-Sleep -Milliseconds 900
+Stop-RootProcesses
+Write-UpdateLog ("update start pid={0} root={1} zip={2}" -f $WaitPid, $Root, $ZipPath)
+$stage = Join-Path $env:TEMP ("turbosparx_update_stage_" + $PID)
+$ok = $false
+try {
+    if (-not (Test-Path -LiteralPath $ZipPath -PathType Leaf)) { throw 'Update archive is missing.' }
+    if (Test-Path -LiteralPath $stage) { Remove-Item -LiteralPath $stage -Recurse -Force -ErrorAction Stop }
+    New-Item -ItemType Directory -Path $stage -Force -ErrorAction Stop | Out-Null
+    Expand-Archive -LiteralPath $ZipPath -DestinationPath $stage -Force -ErrorAction Stop
+    $launcherFile = Join-Path $stage 'run.bat'
+    $appFile = Join-Path $stage 'app\turbosparx_bot.py'
+    if (-not (Test-Path -LiteralPath $launcherFile -PathType Leaf) -or -not (Test-Path -LiteralPath $appFile -PathType Leaf)) {
+        throw 'Update archive is incomplete.'
+    }
+    Copy-Overlay $stage $Root
+    $ok = $true
+    Write-UpdateLog 'update applied'
+} catch {
+    Write-UpdateLog ("update failed: " + $_.Exception.Message)
+} finally {
+    try { if (Test-Path -LiteralPath $stage) { Remove-Item -LiteralPath $stage -Recurse -Force -ErrorAction SilentlyContinue } } catch { }
+    try { if (Test-Path -LiteralPath $ZipPath) { Remove-Item -LiteralPath $ZipPath -Force -ErrorAction SilentlyContinue } } catch { }
+}
+if ($ok -or (Test-Path -LiteralPath (Join-Path $Root 'run.bat') -PathType Leaf)) {
+    Start-TurboSparx
+}
+"""
+
+
 APP_MAX_POST_BYTES = 1_048_576
 
 
 def make_app_handler(store, session_store, usage_store, app_token, on_launched=None,
-                     on_maintenance_started=None, schedule_action=None):
+                     on_maintenance_started=None, schedule_action=None,
+                     update_checker=None, update_applier=None, on_update_started=None,
+                     update_state=None):
     """Build the dashboard ``BaseHTTPRequestHandler`` bound to the given state.
 
     Every ``/api/*`` request must present the per-launch token in ``X-App-Token``;
@@ -1686,8 +2199,33 @@ def make_app_handler(store, session_store, usage_store, app_token, on_launched=N
     uninstall endpoint additionally requires ``{"confirm": "UNINSTALL"}`` in the
     body, so a stray request can never delete the install folder.
     """
-    page_html = LAUNCHER_HTML.replace("__APP_TOKEN__", app_token)
+    page_html = (
+        LAUNCHER_HTML
+        .replace("__APP_TOKEN__", app_token)
+        .replace("__APP_VERSION__", APP_VERSION)
+        .replace("__APP_NAME__", APP_NAME)
+    )
     schedule_action = schedule_action or schedule_post_exit_action
+    update_checker = update_checker or check_for_update
+    update_applier = update_applier or apply_update
+    if not isinstance(update_state, dict):
+        update_state = _empty_update_state()
+
+    def _normalised_queue():
+        profiles = store.get("profiles") if isinstance(store.get("profiles"), dict) else {}
+        raw_queue = store.get("queue")
+        if not isinstance(raw_queue, list):
+            return []
+        cleaned = []
+        for entry in raw_queue:
+            qname = str(entry or "").strip()
+            if qname and qname in profiles and qname not in cleaned:
+                cleaned.append(qname)
+        return cleaned
+
+    def _queue_enabled(queue_names=None):
+        names = _normalised_queue() if queue_names is None else queue_names
+        return bool(store.get("queue_enabled", False)) and bool(names)
 
     class AppHandler(BaseHTTPRequestHandler):
         def log_message(self, format, *args):
@@ -1766,8 +2304,11 @@ def make_app_handler(store, session_store, usage_store, app_token, on_launched=N
                     self.send_response(404)
                     self.end_headers()
             elif self.path == "/api/state":
+                queue_names = _normalised_queue()
                 self._send_json({
                     "theme": SINGLE_THEME,
+                    "version": APP_VERSION,
+                    "app_name": APP_NAME,
                     "has_app_image": ICON_FILE.is_file(),
                     "active_profile": store.get("active_profile", ""),
                     "profiles": store.get("profiles", {}),
@@ -1782,7 +2323,43 @@ def make_app_handler(store, session_store, usage_store, app_token, on_launched=N
                     "browser_support": browser_support_for_preference(store.get("preferred_browser", "auto")),
                     "recent_activity": load_recent_activity(),
                     "onboarding_complete": bool(store.get("onboarding_complete", False)),
+                    "queue": queue_names,
+                    "queue_enabled": _queue_enabled(queue_names),
+                    "auto_update": bool(store.get("auto_update", True)),
+                    "update": _update_state_snapshot(update_state),
                 })
+            elif self.path == "/api/check_update":
+                with UPDATE_STATE_LOCK:
+                    applying = bool(update_state.get("applying"))
+                    latest_version = str(update_state.get("latest_version") or "")
+                    if not applying:
+                        update_state["checking"] = True
+                if applying:
+                    self._send_json({
+                        "ok": True,
+                        "status": "applying",
+                        "current_version": APP_VERSION,
+                        "latest_version": latest_version,
+                        "available": False,
+                        "release": None,
+                        "message": "An update is already being prepared.",
+                    })
+                    return
+                try:
+                    result = update_checker()
+                    if not isinstance(result, dict):
+                        result = {"ok": False, "status": "error", "current_version": APP_VERSION,
+                                  "latest_version": "", "available": False, "release": None,
+                                  "message": "The update check returned an invalid result."}
+                except Exception as exc:
+                    result = {"ok": False, "status": "error", "current_version": APP_VERSION,
+                              "latest_version": "", "available": False, "release": None,
+                              "message": f"Could not check GitHub releases: {exc}"}
+                finally:
+                    with UPDATE_STATE_LOCK:
+                        update_state["checking"] = False
+                _apply_update_check_to_state(update_state, result)
+                self._send_json(result)
             elif self.path == "/api/usage":
                 self._send_json({"ok": True, "usage": load_usage_store()})
             elif self.path == "/api/storage":
@@ -1888,6 +2465,8 @@ def make_app_handler(store, session_store, usage_store, app_token, on_launched=N
                 elif "browser_support" in data:
                     # Legacy clients may still send the old support list.
                     store["browser_support"] = normalise_browser_support(data.get("browser_support"))
+                if "auto_update" in data:
+                    store["auto_update"] = bool(data.get("auto_update"))
                 save_profiles_store(store)
                 save_usage_store(u)
                 usage_store.clear()
@@ -1899,7 +2478,93 @@ def make_app_handler(store, session_store, usage_store, app_token, on_launched=N
                     "usage": u,
                     "preferred_browser": normalise_browser_preference(store.get("preferred_browser", "auto")),
                     "browser_support": normalise_browser_support(store.get("browser_support", [])),
+                    "auto_update": bool(store.get("auto_update", True)),
                 })
+
+            elif self.path == "/api/save_queue":
+                profiles = store.get("profiles") if isinstance(store.get("profiles"), dict) else {}
+                raw_queue = data.get("queue", [])
+                if not isinstance(raw_queue, list):
+                    self._deny(400, "Queue must be a list of saved profile names.")
+                    return
+                if len(raw_queue) > 100:
+                    self._deny(400, "Queue contains too many profiles.")
+                    return
+                cleaned = []
+                for entry in raw_queue:
+                    qname = str(entry or "").strip()
+                    if not qname:
+                        continue
+                    if qname not in profiles:
+                        self._deny(400, f"Profile '{qname}' does not exist.")
+                        return
+                    if qname not in cleaned:
+                        cleaned.append(qname)
+                enabled = bool(data.get("queue_enabled", _queue_enabled(cleaned))) and bool(cleaned)
+                store["queue"] = cleaned
+                store["queue_enabled"] = enabled
+                save_profiles_store(store)
+                self._send_json({"ok": True, "queue": cleaned, "queue_enabled": enabled})
+
+            elif self.path == "/api/update/apply":
+                with UPDATE_STATE_LOCK:
+                    if update_state.get("applying"):
+                        self._deny(409, "An update is already being prepared.")
+                        return
+                    update_state["applying"] = True
+                    update_state["error"] = ""
+                pending = True
+                try:
+                    check = update_checker()
+                    if not isinstance(check, dict) or not check.get("ok"):
+                        raise ValueError((check or {}).get("message") or "Could not check GitHub for updates.")
+                    if not check.get("available") or not isinstance(check.get("release"), dict):
+                        _apply_update_check_to_state(update_state, check)
+                        self._send_json({
+                            "ok": False,
+                            "error": check.get("message") or f"TurboSparx v{APP_VERSION} is already up to date.",
+                        }, 400)
+                        return
+                    release = check["release"]
+                    ok, err = update_applier(release)
+                    if not ok:
+                        raise ValueError(err or "The update could not be prepared.")
+                    applied_version = str(release.get("version") or check.get("latest_version") or "")
+                    with UPDATE_STATE_LOCK:
+                        update_state["applying"] = False
+                        update_state["ready"] = True
+                        update_state["checked"] = True
+                        update_state["available"] = False
+                        update_state["latest_version"] = applied_version
+                        update_state["status"] = "ready"
+                        update_state["message"] = (
+                            f"TurboSparx v{applied_version} is ready. Restarting to finish the update..."
+                            if applied_version else "The update is ready. Restarting to finish..."
+                        )
+                        update_state["error"] = ""
+                    pending = False
+                    self._send_json({
+                        "ok": True,
+                        "closing": True,
+                        "version": applied_version,
+                        "release": release,
+                    })
+                    try:
+                        self.wfile.flush()
+                    except Exception:
+                        pass
+                    if on_update_started:
+                        on_update_started()
+                except Exception as exc:
+                    message = str(exc) or "The update could not be prepared."
+                    with UPDATE_STATE_LOCK:
+                        update_state["applying"] = False
+                        update_state["error"] = message
+                    self._send_json({"ok": False, "error": message}, 400)
+                finally:
+                    if pending:
+                        with UPDATE_STATE_LOCK:
+                            update_state["applying"] = False
 
             elif self.path == "/api/reset_usage":
                 scope = str(data.get("scope", "session")).strip().lower()
@@ -1961,11 +2626,22 @@ def make_app_handler(store, session_store, usage_store, app_token, on_launched=N
                     del store["profiles"][name]
                     if store.get("active_profile") == name:
                         store["active_profile"] = ""
+                    if isinstance(store.get("queue"), list):
+                        store["queue"] = [entry for entry in _normalised_queue() if entry != name]
+                    if not store.get("queue"):
+                        store["queue"] = []
+                        store["queue_enabled"] = False
                     save_profiles_store(store)
                 updated_sessions = delete_profile_session(name)
                 session_store.clear()
                 session_store.update(updated_sessions)
-                self._send_json({"ok": True, "profiles": store["profiles"], "sessions": session_store})
+                self._send_json({
+                    "ok": True,
+                    "profiles": store["profiles"],
+                    "sessions": session_store,
+                    "queue": _normalised_queue(),
+                    "queue_enabled": _queue_enabled(),
+                })
 
             elif self.path == "/api/launch":
                 ai_config = load_ai_config()
@@ -2000,7 +2676,46 @@ def make_app_handler(store, session_store, usage_store, app_token, on_launched=N
                     "track_bookwork": bool(data.get("track_bookwork", True)),
                     "resume": resume,
                 }
-                store["active_profile"] = pname
+                profiles = store.get("profiles", {})
+                queue_mode = bool(data.get("queue_mode", False))
+                incoming_queue = data.get("queue", None)
+                if incoming_queue is not None:
+                    if not isinstance(incoming_queue, list):
+                        self._send_json({"ok": False, "error": "Queue must be a list of saved profile names."}, 400)
+                        return
+                    queue_names = []
+                    for entry in incoming_queue:
+                        qname = str(entry or "").strip()
+                        if not qname:
+                            continue
+                        if qname not in profiles:
+                            self._send_json({"ok": False, "error": f"Queue profile '{qname}' does not exist."}, 400)
+                            return
+                        if qname not in queue_names:
+                            queue_names.append(qname)
+                else:
+                    queue_names = _normalised_queue()
+                if queue_mode:
+                    if not queue_names:
+                        self._send_json({"ok": False, "error": "Add at least one profile to the queue before starting queue mode."}, 400)
+                        return
+                    incomplete = []
+                    for qname in queue_names:
+                        qp = profiles.get(qname) or {}
+                        if (not str(qp.get("school", "")).strip()
+                                or not str(qp.get("username", "")).strip()
+                                or not str(qp.get("password", ""))):
+                            incomplete.append(qname)
+                    if incomplete:
+                        self._send_json({
+                            "ok": False,
+                            "error": "Complete the saved profiles before starting queue mode: "
+                                     + ", ".join(incomplete) + ".",
+                        }, 400)
+                        return
+                store["queue"] = queue_names
+                store["queue_enabled"] = bool(queue_mode and queue_names)
+                store["active_profile"] = queue_names[0] if queue_mode else pname
                 theme = SINGLE_THEME
                 track_bw = bool(data.get("track_bookwork", True))
                 store["track_bookwork"] = track_bw
@@ -2008,29 +2723,43 @@ def make_app_handler(store, session_store, usage_store, app_token, on_launched=N
                 save_profiles_store(store)
 
                 u_now = load_usage_store()
-                profile_session = get_profile_session(session_store, pname)
-                launch_cfg = {
-                    "api_key":        api_key,
-                    "ai_config":      ai_config,
-                    "model_order":    model_order,
-                    "smart_save":     ai_config.get("smart_save", True),
-                    "layout":         ai_config.get("layout", "corner"),
-                    "profile_name":   pname,
-                    "username":       str(data.get("username", "")).strip(),
-                    "password":       str(data.get("password", "")),
-                    "school":         str(data.get("school", "")).strip(),
-                    "delay_sec":      int(data.get("delay_sec", 2)),
-                    "model":          (model_order[0]["provider"] + ":" + model_order[0]["model"]),
-                    "resume":         resume,
-                    "track_bookwork": track_bw,
-                    "saved_data":     profile_session if resume else {},
-                    "brave_path":     find_brave(),
-                    "browser_id":     selected_browser_id,
-                    "browser_path":   selected_browser_path,
-                    "theme":          theme,
-                    "usage_cfg":      u_now,
-                }
-                self._send_json({"ok": True})
+                first_model = (model_order[0]["provider"] + ":" + model_order[0]["model"])
+
+                def _build_cfg(profile_name):
+                    saved = profiles.get(profile_name) or {}
+                    saved_resume = bool(saved.get("resume", False))
+                    profile_session = get_profile_session(session_store, profile_name)
+                    return {
+                        "api_key":        api_key,
+                        "ai_config":      ai_config,
+                        "model_order":    model_order,
+                        "smart_save":     ai_config.get("smart_save", True),
+                        "layout":         ai_config.get("layout", "corner"),
+                        "profile_name":   profile_name,
+                        "username":       str(saved.get("username", "")).strip(),
+                        "password":       str(saved.get("password", "")),
+                        "school":         str(saved.get("school", "")).strip(),
+                        "delay_sec":      int(saved.get("delay_sec", 2)),
+                        "model":          first_model,
+                        "resume":         saved_resume,
+                        "track_bookwork": bool(saved.get("track_bookwork", True)),
+                        "saved_data":     profile_session if saved_resume else {},
+                        "brave_path":     find_brave(),
+                        "browser_id":     selected_browser_id,
+                        "browser_path":   selected_browser_path,
+                        "theme":          theme,
+                        "usage_cfg":      u_now,
+                    }
+
+                launch_cfg = _build_cfg(pname)
+                launch_cfg["queue_mode"] = queue_mode
+                launch_cfg["queue"] = [_build_cfg(qname) for qname in queue_names] if queue_mode else []
+                self._send_json({
+                    "ok": True,
+                    "queue_mode": queue_mode,
+                    "queue_count": len(queue_names) if queue_mode else 1,
+                    "version": APP_VERSION,
+                })
                 if on_launched:
                     on_launched(launch_cfg)
             else:
@@ -2051,6 +2780,7 @@ async def launch_app_screen():
     result = {"cfg": None}
     launch_event = asyncio.Event()
     loop = asyncio.get_running_loop()
+    update_state = _empty_update_state()
 
     app_token = secrets.token_urlsafe(32)
 
@@ -2061,6 +2791,62 @@ async def launch_app_screen():
     def _on_maintenance_started():
         threading.Timer(0.9, lambda: loop.call_soon_threadsafe(launch_event.set)).start()
 
+    def _on_update_started():
+        threading.Timer(0.9, lambda: loop.call_soon_threadsafe(launch_event.set)).start()
+
+    def _auto_update_worker():
+        disabled = str(os.environ.get("TURBOSPARX_DISABLE_UPDATE", "")).strip().lower()
+        if disabled in ("1", "true", "yes", "on"):
+            return
+        if not bool(store.get("auto_update", True)):
+            return
+        try:
+            with UPDATE_STATE_LOCK:
+                if update_state.get("applying") or update_state.get("ready"):
+                    return
+                update_state["checking"] = True
+            try:
+                check = check_for_update()
+            finally:
+                with UPDATE_STATE_LOCK:
+                    update_state["checking"] = False
+            _apply_update_check_to_state(update_state, check)
+            if launch_event.is_set():
+                return
+            if not (isinstance(check, dict) and check.get("ok") and check.get("available")
+                    and isinstance(check.get("release"), dict)):
+                return
+            release = check["release"]
+            with UPDATE_STATE_LOCK:
+                if update_state.get("applying") or update_state.get("ready"):
+                    return
+                update_state["applying"] = True
+                update_state["error"] = ""
+            ok, err = apply_update(release)
+            if not ok:
+                with UPDATE_STATE_LOCK:
+                    update_state["applying"] = False
+                    update_state["error"] = str(err or "The update could not be prepared.")
+                return
+            version = str(release.get("version") or check.get("latest_version") or "")
+            with UPDATE_STATE_LOCK:
+                update_state["applying"] = False
+                update_state["ready"] = True
+                update_state["available"] = False
+                update_state["latest_version"] = version
+                update_state["status"] = "ready"
+                update_state["message"] = (
+                    f"TurboSparx v{version} is ready. Restarting to finish the update..."
+                    if version else "The update is ready. Restarting to finish..."
+                )
+            if not launch_event.is_set():
+                loop.call_soon_threadsafe(_on_update_started)
+        except Exception as exc:
+            with UPDATE_STATE_LOCK:
+                update_state["checking"] = False
+                update_state["applying"] = False
+                update_state["error"] = str(exc) or "Automatic update failed."
+
     AppHandler = make_app_handler(
         store=store,
         session_store=session_store,
@@ -2068,6 +2854,8 @@ async def launch_app_screen():
         app_token=app_token,
         on_launched=_on_launched,
         on_maintenance_started=_on_maintenance_started,
+        on_update_started=_on_update_started,
+        update_state=update_state,
     )
 
 
@@ -2173,11 +2961,14 @@ async def launch_app_screen():
                 pass
             await apply_page_window_bounds(ctx, page)
             await page.wait_for_timeout(300)
-            apply_window_icon_by_title("TurboSparx", ICON_FILE)
+            apply_window_icon_by_title(APP_NAME, ICON_FILE)
 
             closed_event = asyncio.Event()
             page.on("close", lambda *_: loop.call_soon_threadsafe(closed_event.set))
             ctx.on("close", lambda *_: loop.call_soon_threadsafe(closed_event.set))
+            threading.Thread(
+                target=_auto_update_worker, name="TurboSparxAutoUpdate", daemon=True
+            ).start()
             wait_tasks = [asyncio.create_task(launch_event.wait()), asyncio.create_task(closed_event.wait())]
             done, pending = await asyncio.wait(wait_tasks, return_when=asyncio.FIRST_COMPLETED)
             for task in pending:
@@ -2231,6 +3022,8 @@ class SparxBot:
     def __init__(self, cfg):
         self.cfg                 = cfg
         self.profile_name        = str(cfg.get("profile_name", "")).strip()
+        self.queue_mode          = bool(cfg.get("queue_mode", False))
+        self.logout_after        = bool(cfg.get("logout_after", False))
         self.track_bookwork      = bool(cfg.get("track_bookwork", True))
         self.bookwork            = self._load_bookwork() if self.track_bookwork else {}
         self.session_bookwork    = {}
@@ -6707,6 +7500,50 @@ class SparxBot:
             pass
         return False
 
+    async def _logout(self, page):
+        """Best-effort explicit sign-out between queued profiles."""
+        try:
+            if page is None or page.is_closed():
+                return False
+            await self._update_hud(page, "Signing out before the next queued profile...")
+            selectors = (
+                "a[href*='logout' i]:visible, a[href*='signout' i]:visible, "
+                "a[href*='sign-out' i]:visible, [aria-label*='log out' i]:visible, "
+                "[aria-label*='sign out' i]:visible",
+                "a:visible, button:visible, [role='button']:visible, [role='menuitem']:visible",
+            )
+            for selector in selectors:
+                controls = page.locator(selector)
+                if selector.startswith("a:visible"):
+                    controls = controls.filter(has_text=re.compile(r"^\s*(?:log\s*out|sign\s*out)\s*$", re.I))
+                try:
+                    count = await controls.count()
+                except Exception:
+                    count = 0
+                for index in range(min(count, 4)):
+                    try:
+                        await self._safe_click(controls.nth(index))
+                    except Exception:
+                        continue
+                    await page.wait_for_timeout(1400)
+                    try:
+                        confirm = page.locator("button:visible, [role='button']:visible").filter(
+                            has_text=re.compile(r"^\s*(?:log\s*out|sign\s*out|yes|confirm)\s*$", re.I)
+                        ).first
+                        if await confirm.is_visible(timeout=700):
+                            await self._safe_click(confirm)
+                            await page.wait_for_timeout(1200)
+                    except Exception:
+                        pass
+                    return True
+            try:
+                await page.context.clear_cookies()
+            except Exception:
+                pass
+            return False
+        except Exception:
+            return False
+
     async def _prompt_download_session_codes(self, ctx, page):
         """Show a popup asking if the user wants to download this session's bookwork codes as a .txt file."""
         if not self.track_bookwork or not self.session_bookwork:
@@ -7193,8 +8030,12 @@ class SparxBot:
                         await self._flush_live_logs(page)
                         await page.wait_for_timeout(1500)
 
-                if not self.terminate_requested and not page.is_closed():
-                    await self._prompt_download_session_codes(ctx, page)
+                if not self.terminate_requested and page is not None and not page.is_closed():
+                    if self.queue_mode:
+                        if self.logout_after:
+                            await self._logout(page)
+                    else:
+                        await self._prompt_download_session_codes(ctx, page)
             finally:
                 # Persistence and logging must never prevent browser/process
                 # cleanup. Each operation is isolated so a damaged profile or
@@ -7211,6 +8052,11 @@ class SparxBot:
                     self._save_session()
                 except Exception as save_error:
                     print(f"  [Shutdown] Session state could not be saved: {save_error}")
+                if self.queue_mode and ctx is not None:
+                    try:
+                        await ctx.clear_cookies()
+                    except Exception:
+                        pass
                 if keyboard:
                     try:
                         keyboard.unhook_all()
@@ -7239,7 +8085,37 @@ async def async_main():
     if not cfg:
         print("  Launcher closed.")
         return
-    bot = SparxBot(cfg)
+    queue = cfg.get("queue") if cfg.get("queue_mode") else None
+    if isinstance(queue, list) and queue:
+        total = len(queue)
+        for index, entry in enumerate(queue, 1):
+            if not isinstance(entry, dict):
+                continue
+            run_cfg = dict(entry)
+            run_cfg["queue_mode"] = True
+            run_cfg["logout_after"] = index < total
+            name = run_cfg.get("profile_name") or f"Profile {index}"
+            if total > 1:
+                print(f"\n[Queue] Profile {index}/{total}: {name}")
+                add_live_log(f"Queue {index}/{total} · {name}", "info")
+            bot = SparxBot(run_cfg)
+            try:
+                await bot.run()
+            finally:
+                if keyboard:
+                    try:
+                        keyboard.unhook_all()
+                    except Exception:
+                        pass
+            if bot.terminate_requested:
+                if index < total:
+                    print(f"[Queue] Stopped at profile {index}/{total}; remaining profiles were not started.")
+                break
+        return
+    run_cfg = dict(cfg)
+    run_cfg["queue_mode"] = False
+    run_cfg["logout_after"] = False
+    bot = SparxBot(run_cfg)
     await bot.run()
 
 

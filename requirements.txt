@@ -1,8 +1,0 @@
-# Runtime dependencies for TurboSparx (installed by TurboSparx/run.bat).
-google-genai==3.12.0
-playwright==1.66.1
-
-# Optional global shortcuts (Alt+H pause, Ctrl+O stop). run.bat installs the
-# `keyboard` package separately when it is missing; without it the app runs
-# normally and shortcuts are simply unavailable.
-# keyboard

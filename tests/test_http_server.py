@@ -10,6 +10,7 @@ from __future__ import annotations
 import http.client
 import json
 import threading
+import zipfile
 from http.server import ThreadingHTTPServer
 
 import pytest
@@ -546,3 +547,315 @@ def test_save_settings_browser_preference_model(server):
     payload = _json(raw)
     assert payload["preferred_browser"] == "auto"
     assert payload["browser_support"] == ["firefox"]
+
+def _post_json(server, path, payload):
+    return _request(
+        server["port"],
+        "POST",
+        path,
+        headers=_auth(server),
+        body=json.dumps(payload).encode("utf-8"),
+    )
+
+
+def test_stable_version_and_release_helpers(monkeypatch):
+    assert bot.parse_stable_version("v0.9.0") == (0, 9, 0)
+    assert bot.parse_stable_version("1.2") == (1, 2, 0)
+    assert bot.parse_stable_version("1") is None
+    assert bot.parse_stable_version("v0.9.0-beta") is None
+    assert bot.parse_stable_version("0.9.0+build") is None
+    assert bot.parse_stable_version("0.9.0.1") is None
+    assert bot.parse_stable_version("not-a-version") is None
+
+    payload = {
+        "tag_name": "v0.9.0",
+        "name": "TurboSparx v0.9.0",
+        "draft": False,
+        "prerelease": False,
+        "html_url": "https://github.com/x3studios/home/releases/tag/v0.9.0",
+        "published_at": "2027-01-09T15:00:00Z",
+        "assets": [
+            {"name": "notes.txt", "browser_download_url": "https://example.invalid/notes.txt", "size": 10},
+            {"name": "TurboSparx-v0.9.0.zip", "browser_download_url": "https://github.com/x3studios/home/releases/download/v0.9.0/TurboSparx-v0.9.0.zip", "size": 1234},
+        ],
+    }
+    info = bot._stable_release_info(payload)
+    assert info["version"] == "0.9.0"
+    assert info["tag"] == "v0.9.0"
+    assert info["asset_name"] == "TurboSparx-v0.9.0.zip"
+    assert info["asset_size"] == 1234
+
+    for bad in (
+        {**payload, "draft": True},
+        {**payload, "prerelease": True},
+        {**payload, "tag_name": "v0.10.0-rc1"},
+        {**payload, "assets": []},
+    ):
+        with pytest.raises(ValueError):
+            bot._stable_release_info(bad)
+
+    release = {"version": "0.10.0"}
+    newer = bot.check_for_update("0.9.0", release=release)
+    assert newer["ok"] is True and newer["available"] is True and newer["status"] == "available"
+    same = bot.check_for_update("0.10.0", release=release)
+    assert same["ok"] is True and same["available"] is False and same["status"] == "up_to_date"
+    invalid = bot.check_for_update("0.9.0", release={"version": "1.0.0-beta"})
+    assert invalid["ok"] is False and invalid["available"] is False
+
+
+def test_validate_update_zip_requires_stable_payload(tmp_path):
+    good = tmp_path / "TurboSparx-v0.9.0.zip"
+    with zipfile.ZipFile(good, "w") as archive:
+        archive.writestr("run.bat", "@echo off\n")
+        archive.writestr("image.png", b"\x89PNG\r\n\x1a\n")
+        archive.writestr("README.md", "# TurboSparx\n")
+        archive.writestr("launcher/run_task.ps1", "Write-Output 'ok'\n")
+        archive.writestr("app/turbosparx_bot.py", 'APP_VERSION = "0.9.0"\n')
+    info = bot.validate_update_zip(good, expected_version="0.9.0")
+    assert info == {"ok": True, "version": "0.9.0", "files": 5, "size": info["size"]}
+    with pytest.raises(ValueError, match="does not match"):
+        bot.validate_update_zip(good, expected_version="0.10.0")
+
+    state_zip = tmp_path / "state.zip"
+    with zipfile.ZipFile(state_zip, "w") as archive:
+        archive.writestr("run.bat", "@echo off\n")
+        archive.writestr("app/turbosparx_bot.py", 'APP_VERSION = "0.9.0"\n')
+        archive.writestr("app/profiles.json", "{}")
+    with pytest.raises(ValueError, match="saved user state"):
+        bot.validate_update_zip(state_zip, expected_version="0.9.0")
+
+    traversal = tmp_path / "traversal.zip"
+    with zipfile.ZipFile(traversal, "w") as archive:
+        archive.writestr("run.bat", "@echo off\n")
+        archive.writestr("../evil.txt", "nope")
+    with pytest.raises(ValueError, match="path traversal|unsafe path"):
+        bot.validate_update_zip(traversal, expected_version="0.9.0")
+
+
+def test_update_api_reports_available_and_applies(app_env):
+    release = {
+        "version": "0.10.0",
+        "tag": "v0.10.0",
+        "name": "TurboSparx v0.10.0",
+        "html_url": "https://github.com/x3studios/home/releases/tag/v0.10.0",
+        "published_at": "2027-02-01T15:00:00Z",
+        "asset_name": "TurboSparx-v0.10.0.zip",
+        "asset_url": "https://github.com/x3studios/home/releases/download/v0.10.0/TurboSparx-v0.10.0.zip",
+        "asset_size": 1234,
+    }
+    calls = {"applied": [], "started": 0}
+    state = bot._empty_update_state()
+
+    def checker():
+        return bot.check_for_update("0.9.0", release=release)
+
+    def applier(item):
+        calls["applied"].append(item)
+        return True, ""
+
+    handler = bot.make_app_handler(
+        store=app_env,
+        session_store=bot.load_session_store(),
+        usage_store=bot.load_usage_store(),
+        app_token=TOKEN,
+        update_checker=checker,
+        update_applier=applier,
+        on_update_started=lambda: calls.__setitem__("started", calls["started"] + 1),
+        update_state=state,
+    )
+    httpd = ThreadingHTTPServer(("127.0.0.1", 0), handler)
+    port = httpd.server_address[1]
+    thread = threading.Thread(target=httpd.serve_forever, daemon=True)
+    thread.start()
+    probe = {"port": port, "origin": f"http://127.0.0.1:{port}"}
+    try:
+        status, _, raw = _request(port, "GET", "/api/check_update", headers={"X-App-Token": TOKEN})
+        assert status == 200
+        result = _json(raw)
+        assert result["ok"] is True and result["available"] is True
+        assert result["latest_version"] == "0.10.0"
+
+        status, _, raw = _request(port, "GET", "/api/state", headers={"X-App-Token": TOKEN})
+        assert status == 200
+        snapshot = _json(raw)["update"]
+        assert snapshot["checked"] is True and snapshot["available"] is True and snapshot["status"] == "available"
+
+        status, _, raw = _post_json(probe, "/api/update/apply", {})
+        assert status == 200
+        applied = _json(raw)
+        assert applied["ok"] is True and applied["closing"] is True and applied["version"] == "0.10.0"
+        assert calls["applied"] == [release]
+        assert calls["started"] == 1
+        assert state["ready"] is True and state["applying"] is False and state["status"] == "ready"
+    finally:
+        httpd.shutdown()
+        httpd.server_close()
+        thread.join(timeout=5)
+
+
+def test_update_api_surfaces_apply_failure(app_env):
+    release = {
+        "version": "0.10.0",
+        "asset_name": "TurboSparx-v0.10.0.zip",
+        "asset_url": "https://github.com/x3studios/home/releases/download/v0.10.0/TurboSparx-v0.10.0.zip",
+    }
+    state = bot._empty_update_state()
+    handler = bot.make_app_handler(
+        store=app_env,
+        session_store=bot.load_session_store(),
+        usage_store=bot.load_usage_store(),
+        app_token=TOKEN,
+        update_checker=lambda: bot.check_for_update("0.9.0", release=release),
+        update_applier=lambda item: (False, "hash mismatch"),
+        update_state=state,
+    )
+    httpd = ThreadingHTTPServer(("127.0.0.1", 0), handler)
+    port = httpd.server_address[1]
+    thread = threading.Thread(target=httpd.serve_forever, daemon=True)
+    thread.start()
+    probe = {"port": port, "origin": f"http://127.0.0.1:{port}"}
+    try:
+        status, _, raw = _post_json(probe, "/api/update/apply", {})
+        assert status == 400
+        body = _json(raw)
+        assert body["ok"] is False and "hash mismatch" in body["error"]
+        assert state["applying"] is False and state["ready"] is False and state["error"] == "hash mismatch"
+    finally:
+        httpd.shutdown()
+        httpd.server_close()
+        thread.join(timeout=5)
+
+
+def test_queue_save_and_launch_sequence(server, monkeypatch):
+    port = server["port"]
+    monkeypatch.setattr(bot, "resolve_browser", lambda pref: ("edge", "C:/Edge/msedge.exe"))
+    monkeypatch.setattr(bot, "find_brave", lambda: "")
+
+    def post_json(path, payload):
+        return _request(port, "POST", path, headers=_auth(server), body=json.dumps(payload).encode("utf-8"))
+
+    for name, username in (("Alice", "alice123"), ("Bob", "bob456")):
+        status, _, raw = post_json("/api/save_profile", {
+            "profile_name": name,
+            "school": "Test School",
+            "username": username,
+            "password": "secret-" + name,
+            "delay_sec": 2,
+            "model": "gemini:gemini-test",
+            "resume": False,
+            "track_bookwork": True,
+        })
+        assert status == 200 and _json(raw)["ok"] is True
+
+    status, _, raw = post_json("/api/save_queue", {"queue": ["Alice", "Missing"], "queue_enabled": True})
+    assert status == 400 and "does not exist" in _json(raw)["error"]
+
+    status, _, raw = post_json("/api/save_queue", {"queue": ["Alice", "Bob", "Alice"], "queue_enabled": True})
+    assert status == 200
+    saved = _json(raw)
+    assert saved["ok"] is True and saved["queue"] == ["Alice", "Bob"] and saved["queue_enabled"] is True
+    assert bot.load_profiles_store()["queue"] == ["Alice", "Bob"]
+
+    status, _, raw = _request(port, "GET", "/api/state", headers={"X-App-Token": TOKEN})
+    assert status == 200
+    state = _json(raw)
+    assert state["queue"] == ["Alice", "Bob"] and state["queue_enabled"] is True
+
+    # Seed a verified provider catalogue (as /api/discover_models would), then
+    # save the selected model order through the real settings endpoint.
+    bot.save_ai_config({
+        "providers": {"gemini": {"key": "AIzaSyTESTKEY_0123456789abcdef", "models": [{"id": "gemini-test", "name": "Test Model"}]}},
+        "smart_save": True,
+        "layout": "corner",
+    })
+    status, _, raw = post_json("/api/save_ai_config", {
+        "provider": "gemini",
+        "api_key": "AIzaSyTESTKEY_0123456789abcdef",
+        "model_order": [{"provider": "gemini", "model": "gemini-test", "name": "Test Model", "vision": False, "tier": "free"}],
+        "smart_save": True,
+        "layout": "corner",
+    })
+    assert status == 200 and _json(raw)["ok"] is True
+
+    status, _, raw = post_json("/api/launch", {
+        "profile_name": "Alice",
+        "school": "Test School",
+        "username": "alice123",
+        "password": "secret-Alice",
+        "delay_sec": 2,
+        "model": "gemini:gemini-test",
+        "model_order": [{"provider": "gemini", "model": "gemini-test", "name": "Test Model", "vision": False, "tier": "free"}],
+        "smart_save": True,
+        "layout": "corner",
+        "resume": False,
+        "track_bookwork": True,
+        "queue_mode": True,
+        "queue": ["Bob", "Alice"],
+    })
+    assert status == 200
+    launched = _json(raw)
+    assert launched["ok"] is True and launched["queue_mode"] is True and launched["queue_count"] == 2
+    assert server["calls"]["launched"], "launch callback was not called"
+    cfg = server["calls"]["launched"][-1]
+    assert cfg["queue_mode"] is True
+    assert [item["profile_name"] for item in cfg["queue"]] == ["Bob", "Alice"]
+    assert [item["username"] for item in cfg["queue"]] == ["bob456", "alice123"]
+    assert [item["password"] for item in cfg["queue"]] == ["secret-Bob", "secret-Alice"]
+    assert all(item["model"] == "gemini:gemini-test" for item in cfg["queue"])
+    assert server["store"]["active_profile"] == "Bob"
+    assert server["store"]["queue"] == ["Bob", "Alice"]
+    assert server["store"]["queue_enabled"] is True
+
+
+def test_queue_mode_launch_rejects_incomplete_queue(server, monkeypatch):
+    port = server["port"]
+    monkeypatch.setattr(bot, "resolve_browser", lambda pref: ("edge", "C:/Edge/msedge.exe"))
+    monkeypatch.setattr(bot, "find_brave", lambda: "")
+    for name in ("Alice", "Bob"):
+        status, _, raw = _request(port, "POST", "/api/save_profile", headers=_auth(server), body=json.dumps({
+            "profile_name": name, "school": "Test School", "username": name.lower(),
+            "password": "secret", "delay_sec": 2, "model": "gemini:gemini-test",
+        }).encode("utf-8"))
+        assert status == 200 and _json(raw)["ok"] is True
+    bot.save_ai_config({
+        "providers": {"gemini": {"key": "AIzaSyTESTKEY_0123456789abcdef", "models": [{"id": "gemini-test", "name": "Test Model"}]}},
+        "model_order": [{"provider": "gemini", "model": "gemini-test", "name": "Test Model"}],
+    })
+    # Corrupt one queued profile so queue launch must reject it before start.
+    server["store"]["profiles"]["Bob"]["school"] = ""
+    status, _, raw = _request(port, "POST", "/api/launch", headers=_auth(server), body=json.dumps({
+        "profile_name": "Alice", "school": "Test School", "username": "alice", "password": "secret",
+        "delay_sec": 2, "model": "gemini:gemini-test", "queue_mode": True, "queue": ["Alice", "Bob"],
+    }).encode("utf-8"))
+    assert status == 400
+    assert "Complete the saved profiles" in _json(raw)["error"]
+    assert server["calls"]["launched"] == []
+
+def test_check_update_while_applying_returns_busy_without_deadlock(app_env):
+    state = bot._empty_update_state()
+    state["applying"] = True
+    state["latest_version"] = "0.10.0"
+    handler = bot.make_app_handler(
+        store=app_env,
+        session_store=bot.load_session_store(),
+        usage_store=bot.load_usage_store(),
+        app_token=TOKEN,
+        update_checker=lambda: bot.check_for_update("0.9.0", release={"version": "0.10.0"}),
+        update_applier=lambda item: (True, ""),
+        update_state=state,
+    )
+    httpd = ThreadingHTTPServer(("127.0.0.1", 0), handler)
+    port = httpd.server_address[1]
+    thread = threading.Thread(target=httpd.serve_forever, daemon=True)
+    thread.start()
+    try:
+        status, _, raw = _request(port, "GET", "/api/check_update", headers={"X-App-Token": TOKEN}, timeout=3)
+        assert status == 200
+        body = _json(raw)
+        assert body["ok"] is True and body["status"] == "applying"
+        assert body["available"] is False and body["latest_version"] == "0.10.0"
+        assert state["applying"] is True
+    finally:
+        httpd.shutdown()
+        httpd.server_close()
+        thread.join(timeout=5)
