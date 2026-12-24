@@ -2332,16 +2332,23 @@ function Sync-PayloadDirectory([string]$source, [string]$destination) {
         Remove-PathWithRetry $existing.FullName
     }
 }
+function Add-PayloadFiles([string]$directory, [string]$prefix, $list) {
+    foreach ($child in @(Get-ChildItem -LiteralPath $directory -Force -ErrorAction Stop)) {
+        $relative = $prefix + '/' + $child.Name
+        if ($child.PSIsContainer) {
+            Add-PayloadFiles $child.FullName $relative $list
+        } else {
+            $list.Add($relative)
+        }
+    }
+}
 function Get-PayloadRelativePaths([string]$stage) {
+    # Walk the extracted tree by name instead of slicing FullName strings so
+    # 8.3 short paths (for example RUNNER~1) and long paths always agree.
     $list = New-Object System.Collections.Generic.List[string]
-    $stagePrefix = $stage.TrimEnd('\') + '\'
     foreach ($entry in @(Get-ChildItem -LiteralPath $stage -Force -ErrorAction Stop)) {
         if ($entry.PSIsContainer) {
-            foreach ($file in @(Get-ChildItem -LiteralPath $entry.FullName -Recurse -Force -ErrorAction Stop | Where-Object { -not $_.PSIsContainer })) {
-                if ($file.FullName.StartsWith($stagePrefix, [System.StringComparison]::OrdinalIgnoreCase)) {
-                    $list.Add($file.FullName.Substring($stagePrefix.Length).Replace('\', '/'))
-                }
-            }
+            Add-PayloadFiles $entry.FullName $entry.Name $list
         } else {
             $list.Add($entry.Name)
         }

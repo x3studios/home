@@ -51,18 +51,7 @@ jobs:
           }
           if ($failed) { exit 1 }
       - name: Run tests
-        shell: pwsh
-        run: |
-          python -m pytest -q *> pytest-output.txt
-          if ($LASTEXITCODE -ne 0) {
-            Get-Content pytest-output.txt | Where-Object {
-              $_ -match '^(E |> |FAILED|tests/|=+ short test summary|=+ FAILURES)' -or $_ -match 'Error|Exception|assert '
-            } | ForEach-Object {
-              $line = ($_ -replace '%', '%25' -replace '\r', '%0D' -replace '\n', '%0A')
-              Write-Host "::error::$line"
-            }
-            exit 1
-          }
+        run: python -m pytest -q
 
   lint:
     name: Ruff
