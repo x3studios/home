@@ -90,18 +90,18 @@ def test_readme_matches_repository_layout():
 
 def test_version_and_dependencies_agree_across_sources():
     pyproject = tomllib.loads(_read("pyproject.toml"))
-    assert pyproject["project"]["version"] == "1.0.0"
+    assert pyproject["project"]["version"] == "1.0.1"
     assert pyproject["project"]["dependencies"] == ["google-genai==3.12.0", "playwright==1.66.1"]
     assert pyproject["tool"]["pytest"]["ini_options"]["testpaths"] == ["tests"]
     assert "TurboSparx" in pyproject["tool"]["ruff"]["extend-exclude"]
 
     bot = _read("TurboSparx/app/turbosparx_bot.py")
-    assert bot.count('APP_VERSION = "1.0.0"') == 1
+    assert bot.count('APP_VERSION = "1.0.1"') == 1
     assert 'APP_NAME = f"TurboSparx [v{APP_VERSION}]"' in bot
     assert "latest published stable release" in bot.lower() or "latest GitHub release is not a stable release" in bot
 
     downloader = _read("TurboSparx/launcher/download_icons.ps1")
-    assert "TurboSparx-Setup/1.0.0" in downloader
+    assert "TurboSparx-Setup/1.0.1" in downloader
 
     task = _read("TurboSparx/launcher/run_task.ps1")
     assert "google-genai==3.12.0" in task
@@ -190,7 +190,7 @@ def test_package_readme_is_short_plain_text_and_separate_from_github_readme():
 
     assert package_readme != github_readme
     assert package_readme.strip() != github_readme.strip()
-    assert "TurboSparx [v1.0.0] - Quick Start" in package_readme
+    assert "TurboSparx [v1.0.1] - Quick Start" in package_readme
     assert "HOW TO RUN" in package_readme
     assert "run.bat" in package_readme
     assert "Extract the whole ZIP" in package_readme
@@ -245,7 +245,7 @@ def test_installer_manifest_lists_payload():
             assert f"app/{entry.name}" in manifest, entry.name
 
     readme = _read("TurboSparx/launcher/README.txt")
-    assert "TurboSparx [v1.0.0]" in readme
+    assert "TurboSparx [v1.0.1]" in readme
     assert "download_icons.ps1" in readme
     assert "ensure_folder_name.ps1" in readme
     assert "Queue mode" in readme
@@ -787,10 +787,31 @@ def test_v0974_landing_confetti_and_exact_time_unlock():
     for needle in (
         'const confettiCanvas = document.getElementById("confetti-field");',
         "window.crypto.getRandomValues(buf)",
+        "function rememberConfettiPointer(x, y)",
+        'window.addEventListener("pointermove", function (e) { rememberConfettiPointer(e.clientX, e.clientY); }, { passive: true, capture: true });',
+        'window.addEventListener("pointerdown", function (e) { rememberConfettiPointer(e.clientX, e.clientY); }, { passive: true, capture: true });',
+        'window.addEventListener("touchstart", function (e) { const t = e.touches && e.touches[0]; if (t) rememberConfettiPointer(t.clientX, t.clientY); }, { passive: true, capture: true });',
+        "function confettiOrigin()",
+        "if (confettiHasPointer) {",
+        "return { x: confettiW * 0.5, y: confettiH * 0.5 };",
+        "function sizeConfettiCanvas()",
+        "const areaScale = (confettiW * confettiH) / (1280 * 800);",
+        "confettiPieceScale = Math.max(0.62, Math.min(1.3, Math.sqrt(areaScale)));",
+        "confettiSpeedScale = Math.max(0.66, Math.min(1.4, Math.pow(areaScale, 0.35)));",
+        "confettiCountScale = Math.max(0.4, Math.min(1, areaScale));",
+        "document.documentElement.clientWidth || window.innerWidth || 1",
+        "document.documentElement.clientHeight || window.innerHeight || 1",
         "function planConfettiShow()",
-        'confettiPending.push({ at: confettiStarted, x: bottomX, y: confettiH - 6, kind: "fan"',
-        "x: confettiW * confettiRange(0.05, 0.95)",
-        "y: confettiH * confettiRange(0.06, 0.88)",
+        "const origin = confettiOrigin();",
+        "const fanAngle = oy < confettiH * 0.36 ? 90 : -90;",
+        'confettiPending.push({ at: confettiStarted, x: ox, y: oy, kind: "burst", count: Math.max(24, Math.round(64 * confettiCountScale)), min: 260, max: 640 });',
+        'confettiPending.push({ at: confettiStarted, x: ox, y: oy, kind: "fan", count: firstFan, min: 560, max: 1120, angle: fanAngle, spread: compact ? 46 : 38 });',
+        "x: confettiW * confettiRange(0.07, 0.93)",
+        "y: confettiH * confettiRange(0.08, 0.86)",
+        "function handleConfettiResize()",
+        'window.addEventListener("resize", handleConfettiResize);',
+        'window.addEventListener("orientationchange", handleConfettiResize);',
+        'window.visualViewport.addEventListener("resize", handleConfettiResize);',
         "function startConfetti()",
         "function confettiFinish()",
         "if (prefersReducedMotion)",
@@ -807,6 +828,18 @@ def test_v0974_landing_confetti_and_exact_time_unlock():
         "if (!unlocked) {\n            e.preventDefault();",
     ):
         assert needle in html, needle
+    # The show no longer hard-codes a middle-bottom launch point; it starts where
+    # the user last pointed/clicked/tapped (or viewport centre on timed unlock).
+    for removed in (
+        "bottomX",
+        "MIDDLE-BOTTOM",
+        "confettiW * confettiRange(0.42, 0.58)",
+        "y: confettiH - 6",
+        "confettiW * confettiRange(0.05, 0.95)",
+        "confettiH * confettiRange(0.06, 0.88)",
+        "window.innerWidth || document.documentElement.clientWidth",
+    ):
+        assert removed not in html, removed
     # Unlock inside tick triggers the confetti; GitHub and download clicks catch up first.
     tick_start = html.index("function tick()")
     tick_body = html[tick_start:html.index("function resolveLatestStableZipUrl", tick_start)]
@@ -996,7 +1029,7 @@ def test_v0974_hud_controls_and_bot_feature_surface():
 
 def test_v0974_payload_scripts_and_manifest_cover_new_features():
     manifest = _read("TurboSparx/launcher/INSTALLER_FILES.txt")
-    assert "TurboSparx [v1.0.0]" in manifest
+    assert "TurboSparx [v1.0.1]" in manifest
     for entry in (
         "app/pricing.py",
         "app/pricing.json",
@@ -1106,16 +1139,16 @@ def test_v100_docs_describe_profiles_page_editing():
     assert "latest published **stable** release only" in readme
 
     package = _read("TurboSparx/README.txt")
-    assert "TurboSparx [v1.0.0] - Quick Start" in package
+    assert "TurboSparx [v1.0.1] - Quick Start" in package
     assert "create, edit and queue them on the Profiles" in package
     assert "dashboard shows the active profile read-only" in package
 
     launcher = _read("TurboSparx/launcher/README.txt")
-    assert "TurboSparx [v1.0.0] - Windows package" in launcher
+    assert "TurboSparx [v1.0.1] - Windows package" in launcher
     assert "profiles are created, edited (including rename, school, username, password and answer delay) and deleted on the Profiles page" in launcher
     assert "shows the active profile read-only" in launcher
 
     manifest = _read("TurboSparx/launcher/INSTALLER_FILES.txt")
-    assert "TurboSparx [v1.0.0] installer package" in manifest
-    assert "v1.0.0 APP BEHAVIOUR" in manifest
+    assert "TurboSparx [v1.0.1] installer package" in manifest
+    assert "v1.0.1 APP BEHAVIOUR" in manifest
     assert "Saved profiles are created, edited (including rename, school, username, password and answer delay) and deleted on the Profiles page." in manifest
