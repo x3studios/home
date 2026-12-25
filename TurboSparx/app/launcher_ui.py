@@ -88,6 +88,12 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
     pointer-events:none; z-index:0; opacity:0; transition:opacity .3s ease;
   }
   #bg-ascii-canvas.active { opacity:1; }
+  body::before {
+    content:""; position:fixed; inset:0; z-index:0; pointer-events:none;
+    background:radial-gradient(520px circle at var(--ts-mouse-x,50%) var(--ts-mouse-y,50%),
+      rgba(83,119,255,.13), rgba(133,91,229,.075) 38%, transparent 74%);
+    opacity:.95; transition:opacity .2s ease;
+  }
 
   .shell { width:100%; max-width:1100px; display:flex; flex-direction:column; gap:20px; position:relative; z-index:1; }
   .topbar { background:var(--card); backdrop-filter:blur(16px); -webkit-backdrop-filter:blur(16px); border:1px solid var(--card-border); border-radius:22px; box-shadow:var(--shadow-sm); padding:14px 22px; display:flex; align-items:center; justify-content:space-between; gap:16px; }
@@ -187,7 +193,11 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
   .toast, .validation-hint, .update-message, .setup-status { transition: opacity .7s ease; }
   .ts-feedback-fading { opacity: 0 !important; }
   @media (prefers-reduced-motion:reduce) {
-    .toast, .validation-hint, .update-message, .setup-status { transition: none; }
+    .toast, .validation-hint, .update-message, .setup-status,
+    .icon-mask,.nav-btn,.profile-item,.model-opt,.btn-pill,.btn-launch,
+    .provider-select-trigger,.provider-option,body::before { transition:none !important; }
+    .nav-btn:hover .icon-mask,.nav-btn.active .icon-mask,
+    .btn-pill:hover .icon-mask,.btn-launch:hover .icon-mask { transform:none; }
   }
 
   /* ── SKELETON LOADERS ── */
@@ -822,11 +832,9 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
   .dashboard-ai-top { display:flex; align-items:flex-start; justify-content:space-between; gap:12px; }
   .dashboard-ai-provider { margin-top:5px; font-size:12px; color:var(--muted); display:flex; align-items:center; gap:6px; }
   #dashboard-ai-provider::before {
-    content:""; display:inline-block; flex:0 0 14px; width:14px; height:14px; background-color:#f5f5f5;
-    -webkit-mask-image:var(--icon-mask,url('/icons/provider-gemini.svg')); mask-image:var(--icon-mask,url('/icons/provider-gemini.svg'));
-    -webkit-mask-repeat:no-repeat; mask-repeat:no-repeat;
-    -webkit-mask-position:center; mask-position:center;
-    -webkit-mask-size:contain; mask-size:contain;
+    content:""; display:inline-block; flex:0 0 14px; width:14px; height:14px;
+    background-image:var(--provider-image,url('/icons/provider-gemini.svg'));
+    background-repeat:no-repeat; background-position:center; background-size:contain;
   }
   .status-chip { display:inline-flex; flex:none; padding:5px 9px; border-radius:999px; font-size:9px; font-weight:700; letter-spacing:.2px; }
   .status-chip.status-on { background:color-mix(in srgb,var(--mint) 18%,transparent); color:var(--mint); }
@@ -1109,22 +1117,78 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
     -webkit-mask-repeat:no-repeat; mask-repeat:no-repeat;
     -webkit-mask-position:center; mask-position:center;
     -webkit-mask-size:contain; mask-size:contain;
+    filter:saturate(1.18);
+    transition:transform .2s ease,filter .2s ease,opacity .2s ease;
   }
-  /* Provider marks from Simple Icons are tinted monochrome and reused in every AI provider surface. */
+  .nav-btn,.profile-item,.model-opt,.btn-pill,.btn-launch {
+    transition:background-color .18s ease,border-color .18s ease,box-shadow .18s ease,
+      color .18s ease,transform .18s ease,opacity .18s ease;
+  }
+  .nav-btn:hover .icon-mask,.nav-btn.active .icon-mask,
+  .btn-pill:hover .icon-mask,.btn-launch:hover .icon-mask {
+    filter:saturate(1.35) brightness(1.12); transform:translateY(-1px) scale(1.04);
+  }
+  .nav-btn.active .icon-mask { opacity:1; }
+  /* Full-colour provider artwork is shared across the picker, dashboard and setup wizard. */
   .provider-logo {
-    display:inline-block; flex:0 0 auto; width:16px; height:16px;
-    background-color:#f5f5f5;
-    -webkit-mask-image:var(--icon-mask); mask-image:var(--icon-mask);
-    -webkit-mask-repeat:no-repeat; mask-repeat:no-repeat;
-    -webkit-mask-position:center; mask-position:center;
-    -webkit-mask-size:contain; mask-size:contain;
+    display:inline-block; flex:0 0 auto; width:18px; height:18px;
+    background-image:var(--provider-image);
+    background-repeat:no-repeat; background-position:center; background-size:contain;
+    background-color:transparent;
   }
-  .provider-logo-gemini { --icon-mask:url('/icons/provider-gemini.svg'); }
-  .provider-logo-openai { --icon-mask:url('/icons/provider-openai.svg'); }
-  .provider-logo-deepseek { --icon-mask:url('/icons/provider-deepseek.svg'); }
-  .provider-select-wrap { position:relative; display:flex; align-items:center; width:100%; }
-  .provider-select-wrap #f-provider-logo { position:absolute; left:12px; top:50%; transform:translateY(-50%); pointer-events:none; z-index:1; }
-  html[data-theme] .provider-select-wrap #f-provider { padding-left:36px !important; }
+  .provider-logo-gemini { --provider-image:url('/icons/provider-gemini.svg'); }
+  .provider-logo-openai { --provider-image:url('/icons/provider-openai.svg'); }
+  .provider-logo-deepseek { --provider-image:url('/icons/provider-deepseek.svg'); }
+  .provider-select-wrap { position:relative; display:block; width:100%; }
+  .provider-native-select {
+    position:absolute !important; width:1px !important; height:1px !important;
+    padding:0 !important; border:0 !important; opacity:0 !important;
+    pointer-events:none !important; overflow:hidden !important; clip:rect(0,0,0,0) !important;
+  }
+  .provider-select-trigger {
+    width:100%; min-height:39px; display:flex; align-items:center; gap:10px;
+    padding:9px 12px !important; border:1px solid var(--card-border) !important;
+    border-radius:10px !important; background:var(--surface) !important;
+    color:var(--text) !important; font:inherit; text-align:left; cursor:pointer;
+    transition:border-color .18s ease,background .18s ease,box-shadow .18s ease;
+  }
+  .provider-select-trigger:hover,.provider-select-trigger[aria-expanded="true"] {
+    border-color:color-mix(in srgb,var(--indigo) 58%,var(--card-border)) !important;
+    background:var(--surface-hover) !important;
+  }
+  .provider-select-trigger:focus-visible { outline:2px solid var(--indigo); outline-offset:2px; }
+  .provider-select-value { flex:1; min-width:0; font-size:12px; font-weight:620; }
+  .provider-select-chevron {
+    width:7px; height:7px; flex:none; border-right:1.6px solid var(--muted);
+    border-bottom:1.6px solid var(--muted); transform:rotate(45deg) translateY(-2px);
+    transition:transform .18s ease;
+  }
+  .provider-select-trigger[aria-expanded="true"] .provider-select-chevron { transform:rotate(225deg) translate(-1px,-1px); }
+  .provider-select-menu {
+    position:absolute; left:0; right:0; top:calc(100% + 6px); z-index:100;
+    display:flex; flex-direction:column; gap:3px; padding:5px;
+    border:1px solid var(--card-border); border-radius:12px;
+    background:var(--card); box-shadow:var(--shadow);
+  }
+  .provider-select-menu[hidden] { display:none !important; }
+  .provider-option {
+    width:100%; min-height:40px; display:flex; align-items:center; gap:10px;
+    padding:8px 10px; border:1px solid transparent; border-radius:8px;
+    background:transparent; color:var(--text); font:inherit; text-align:left;
+    font-size:12px; font-weight:580; cursor:pointer;
+    transition:background .16s ease,border-color .16s ease,transform .16s ease;
+  }
+  .provider-option:hover,.provider-option:focus-visible {
+    background:var(--surface-hover); border-color:var(--card-border); outline:none;
+  }
+  .provider-option[aria-selected="true"] {
+    background:color-mix(in srgb,var(--indigo) 10%,var(--surface));
+    border-color:color-mix(in srgb,var(--indigo) 35%,var(--card-border));
+  }
+  .provider-option-check { margin-left:auto; color:var(--mint); opacity:0; font-size:13px; }
+  .provider-option[aria-selected="true"] .provider-option-check { opacity:1; }
+  html[data-theme] .provider-select-wrap #f-provider { padding-left:10px !important; }
+  .sec-badge { font-size:9px !important; }
   .icon-dashboard { --icon-mask:url('/icons/layout-dashboard.svg'); --icon-color:#a6b4ff; }
   .icon-profiles { --icon-mask:url('/icons/users-round.svg'); --icon-color:#d6a8ff; }
   .icon-usage { --icon-mask:url('/icons/chart-no-axes-column-increasing.svg'); --icon-color:#83d6b0; }
@@ -2704,7 +2768,6 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
                 <button id="btn-open-key-settings" class="key-status-box" type="button">
                   <span class="key-status-left">
                     <span id="key-provider-logo" class="provider-logo provider-logo-gemini" aria-hidden="true"></span>
-                    <span id="key-dot" class="dot" style="background: var(--coral);"></span>
                     <span id="key-status-text"><span class="skel skel-line" style="display:inline-block; width:96px; vertical-align:middle;"></span></span>
                   </span>
                   <span class="key-status-action">Change</span>
@@ -2932,10 +2995,28 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
                 </div>
                 <div class="provider-grid">
                   <div class="field">
-                    <label class="label" for="f-provider">Provider</label>
+                    <label class="label" for="provider-select-trigger">Provider</label>
                     <div class="provider-select-wrap">
-                      <span id="f-provider-logo" class="provider-logo provider-logo-gemini" aria-hidden="true"></span>
-                      <select id="f-provider" class="input"><option value="gemini">Google Gemini</option><option value="openai">OpenAI API</option><option value="deepseek">DeepSeek</option></select>
+                      <button id="provider-select-trigger" class="input provider-select-trigger" type="button"
+                        role="combobox" aria-haspopup="listbox" aria-controls="provider-select-menu" aria-expanded="false">
+                        <span id="f-provider-logo" class="provider-logo provider-logo-gemini" aria-hidden="true"></span>
+                        <span id="provider-select-value" class="provider-select-value">Google Gemini</span>
+                        <span class="provider-select-chevron" aria-hidden="true"></span>
+                      </button>
+                      <div id="provider-select-menu" class="provider-select-menu" role="listbox" aria-label="AI provider" hidden>
+                        <button class="provider-option" type="button" role="option" data-provider="gemini" aria-selected="true">
+                          <span class="provider-logo provider-logo-gemini" aria-hidden="true"></span><span>Google Gemini</span><span class="provider-option-check" aria-hidden="true">✓</span>
+                        </button>
+                        <button class="provider-option" type="button" role="option" data-provider="openai" aria-selected="false">
+                          <span class="provider-logo provider-logo-openai" aria-hidden="true"></span><span>OpenAI API</span><span class="provider-option-check" aria-hidden="true">✓</span>
+                        </button>
+                        <button class="provider-option" type="button" role="option" data-provider="deepseek" aria-selected="false">
+                          <span class="provider-logo provider-logo-deepseek" aria-hidden="true"></span><span>DeepSeek</span><span class="provider-option-check" aria-hidden="true">✓</span>
+                        </button>
+                      </div>
+                      <select id="f-provider" class="input provider-native-select" aria-hidden="true" tabindex="-1">
+                        <option value="gemini">Google Gemini</option><option value="openai">OpenAI API</option><option value="deepseek">DeepSeek</option>
+                      </select>
                     </div>
                   </div>
                   <div class="field">
@@ -3612,6 +3693,23 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
     let running = false;
     let inverted = false;
     let lastDraw = 0;
+    let pointerX = window.innerWidth * 0.5;
+    let pointerY = window.innerHeight * 0.5;
+    let targetPointerX = pointerX;
+    let targetPointerY = pointerY;
+    let pointerStrength = 0;
+    let targetPointerStrength = 0;
+
+    function trackPointer(event) {
+      targetPointerX = event.clientX;
+      targetPointerY = event.clientY;
+      targetPointerStrength = 1;
+      document.documentElement.style.setProperty('--ts-mouse-x', targetPointerX + 'px');
+      document.documentElement.style.setProperty('--ts-mouse-y', targetPointerY + 'px');
+    }
+    window.addEventListener('pointermove', trackPointer, { passive:true });
+    window.addEventListener('pointerleave', () => { targetPointerStrength = 0; });
+    window.addEventListener('blur', () => { targetPointerStrength = 0; });
 
     function resize() {
       if (!canvas) return;
@@ -3636,30 +3734,47 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
       const cols = Math.ceil(w / cellW) + 1;
       const rows = Math.ceil(h / cellH) + 1;
       const t = ts * 0.00055;
+      pointerX += (targetPointerX - pointerX) * 0.22;
+      pointerY += (targetPointerY - pointerY) * 0.22;
+      pointerStrength += (targetPointerStrength - pointerStrength) * 0.14;
 
       ctx.font = '12px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace';
       ctx.textBaseline = 'top';
 
       for (let r = 0; r < rows; r++) {
         for (let c = 0; c < cols; c++) {
-          const v = (
+          let v = (
             Math.sin(c * 0.16 + t * 1.3) +
             Math.cos(r * 0.21 - t * 0.9) +
             Math.sin((c + r) * 0.11 + t * 0.7)
           ) * 0.333;
+          const px = c * cellW + cellW * 0.5;
+          const py = r * cellH + cellH * 0.5;
+          const dx = px - pointerX;
+          const dy = py - pointerY;
+          const distance = Math.sqrt(dx * dx + dy * dy);
+          const pointerInfluence = Math.max(0, 1 - distance / 245) * pointerStrength;
+          if (pointerInfluence > 0.015) {
+            v += Math.sin(distance * 0.045 - t * 5) * 0.38 * pointerInfluence;
+          }
           const norm = (v + 1) * 0.5;
           if (norm < 0.28) continue;
           const idx = Math.min(glyphs.length - 1, Math.floor(norm * glyphs.length));
           const ch = glyphs[idx];
           if (ch === ' ') continue;
           const alpha = (0.06 + norm * 0.18).toFixed(3);
-          ctx.fillStyle = inverted ? `rgba(255,255,255,${alpha})` : `rgba(18,18,18,${alpha})`;
+          if (pointerInfluence > 0.04) {
+            const colourAlpha = Math.min(0.36, Number(alpha) + pointerInfluence * 0.22).toFixed(3);
+            ctx.fillStyle = `rgba(119,157,255,${colourAlpha})`;
+          } else {
+            ctx.fillStyle = inverted ? `rgba(255,255,255,${alpha})` : `rgba(18,18,18,${alpha})`;
+          }
           ctx.fillText(ch, c * cellW, r * cellH);
         }
       }
     }
 
-    window.addEventListener('resize', () => { if (running) resize(); });
+      window.addEventListener('resize', () => { if (running) resize(); });
 
     return {
       start(isInverted) {
@@ -4404,11 +4519,89 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
     }
   }
 
+  function syncProviderDropdown() {
+    const select = document.getElementById('f-provider');
+    const trigger = document.getElementById('provider-select-trigger');
+    const label = document.getElementById('provider-select-value');
+    const logo = document.getElementById('f-provider-logo');
+    const menu = document.getElementById('provider-select-menu');
+    if (!select) return;
+    const provider = select.value || 'gemini';
+    const names = { gemini:'Google Gemini', openai:'OpenAI API', deepseek:'DeepSeek' };
+    const safeProvider = Object.prototype.hasOwnProperty.call(names, provider) ? provider : 'gemini';
+    if (label) label.textContent = names[safeProvider];
+    if (logo) logo.className = 'provider-logo provider-logo-' + safeProvider;
+    if (trigger) trigger.setAttribute('aria-label', 'AI provider: ' + names[safeProvider]);
+    if (menu) menu.querySelectorAll('[data-provider]').forEach(option => {
+      const selected = option.getAttribute('data-provider') === safeProvider;
+      option.setAttribute('aria-selected', selected ? 'true' : 'false');
+    });
+  }
+
+  function closeProviderDropdown(restoreFocus) {
+    const trigger = document.getElementById('provider-select-trigger');
+    const menu = document.getElementById('provider-select-menu');
+    if (menu) menu.hidden = true;
+    if (trigger) {
+      trigger.setAttribute('aria-expanded', 'false');
+      if (restoreFocus) trigger.focus();
+    }
+  }
+
+  const providerSelectTrigger = document.getElementById('provider-select-trigger');
+  const providerSelectMenu = document.getElementById('provider-select-menu');
+  if (providerSelectTrigger && providerSelectMenu) {
+    providerSelectTrigger.addEventListener('click', () => {
+      const open = providerSelectMenu.hidden;
+      providerSelectMenu.hidden = !open;
+      providerSelectTrigger.setAttribute('aria-expanded', open ? 'true' : 'false');
+      if (open) {
+        const selected = providerSelectMenu.querySelector('[aria-selected="true"]');
+        if (selected) selected.focus();
+      }
+    });
+    providerSelectTrigger.addEventListener('keydown', event => {
+      if (event.key === 'ArrowDown') {
+        event.preventDefault();
+        providerSelectMenu.hidden = false;
+        providerSelectTrigger.setAttribute('aria-expanded', 'true');
+        const selected = providerSelectMenu.querySelector('[aria-selected="true"]');
+        if (selected) selected.focus();
+      }
+    });
+    providerSelectMenu.querySelectorAll('[data-provider]').forEach(option => {
+      option.addEventListener('click', () => {
+        const select = document.getElementById('f-provider');
+        if (!select) return;
+        select.value = option.getAttribute('data-provider');
+        select.dispatchEvent(new Event('change', { bubbles:true }));
+        closeProviderDropdown(true);
+      });
+    });
+    providerSelectMenu.addEventListener('keydown', event => {
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        closeProviderDropdown(true);
+      } else if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+        event.preventDefault();
+        const options = Array.from(providerSelectMenu.querySelectorAll('[data-provider]'));
+        const index = options.indexOf(document.activeElement);
+        const next = event.key === 'ArrowDown'
+          ? (index + 1) % options.length
+          : (index - 1 + options.length) % options.length;
+        options[next].focus();
+      }
+    });
+    document.addEventListener('pointerdown', event => {
+      const wrap = providerSelectTrigger.closest('.provider-select-wrap');
+      if (wrap && !wrap.contains(event.target)) closeProviderDropdown(false);
+    }, true);
+  }
+
   function refreshApiKeyBadge() {
     const providers = (state.aiConfig && state.aiConfig.providers) || {};
     const hasKey = Object.values(providers).some(p => p && p.has_key) || Boolean((state.savedApiKey || '').trim());
     const names = Object.entries(providers).filter(([k,v]) => v && v.has_key).map(([k]) => k.toUpperCase());
-    document.getElementById('key-dot').style.background = hasKey ? 'var(--mint)' : 'var(--coral)';
     document.getElementById('key-status-text').innerText = hasKey ? ('Connected: ' + names.join(', ')) : 'No provider configured';
     const badge = document.getElementById('key-storage-badge');
     if (badge) {
@@ -4421,8 +4614,7 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
     const logoKey = (provider === 'openai' || provider === 'deepseek') ? provider : 'gemini';
     const keyLogo = document.getElementById('key-provider-logo');
     if (keyLogo) keyLogo.className = 'provider-logo provider-logo-' + logoKey;
-    const selectLogo = document.getElementById('f-provider-logo');
-    if (selectLogo) selectLogo.className = 'provider-logo provider-logo-' + logoKey;
+    syncProviderDropdown();
     const detail = providers[provider];
     const status = document.getElementById('provider-key-status');
     if (status) status.innerText = detail && detail.has_key ? ('Connected · ' + (detail.models || []).length + ' models available') : 'No saved key for this provider.';
