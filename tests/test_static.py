@@ -90,15 +90,18 @@ def test_readme_matches_repository_layout():
 
 def test_version_and_dependencies_agree_across_sources():
     pyproject = tomllib.loads(_read("pyproject.toml"))
-    assert pyproject["project"]["version"] == "0.9.7.4"
+    assert pyproject["project"]["version"] == "0.9.7.5"
     assert pyproject["project"]["dependencies"] == ["google-genai==3.12.0", "playwright==1.66.1"]
     assert pyproject["tool"]["pytest"]["ini_options"]["testpaths"] == ["tests"]
     assert "TurboSparx" in pyproject["tool"]["ruff"]["extend-exclude"]
 
     bot = _read("TurboSparx/app/turbosparx_bot.py")
-    assert bot.count('APP_VERSION = "0.9.7.4"') == 1
+    assert bot.count('APP_VERSION = "0.9.7.5"') == 1
     assert 'APP_NAME = f"TurboSparx [v{APP_VERSION}]"' in bot
     assert "latest published stable release" in bot.lower() or "latest GitHub release is not a stable release" in bot
+
+    downloader = _read("TurboSparx/launcher/download_icons.ps1")
+    assert "TurboSparx-Setup/0.9.7.5" in downloader
 
     task = _read("TurboSparx/launcher/run_task.ps1")
     assert "google-genai==3.12.0" in task
@@ -187,7 +190,7 @@ def test_package_readme_is_short_plain_text_and_separate_from_github_readme():
 
     assert package_readme != github_readme
     assert package_readme.strip() != github_readme.strip()
-    assert "TurboSparx [v0.9.7.4] - Quick Start" in package_readme
+    assert "TurboSparx [v0.9.7.5] - Quick Start" in package_readme
     assert "HOW TO RUN" in package_readme
     assert "run.bat" in package_readme
     assert "Extract the whole ZIP" in package_readme
@@ -242,7 +245,7 @@ def test_installer_manifest_lists_payload():
             assert f"app/{entry.name}" in manifest, entry.name
 
     readme = _read("TurboSparx/launcher/README.txt")
-    assert "TurboSparx [v0.9.7.4]" in readme
+    assert "TurboSparx [v0.9.7.5]" in readme
     assert "download_icons.ps1" in readme
     assert "ensure_folder_name.ps1" in readme
     assert "Queue mode" in readme
@@ -603,7 +606,7 @@ def test_launcher_feedback_validation_sounds_and_queue_updates_ui():
         assert placeholder in bot
 
 
-def test_update_ui_stages_without_auto_restart_and_always_shows_header_notice():
+def test_update_ui_auto_restarts_only_when_enabled_and_always_shows_header_notice():
     ui = _read("TurboSparx/app/launcher_ui.py")
     for required in (
         'id="update-header-notice"',
@@ -696,17 +699,20 @@ def test_update_ui_stages_without_auto_restart_and_always_shows_header_notice():
     assert "if on_update_started:" in restart_branch
     worker_start = bot.index("def _auto_update_worker():")
     worker = bot[worker_start:bot.index("AppHandler = make_app_handler(", worker_start)]
-    assert "_on_update_started" not in worker
+    assert "on_update_started=_on_update_started" in worker
+    assert "update_restarter=restart_to_install_update" in worker
     assert "schedule_update_install" not in worker
-    assert "_run_auto_update_worker(store, update_state, worker_stop)" in worker
+    assert 'update_state["restarting"] = False' in worker
     assert "worker_stop = threading.Event()" in bot
     assert "restore_staged_update_state(update_state)" in bot
     worker_body_start = bot.index("def _run_auto_update_worker(")
     worker_body = bot[worker_body_start:bot.index("_POST_EXIT_UPDATE_SCRIPT = r\"\"\"param(", worker_body_start)]
+    assert "update_restarter=None, on_update_started=None" in worker_body
     assert "update_applier = update_applier or apply_update" in worker_body
     assert "update_applier(release)" in worker_body
+    assert "update_restarter()" in worker_body
+    assert "if on_update_started:" in worker_body
     assert "schedule_update_install" not in worker_body
-    assert "_on_update_started" not in worker_body
     assert "AUTO_UPDATE_INTERVAL_SECONDS = 1" in bot
     assert '"DETACHED_PROCESS"' not in bot
     assert 'getattr(subprocess, "CREATE_NO_WINDOW", 0)' in bot
@@ -843,7 +849,7 @@ def test_v0974_launcher_ui_queue_search_hotkeys_schedules_and_shortcuts():
         'id="btn-export-bookwork-dashboard"',
         'id="btn-export-bookwork-html"',
         'id="btn-export-bookwork-md"',
-        "async function exportBookwork(format)",
+        "async function exportBookwork(format, sessionId)",
         "/api/export_bookwork?format=",
         'id="f-hotkey-pause"',
         'id="f-hotkey-skip"',
@@ -921,8 +927,8 @@ def test_v0974_hud_controls_and_bot_feature_surface():
         "def is_scheduled_run():",
         "def clear_update_pending_marker(path=None):",
         "def _bookwork_export_entries():",
-        "def _bookwork_export_html(entries):",
-        "def _bookwork_export_markdown(entries):",
+        "def _bookwork_export_html(entries, title=None, subtitle=None):",
+        "def _bookwork_export_markdown(entries, title=None, subtitle=None):",
         "async def _role_control(self, page, roles, name, timeout=None, exact=False, last=False):",
         "async def _label_control(self, page, label, timeout=180):",
         "async def _text_control(self, page, text, timeout=180, exact=False):",
@@ -948,7 +954,7 @@ def test_v0974_hud_controls_and_bot_feature_surface():
 
 def test_v0974_payload_scripts_and_manifest_cover_new_features():
     manifest = _read("TurboSparx/launcher/INSTALLER_FILES.txt")
-    assert "TurboSparx [v0.9.7.4]" in manifest
+    assert "TurboSparx [v0.9.7.5]" in manifest
     for entry in (
         "app/pricing.py",
         "app/pricing.json",

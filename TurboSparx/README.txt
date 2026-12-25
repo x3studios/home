@@ -1,4 +1,4 @@
-TurboSparx [v0.9.7.4] - Quick Start
+TurboSparx [v0.9.7.5] - Quick Start
 ===================================
 
 HOW TO RUN
@@ -17,14 +17,13 @@ WHAT YOU GET
   own API key.
 - Saved profiles and queue mode: run several logins in order, with a fresh
   sign-in for each profile.
-- Built-in stable updates from GitHub Releases: the latest stable ZIP is
-  staged in the background. The header notice left of Settings shows a
-  greyed-out "Up to date" label with your version, or yellow when an update
-  is ready. Click it (or use Settings > Restart to install) to apply the
-  staged update when you choose. A version-named install folder (for example
-  TurboSparx-v0.9.7.4) is renamed to match, shortcuts are updated, and older
-  version-named folders catch up on launch. Profiles, keys, usage and
-  bookwork codes stay only on this PC.
+- Built-in stable updates from GitHub Releases: with Automatic updates on
+  (chosen in the setup wizard or Settings) the latest stable ZIP is staged
+  and installed automatically when TurboSparx opens. Turn it off to only
+  see the yellow update notice and restart manually. A version-named install
+  folder (for example TurboSparx-v0.9.7.5) is renamed to match, shortcuts
+  are updated, and older version-named folders catch up on launch. Profiles,
+  keys, usage and bookwork codes stay only on this PC.
 - A Sound on/off toggle with quiet, soft synthesized feedback tones, red
   validation shakes, and warnings/guidance that fade out and return to normal.
   The Sparx browser opens maximized as a normal window at 75% zoom (title bar
@@ -35,8 +34,9 @@ WHAT YOU GET
   observed connection speed, page loads retry with backoff, and a page that is
   still loading is never mistaken for a failed click or a rejected login.
 - Profiles can be queued and reordered (2+ profiles) with resume-after-stop,
-  searchable history, bookwork sheet export, custom hotkeys and Task Scheduler
-  runs with a Windows notification when finished.
+  searchable history, per-profile bookwork downloads (HTML or Markdown),
+  click-to-record hotkeys and Task Scheduler runs with a Windows notification
+  when finished.
 
 GOOD TO KNOW
 - Windows 10/11 only for now. macOS, Android and iOS are planned later.

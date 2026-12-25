@@ -217,6 +217,7 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
   .tab-pane.active { display:flex; }
 
   .sec-badge { display:inline-flex; align-items:center; gap:6px; font-size:11px; font-weight:600; padding:4px 10px; border-radius:999px; background:var(--surface); color:var(--text); }
+  .sec-badge.is-encrypted { background:#e6f6ec; color:#166534; }
   .cap-presets { display:flex; flex-wrap:wrap; gap:6px; margin-top:4px; }
   .chip-btn { border:none; background:var(--surface); color:var(--muted); padding:4px 10px; border-radius:999px; font-size:11px; font-weight:600; cursor:pointer; transition:background .15s,color .15s; }
   .chip-btn:hover { background:var(--surface-hover); color:var(--text); }
@@ -702,12 +703,28 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
   .profiles-page { display:none; flex-direction:column; gap:15px; }
   .profiles-page.active { display:flex; }
   #recent-activity-wrap { margin:0 0 14px; min-width:0; }
-  .activity-row { display:flex; gap:8px; overflow-x:auto; padding:2px 1px 8px; scrollbar-width:thin; }
+  .activity-row { display:flex; gap:8px; overflow-x:auto; padding:2px 1px 8px; scrollbar-width:thin; align-items:flex-start; }
   .activity-card { flex:0 0 auto; min-width:max-content; max-width:none; text-align:left; padding:9px 12px; border-radius:11px;
     border:1px solid var(--card-border); background:color-mix(in srgb,var(--card) 54%,transparent); color:var(--text);
-    backdrop-filter:blur(18px); cursor:pointer; transition:transform .16s,border-color .16s; white-space:nowrap; }
+    backdrop-filter:blur(18px); transition:transform .16s,border-color .16s; white-space:nowrap;
+    display:flex; flex-direction:column; gap:7px; }
   .activity-card:hover { transform:translateY(-2px); border-color:var(--indigo); }
-  .activity-card span { display:block; color:var(--text); font-size:10.5px; white-space:nowrap; }
+  .activity-card-open { display:block; width:100%; margin:0; padding:0; border:0; background:transparent; color:inherit; font:inherit; text-align:left; cursor:pointer; white-space:inherit; }
+  .activity-card-open span { display:block; color:var(--text); font-size:10.5px; white-space:nowrap; }
+  .activity-card-open .activity-bookwork-preview { font-size:10px; color:var(--muted); overflow:hidden; text-overflow:ellipsis; max-width:360px; }
+  .activity-queue-card { flex:1 1 380px; min-width:min(380px,100%); max-width:640px; cursor:default; white-space:normal; }
+  .activity-queue-card:hover { transform:none; }
+  .activity-queue-title { font-size:11.5px; font-weight:600; color:var(--text); }
+  .activity-queue-sub { font-size:10.5px; color:var(--muted); }
+  .activity-queue-profiles { display:flex; flex-direction:column; gap:6px; }
+  .activity-profile-row { display:flex; align-items:center; justify-content:space-between; gap:10px; padding:7px 9px; border:1px solid var(--card-border); }
+  .activity-profile-copy { min-width:0; display:flex; flex-direction:column; gap:2px; }
+  .activity-profile-open { display:block; margin:0; padding:0; border:0; background:transparent; color:inherit; font:inherit; font-weight:600; font-size:11px; text-align:left; cursor:pointer; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .activity-profile-open:hover { text-decoration:underline; }
+  .activity-profile-meta, .activity-profile-bookwork { font-size:10px; color:var(--muted); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .activity-downloads { display:flex; align-items:center; gap:5px; flex:0 0 auto; }
+  .activity-download-btn { border:1px solid var(--card-border); background:transparent; color:var(--text); font:inherit; font-size:10px; font-weight:600; padding:5px 7px; border-radius:0; cursor:pointer; white-space:nowrap; }
+  .activity-download-btn:hover { border-color:var(--indigo); background:var(--surface-hover); }
   .activity-empty { color:var(--muted); font-size:11px; padding:9px 2px; }
   .activity-modal { display:none; position:fixed; inset:0; z-index:9999; align-items:center; justify-content:center; padding:20px;
     background:rgba(0,0,0,.42); backdrop-filter:blur(12px); }
@@ -715,6 +732,17 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
   .activity-dialog { width:min(680px,94vw); max-height:80vh; overflow:auto; padding:22px; border-radius:18px;
     background:var(--card); color:var(--text); border:1px solid var(--card-border); box-shadow:0 24px 90px rgba(0,0,0,.25); }
   .activity-detail-list { font:11px/1.6 ui-monospace,Consolas,monospace; color:var(--muted); white-space:pre-wrap; }
+  .activity-modal-section { display:flex; flex-direction:column; gap:7px; padding:0 0 14px; margin:0 0 14px; border-bottom:1px solid var(--card-border); }
+  .activity-modal-section:last-child { border-bottom:0; margin-bottom:0; padding-bottom:0; }
+  .activity-modal-section-head { display:flex; align-items:flex-start; justify-content:space-between; gap:10px; flex-wrap:wrap; }
+  .activity-modal-profile { font-size:12.5px; font-weight:600; color:var(--text); }
+  .activity-modal-meta { font-size:11px; color:var(--muted); line-height:1.45; }
+  .activity-modal-label { font-size:10px; font-weight:600; letter-spacing:.08em; text-transform:uppercase; color:var(--muted); margin-top:3px; }
+  .activity-modal-code-row { display:flex; gap:10px; font-family:ui-monospace,Consolas,monospace; font-size:11px; line-height:1.6; }
+  .activity-modal-code { flex:0 0 auto; font-weight:700; color:var(--text); white-space:nowrap; }
+  .activity-modal-answer { color:var(--muted); word-break:break-word; }
+  .activity-modal-logs { margin:0; font:11px/1.6 ui-monospace,Consolas,monospace; color:var(--muted); white-space:pre-wrap; }
+  .activity-modal-time { margin-top:2px; }
   @media (max-width:820px) { body{overflow:auto;} .app-shell{display:block;height:auto;min-height:100vh;} .sidebar{position:sticky;top:0;z-index:30;}
     .main-content{height:auto;min-height:calc(100vh - 55px);overflow:visible;} .sub-grid{grid-template-columns:1fr !important;} }
   @media (max-width:560px) { .main-content{padding:18px 12px 28px !important;} .activity-card{min-width:max-content;} .model-list{grid-template-columns:1fr;} }
@@ -1720,6 +1748,9 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
     border:1px solid #363636 !important; border-radius:0 !important; font-family:var(--sans) !important; font-size:10.5px !important;
     font-weight:500 !important; letter-spacing:0 !important; text-transform:none !important; padding:2px 7px !important; white-space:nowrap;
   }
+  html[data-theme] .sec-badge.is-encrypted {
+    background:#0f2418 !important; color:#4ade80 !important; border-color:#1f5133 !important;
+  }
   html[data-theme] .model-manager-panel {
     background:#0f0f0f !important; border:1px solid #2a2a2a !important; border-radius:0 !important;
     padding:16px !important; gap:12px !important; display:flex !important; flex-direction:column !important;
@@ -1856,6 +1887,27 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
     box-shadow:0 28px 90px rgba(0,0,0,.7) !important; padding:22px !important;
   }
   html[data-theme] .activity-detail-list { font-family:var(--mono) !important; font-size:11px !important; line-height:1.65 !important; color:#aaaaaa !important; }
+  html[data-theme] .activity-row { flex-wrap:wrap !important; overflow:visible !important; align-items:stretch !important; }
+  html[data-theme] .activity-card { border-radius:0 !important; border:1px solid #2a2a2a !important; background:rgba(16,16,16,.78) !important; color:#f5f5f5 !important; padding:11px 12px !important; }
+  html[data-theme] .activity-card:hover { border-color:#f5f5f5 !important; }
+  html[data-theme] .activity-card-open span { color:#f5f5f5 !important; }
+  html[data-theme] .activity-card-open .activity-bookwork-preview { font-family:var(--sans) !important; font-size:10.5px !important; color:#8a8a8a !important; }
+  html[data-theme] .activity-queue-card { flex:1 1 380px !important; min-width:min(380px,100%) !important; max-width:640px !important; white-space:normal !important; cursor:default !important; }
+  html[data-theme] .activity-queue-card:hover { transform:none !important; }
+  html[data-theme] .activity-queue-title { font-family:var(--sans) !important; font-size:12.5px !important; font-weight:600 !important; color:#f5f5f5 !important; }
+  html[data-theme] .activity-queue-sub, html[data-theme] .activity-profile-meta, html[data-theme] .activity-profile-bookwork { font-family:var(--sans) !important; font-size:11px !important; color:#8a8a8a !important; }
+  html[data-theme] .activity-profile-row { border:1px solid #2a2a2a !important; background:rgba(8,8,8,.72) !important; }
+  html[data-theme] .activity-profile-open { font-family:var(--sans) !important; font-size:12px !important; font-weight:600 !important; color:#f5f5f5 !important; }
+  html[data-theme] .activity-download-btn { border:1px solid #3a3a3a !important; background:#141414 !important; color:#f5f5f5 !important; border-radius:0 !important; font-family:var(--sans) !important; font-size:10.5px !important; font-weight:600 !important; padding:6px 8px !important; cursor:pointer !important; }
+  html[data-theme] .activity-download-btn:hover { border-color:#f5f5f5 !important; background:#222 !important; }
+  html[data-theme] .activity-download-btn:disabled { opacity:.55 !important; cursor:default !important; }
+  html[data-theme] .activity-modal-section { border-color:#242424 !important; }
+  html[data-theme] .activity-modal-profile { font-family:var(--sans) !important; font-size:13px !important; font-weight:600 !important; color:#f5f5f5 !important; }
+  html[data-theme] .activity-modal-meta { font-family:var(--sans) !important; font-size:11.5px !important; color:#8a8a8a !important; }
+  html[data-theme] .activity-modal-label { font-family:var(--sans) !important; font-size:10px !important; font-weight:600 !important; letter-spacing:.08em !important; text-transform:uppercase !important; color:#808080 !important; }
+  html[data-theme] .activity-modal-code { color:#f5f5f5 !important; }
+  html[data-theme] .activity-modal-answer { color:#aaaaaa !important; }
+  html[data-theme] .activity-modal-logs { font-family:var(--mono) !important; font-size:11px !important; line-height:1.65 !important; color:#aaaaaa !important; }
   html[data-theme] .ai-launch-card {
     background:#0a0a0a !important; color:#f5f5f5 !important; border:1px solid #404040 !important;
     border-radius:0 !important; box-shadow:0 28px 90px rgba(0,0,0,.7) !important; padding:24px !important;
@@ -2118,6 +2170,7 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
   html[data-theme] .setup-summary-k { font-family:var(--sans) !important; font-size:11.5px !important; font-weight:500 !important; letter-spacing:0 !important; text-transform:none !important; color:#808080 !important; }
   html[data-theme] .setup-summary-v { font-size:12px; color:#f5f5f5; line-height:1.4; }
   html[data-theme] .setup-summary-v small { display:block; font-size:11px; color:#808080; margin-top:1px; }
+  html[data-theme] .setup-auto-update-row { max-width:none !important; }
   html[data-theme] .setup-foot { display:flex; align-items:center; gap:10px; padding:10px 20px 12px; border-top:1px solid #1e1e1e; background:transparent; flex:0 0 auto; }
   html[data-theme] .setup-link {
     border:0; background:transparent !important; padding:4px 0; box-shadow:none !important; border-radius:0 !important;
@@ -2397,14 +2450,20 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
   html[data-theme] .usage-history-row .usage-history-metric { color:#9a9a9a !important; }
   html[data-theme] .usage-history-empty { color:#8a8a8a !important; }
   .hotkey-grid { grid-template-columns:repeat(2,minmax(0,1fr)) !important; }
+  .hotkey-record { display:flex; align-items:center; justify-content:flex-start; width:100%; min-height:42px; text-align:left; cursor:pointer; font-family:var(--mono,ui-monospace,Consolas,monospace); font-size:12.5px; }
+  .hotkey-record.is-recording { border-color:var(--indigo) !important; box-shadow:0 0 0 3px color-mix(in srgb,var(--indigo) 22%,transparent) !important; color:var(--text) !important; }
+  .hotkey-record:focus-visible { outline:2px solid var(--indigo); outline-offset:2px; }
+  html[data-theme] .hotkey-record { background:#0f0f0f !important; color:#f5f5f5 !important; border-color:#363636 !important; font-family:var(--mono) !important; }
+  html[data-theme] .hotkey-record:hover { border-color:#484848 !important; }
+  html[data-theme] .hotkey-record.is-recording { border-color:#f5f5f5 !important; box-shadow:0 0 0 3px rgba(255,255,255,.16) !important; color:#ffffff !important; background:#141414 !important; }
   .shortcut-row, .bookwork-export-row { display:flex; align-items:center; gap:8px; flex-wrap:wrap; margin-top:10px; }
   .schedule-list { display:flex; flex-direction:column; gap:8px; margin:12px 0; }
-  .schedule-row { display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap; padding:10px 12px; border:1px solid var(--card-border); border-radius:10px; background:color-mix(in srgb,var(--surface) 55%,transparent); }
+  .schedule-row { display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap; padding:10px 12px; border:1px solid var(--card-border); border-radius:0; background:color-mix(in srgb,var(--surface) 55%,transparent); }
   .schedule-row-copy { display:flex; align-items:center; gap:8px; flex-wrap:wrap; font-size:11.5px; color:var(--text); }
   .schedule-row-actions { display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
-  .schedule-editor { padding:12px; border:1px solid var(--card-border); border-radius:12px; background:color-mix(in srgb,var(--surface) 45%,transparent); }
+  .schedule-editor { padding:12px; border:1px solid var(--card-border); border-radius:0; background:color-mix(in srgb,var(--surface) 45%,transparent); }
   .schedule-days { display:flex; align-items:center; gap:6px; flex-wrap:wrap; margin-bottom:10px; }
-  .schedule-day-chip { display:inline-flex; align-items:center; gap:4px; padding:5px 9px; border:1px solid var(--card-border); border-radius:999px; font-size:11px; color:var(--text); cursor:pointer; }
+  .schedule-day-chip { display:inline-flex; align-items:center; gap:4px; padding:5px 9px; border:1px solid var(--card-border); border-radius:0; font-size:11px; color:var(--text); cursor:pointer; }
   .schedule-day-chip input, .schedule-queue-label input { accent-color:var(--indigo); }
   .schedule-time-row { display:flex; align-items:flex-end; gap:10px; flex-wrap:wrap; }
   .schedule-time-row .field { margin:0; min-width:110px; }
@@ -2755,7 +2814,7 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
                     <select id="f-provider" class="input"><option value="gemini">Google Gemini</option><option value="openai">OpenAI API</option><option value="deepseek">DeepSeek</option></select>
                   </div>
                   <div class="field">
-                    <label class="label" for="f-apikey">API key <span id="key-storage-badge" class="sec-badge">Stored securely</span></label>
+                    <label class="label" for="f-apikey">API key <span id="key-storage-badge" class="sec-badge">Not configured</span></label>
                     <div class="input-wrap has-actions">
                       <input id="f-apikey" class="input" type="password" placeholder="Paste your provider API key..." />
                       <div class="input-actions">
@@ -2920,19 +2979,19 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
                 <div class="form-grid hotkey-grid">
                   <div class="field">
                     <label class="label" for="f-hotkey-pause">Pause / Resume</label>
-                    <input id="f-hotkey-pause" class="input" type="text" autocomplete="off" spellcheck="false" placeholder="alt+h" />
+                    <button id="f-hotkey-pause" class="input hotkey-record" type="button" aria-label="Record Pause / Resume hotkey">alt+h</button>
                   </div>
                   <div class="field">
                     <label class="label" for="f-hotkey-skip">Skip Question</label>
-                    <input id="f-hotkey-skip" class="input" type="text" autocomplete="off" spellcheck="false" placeholder="alt+s" />
+                    <button id="f-hotkey-skip" class="input hotkey-record" type="button" aria-label="Record Skip Question hotkey">alt+s</button>
                   </div>
                   <div class="field">
                     <label class="label" for="f-hotkey-stop">Stop after current</label>
-                    <input id="f-hotkey-stop" class="input" type="text" autocomplete="off" spellcheck="false" placeholder="ctrl+o" />
+                    <button id="f-hotkey-stop" class="input hotkey-record" type="button" aria-label="Record Stop after current hotkey">ctrl+o</button>
                   </div>
                   <div class="field">
                     <label class="label" for="f-hotkey-screenshot">Recapture Screenshot</label>
-                    <input id="f-hotkey-screenshot" class="input" type="text" autocomplete="off" spellcheck="false" placeholder="alt+r" />
+                    <button id="f-hotkey-screenshot" class="input hotkey-record" type="button" aria-label="Record Recapture Screenshot hotkey">alt+r</button>
                   </div>
                 </div>
               </section>
@@ -3017,12 +3076,12 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
                 <div class="maint-card update-card" id="update-card">
                   <div class="maint-copy">
                     <div class="maint-title">GitHub updates <span id="update-version-chip" class="sec-badge">v__APP_VERSION__</span></div>
-                    <div class="maint-desc">Checks GitHub for the latest stable release only. Drafts and pre-releases are ignored, and the ZIP is validated and staged before it can install. Updates never restart TurboSparx on their own.</div>
+                    <div class="maint-desc">Checks GitHub for the latest stable release only. Drafts and pre-releases are ignored, and the ZIP is validated and staged before it can install. With Automatic updates on, a new release is installed and TurboSparx restarts automatically when it opens. With it off, TurboSparx only reports the available update so you can install it manually.</div>
                     <div id="update-status-text" class="update-status-text">Not checked yet.</div>
                     <label class="update-toggle-row" for="f-auto-update">
                       <span>
                         <b>Automatic updates</b>
-                        <span class="model-note">Check in the background at startup and stage the latest stable release. You choose when to restart and install.</span>
+                        <span class="model-note">Install new stable releases automatically when TurboSparx opens. Turn off to only be notified and update manually from Settings.</span>
                       </span>
                       <input id="f-auto-update" type="checkbox" checked />
                     </label>
@@ -3096,7 +3155,7 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
         <div><div id="activity-modal-title" class="card-title">Study session</div><div id="activity-modal-sub" class="card-sub"></div></div>
         <button id="activity-modal-close" class="close-btn" type="button" aria-label="Close session details">&times;</button>
       </div>
-      <pre id="activity-modal-detail" class="activity-detail-list"></pre>
+      <div id="activity-modal-detail" class="activity-detail-list"></div>
     </div>
   </div>
 
@@ -3246,6 +3305,13 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
           <h2 class="setup-title">You're all set</h2>
           <p class="setup-lede">Review your choices, then finish to open your dashboard.</p>
           <div class="setup-summary" id="setup-summary"></div>
+          <label class="update-toggle-row setup-auto-update-row" for="setup-auto-update">
+            <span>
+              <b>Automatic updates</b>
+              <span class="model-note">Install new stable releases automatically when TurboSparx opens. Turn off to only be notified and update manually from Settings.</span>
+            </span>
+            <input id="setup-auto-update" type="checkbox" checked />
+          </label>
           <p class="setup-note">You can change any of this later in Settings.</p>
         </section>
       </div>
@@ -4296,7 +4362,10 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
     document.getElementById('key-dot').style.background = hasKey ? 'var(--mint)' : 'var(--coral)';
     document.getElementById('key-status-text').innerText = hasKey ? ('Connected: ' + names.join(', ')) : 'No provider configured';
     const badge = document.getElementById('key-storage-badge');
-    if (badge) badge.innerText = hasKey ? 'Encrypted locally' : 'Not configured';
+    if (badge) {
+      badge.innerText = hasKey ? 'Encrypted locally' : 'Not configured';
+      badge.classList.toggle('is-encrypted', hasKey);
+    }
     const hint = document.getElementById('key-masked-hint');
     if (hint) hint.innerText = hasKey ? 'Provider keys are stored encrypted on this computer.' : 'Add a provider key and use Verify & load to fetch available models.';
     const provider = document.getElementById('f-provider')?.value || 'gemini';
@@ -5119,6 +5188,120 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
     return parts.join(' ').toLowerCase().includes(q);
   }
 
+  function activityBookworkEntries(item) {
+    return (Array.isArray(item && item.bookwork) ? item.bookwork : [])
+      .filter(x => x && (String(x.code || '').trim() || String(x.answer || '').trim()));
+  }
+
+  function activityBookworkPreview(entries) {
+    if (!entries.length) return 'No saved bookwork codes for this session.';
+    const shown = entries.slice(0, 2).map(x => `${x.code || ''} = ${x.answer || ''}`).join('  ·  ');
+    return `${entries.length} saved code${entries.length === 1 ? '' : 's'}: ${shown}${entries.length > 2 ? ' …' : ''}`;
+  }
+
+  function activityQueuePosition(item) {
+    const rawIndex = Number(item && item.queue_index);
+    const idx = Number.isFinite(rawIndex) && rawIndex >= 0 ? rawIndex + 1 : 1;
+    const rawTotal = Number(item && item.queue_total);
+    const total = Number.isFinite(rawTotal) && rawTotal > 0 ? rawTotal : 0;
+    return { idx, total: total || idx };
+  }
+
+  function activityDownloadButtons(item) {
+    const wrap = document.createElement('div');
+    wrap.className = 'activity-downloads';
+    [['html', 'HTML'], ['md', 'Markdown']].forEach(([format, label]) => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'activity-download-btn';
+      btn.textContent = label;
+      btn.setAttribute('data-export-format', format);
+      btn.setAttribute('data-export-session', String((item && item.id) || ''));
+      btn.title = `Download ${(item && item.profile) || 'this profile'}'s bookwork as ${label}`;
+      btn.addEventListener('click', (event) => {
+        event.preventDefault();
+        event.stopPropagation();
+        exportBookwork(format, item && item.id);
+      });
+      wrap.appendChild(btn);
+    });
+    return wrap;
+  }
+
+  function renderSingleActivityCard(item) {
+    const card = document.createElement('div');
+    card.className = 'activity-card activity-session-card';
+    const open = document.createElement('button');
+    open.type = 'button';
+    open.className = 'activity-card-open';
+    const line = document.createElement('span');
+    const modelLabel = String(item.model || 'model unknown').split(':').slice(-1)[0];
+    line.textContent = `${item.profile || 'Default profile'}  •  ${item.solved || 0} solved  •  ${formatDuration(item.duration_sec)}  •  ${modelLabel}  •  ${relativeAge(item.created_at)}`;
+    open.appendChild(line);
+    const preview = document.createElement('span');
+    preview.className = 'activity-bookwork-preview';
+    const previewText = activityBookworkPreview(activityBookworkEntries(item));
+    preview.textContent = previewText;
+    preview.title = previewText;
+    open.appendChild(preview);
+    open.addEventListener('click', () => openActivityDetails(item));
+    card.appendChild(open);
+    card.appendChild(activityDownloadButtons(item));
+    return card;
+  }
+
+  function renderQueueActivityCard(items) {
+    const sorted = items.slice().sort((a, b) => activityQueuePosition(a).idx - activityQueuePosition(b).idx);
+    const card = document.createElement('div');
+    card.className = 'activity-card activity-queue-card';
+    const totalProfiles = sorted.reduce((max, item) => Math.max(max, activityQueuePosition(item).total), 0) || sorted.length;
+    const totalDuration = sorted.reduce((sum, item) => sum + Math.max(0, Number(item.duration_sec) || 0), 0);
+    const totalSolved = sorted.reduce((sum, item) => sum + Math.max(0, Number(item.solved) || 0), 0);
+    const newest = sorted.reduce((best, item) => {
+      const stamp = String(item.created_at || '');
+      return (!best || stamp > String(best.created_at || '')) ? item : best;
+    }, null);
+    const head = document.createElement('div');
+    const title = document.createElement('div');
+    title.className = 'activity-queue-title';
+    title.textContent = `Queue run  ·  ${sorted.length} of ${totalProfiles} profile${totalProfiles === 1 ? '' : 's'}`;
+    const sub = document.createElement('div');
+    sub.className = 'activity-queue-sub';
+    sub.textContent = `${totalSolved} solved  ·  ${formatDuration(totalDuration)} total  ·  ${relativeAge(newest && newest.created_at)}`;
+    head.append(title, sub);
+    card.appendChild(head);
+    const list = document.createElement('div');
+    list.className = 'activity-queue-profiles';
+    sorted.forEach(item => {
+      const row = document.createElement('div');
+      row.className = 'activity-profile-row';
+      const copy = document.createElement('div');
+      copy.className = 'activity-profile-copy';
+      const pos = activityQueuePosition(item);
+      const name = document.createElement('button');
+      name.type = 'button';
+      name.className = 'activity-profile-open';
+      name.textContent = `${item.profile || 'Default profile'}  ·  ${pos.idx}/${pos.total}`;
+      name.title = `Review ${item.profile || 'profile'} session log and bookwork`;
+      name.addEventListener('click', () => openActivityDetails(item));
+      const meta = document.createElement('div');
+      meta.className = 'activity-profile-meta';
+      const modelLabel = String(item.model || 'Unknown model').split(':').slice(-1)[0];
+      meta.textContent = `${item.solved || 0} solved  ·  ${formatDuration(item.duration_sec)} taken  ·  ${modelLabel}`;
+      const bookwork = document.createElement('div');
+      bookwork.className = 'activity-profile-bookwork';
+      const entries = activityBookworkEntries(item);
+      const previewText = activityBookworkPreview(entries);
+      bookwork.textContent = previewText;
+      bookwork.title = previewText;
+      copy.append(name, meta, bookwork);
+      row.append(copy, activityDownloadButtons(item));
+      list.appendChild(row);
+    });
+    card.appendChild(list);
+    return card;
+  }
+
   function renderRecentActivity() {
     const row = document.getElementById('recent-activity-row');
     if (!row) return;
@@ -5136,33 +5319,123 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
       return matchesSearchQuery(q, [item.profile || 'Default profile', item.solved || 0, modelLabel, item.model || '', bookworkText]);
     });
     if (!items.length) { row.innerHTML = '<div class="activity-empty">No sessions match these filters.</div>'; return; }
+    const groups = [];
+    const byRun = new Map();
     items.forEach(item => {
-      const card = document.createElement('button'); card.type = 'button'; card.className = 'activity-card';
-      const detail = document.createElement('span');
-      const modelLabel = String(item.model || 'model unknown').split(':').slice(-1)[0];
-      detail.textContent = `${item.profile || 'Default profile'}  •  ${item.solved || 0} solved  •  ${formatDuration(item.duration_sec)}  •  ${modelLabel}  •  ${relativeAge(item.created_at)}`;
-      card.append(detail);
-      card.addEventListener('click', () => openActivityDetails(item));
-      row.appendChild(card);
+      const runId = String(item.queue_run_id || '').trim();
+      if (runId) {
+        let group = byRun.get(runId);
+        if (!group) {
+          group = { type: 'queue', items: [] };
+          byRun.set(runId, group);
+          groups.push(group);
+        }
+        group.items.push(item);
+      } else {
+        groups.push({ type: 'single', items: [item] });
+      }
     });
+    groups.forEach(group => {
+      row.appendChild(group.type === 'queue' ? renderQueueActivityCard(group.items) : renderSingleActivityCard(group.items[0]));
+    });
+  }
+
+  function appendActivitySection(detail, item, showLogs) {
+    const section = document.createElement('section');
+    section.className = 'activity-modal-section';
+    const head = document.createElement('div');
+    head.className = 'activity-modal-section-head';
+    const copy = document.createElement('div');
+    const name = document.createElement('div');
+    name.className = 'activity-modal-profile';
+    const pos = activityQueuePosition(item);
+    name.textContent = (item.profile || 'Default profile') + (item.queue_run_id ? `  ·  Queue ${pos.idx}/${pos.total}` : '');
+    const meta = document.createElement('div');
+    meta.className = 'activity-modal-meta';
+    const modelLabel = String(item.model || 'Unknown model').split(':').slice(-1)[0];
+    meta.textContent = `${item.solved || 0} solved  ·  ${formatDuration(item.duration_sec)} taken  ·  ${modelLabel}  ·  ${relativeAge(item.created_at)}`;
+    copy.append(name, meta);
+    head.append(copy, activityDownloadButtons(item));
+    section.appendChild(head);
+    const entries = activityBookworkEntries(item);
+    const bwLabel = document.createElement('div');
+    bwLabel.className = 'activity-modal-label';
+    bwLabel.textContent = 'Bookwork';
+    section.appendChild(bwLabel);
+    if (entries.length) {
+      entries.forEach(entry => {
+        const row = document.createElement('div');
+        row.className = 'activity-modal-code-row';
+        const code = document.createElement('span');
+        code.className = 'activity-modal-code';
+        code.textContent = entry.code || '';
+        const answer = document.createElement('span');
+        answer.className = 'activity-modal-answer';
+        answer.textContent = entry.answer || '';
+        row.append(code, answer);
+        section.appendChild(row);
+      });
+    } else {
+      const empty = document.createElement('div');
+      empty.className = 'activity-modal-meta';
+      empty.textContent = 'No bookwork entries recorded for this session.';
+      section.appendChild(empty);
+    }
+    const timeLine = document.createElement('div');
+    timeLine.className = 'activity-modal-meta activity-modal-time';
+    timeLine.textContent = `Time taken to complete: ${formatDuration(item.duration_sec)}`;
+    section.appendChild(timeLine);
+    if (showLogs) {
+      const logLabel = document.createElement('div');
+      logLabel.className = 'activity-modal-label';
+      logLabel.textContent = 'Session events';
+      section.appendChild(logLabel);
+      const logs = (item.logs || []).slice(-80);
+      const logBox = document.createElement('pre');
+      logBox.className = 'activity-modal-logs';
+      logBox.textContent = logs.length
+        ? logs.map(x => `[${(x && x.time) || '--:--:--'}] ${(x && x.message) || ''}${x && x.latency_ms != null ? ` · ${x.latency_ms} ms` : ''}`).join('\n')
+        : 'No session events recorded.';
+      section.appendChild(logBox);
+    }
+    detail.appendChild(section);
   }
 
   function openActivityDetails(item) {
     const title = document.getElementById('activity-modal-title');
     const sub = document.getElementById('activity-modal-sub');
     const detail = document.getElementById('activity-modal-detail');
+    if (!title || !sub || !detail || !item) return;
     title.textContent = item.profile || 'Study session';
     const detailModel = String(item.model || 'Unknown model').split(':').slice(-1)[0];
-    sub.textContent = `${item.solved || 0} solved · ${formatDuration(item.duration_sec)} · ${detailModel} · ${relativeAge(item.created_at)}`;
-    const lines = [];
-    lines.push('BOOKWORK / SESSION LOG');
-    (item.bookwork || []).forEach(x => lines.push(`${x.code} = ${x.answer}`));
-    if (!(item.bookwork || []).length) lines.push('No bookwork entries recorded for this session.');
-    lines.push('', 'SESSION EVENTS');
-    const logs = (item.logs || []).slice(-80);
-    if (!logs.length) lines.push('No session events recorded.');
-    logs.forEach(x => lines.push(`[${x.time || '--:--:--'}] ${x.message || ''}${x.latency_ms != null ? ` · ${x.latency_ms} ms` : ''}`));
-    detail.textContent = lines.join('\n');
+    const pos = activityQueuePosition(item);
+    const subBits = [];
+    if (item.queue_run_id) subBits.push(`Queue ${pos.idx}/${pos.total}`);
+    subBits.push(`${item.solved || 0} solved`, formatDuration(item.duration_sec), detailModel, relativeAge(item.created_at));
+    sub.textContent = subBits.join(' · ');
+    detail.innerHTML = '';
+    let profiles = [item];
+    if (item.queue_run_id) {
+      const peers = (state.recentActivity || []).filter(x => x && String(x.queue_run_id || '') === String(item.queue_run_id));
+      if (peers.length) {
+        profiles = peers.slice().sort((a, b) => activityQueuePosition(a).idx - activityQueuePosition(b).idx);
+      }
+    }
+    if (profiles.length > 1) {
+      const intro = document.createElement('div');
+      intro.className = 'activity-modal-meta';
+      const totalDuration = profiles.reduce((sum, x) => sum + Math.max(0, Number(x.duration_sec) || 0), 0);
+      const totalSolved = profiles.reduce((sum, x) => sum + Math.max(0, Number(x.solved) || 0), 0);
+      intro.textContent = `Queue run  ·  ${profiles.length} profiles  ·  ${totalSolved} solved  ·  ${formatDuration(totalDuration)} total`;
+      detail.appendChild(intro);
+    }
+    profiles.forEach(profileItem => {
+      appendActivitySection(
+        detail,
+        profileItem,
+        String(profileItem.id || '') === String(item.id || '') || profiles.length === 1
+      );
+    });
     document.getElementById('activity-modal').classList.add('open');
   }
 
@@ -5315,11 +5588,28 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
     ['screenshot', 'f-hotkey-screenshot']
   ];
   function defaultHotkeys() { return { pause: 'alt+h', skip: 'alt+s', stop: 'ctrl+o', screenshot: 'alt+r' }; }
+  let recordingHotkey = null;
+  function stopHotkeyRecording(restore) {
+    if (!recordingHotkey) return;
+    const el = recordingHotkey;
+    recordingHotkey = null;
+    el.classList.remove('is-recording');
+    el.removeAttribute('aria-pressed');
+    if (restore) {
+      const value = String(el.value || '').trim().toLowerCase();
+      el.textContent = value;
+    }
+  }
   function hydrateHotkeyInputs() {
     const current = Object.assign(defaultHotkeys(), state.hotkeys || {});
+    stopHotkeyRecording(false);
     HOTKEY_FIELDS.forEach(([key, id]) => {
       const el = document.getElementById(id);
-      if (el) el.value = current[key] || defaultHotkeys()[key];
+      if (!el) return;
+      const value = String(current[key] || defaultHotkeys()[key]).trim().toLowerCase();
+      el.value = value;
+      el.textContent = value;
+      el.title = 'Click, then press a hotkey such as Shift+S. Escape cancels.';
     });
   }
   function collectHotkeyInputs() {
@@ -5332,23 +5622,71 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
     });
     return out;
   }
-  const HOTKEY_MODIFIER_KEYS = new Set(['Control', 'Alt', 'Shift', 'Meta']);
+  const HOTKEY_MODIFIER_KEYS = new Set(['Control', 'Alt', 'Shift', 'Meta', 'OS']);
+  function hotkeyComboFromEvent(e) {
+    const raw = String(e.key || '');
+    if (HOTKEY_MODIFIER_KEYS.has(raw) || raw === 'Escape' || raw === 'Dead' || raw === 'Unidentified') return '';
+    let key = '';
+    if (/^[a-z0-9]$/i.test(raw)) key = raw.toLowerCase();
+    else if (/^F(?:[1-9]|1[0-2])$/i.test(raw)) key = raw.toLowerCase();
+    else {
+      const match = /^(?:Key([A-Z])|Digit([0-9]))$/.exec(String(e.code || ''));
+      if (match) key = (match[1] || match[2] || '').toLowerCase();
+    }
+    if (!key) return '';
+    const parts = [];
+    if (e.ctrlKey) parts.push('ctrl');
+    if (e.altKey) parts.push('alt');
+    if (e.shiftKey) parts.push('shift');
+    if (e.metaKey) parts.push('windows');
+    parts.push(key);
+    return parts.join('+');
+  }
+  function startHotkeyRecording(el) {
+    if (recordingHotkey === el) { stopHotkeyRecording(true); return; }
+    stopHotkeyRecording(true);
+    recordingHotkey = el;
+    el.classList.add('is-recording');
+    el.setAttribute('aria-pressed', 'true');
+    el.textContent = 'Press a hotkey (Esc cancels)';
+    try { el.focus(); } catch (e) {}
+  }
   HOTKEY_FIELDS.forEach(([key, id]) => {
     const el = document.getElementById(id);
     if (!el) return;
+    el.addEventListener('click', () => startHotkeyRecording(el));
     el.addEventListener('keydown', (e) => {
-      if (e.key === 'Backspace' || e.key === 'Delete' || e.key === 'Tab') return;
-      if (HOTKEY_MODIFIER_KEYS.has(e.key)) return;
-      const raw = String(e.key || '');
-      if (raw.length !== 1 || !/[a-z0-9]/i.test(raw)) return;
-      e.preventDefault();
-      const parts = [];
-      if (e.ctrlKey) parts.push('ctrl');
-      if (e.altKey) parts.push('alt');
-      if (e.shiftKey) parts.push('shift');
-      if (e.metaKey) parts.push('windows');
-      parts.push(raw.toLowerCase());
-      el.value = parts.join('+');
+      if (recordingHotkey !== el) return;
+      if (e.key === 'Escape') {
+        e.preventDefault(); e.stopPropagation();
+        stopHotkeyRecording(true);
+        return;
+      }
+      if (HOTKEY_MODIFIER_KEYS.has(e.key)) {
+        // Ignore pure modifier presses so Shift+S records the whole combo, never just Shift.
+        e.preventDefault(); e.stopPropagation();
+        const held = [];
+        if (e.ctrlKey) held.push('Ctrl');
+        if (e.altKey) held.push('Alt');
+        if (e.shiftKey) held.push('Shift');
+        if (e.metaKey) held.push('Windows');
+        el.textContent = held.length ? (held.join('+') + '+...') : 'Press a hotkey (Esc cancels)';
+        return;
+      }
+      const combo = hotkeyComboFromEvent(e);
+      if (!combo) {
+        e.preventDefault(); e.stopPropagation();
+        return;
+      }
+      e.preventDefault(); e.stopPropagation();
+      el.value = combo;
+      el.textContent = combo;
+      recordingHotkey = null;
+      el.classList.remove('is-recording');
+      el.removeAttribute('aria-pressed');
+    });
+    el.addEventListener('blur', () => {
+      if (recordingHotkey === el) stopHotkeyRecording(true);
     });
   });
   hydrateHotkeyInputs();
@@ -5490,16 +5828,29 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
   bindShortcutButton('btn-create-desktop-shortcut', 'desktop');
   bindShortcutButton('btn-create-startmenu-shortcut', 'startmenu');
 
-  async function exportBookwork(format) {
+  async function exportBookwork(format, sessionId) {
     const status = document.getElementById('bookwork-export-status');
-    if (status) status.textContent = 'Preparing bookwork sheet...';
+    const perSession = Boolean(sessionId);
+    if (status) status.textContent = perSession ? 'Preparing profile bookwork...' : 'Preparing bookwork sheet...';
     try {
-      const res = await fetch('/api/export_bookwork?format=' + encodeURIComponent(format));
-      if (!res.ok) throw new Error('Could not export the bookwork sheet.');
+      let exportUrl = '/api/export_bookwork?format=' + encodeURIComponent(format);
+      if (perSession) exportUrl += '&session=' + encodeURIComponent(String(sessionId));
+      const res = await fetch(exportUrl);
+      if (!res.ok) {
+        let message = perSession ? 'Could not export that profile\'s bookwork.' : 'Could not export the bookwork sheet.';
+        try {
+          const err = await res.json();
+          if (err && err.error) message = err.error;
+        } catch (parseErr) {}
+        throw new Error(message);
+      }
       const blob = await res.blob();
       const disposition = res.headers.get('Content-Disposition') || '';
       const match = /filename="([^"]+)"/.exec(disposition);
-      const filename = match ? match[1] : ('turbosparx-bookwork-sheet.' + (format === 'md' ? 'md' : 'html'));
+      const fallback = perSession
+        ? ('turbosparx-bookwork-profile.' + (format === 'md' ? 'md' : 'html'))
+        : ('turbosparx-bookwork-sheet.' + (format === 'md' ? 'md' : 'html'));
+      const filename = match ? match[1] : fallback;
       const url = URL.createObjectURL(blob);
       const link = document.createElement('a');
       link.href = url;
@@ -5510,8 +5861,9 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
       link.remove();
       setTimeout(() => { try { URL.revokeObjectURL(url); } catch (err) {} }, 4000);
       if (status) status.textContent = 'Exported ' + filename + '.';
-      setToast('Bookwork sheet exported');
-      setSettingsToast('Bookwork sheet exported');
+      const okMessage = perSession ? 'Profile bookwork exported' : 'Bookwork sheet exported';
+      setToast(okMessage);
+      setSettingsToast(okMessage);
     } catch (err) {
       const message = err.message || 'Could not export the bookwork sheet.';
       if (status) status.textContent = message;
@@ -5863,7 +6215,7 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
     { key: 'username', id: 'setup-profile-username', err: 'setup-err-profile-username', msg: 'Enter your Sparx username.' },
     { key: 'password', id: 'setup-profile-password', err: 'setup-err-profile-password', msg: 'Enter your Sparx password.' }
   ];
-  const setupState = { step: 0, provider: 'gemini', layout: 'corner', providerStatus: {}, busy: false, profileEditing: false, profileTouched: false };
+  const setupState = { step: 0, provider: 'gemini', layout: 'corner', providerStatus: {}, busy: false, profileEditing: false, profileTouched: false, autoUpdate: true };
 
   function setupEscape(value) {
     return String(value == null ? '' : value).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
@@ -6211,11 +6563,15 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
     const browserSub = (browserSel && browserSel.value === 'auto')
       ? 'Uses your Windows default browser'
       : 'Falls back to your Windows default browser if unavailable';
+    const autoOn = setupState.autoUpdate !== false;
+    const autoInput = document.getElementById('setup-auto-update');
+    if (autoInput) autoInput.checked = autoOn;
     wrap.innerHTML =
       '<div class="setup-summary-row"><div class="setup-summary-k">AI provider</div><div class="setup-summary-v">' + setupEscape(provLine) + '<small>' + setupEscape(provSub) + '</small></div></div>' +
       '<div class="setup-summary-row"><div class="setup-summary-k">Profile</div><div class="setup-summary-v">' + setupEscape(profLine) + '<small>' + setupEscape(profSub) + '</small></div></div>' +
       '<div class="setup-summary-row"><div class="setup-summary-k">Browser</div><div class="setup-summary-v">' + setupEscape(preferred) + '<small>' + setupEscape(browserSub) + '</small></div></div>' +
-      '<div class="setup-summary-row"><div class="setup-summary-k">HUD position</div><div class="setup-summary-v">' + setupEscape(layoutLabel) + '<small>Question HUD placement</small></div></div>';
+      '<div class="setup-summary-row"><div class="setup-summary-k">HUD position</div><div class="setup-summary-v">' + setupEscape(layoutLabel) + '<small>Question HUD placement</small></div></div>' +
+      '<div class="setup-summary-row"><div class="setup-summary-k">Auto update</div><div class="setup-summary-v">' + (autoOn ? 'On' : 'Off') + '<small>' + (autoOn ? 'Installs new stable releases and restarts when TurboSparx opens' : 'Only reports available updates so you can install them manually') + '</small></div></div>';
   }
   function setupGo(step) {
     const max = SETUP_STEPS.length - 1;
@@ -6253,6 +6609,7 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
     setupState.busy = false;
     setupState.profileEditing = false;
     setupState.profileTouched = false;
+    setupState.autoUpdate = state.autoUpdate !== false;
     const savedProvider = Object.keys((state.aiConfig && state.aiConfig.providers) || {}).find(name => state.aiConfig.providers[name] && state.aiConfig.providers[name].has_key);
     setupState.provider = savedProvider || 'gemini';
     setupState.layout = normalizeHudLayout((state.aiConfig && state.aiConfig.layout) || 'corner');
@@ -6361,6 +6718,7 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
     if (!state.aiConfig) state.aiConfig = { providers: {}, model_order: [], smart_save: true, layout: 'corner' };
     state.aiConfig.layout = layout;
     const smartSave = state.aiConfig.smart_save !== false;
+    const autoUpdate = setupState.autoUpdate !== false;
     applyTheme();
     const jobs = [
       fetch('/api/save_ai_config', {
@@ -6369,10 +6727,11 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
       }).catch(() => null),
       fetch('/api/save_settings', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ preferred_browser: state.preferredBrowser })
+        body: JSON.stringify({ preferred_browser: state.preferredBrowser, auto_update: autoUpdate })
       }).catch(() => null)
     ];
     await Promise.all(jobs);
+    state.autoUpdate = autoUpdate;
     try {
       await fetch('/api/onboarding/complete', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
     } catch (e) {}
@@ -6380,7 +6739,7 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
     setupSetBusy(false);
     document.getElementById('setup-wizard').classList.remove('open');
     document.body.classList.remove('onboarding-open');
-    refreshApiKeyBadge(); renderModelOrder(); refreshUsageUI();
+    refreshApiKeyBadge(); renderModelOrder(); refreshUsageUI(); renderUpdateUI();
     setToast('Setup complete');
     enterWorkspace();
   }
@@ -6412,6 +6771,11 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
   document.getElementById('setup-next').addEventListener('click', setupNext);
   document.getElementById('setup-back').addEventListener('click', () => { if (!setupState.busy) setupGo(setupState.step - 1); });
   document.getElementById('setup-skip').addEventListener('click', setupSkip);
+  const setupAutoUpdateInput = document.getElementById('setup-auto-update');
+  if (setupAutoUpdateInput) setupAutoUpdateInput.addEventListener('change', (e) => {
+    setupState.autoUpdate = Boolean(e.target.checked);
+    setupRenderSummary();
+  });
   document.querySelectorAll('.setup-provider-btn').forEach(btn => {
     btn.addEventListener('click', () => setupSelectProvider(btn.getAttribute('data-setup-provider')));
   });

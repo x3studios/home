@@ -877,7 +877,7 @@ def test_auto_update_worker_polls_redirect_every_second_and_stays_quiet_when_cur
     assert state["error"] == ""
 
 
-def test_auto_update_worker_stages_newer_version_once_and_never_restarts():
+def test_auto_update_worker_stages_newer_version_and_auto_restarts_when_enabled():
     state = bot._empty_update_state()
     release = {
         "version": "0.10.0",
@@ -886,7 +886,7 @@ def test_auto_update_worker_stages_newer_version_once_and_never_restarts():
         "asset_url": "https://github.com/x3studios/home/releases/download/v0.10.0/TurboSparx-v0.10.0.zip",
     }
     stop = _FakeStopEvent()
-    calls = {"probe": 0, "check": 0, "apply": []}
+    calls = {"probe": 0, "check": 0, "apply": [], "restart": 0, "started": 0}
 
     def probe():
         calls["probe"] += 1
@@ -900,21 +900,29 @@ def test_auto_update_worker_stages_newer_version_once_and_never_restarts():
         calls["apply"].append(item)
         return True, ""
 
+    def restarter():
+        calls["restart"] += 1
+        return True, ""
+
+    def on_started():
+        calls["started"] += 1
+
     bot._run_auto_update_worker(
         {"auto_update": True}, state, stop,
         probe=probe, update_checker=checker, update_applier=applier,
+        update_restarter=restarter, on_update_started=on_started,
         current_version="0.9.3",
     )
-    assert calls == {"probe": 1, "check": 1, "apply": [release]}
+    assert calls == {"probe": 1, "check": 1, "apply": [release], "restart": 1, "started": 1}
     assert stop.wait_calls == []
     assert state["ready"] is True
     assert state["applying"] is False
-    assert state["restarting"] is False
+    assert state["restarting"] is True
     assert state["available"] is False
     assert state["checked"] is True
     assert state["latest_version"] == "0.10.0"
-    assert state["status"] == "ready"
-    assert "Restart to install" in state["message"]
+    assert state["status"] == "restarting"
+    assert state["message"] == "Restarting TurboSparx to install v0.10.0..."
     assert state["error"] == ""
 
 
@@ -951,18 +959,37 @@ def test_auto_update_worker_does_not_retry_a_failed_version_every_tick():
 
 
 def test_auto_update_worker_respects_toggle_stop_and_probe_errors():
-    # Disabled in the live store: waits without probing.
+    # Disabled in the live store: still checks and reports the available
+    # update, but never stages or restarts automatically.
     state = bot._empty_update_state()
     stop = _FakeStopEvent(waits_until_stop=2)
     probes = []
+    never = []
+
+    def applier(_item):
+        never.append("apply")
+        return True, ""
+
+    def restarter():
+        never.append("restart")
+        return True, ""
+
     bot._run_auto_update_worker(
         {"auto_update": False}, state, stop,
         probe=lambda: probes.append("probe") or "0.10.0",
+        update_applier=applier,
+        update_restarter=restarter,
         current_version="0.9.3",
     )
-    assert probes == []
+    assert probes == ["probe", "probe"]
+    assert never == []
     assert stop.wait_calls == [1.0, 1.0]
-    assert state["checked"] is False
+    assert state["checked"] is True
+    assert state["available"] is True
+    assert state["ready"] is False
+    assert state["latest_version"] == "0.10.0"
+    assert state["status"] == "available"
+    assert "v0.10.0 is available" in state["message"]
 
     # Already stopped: exits before any work or wait.
     state = bot._empty_update_state()
@@ -998,18 +1025,29 @@ def test_auto_update_worker_respects_toggle_stop_and_probe_errors():
     assert state["error"] == "Could not check GitHub releases: offline"
     assert state["message"] == "Could not check GitHub releases: offline"
 
-    # Ready state is terminal: the worker exits instead of probing again.
+    # Ready state on open with auto-update ON restarts once without probing.
     state = bot._empty_update_state()
     state["ready"] = True
+    state["latest_version"] = "0.10.0"
+    state["status"] = "ready"
     stop = _FakeStopEvent()
     probes = []
+    restarts = []
+    starts = []
     bot._run_auto_update_worker(
         {"auto_update": True}, state, stop,
         probe=lambda: probes.append("probe") or "0.10.0",
+        update_restarter=lambda: restarts.append("restart") or (True, ""),
+        on_update_started=lambda: starts.append("started"),
         current_version="0.9.3",
     )
     assert probes == []
     assert stop.wait_calls == []
+    assert restarts == ["restart"]
+    assert starts == ["started"]
+    assert state["restarting"] is True
+    assert state["status"] == "restarting"
+    assert state["message"] == "Restarting TurboSparx to install v0.10.0..."
 
 
 def test_validate_update_zip_requires_stable_payload(tmp_path):
@@ -2051,6 +2089,123 @@ def test_export_bookwork_endpoint_serves_printable_html_and_markdown(server):
     assert _json(raw)["ok"] is False
 
 
+def test_export_bookwork_endpoint_supports_per_session_profile_downloads(server):
+    other = {
+        "id": "session-other",
+        "profile": "Other Profile",
+        "solved": 2,
+        "duration_sec": 30,
+        "model": "gemini:other",
+        "created_at": "2026-12-25T09:00:00+11:00",
+        "queue_mode": True,
+        "queue_run_id": "queue-999-ffffff",
+        "queue_index": 0,
+        "queue_total": 2,
+        "bookwork": [{"code": "Z9", "answer": "999"}],
+        "logs": [],
+    }
+    target = {
+        "id": "session-1700",
+        "profile": "Alice / Math",
+        "solved": 7,
+        "duration_sec": 125,
+        "model": "gemini:gemini-2.5-flash",
+        "created_at": "2026-12-25T10:00:00+11:00",
+        "started_at": "2026-12-25T09:57:55+11:00",
+        "queue_mode": True,
+        "queue_run_id": "queue-123-abcdef",
+        "queue_index": 1,
+        "queue_total": 3,
+        "bookwork": [
+            {"code": "Q1", "answer": "42"},
+            {"code": "Q2", "answer": "<x> & | y"},
+        ],
+        "logs": [],
+    }
+    bot.save_recent_activity_entry(other)
+    bot.save_recent_activity_entry(target)
+
+    status, headers, raw = _request(
+        server["port"],
+        "GET",
+        "/api/export_bookwork?format=html&session=session-1700",
+        headers={"X-App-Token": TOKEN},
+    )
+    assert status == 200
+    assert headers["content-type"].startswith("text/html")
+    assert headers["cache-control"] == "no-store"
+    assert "attachment" in headers["content-disposition"]
+    assert (
+        'filename="turbosparx-bookwork-Alice-Math-session-1700.html"'
+        in headers["content-disposition"]
+    )
+    html = raw.decode("utf-8")
+    assert "<h1>TurboSparx Bookwork - Alice / Math</h1>" in html
+    assert "Queue 2/3" in html and "Queue run queue-123-abcdef" in html
+    assert "Time taken 2m 05s" in html and "7 solved" in html
+    assert "2 saved codes" in html
+    assert "Q1" in html and "42" in html
+    assert "&lt;x&gt;" in html and "&amp;" in html
+    assert "<x>" not in html
+    assert "Z9" not in html and "999" not in html
+
+    status, headers, raw = _request(
+        server["port"],
+        "GET",
+        "/api/export_bookwork?format=md&session=session-1700",
+        headers={"X-App-Token": TOKEN},
+    )
+    assert status == 200
+    assert headers["content-type"].startswith("text/markdown")
+    assert (
+        'filename="turbosparx-bookwork-Alice-Math-session-1700.md"'
+        in headers["content-disposition"]
+    )
+    markdown = raw.decode("utf-8")
+    assert markdown.startswith("# TurboSparx Bookwork - Alice / Math\n")
+    assert (
+        "Queue 2/3 · Queue run queue-123-abcdef · Time taken 2m 05s · "
+        "7 solved - 2 saved codes - generated"
+    ) in markdown
+    assert "| Q1 | 42 |" in markdown
+    assert "| Q2 | <x> & \\| y |" in markdown
+    assert "Z9" not in markdown and "999" not in markdown
+
+    status, headers, raw = _request(
+        server["port"],
+        "GET",
+        "/api/export_bookwork?format=html&session=missing-session",
+        headers={"X-App-Token": TOKEN},
+    )
+    assert status == 404
+    assert headers["content-type"].startswith("application/json")
+    assert _json(raw) == {"ok": False, "error": "Session not found."}
+
+    # Without a session parameter the merged saved-codes sheet is unchanged,
+    # and an empty session parameter also falls back to the merged sheet.
+    bot.BOOKWORK_FILE.write_text("GLOBAL1 = 7\n", encoding="utf-8")
+    status, headers, raw = _request(
+        server["port"], "GET", "/api/export_bookwork?format=html",
+        headers={"X-App-Token": TOKEN},
+    )
+    assert status == 200
+    assert 'filename="turbosparx-bookwork-sheet.html"' in headers["content-disposition"]
+    merged_html = raw.decode("utf-8")
+    assert "GLOBAL1" in merged_html and "7" in merged_html
+    assert "Q1" not in merged_html and "Alice / Math" not in merged_html
+
+    status, headers, raw = _request(
+        server["port"], "GET", "/api/export_bookwork?format=md&session=",
+        headers={"X-App-Token": TOKEN},
+    )
+    assert status == 200
+    assert 'filename="turbosparx-bookwork-sheet.md"' in headers["content-disposition"]
+    merged_markdown = raw.decode("utf-8")
+    assert merged_markdown.startswith("# TurboSparx Bookwork Sheet\n")
+    assert "| GLOBAL1 | 7 |" in merged_markdown
+    assert "Q1" not in merged_markdown and "Alice / Math" not in merged_markdown
+
+
 def test_save_settings_hotkeys_are_normalised_and_returned(server):
     status, _, raw = _post_json(server, "/api/save_settings", {
         "hotkeys": {
@@ -2075,6 +2230,28 @@ def test_save_settings_hotkeys_are_normalised_and_returned(server):
     )
     assert status == 200
     assert _json(raw)["hotkeys"] == expected
+
+
+def test_save_settings_auto_update_round_trips_to_state(server):
+    status, _, raw = _post_json(server, "/api/save_settings", {"auto_update": False})
+    assert status == 200
+    assert _json(raw)["auto_update"] is False
+    assert bot.load_profiles_store()["auto_update"] is False
+    status, _, raw = _request(
+        server["port"], "GET", "/api/state", headers={"X-App-Token": TOKEN}
+    )
+    assert status == 200
+    assert _json(raw)["auto_update"] is False
+
+    status, _, raw = _post_json(server, "/api/save_settings", {"auto_update": True})
+    assert status == 200
+    assert _json(raw)["auto_update"] is True
+    assert bot.load_profiles_store()["auto_update"] is True
+    status, _, raw = _request(
+        server["port"], "GET", "/api/state", headers={"X-App-Token": TOKEN}
+    )
+    assert status == 200
+    assert _json(raw)["auto_update"] is True
 
 
 def test_queue_save_clears_progress_only_when_queue_changes_and_clear_endpoint(server):

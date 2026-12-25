@@ -1,0 +1,934 @@
+"""Feature tests for v0.9.7.5.
+
+These tests are fully offline: they never launch a browser, call an AI
+provider, touch a real Sparx session, invoke ``schtasks``, create real
+shortcuts, or show real Windows notifications. Update-worker tests inject
+fake probe/apply/restart hooks and never invoke the real install helper.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import datetime
+import json
+import re
+from pathlib import Path
+
+import pytest
+
+import turbosparx_bot as bot
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+def _read(relative: str) -> str:
+    return (ROOT / relative).read_text(encoding="utf-8")
+
+
+def _ui() -> str:
+    return _read("TurboSparx/app/launcher_ui.py")
+
+
+class _FakeStopEvent:
+    def __init__(self, waits_until_stop=None):
+        self.waits_until_stop = waits_until_stop
+        self.set_flag = False
+        self.wait_calls = []
+
+    def is_set(self):
+        return self.set_flag
+
+    def set(self):
+        self.set_flag = True
+
+    def wait(self, timeout=None):
+        self.wait_calls.append(timeout)
+        if self.waits_until_stop is not None and len(self.wait_calls) >= self.waits_until_stop:
+            self.set_flag = True
+        return self.set_flag
+
+
+def _release(version="0.10.0"):
+    return {
+        "version": version,
+        "tag": "v" + version,
+        "asset_name": f"TurboSparx-v{version}.zip",
+        "asset_url": (
+            f"https://github.com/x3studios/home/releases/download/v{version}/"
+            f"TurboSparx-v{version}.zip"
+        ),
+    }
+
+
+# ── UI static pins ────────────────────────────────────────────────────────────
+
+
+def test_schedule_cards_editor_and_day_chips_use_sharp_corners():
+    ui = _ui()
+    for required in (
+        ".schedule-row { display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap; padding:10px 12px; border:1px solid var(--card-border); border-radius:0;",
+        ".schedule-editor { padding:12px; border:1px solid var(--card-border); border-radius:0;",
+        ".schedule-day-chip { display:inline-flex; align-items:center; gap:4px; padding:5px 9px; border:1px solid var(--card-border); border-radius:0;",
+        "html[data-theme] .schedule-row, html[data-theme] .schedule-editor { background:#101010 !important; border-color:#2a2a2a !important; }",
+        "html[data-theme] .schedule-day-chip { border-color:#2a2a2a !important; color:#e8e8e8 !important; }",
+    ):
+        assert required in ui, required
+    for selector in (".schedule-row {", ".schedule-editor {", ".schedule-day-chip {"):
+        start = ui.index(selector)
+        block = ui[start:ui.index("}", start) + 1]
+        assert "border-radius:0;" in block, selector
+
+
+def test_hotkey_buttons_record_full_combos_including_shift_and_modifiers():
+    ui = _ui()
+    for required in (
+        '<button id="f-hotkey-pause" class="input hotkey-record" type="button" aria-label="Record Pause / Resume hotkey">alt+h</button>',
+        '<button id="f-hotkey-skip" class="input hotkey-record" type="button" aria-label="Record Skip Question hotkey">alt+s</button>',
+        '<button id="f-hotkey-stop" class="input hotkey-record" type="button" aria-label="Record Stop after current hotkey">ctrl+o</button>',
+        '<button id="f-hotkey-screenshot" class="input hotkey-record" type="button" aria-label="Record Recapture Screenshot hotkey">alt+r</button>',
+        ".hotkey-record { display:flex; align-items:center; justify-content:flex-start; width:100%; min-height:42px; text-align:left; cursor:pointer;",
+        "html[data-theme] .hotkey-record { background:#0f0f0f !important; color:#f5f5f5 !important; border-color:#363636 !important;",
+    ):
+        assert required in ui, required
+    assert '<input id="f-hotkey-' not in ui
+
+    for required in (
+        "const HOTKEY_MODIFIER_KEYS = new Set(['Control', 'Alt', 'Shift', 'Meta', 'OS']);",
+        "function hotkeyComboFromEvent(e) {",
+        "if (HOTKEY_MODIFIER_KEYS.has(raw) || raw === 'Escape' || raw === 'Dead' || raw === 'Unidentified') return '';",
+        "if (/^[a-z0-9]$/i.test(raw)) key = raw.toLowerCase();",
+        "else if (/^F(?:[1-9]|1[0-2])$/i.test(raw)) key = raw.toLowerCase();",
+        "const match = /^(?:Key([A-Z])|Digit([0-9]))$/.exec(String(e.code || ''));",
+        "if (e.ctrlKey) parts.push('ctrl');",
+        "if (e.altKey) parts.push('alt');",
+        "if (e.shiftKey) parts.push('shift');",
+        "if (e.metaKey) parts.push('windows');",
+        "parts.push(key);",
+        "return parts.join('+');",
+        "function startHotkeyRecording(el) {",
+        "el.addEventListener('click', () => startHotkeyRecording(el));",
+        "el.textContent = 'Press a hotkey (Esc cancels)';",
+        "el.classList.add('is-recording');",
+        "el.setAttribute('aria-pressed', 'true');",
+        "if (HOTKEY_MODIFIER_KEYS.has(e.key)) {",
+        "// Ignore pure modifier presses so Shift+S records the whole combo, never just Shift.",
+        "const held = [];",
+        "if (e.ctrlKey) held.push('Ctrl');",
+        "if (e.altKey) held.push('Alt');",
+        "if (e.shiftKey) held.push('Shift');",
+        "if (e.metaKey) held.push('Windows');",
+        "el.textContent = held.length ? (held.join('+') + '+...') : 'Press a hotkey (Esc cancels)';",
+        "if (e.key === 'Escape') {",
+        "stopHotkeyRecording(true);",
+        "el.addEventListener('blur', () => {",
+        "if (recordingHotkey === el) stopHotkeyRecording(true);",
+        "el.value = combo;",
+        "el.textContent = combo;",
+        "recordingHotkey = null;",
+        "el.classList.remove('is-recording');",
+        "el.title = 'Click, then press a hotkey such as Shift+S. Escape cancels.';",
+        "el.value = value;",
+        "el.textContent = value;",
+    ):
+        assert required in ui, required
+
+    handler_start = ui.index("el.addEventListener('keydown', (e) => {")
+    handler_end = ui.index("el.addEventListener('blur'", handler_start)
+    handler = ui[handler_start:handler_end]
+    # Pure modifier keydowns return early; they must never be recorded as a
+    # finished combo before the real key (e.g. S in Shift+S) arrives.
+    modifier_branch = handler.index("if (HOTKEY_MODIFIER_KEYS.has(e.key)) {")
+    combo_call = handler.index("const combo = hotkeyComboFromEvent(e);")
+    assert modifier_branch < combo_call
+    assert "return;" in handler[modifier_branch:combo_call]
+
+    # The browser-combo format matches the backend validator and the HUD matcher.
+    assert bot.normalise_hotkeys({"skip": "Shift+S"})["skip"] == "shift+s"
+    assert bot.normalise_hotkeys({"stop": "CTRL+SHIFT+O"})["stop"] == "ctrl+shift+o"
+    assert bot.normalise_hotkeys({"pause": "windows+shift+p"})["pause"] == "windows+shift+p"
+    hud = _read("TurboSparx/app/hud_script.py")
+    assert "function comboMatches(e, combo) {" in hud
+    assert "if (mods.includes('shift') !== Boolean(e.shiftKey)) return false;" in hud
+    assert "String(e.key || '').toLowerCase() === key" in hud
+
+
+def test_key_storage_badge_is_green_when_encrypted_locally():
+    ui = _ui()
+    for required in (
+        ".sec-badge.is-encrypted { background:#e6f6ec; color:#166534; }",
+        "html[data-theme] .sec-badge.is-encrypted {",
+        "background:#0f2418 !important; color:#4ade80 !important; border-color:#1f5133 !important;",
+        "function refreshApiKeyBadge() {",
+        "const badge = document.getElementById('key-storage-badge');",
+        "if (badge) {",
+        "badge.innerText = hasKey ? 'Encrypted locally' : 'Not configured';",
+        "badge.classList.toggle('is-encrypted', hasKey);",
+        'id="key-storage-badge" class="sec-badge"',
+        'for="f-apikey">API key <span id="key-storage-badge" class="sec-badge">',
+    ):
+        assert required in ui, required
+    assert "badge.classList.add('is-encrypted')" not in ui
+    assert "Stored securely" not in ui
+
+
+def test_update_settings_copy_and_setup_wizard_auto_update_choice():
+    ui = _ui()
+    for required in (
+        "With Automatic updates on, a new release is installed and TurboSparx restarts automatically when it opens. With it off, TurboSparx only reports the available update so you can install it manually.",
+        "Install new stable releases automatically when TurboSparx opens. Turn off to only be notified and update manually from Settings.",
+        '<label class="update-toggle-row setup-auto-update-row" for="setup-auto-update">',
+        '<span class="model-note">Install new stable releases automatically when TurboSparx opens. Turn off to only be notified and update manually from Settings.</span>',
+        '<input id="setup-auto-update" type="checkbox" checked />',
+        "html[data-theme] .setup-auto-update-row { max-width:none !important; }",
+        "autoUpdate: true,",
+        "setupState.autoUpdate = state.autoUpdate !== false;",
+        "const autoOn = setupState.autoUpdate !== false;",
+        "const autoInput = document.getElementById('setup-auto-update');",
+        "if (autoInput) autoInput.checked = autoOn;",
+        "'<div class=\"setup-summary-row\"><div class=\"setup-summary-k\">Auto update</div><div class=\"setup-summary-v\">' + (autoOn ? 'On' : 'Off') + '<small>' + (autoOn ? 'Installs new stable releases and restarts when TurboSparx opens' : 'Only reports available updates so you can install them manually') + '</small></div></div>';",
+        "const setupAutoUpdateInput = document.getElementById('setup-auto-update');",
+        "if (setupAutoUpdateInput) setupAutoUpdateInput.addEventListener('change', (e) => {",
+        "setupState.autoUpdate = Boolean(e.target.checked);",
+        "const autoUpdate = setupState.autoUpdate !== false;",
+        "body: JSON.stringify({ preferred_browser: state.preferredBrowser, auto_update: autoUpdate })",
+        "state.autoUpdate = autoUpdate;",
+    ):
+        assert required in ui, required
+    for removed in (
+        "Updates never restart TurboSparx on their own.",
+        "You choose when to restart and install.",
+        "Check in the background at startup and stage the latest stable release.",
+    ):
+        assert removed not in ui, removed
+
+
+def test_dashboard_groups_queue_runs_and_exports_per_profile_bookwork():
+    ui = _ui()
+    for required in (
+        '<div id="activity-modal-detail" class="activity-detail-list"></div>',
+        ".activity-queue-card {",
+        ".activity-profile-row {",
+        ".activity-download-btn {",
+        "html[data-theme] .activity-card { border-radius:0 !important;",
+        "html[data-theme] .activity-download-btn { border:1px solid #3a3a3a !important;",
+        "function activityBookworkEntries(item) {",
+        "function activityBookworkPreview(entries) {",
+        "function activityQueuePosition(item) {",
+        "function activityDownloadButtons(item) {",
+        "function renderSingleActivityCard(item) {",
+        "function renderQueueActivityCard(items) {",
+        "function appendActivitySection(detail, item, showLogs) {",
+        "const byRun = new Map();",
+        "const runId = String(item.queue_run_id || '').trim();",
+        "group = { type: 'queue', items: [] };",
+        "group.type === 'queue' ? renderQueueActivityCard(group.items) : renderSingleActivityCard(group.items[0])",
+        "[['html', 'HTML'], ['md', 'Markdown']].forEach(([format, label]) => {",
+        "btn.setAttribute('data-export-format', format);",
+        "btn.setAttribute('data-export-session', String((item && item.id) || ''));",
+        "exportBookwork(format, item && item.id);",
+        "const sorted = items.slice().sort((a, b) => activityQueuePosition(a).idx - activityQueuePosition(b).idx);",
+        "title.textContent = `Queue run  ·  ${sorted.length} of ${totalProfiles} profile${totalProfiles === 1 ? '' : 's'}`;",
+        "sub.textContent = `${totalSolved} solved  ·  ${formatDuration(totalDuration)} total  ·  ${relativeAge(newest && newest.created_at)}`;",
+        "name.textContent = `${item.profile || 'Default profile'}  ·  ${pos.idx}/${pos.total}`;",
+        "meta.textContent = `${item.solved || 0} solved  ·  ${formatDuration(item.duration_sec)} taken  ·  ${modelLabel}`;",
+        "bookwork.textContent = previewText;",
+        "timeLine.textContent = `Time taken to complete: ${formatDuration(item.duration_sec)}`;",
+        "intro.textContent = `Queue run  ·  ${profiles.length} profiles  ·  ${totalSolved} solved  ·  ${formatDuration(totalDuration)} total`;",
+        "String(profileItem.id || '') === String(item.id || '') || profiles.length === 1",
+        "async function exportBookwork(format, sessionId) {",
+        "const perSession = Boolean(sessionId);",
+        "if (perSession) exportUrl += '&session=' + encodeURIComponent(String(sessionId));",
+        "const fallback = perSession",
+        "? ('turbosparx-bookwork-profile.' + (format === 'md' ? 'md' : 'html'))",
+        "if (err && err.error) message = err.error;",
+        "const okMessage = perSession ? 'Profile bookwork exported' : 'Bookwork sheet exported';",
+    ):
+        assert required in ui, required
+    assert '<pre id="activity-modal-detail"' not in ui
+
+
+def test_v0975_docs_cover_auto_update_choice_exports_and_package_limits():
+    readme_path = ROOT / "TurboSparx/README.txt"
+    raw = readme_path.read_bytes()
+    assert len(raw) < 3000
+    assert raw.count(b"\r\n") == raw.count(b"\n")
+    readme = raw.decode("utf-8")
+    assert readme.isascii()
+    assert len(readme.splitlines()) <= 60
+    assert "TurboSparx [v0.9.7.5] - Quick Start" in readme
+    assert "with Automatic updates on" in readme
+    assert "installed automatically when TurboSparx opens" in readme
+    assert "per-profile bookwork downloads" in readme
+    assert "click-to-record hotkeys" in readme
+
+    launcher = _read("TurboSparx/launcher/README.txt")
+    assert "TurboSparx [v0.9.7.5] - Windows package" in launcher
+    assert "whether Automatic updates is on" in launcher
+    assert "never stages, restarts or installs anything on its own" in launcher
+    assert "saved bookwork and HTML or Markdown download buttons" in launcher
+    assert "green \"Encrypted locally\"" in launcher
+    assert "sharp corners" in launcher
+
+    manifest = _read("TurboSparx/launcher/INSTALLER_FILES.txt")
+    assert "TurboSparx [v0.9.7.5] installer package" in manifest
+    assert "v0.9.7.5 APP BEHAVIOUR" in manifest
+    assert "With Automatic updates on" in manifest
+    assert "With Automatic updates off" in manifest
+    assert "per-profile HTML/Markdown downloads" in manifest
+    assert "pressing the full key combination" in manifest
+    assert "green \"Encrypted locally\"" in manifest
+
+    github = _read("README.md")
+    assert "chosen in the setup wizard" in github
+    assert "With Automatic updates off" in github
+    assert "each profile's saved bookwork" in github
+
+
+# ── Recent activity retention and metadata ───────────────────────────────────
+
+
+def test_recent_activity_retains_last_100_dict_entries(tmp_path, monkeypatch):
+    path = tmp_path / "recent_activity.json"
+    monkeypatch.setattr(bot, "RECENT_ACTIVITY_FILE", path)
+    assert bot.RECENT_ACTIVITY_LIMIT == 100
+
+    assert bot.load_recent_activity() == []
+    path.write_text("not json", encoding="utf-8")
+    assert bot.load_recent_activity() == []
+    path.write_text(json.dumps({"id": "1"}), encoding="utf-8")
+    assert bot.load_recent_activity() == []
+    path.write_text("[]", encoding="utf-8")
+
+    for index in range(130):
+        bot.save_recent_activity_entry({"id": str(index)})
+    saved = json.loads(path.read_text(encoding="utf-8"))
+    expected_ids = [str(i) for i in range(30, 130)]
+    assert [item["id"] for item in saved] == expected_ids
+    assert [item["id"] for item in bot.load_recent_activity()] == expected_ids
+
+    bot.save_recent_activity_entry("junk")
+    bot.save_recent_activity_entry(None)
+    assert [item["id"] for item in json.loads(path.read_text(encoding="utf-8"))] == expected_ids
+
+    mixed = [{"id": f"x{i}"} for i in range(105)] + ["junk", 7, None, []]
+    path.write_text(json.dumps(mixed), encoding="utf-8")
+    loaded = bot.load_recent_activity()
+    assert len(loaded) == 100
+    assert loaded[0] == {"id": "x5"}
+    assert loaded[-1] == {"id": "x104"}
+    assert all(isinstance(item, dict) for item in loaded)
+
+
+def test_run_queue_tags_all_profiles_with_shared_run_metadata(tmp_path, monkeypatch):
+    monkeypatch.setattr(bot, "PROFILES_FILE", tmp_path / "profiles.json")
+    monkeypatch.setattr(bot, "keyboard", None)
+    monkeypatch.setattr(bot, "add_live_log", lambda *args, **kwargs: None)
+    bot.save_profiles_store({"profiles": {}, "queue": [], "queue_enabled": False})
+
+    class FakeQueueBot:
+        instances = []
+
+        def __init__(self, cfg):
+            self.cfg = cfg
+            self.terminate_requested = False
+            self.run_called = False
+            FakeQueueBot.instances.append(self)
+
+        async def run(self):
+            self.run_called = True
+
+    monkeypatch.setattr(bot, "SparxBot", FakeQueueBot)
+    queue = [
+        {"profile_name": name, "school": "s", "username": "u", "password": "p"}
+        for name in ("A", "B", "C")
+    ]
+
+    assert asyncio.run(bot._run_queue(queue)) is True
+    first = [instance.cfg for instance in FakeQueueBot.instances]
+    assert [cfg["profile_name"] for cfg in first] == ["A", "B", "C"]
+    run_ids = {cfg["queue_run_id"] for cfg in first}
+    assert len(run_ids) == 1
+    first_run_id = next(iter(run_ids))
+    assert re.fullmatch(r"queue-\d+-[0-9a-f]{6}", first_run_id)
+    assert all(cfg["queue_mode"] is True for cfg in first)
+    assert [cfg["queue_index"] for cfg in first] == [0, 1, 2]
+    assert [cfg["queue_total"] for cfg in first] == [3, 3, 3]
+    assert [cfg["queue_start_index"] for cfg in first] == [0, 0, 0]
+    assert [cfg["logout_after"] for cfg in first] == [True, True, False]
+    assert all(instance.run_called for instance in FakeQueueBot.instances)
+    assert bot.load_profiles_store()["queue_progress"] == bot._empty_queue_progress()
+
+    FakeQueueBot.instances.clear()
+    assert asyncio.run(bot._run_queue(queue, total=3, start_index=1)) is True
+    resumed = [instance.cfg for instance in FakeQueueBot.instances]
+    assert [cfg["profile_name"] for cfg in resumed] == ["B", "C"]
+    resumed_ids = {cfg["queue_run_id"] for cfg in resumed}
+    assert len(resumed_ids) == 1
+    resumed_run_id = next(iter(resumed_ids))
+    assert resumed_run_id != first_run_id
+    assert [cfg["queue_index"] for cfg in resumed] == [1, 2]
+    assert [cfg["queue_total"] for cfg in resumed] == [3, 3]
+    assert [cfg["queue_start_index"] for cfg in resumed] == [1, 1]
+    assert [cfg["logout_after"] for cfg in resumed] == [True, False]
+
+
+def test_sparbot_reads_queue_metadata_and_validates_values(tmp_path, monkeypatch):
+    monkeypatch.setattr(bot, "PROFILES_FILE", tmp_path / "profiles.json")
+    monkeypatch.setattr(bot, "USAGE_FILE", tmp_path / "usage.json")
+    monkeypatch.setattr(bot, "RESPONSE_CACHE_FILE", tmp_path / "response_cache.json")
+    monkeypatch.setattr(bot, "BOOKWORK_FILE", tmp_path / "bookwork_codes.txt")
+    monkeypatch.setattr(bot, "AI_CONFIG_FILE", tmp_path / "ai_config.json")
+    monkeypatch.setattr(bot, "add_live_log", lambda *args, **kwargs: None)
+    base_cfg = {
+        "profile_name": " Alice ",
+        "resume": False,
+        "track_bookwork": False,
+        "logout_after": True,
+        "ai_config": {
+            "providers": {},
+            "model_order": [{"provider": "gemini", "model": "test"}],
+            "smart_save": True,
+            "layout": "corner",
+        },
+        "model_order": [{"provider": "gemini", "model": "test"}],
+        "hotkeys": {
+            "pause": "alt+h",
+            "skip": "shift+s",
+            "stop": "ctrl+o",
+            "screenshot": "alt+r",
+        },
+    }
+
+    cfg = dict(
+        base_cfg,
+        queue_mode=True,
+        queue_run_id=" queue-1-abc ",
+        queue_index="2",
+        queue_total="4",
+    )
+    instance = bot.SparxBot(cfg)
+    assert instance.profile_name == "Alice"
+    assert instance.queue_mode is True
+    assert instance.queue_run_id == "queue-1-abc"
+    assert instance.queue_index == 2
+    assert instance.queue_total == 4
+    assert instance.logout_after is True
+    assert instance.hotkeys["skip"] == "shift+s"
+
+    cfg = dict(
+        base_cfg,
+        queue_mode=False,
+        queue_run_id=None,
+        queue_index="bad",
+        queue_total="bad",
+    )
+    instance = bot.SparxBot(cfg)
+    assert instance.queue_mode is False
+    assert instance.queue_run_id == ""
+    assert instance.queue_index == -1
+    assert instance.queue_total == 0
+
+
+def test_record_recent_activity_saves_queue_metadata_bookwork_and_time(tmp_path, monkeypatch):
+    path = tmp_path / "recent_activity.json"
+    monkeypatch.setattr(bot, "RECENT_ACTIVITY_FILE", path)
+    monkeypatch.setattr(
+        bot,
+        "LIVE_SESSION_LOGS",
+        [{"id": 1, "time": "10:00:00", "message": "Session started", "latency_ms": None}],
+    )
+    monkeypatch.setattr(bot.time, "time", lambda: 1_800_000_000.0)
+
+    instance = object.__new__(bot.SparxBot)
+    instance.session_solved = 5
+    instance.profile_name = "Alice"
+    instance.model_name = "gemini:flash"
+    instance.base_model = "gemini:flash"
+    instance.session_started_at = 1_799_999_875.0
+    instance.session_bookwork = {"Q1": "42", "Q2": "<x>"}
+    instance.queue_mode = True
+    instance.queue_run_id = "queue-1-abc123"
+    instance.queue_index = 1
+    instance.queue_total = 3
+    instance._record_recent_activity()
+
+    entries = bot.load_recent_activity()
+    assert len(entries) == 1
+    entry = entries[0]
+    assert entry["id"] == str(int(1_800_000_000.0 * 1000))
+    assert entry["profile"] == "Alice"
+    assert entry["solved"] == 5
+    assert entry["duration_sec"] == 125
+    assert entry["model"] == "gemini:flash"
+    assert entry["queue_mode"] is True
+    assert entry["queue_run_id"] == "queue-1-abc123"
+    assert entry["queue_index"] == 1
+    assert entry["queue_total"] == 3
+    assert entry["bookwork"] == [{"code": "Q1", "answer": "42"}, {"code": "Q2", "answer": "<x>"}]
+    assert entry["logs"] == [
+        {"id": 1, "time": "10:00:00", "message": "Session started", "latency_ms": None}
+    ]
+    started = datetime.datetime.fromisoformat(entry["started_at"])
+    created = datetime.datetime.fromisoformat(entry["created_at"])
+    assert started.timestamp() == pytest.approx(1_799_999_875.0, abs=0.001)
+    assert created.tzinfo is not None
+
+    # Zero solved sessions are not recorded.
+    instance.session_solved = 0
+    instance._record_recent_activity()
+    assert len(bot.load_recent_activity()) == 1
+
+    # A non-queue session clears stale queue metadata and uses fallback labels.
+    path.unlink()
+    instance.session_solved = 3
+    instance.profile_name = ""
+    instance.model_name = ""
+    instance.base_model = ""
+    instance.queue_mode = False
+    instance.queue_run_id = "stale-run"
+    instance.queue_index = 2
+    instance.queue_total = 5
+    instance.session_bookwork = {}
+    instance._record_recent_activity()
+    entries = bot.load_recent_activity()
+    assert len(entries) == 1
+    entry = entries[0]
+    assert entry["profile"] == "Default profile"
+    assert entry["model"] == "Unknown model"
+    assert entry["queue_mode"] is False
+    assert entry["queue_run_id"] == ""
+    assert entry["queue_index"] == -1
+    assert entry["queue_total"] == 0
+    assert entry["bookwork"] == []
+
+
+# ── Per-session bookwork exports ─────────────────────────────────────────────
+
+
+def test_bookwork_entries_from_activity_filters_invalid_pairs():
+    assert bot._bookwork_entries_from_activity(None) == []
+    assert bot._bookwork_entries_from_activity({}) == []
+    assert bot._bookwork_entries_from_activity({"bookwork": "nope"}) == []
+    item = {
+        "bookwork": [
+            {"code": " Q1 ", "answer": " 42 "},
+            {"code": "Q2", "answer": ""},
+            {"code": "", "answer": "7"},
+            {"code": "Q3"},
+            "Q4 = 9",
+            None,
+            {"code": 123, "answer": 456},
+        ]
+    }
+    assert bot._bookwork_entries_from_activity(item) == [("Q1", "42"), ("123", "456")]
+
+
+def test_find_recent_activity_entry_matches_id_and_newest_wins(tmp_path, monkeypatch):
+    path = tmp_path / "recent_activity.json"
+    monkeypatch.setattr(bot, "RECENT_ACTIVITY_FILE", path)
+    assert bot.find_recent_activity_entry("missing") is None
+    assert bot.find_recent_activity_entry("") is None
+    assert bot.find_recent_activity_entry(None) is None
+    entries = [
+        {"id": "1", "profile": "Old"},
+        {"id": "2", "profile": "Two"},
+        {"id": "1", "profile": "New"},
+    ]
+    path.write_text(json.dumps(entries), encoding="utf-8")
+    assert bot.find_recent_activity_entry("1")["profile"] == "New"
+    assert bot.find_recent_activity_entry(" 2 ")["profile"] == "Two"
+    assert bot.find_recent_activity_entry("3") is None
+
+
+def test_format_bookwork_duration():
+    assert bot._format_bookwork_duration(0) == "0m 00s"
+    assert bot._format_bookwork_duration(None) == "0m 00s"
+    assert bot._format_bookwork_duration(-5) == "0m 00s"
+    assert bot._format_bookwork_duration(59) == "0m 59s"
+    assert bot._format_bookwork_duration(60) == "1m 00s"
+    assert bot._format_bookwork_duration(125) == "2m 05s"
+    assert bot._format_bookwork_duration("bad") == "0m 00s"
+    assert bot._format_bookwork_duration("65.4") == "1m 05s"
+
+
+def test_bookwork_session_export_builds_title_subtitle_slug_and_entries():
+    item = {
+        "profile": " Alice / Math ",
+        "bookwork": [
+            {"code": "Q1", "answer": "42"},
+            {"code": "Q2", "answer": "<x> & | y"},
+        ],
+        "duration_sec": 125,
+        "solved": 7,
+        "queue_mode": True,
+        "queue_run_id": "queue-123-abcdef",
+        "queue_index": 1,
+        "queue_total": 3,
+    }
+    entries, title, subtitle, slug = bot._bookwork_session_export(item)
+    assert entries == [("Q1", "42"), ("Q2", "<x> & | y")]
+    assert title == "TurboSparx Bookwork - Alice / Math"
+    assert subtitle == (
+        "Alice / Math · Queue 2/3 · Queue run queue-123-abcdef · "
+        "Time taken 2m 05s · 7 solved"
+    )
+    assert slug == "Alice-Math"
+
+    entries, title, subtitle, slug = bot._bookwork_session_export({})
+    assert entries == []
+    assert title == "TurboSparx Bookwork - Profile"
+    assert subtitle == "Profile · Time taken 0m 00s · 0 solved"
+    assert slug == "Profile"
+
+    _, _, subtitle, slug = bot._bookwork_session_export(
+        {
+            "profile": "Bob",
+            "queue_mode": True,
+            "queue_run_id": "",
+            "queue_index": "bad",
+            "queue_total": 0,
+        }
+    )
+    assert subtitle == "Bob · Time taken 0m 00s · 0 solved"
+    assert slug == "Bob"
+
+
+def test_bookwork_exports_include_escaped_session_title_and_metadata():
+    entries = [("A<1>", "x & y | z")]
+    html_out = bot._bookwork_export_html(
+        entries, title="Sheet <Alice & Co>", subtitle="Queue 1/2 · <b>safe</b>"
+    )
+    assert "<title>Sheet &lt;Alice &amp; Co&gt;</title>" in html_out
+    assert "<h1>Sheet &lt;Alice &amp; Co&gt;</h1>" in html_out
+    assert "Queue 1/2 · &lt;b&gt;safe&lt;/b&gt; &middot; 1 saved code &middot; generated" in html_out
+    assert "A&lt;1&gt;" in html_out and "x &amp; y | z" in html_out
+    assert "<Alice & Co>" not in html_out
+    assert "<b>safe</b>" not in html_out
+
+    default_html = bot._bookwork_export_html([])
+    assert "<h1>TurboSparx Bookwork Sheet</h1>" in default_html
+    assert "0 saved codes" in default_html
+    assert "No saved bookwork codes yet." in default_html
+
+    markdown = bot._bookwork_export_markdown(
+        entries, title="Sheet Alice", subtitle="Queue 1/2 | <b>\nsecond line"
+    )
+    lines = markdown.splitlines()
+    assert lines[0] == "# Sheet Alice"
+    assert "Queue 1/2 \\| <b> second line - 1 saved code - generated" in markdown
+    assert "| A<1> | x & y \\| z |" in markdown
+
+    default_md = bot._bookwork_export_markdown([])
+    assert default_md.startswith("# TurboSparx Bookwork Sheet\n")
+    assert "No saved bookwork codes yet." in default_md
+
+
+# ── Automatic update worker edge behaviour ──────────────────────────────────
+
+
+def test_auto_update_worker_off_with_ready_update_exits_without_restarting():
+    state = bot._empty_update_state()
+    state["ready"] = True
+    state["latest_version"] = "0.10.0"
+    state["status"] = "ready"
+    state["message"] = bot._ready_update_message("0.10.0")
+    stop = _FakeStopEvent()
+    calls = {"probe": 0, "apply": 0, "restart": 0, "started": 0}
+
+    def probe():
+        calls["probe"] += 1
+        return "0.10.0"
+
+    def applier(_release):
+        calls["apply"] += 1
+        return True, ""
+
+    def restarter():
+        calls["restart"] += 1
+        return True, ""
+
+    def started():
+        calls["started"] += 1
+
+    bot._run_auto_update_worker(
+        {"auto_update": False},
+        state,
+        stop,
+        probe=probe,
+        update_applier=applier,
+        update_restarter=restarter,
+        on_update_started=started,
+        current_version="0.9.3",
+    )
+    assert calls == {"probe": 0, "apply": 0, "restart": 0, "started": 0}
+    assert stop.wait_calls == []
+    assert state["ready"] is True
+    assert state["restarting"] is False
+    assert state["status"] == "ready"
+    assert state["latest_version"] == "0.10.0"
+    assert state["error"] == ""
+
+
+def test_auto_update_worker_does_not_double_restart_an_active_update():
+    for active_key in ("restarting", "applying"):
+        state = bot._empty_update_state()
+        state["ready"] = True
+        state["latest_version"] = "0.10.0"
+        state[active_key] = True
+        stop = _FakeStopEvent()
+        calls = {"probe": 0, "restart": 0, "started": 0}
+
+        bot._run_auto_update_worker(
+            {"auto_update": True},
+            state,
+            stop,
+            probe=lambda: calls.__setitem__("probe", calls["probe"] + 1) or "0.10.0",
+            update_restarter=lambda: calls.__setitem__("restart", calls["restart"] + 1) or (True, ""),
+            on_update_started=lambda: calls.__setitem__("started", calls["started"] + 1),
+            current_version="0.9.3",
+        )
+        assert calls == {"probe": 0, "restart": 0, "started": 0}
+        assert stop.wait_calls == []
+        assert state[active_key] is True
+
+
+def test_auto_update_worker_restarter_failure_keeps_update_ready_for_manual_restart():
+    failure_cases = [
+        ("tuple", lambda: (False, "helper blocked"), "helper blocked"),
+        ("empty tuple", lambda: (False, ""), "The staged update could not be started."),
+        ("dict error", lambda: {"ok": False, "error": "dict blocked"}, "dict blocked"),
+        ("dict message", lambda: {"ok": False, "message": "dict message"}, "dict message"),
+        ("raises", lambda: (_ for _ in ()).throw(RuntimeError("boom")), "boom"),
+    ]
+    for label, restarter, expected_error in failure_cases:
+        state = bot._empty_update_state()
+        stop = _FakeStopEvent()
+        calls = {"apply": [], "restart": 0, "started": 0}
+        release = _release()
+
+        def applier(item):
+            calls["apply"].append(item)
+            return True, ""
+
+        def wrapped_restarter(_restarter=restarter):
+            calls["restart"] += 1
+            return _restarter()
+
+        def started():
+            calls["started"] += 1
+
+        bot._run_auto_update_worker(
+            {"auto_update": True},
+            state,
+            stop,
+            probe=lambda: "0.10.0",
+            update_checker=lambda: bot.check_for_update("0.9.3", release=release),
+            update_applier=applier,
+            update_restarter=wrapped_restarter,
+            on_update_started=started,
+            current_version="0.9.3",
+        )
+        assert label and calls == {"apply": [release], "restart": 1, "started": 0}, label
+        assert stop.wait_calls == [], label
+        assert state["ready"] is True, label
+        assert state["restarting"] is False, label
+        assert state["applying"] is False, label
+        assert state["status"] == "ready", label
+        assert state["error"] == expected_error, label
+        assert state["message"] == (
+            f"TurboSparx v0.10.0 is staged. Automatic install could not start: {expected_error}"
+        ), label
+
+
+def test_auto_update_worker_restarter_success_marks_restarting_and_notifies():
+    state = bot._empty_update_state()
+    stop = _FakeStopEvent()
+    calls = {"apply": [], "restart": 0, "started": 0}
+    seen_in_callback = {}
+    release = _release()
+
+    def applier(item):
+        calls["apply"].append(item)
+        return True, ""
+
+    def restarter():
+        calls["restart"] += 1
+        return {"ok": True}
+
+    def started():
+        calls["started"] += 1
+        seen_in_callback.update(state)
+
+    bot._run_auto_update_worker(
+        {"auto_update": True},
+        state,
+        stop,
+        probe=lambda: "0.10.0",
+        update_checker=lambda: bot.check_for_update("0.9.3", release=release),
+        update_applier=applier,
+        update_restarter=restarter,
+        on_update_started=started,
+        current_version="0.9.3",
+    )
+    assert calls == {"apply": [release], "restart": 1, "started": 1}
+    assert stop.wait_calls == []
+    assert seen_in_callback["restarting"] is True
+    assert seen_in_callback["status"] == "restarting"
+    assert seen_in_callback["ready"] is True
+    assert state["restarting"] is True
+    assert state["ready"] is True
+    assert state["applying"] is False
+    assert state["status"] == "restarting"
+    assert state["message"] == "Restarting TurboSparx to install v0.10.0..."
+    assert state["error"] == ""
+
+
+def test_auto_update_worker_leaves_staged_update_manual_when_toggled_off_during_staging():
+    state = bot._empty_update_state()
+    store = {"auto_update": True}
+    stop = _FakeStopEvent()
+    calls = {"apply": [], "restart": 0, "started": 0}
+    release = _release()
+
+    def applier(item):
+        calls["apply"].append(item)
+        store["auto_update"] = False
+        return True, ""
+
+    def restarter():
+        calls["restart"] += 1
+        return True, ""
+
+    def started():
+        calls["started"] += 1
+
+    bot._run_auto_update_worker(
+        store,
+        state,
+        stop,
+        probe=lambda: "0.10.0",
+        update_checker=lambda: bot.check_for_update("0.9.3", release=release),
+        update_applier=applier,
+        update_restarter=restarter,
+        on_update_started=started,
+        current_version="0.9.3",
+    )
+    assert calls == {"apply": [release], "restart": 0, "started": 0}
+    assert stop.wait_calls == []
+    assert state["ready"] is True
+    assert state["restarting"] is False
+    assert state["available"] is False
+    assert state["status"] == "ready"
+    assert state["message"] == "TurboSparx v0.10.0 is ready. Restart to install."
+    assert state["error"] == ""
+
+
+def test_auto_update_worker_turning_on_later_stages_and_restarts():
+    state = bot._empty_update_state()
+    store = {"auto_update": False}
+    stop = _FakeStopEvent()
+    release = _release()
+    calls = {"probe": 0, "check": 0, "apply": [], "restart": 0, "started": 0}
+    off_snapshot = {}
+
+    def probe():
+        calls["probe"] += 1
+        if calls["probe"] == 2:
+            # The first OFF tick only reported the update; it never staged,
+            # restarted or started anything.
+            off_snapshot.update(state)
+            off_snapshot["apply_calls"] = list(calls["apply"])
+            off_snapshot["restart_calls"] = calls["restart"]
+            off_snapshot["started_calls"] = calls["started"]
+            store["auto_update"] = True
+        return "0.10.0"
+
+    def checker():
+        calls["check"] += 1
+        return bot.check_for_update("0.9.3", release=release)
+
+    def applier(item):
+        calls["apply"].append(item)
+        return True, ""
+
+    def restarter():
+        calls["restart"] += 1
+        return True, ""
+
+    def started():
+        calls["started"] += 1
+
+    bot._run_auto_update_worker(
+        store,
+        state,
+        stop,
+        probe=probe,
+        update_checker=checker,
+        update_applier=applier,
+        update_restarter=restarter,
+        on_update_started=started,
+        current_version="0.9.3",
+    )
+    assert off_snapshot["available"] is True
+    assert off_snapshot["checked"] is True
+    assert off_snapshot["ready"] is False
+    assert off_snapshot["status"] == "available"
+    assert off_snapshot["apply_calls"] == []
+    assert off_snapshot["restart_calls"] == 0
+    assert off_snapshot["started_calls"] == 0
+    assert calls == {"probe": 2, "check": 1, "apply": [release], "restart": 1, "started": 1}
+    assert stop.wait_calls == [1.0]
+    assert state["ready"] is True
+    assert state["applying"] is False
+    assert state["restarting"] is True
+    assert state["available"] is False
+    assert state["latest_version"] == "0.10.0"
+    assert state["status"] == "restarting"
+    assert state["message"] == "Restarting TurboSparx to install v0.10.0..."
+    assert state["error"] == ""
+
+
+def test_auto_update_worker_applier_failure_never_restarts():
+    state = bot._empty_update_state()
+    stop = _FakeStopEvent(waits_until_stop=2)
+    calls = {"probe": 0, "check": 0, "apply": 0, "restart": 0, "started": 0}
+    release = _release()
+
+    def probe():
+        calls["probe"] += 1
+        return "0.10.0"
+
+    def checker():
+        calls["check"] += 1
+        return bot.check_for_update("0.9.3", release=release)
+
+    def applier(_item):
+        calls["apply"] += 1
+        return False, "download corrupted"
+
+    def restarter():
+        calls["restart"] += 1
+        return True, ""
+
+    def started():
+        calls["started"] += 1
+
+    bot._run_auto_update_worker(
+        {"auto_update": True},
+        state,
+        stop,
+        probe=probe,
+        update_checker=checker,
+        update_applier=applier,
+        update_restarter=restarter,
+        on_update_started=started,
+        current_version="0.9.3",
+    )
+    assert calls == {"probe": 2, "check": 1, "apply": 1, "restart": 0, "started": 0}
+    assert stop.wait_calls == [1.0, 1.0]
+    assert state["ready"] is False
+    assert state["applying"] is False
+    assert state["restarting"] is False
+    assert state["available"] is True
+    assert state["latest_version"] == "0.10.0"
+    assert state["error"] == "download corrupted"

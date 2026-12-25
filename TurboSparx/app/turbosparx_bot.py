@@ -67,7 +67,7 @@ from pricing import (
 from theme_data import SINGLE_THEME, THEME_MODAL_PALETTES, VALID_THEMES
 
 
-APP_VERSION = "0.9.7.4"
+APP_VERSION = "0.9.7.5"
 APP_NAME = f"TurboSparx [v{APP_VERSION}]"
 GITHUB_REPO = "x3studios/home"
 GITHUB_LATEST_RELEASE_API = f"https://api.github.com/repos/{GITHUB_REPO}/releases/latest"
@@ -517,6 +517,7 @@ ICON_ASSET_DIR   = ROOT_DIR / "icons"
 AI_CONFIG_FILE   = ROOT_DIR / "ai_config.json"
 RESPONSE_CACHE_FILE = ROOT_DIR / "response_cache.json"
 RECENT_ACTIVITY_FILE = ROOT_DIR / "recent_activity.json"
+RECENT_ACTIVITY_LIMIT = 100
 STARTUP_STATUS_FILE = RUNTIME_DIR / "startup_status.txt"
 UPDATE_PENDING_FILE = RUNTIME_DIR / "update_pending.json"
 UPDATE_BACKUP_DIR = RUNTIME_DIR / "backup"
@@ -552,15 +553,21 @@ def add_live_log(message, level="info", latency_ms=None):
 def load_recent_activity():
     try:
         data = json.loads(RECENT_ACTIVITY_FILE.read_text(encoding="utf-8"))
-        return data[-12:] if isinstance(data, list) else []
+        if not isinstance(data, list):
+            return []
+        cleaned = [item for item in data if isinstance(item, dict)]
+        return cleaned[-RECENT_ACTIVITY_LIMIT:]
     except Exception:
         return []
 
 
 def save_recent_activity_entry(entry):
     items = load_recent_activity()
-    items.append(entry)
-    RECENT_ACTIVITY_FILE.write_text(json.dumps(items[-12:], indent=2), encoding="utf-8")
+    if isinstance(entry, dict):
+        items.append(entry)
+    RECENT_ACTIVITY_FILE.write_text(
+        json.dumps(items[-RECENT_ACTIVITY_LIMIT:], indent=2), encoding="utf-8"
+    )
 
 SPARX_URL     = "https://maths.sparx-learning.com/"
 DAILY_LIMIT   = 1500
@@ -2005,7 +2012,75 @@ def _bookwork_export_entries():
     return entries
 
 
-def _bookwork_export_html(entries):
+def _bookwork_entries_from_activity(item):
+    """Return ``(code, answer)`` pairs saved on one recent-activity entry."""
+    if not isinstance(item, dict):
+        return []
+    entries = []
+    raw = item.get("bookwork")
+    if not isinstance(raw, list):
+        return []
+    for pair in raw:
+        if isinstance(pair, dict):
+            code = str(pair.get("code") or "").strip()
+            answer = str(pair.get("answer") or "").strip()
+            if code and answer:
+                entries.append((code, answer))
+    return entries
+
+
+def find_recent_activity_entry(session_id):
+    """Find one recent-activity entry by its ``id`` (newest wins)."""
+    session_id = str(session_id or "").strip()
+    if not session_id:
+        return None
+    for item in reversed(load_recent_activity()):
+        if isinstance(item, dict) and str(item.get("id") or "") == session_id:
+            return item
+    return None
+
+
+def _format_bookwork_duration(seconds):
+    try:
+        total = max(0, int(round(float(seconds or 0))))
+    except (TypeError, ValueError):
+        total = 0
+    return f"{total // 60}m {total % 60:02d}s"
+
+
+def _bookwork_session_export(item):
+    """Return ``(entries, title, subtitle, slug)`` for one activity entry."""
+    item = item if isinstance(item, dict) else {}
+    profile = str(item.get("profile") or "Profile").strip() or "Profile"
+    entries = _bookwork_entries_from_activity(item)
+    bits = [profile]
+    if item.get("queue_mode") or item.get("queue_total") or item.get("queue_run_id"):
+        try:
+            index = max(0, int(item.get("queue_index", 0) or 0)) + 1
+        except (TypeError, ValueError):
+            index = 1
+        try:
+            total = max(0, int(item.get("queue_total", 0) or 0))
+        except (TypeError, ValueError):
+            total = 0
+        if total:
+            bits.append(f"Queue {index}/{total}")
+        if item.get("queue_run_id"):
+            bits.append("Queue run " + str(item.get("queue_run_id")))
+    bits.append("Time taken " + _format_bookwork_duration(item.get("duration_sec")))
+    try:
+        solved = max(0, int(item.get("solved", 0) or 0))
+    except (TypeError, ValueError):
+        solved = 0
+    bits.append(f"{solved} solved")
+    title = f"TurboSparx Bookwork - {profile}"
+    subtitle = " · ".join(bits)
+    slug = re.sub(r"[^A-Za-z0-9._-]+", "-", profile).strip("-.") or "profile"
+    return entries, title, subtitle, slug
+
+
+def _bookwork_export_html(entries, title=None, subtitle=None):
+    heading = str(title or "").strip() or "TurboSparx Bookwork Sheet"
     rows = []
     for code, answer in entries:
         rows.append(
@@ -2013,10 +2088,16 @@ def _bookwork_export_html(entries):
             + html_lib.escape(answer) + "</td></tr>"
         )
     table_body = "\n".join(rows) if rows else '<tr><td colspan="2">No saved bookwork codes yet.</td></tr>'
+    summary = (
+        f"{len(entries)} saved code{'s' if len(entries) != 1 else ''} &middot; generated "
+        + datetime.datetime.now().strftime("%Y-%m-%d %H:%M")
+    )
+    if str(subtitle or "").strip():
+        summary = html_lib.escape(str(subtitle).strip()) + " &middot; " + summary
     return (
         "<!doctype html>\n<html lang=\"en\"><head><meta charset=\"utf-8\">\n"
         "<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n"
-        "<title>TurboSparx Bookwork Sheet</title>\n"
+        "<title>" + html_lib.escape(heading) + "</title>\n"
         "<style>body{font-family:Segoe UI,Arial,sans-serif;margin:24px;color:#111}"
         "h1{font-size:20px;margin:0 0 4px}p{margin:0 0 16px;color:#555;font-size:12px}"
         "table{border-collapse:collapse;width:100%;font-size:13px}"
@@ -2024,20 +2105,26 @@ def _bookwork_export_html(entries):
         "th{background:#eee}.code{font-family:Consolas,monospace;font-weight:700;white-space:nowrap}"
         "@media print{body{margin:10mm}h1{font-size:16px}th{background:#eee !important}}"
         "</style></head><body>\n"
-        "<h1>TurboSparx Bookwork Sheet</h1>\n"
-        f"<p>{len(entries)} saved code{'s' if len(entries) != 1 else ''} &middot; generated "
-        + datetime.datetime.now().strftime("%Y-%m-%d %H:%M") + "</p>\n"
+        "<h1>" + html_lib.escape(heading) + "</h1>\n"
+        f"<p>{summary}</p>\n"
         "<table><thead><tr><th>Code</th><th>Answer</th></tr></thead><tbody>\n"
         + table_body + "\n</tbody></table>\n</body></html>\n"
     )
 
 
-def _bookwork_export_markdown(entries):
+def _bookwork_export_markdown(entries, title=None, subtitle=None):
+    heading = str(title or "").strip() or "TurboSparx Bookwork Sheet"
+    meta = (
+        f"{len(entries)} saved code{'s' if len(entries) != 1 else ''} - generated "
+        + datetime.datetime.now().strftime("%Y-%m-%d %H:%M")
+    )
+    subtitle = str(subtitle or "").strip()
+    if subtitle:
+        meta = subtitle.replace("|", "\\|").replace("\n", " ") + " - " + meta
     lines = [
-        "# TurboSparx Bookwork Sheet",
+        f"# {heading}",
         "",
-        f"_{len(entries)} saved code{'s' if len(entries) != 1 else ''} - generated "
-        + datetime.datetime.now().strftime("%Y-%m-%d %H:%M") + "_",
+        f"_{meta}_",
         "",
         "| Code | Answer |",
         "| --- | --- |",
@@ -3144,19 +3231,27 @@ def restart_to_install_update():
 def _run_auto_update_worker(store, update_state, stop_event, probe=None,
                             update_checker=None, update_applier=None,
                             current_version=None,
-                            interval=AUTO_UPDATE_INTERVAL_SECONDS):
-    """Poll GitHub every ``interval`` seconds and stage newer stable releases.
+                            interval=AUTO_UPDATE_INTERVAL_SECONDS,
+                            update_restarter=None, on_update_started=None):
+    """Check GitHub every ``interval`` seconds and handle newer stable releases.
 
-    The loop only issues a lightweight HEAD redirect probe until a newer
-    version is detected, then runs the full release lookup and staging once
-    per candidate version. It never restarts the app; a staged update waits
-    for the manual Restart action. The worker is testable through the
-    ``probe``, ``update_checker``, ``update_applier`` and ``stop_event`` hooks.
+    With Automatic updates enabled (the default), the worker validates and
+    stages a newer release and then automatically starts the restart-to-install
+    helper so the update installs when TurboSparx opens. A previously staged
+    update is also installed automatically on launch. With Automatic updates
+    disabled, the worker still checks and reports when an update is available,
+    but it never stages, restarts or installs anything: the dashboard shows the
+    available update and manual update actions.
+
+    The worker is testable through the ``probe``, ``update_checker``,
+    ``update_applier``, ``update_restarter``, ``on_update_started`` and
+    ``stop_event`` hooks.
     """
     probe = probe or fetch_latest_stable_version
     if update_checker is None:
         update_checker = lambda: check_for_update(current_version)  # noqa: E731
     update_applier = update_applier or apply_update
+    update_restarter = update_restarter or restart_to_install_update
     try:
         wait_seconds = float(interval)
     except (TypeError, ValueError):
@@ -3168,15 +3263,71 @@ def _run_auto_update_worker(store, update_state, stop_event, probe=None,
     def _wait():
         return bool(stop_event.wait(wait_seconds))
 
-    while not stop_event.is_set():
-        if not bool(store.get("auto_update", True)):
-            if _wait():
-                return
-            continue
+    def _auto_enabled():
+        return bool(store.get("auto_update", True))
+
+    def _auto_restart(version):
+        """Start the post-exit helper for a staged update and signal the app to close."""
         with UPDATE_STATE_LOCK:
-            if (update_state.get("ready") or update_state.get("applying")
-                    or update_state.get("restarting")):
-                return
+            if update_state.get("applying") or update_state.get("restarting"):
+                return True
+            update_state["restarting"] = True
+            update_state["error"] = ""
+        try:
+            result = update_restarter()
+            if isinstance(result, tuple) and len(result) == 2:
+                ok, err = bool(result[0]), str(result[1] or "")
+            elif isinstance(result, dict):
+                ok, err = bool(result.get("ok")), str(result.get("error") or result.get("message") or "")
+            else:
+                ok, err = bool(result), ""
+        except Exception as exc:
+            ok, err = False, str(exc) or "The staged update could not be started."
+        if not ok:
+            message = err or "The staged update could not be started."
+            with UPDATE_STATE_LOCK:
+                update_state["restarting"] = False
+                update_state["ready"] = True
+                update_state["status"] = "ready"
+                update_state["error"] = message
+                update_state["message"] = (
+                    f"TurboSparx v{version} is staged. Automatic install could not start: {message}"
+                    if version else f"Automatic install could not start: {message}"
+                )
+            print(f"  [!] Automatic update restart failed: {message}")
+            return True
+        with UPDATE_STATE_LOCK:
+            update_state["restarting"] = True
+            update_state["ready"] = True
+            update_state["status"] = "restarting"
+            update_state["message"] = (
+                f"Restarting TurboSparx to install v{version}..."
+                if version else "Restarting TurboSparx to install the update..."
+            )
+            update_state["error"] = ""
+        if on_update_started:
+            try:
+                on_update_started()
+            except Exception as exc:
+                print(f"  [!] Could not notify the dashboard about the update restart: {exc}")
+        return True
+
+    def _stop_for_ready_state():
+        """Handle a staged/active update state. Returns True when the worker should exit."""
+        with UPDATE_STATE_LOCK:
+            if update_state.get("restarting") or update_state.get("applying"):
+                return True
+            ready = bool(update_state.get("ready"))
+            staged_version = str(update_state.get("latest_version") or "")
+        if not ready:
+            return False
+        if not _auto_enabled():
+            return True
+        return _auto_restart(staged_version)
+
+    while not stop_event.is_set():
+        if _stop_for_ready_state():
+            return
         try:
             latest_version = probe()
             check = _update_check_for_latest_version(latest_version, current_version)
@@ -3209,6 +3360,18 @@ def _run_auto_update_worker(store, update_state, stop_event, probe=None,
             continue
 
         candidate_version = str(check.get("latest_version") or "")
+        if not _auto_enabled():
+            # Automatic updates off: report the available version and let the
+            # dashboard offer the manual Update now / Restart actions.
+            with UPDATE_STATE_LOCK:
+                blocked = bool(update_state.get("ready") or update_state.get("applying")
+                               or update_state.get("restarting"))
+            if blocked:
+                return
+            _apply_update_check_to_state(update_state, check)
+            if _wait():
+                return
+            continue
         if not candidate_version or candidate_version in attempted_versions:
             if _wait():
                 return
@@ -3298,8 +3461,11 @@ def _run_auto_update_worker(store, update_state, stop_event, probe=None,
             update_state["status"] = "ready"
             update_state["message"] = _ready_update_message(version)
             update_state["error"] = ""
-        # Staged only: never restart automatically. The yellow header notice
-        # (and Settings) performs the manual restart once the user is ready.
+        # Automatic updates on: restart to install right away. If the setting
+        # was turned off while staging, leave the update for the manual
+        # Restart to install action instead.
+        if _auto_enabled():
+            _auto_restart(version)
         return
 
 
@@ -3999,15 +4165,32 @@ def make_app_handler(store, session_store, usage_store, app_token, on_launched=N
                 if fmt not in ("html", "md", "markdown"):
                     self._send_json({"ok": False, "error": "Unsupported export format."}, 400)
                     return
-                entries = _bookwork_export_entries()
-                if fmt == "html":
-                    body = _bookwork_export_html(entries).encode("utf-8")
-                    content_type = "text/html; charset=utf-8"
-                    filename = "turbosparx-bookwork-sheet.html"
+                session_id = str((query.get("session") or [""])[0] or "").strip()
+                if session_id:
+                    item = find_recent_activity_entry(session_id)
+                    if not item:
+                        self._send_json({"ok": False, "error": "Session not found."}, 404)
+                        return
+                    entries, title, subtitle, slug = _bookwork_session_export(item)
+                    sid_slug = re.sub(r"[^A-Za-z0-9_-]+", "-", session_id).strip("-") or "session"
+                    if fmt == "html":
+                        body = _bookwork_export_html(entries, title=title, subtitle=subtitle).encode("utf-8")
+                        content_type = "text/html; charset=utf-8"
+                        filename = f"turbosparx-bookwork-{slug}-{sid_slug}.html"
+                    else:
+                        body = _bookwork_export_markdown(entries, title=title, subtitle=subtitle).encode("utf-8")
+                        content_type = "text/markdown; charset=utf-8"
+                        filename = f"turbosparx-bookwork-{slug}-{sid_slug}.md"
                 else:
-                    body = _bookwork_export_markdown(entries).encode("utf-8")
-                    content_type = "text/markdown; charset=utf-8"
-                    filename = "turbosparx-bookwork-sheet.md"
+                    entries = _bookwork_export_entries()
+                    if fmt == "html":
+                        body = _bookwork_export_html(entries).encode("utf-8")
+                        content_type = "text/html; charset=utf-8"
+                        filename = "turbosparx-bookwork-sheet.html"
+                    else:
+                        body = _bookwork_export_markdown(entries).encode("utf-8")
+                        content_type = "text/markdown; charset=utf-8"
+                        filename = "turbosparx-bookwork-sheet.md"
                 self.send_response(200)
                 self.send_header("Content-Type", content_type)
                 self.send_header("Content-Disposition", f'attachment; filename="{filename}"')
@@ -4585,11 +4768,16 @@ async def launch_app_screen():
         if disabled in ("1", "true", "yes", "on"):
             return
         try:
-            _run_auto_update_worker(store, update_state, worker_stop)
+            _run_auto_update_worker(
+                store, update_state, worker_stop,
+                update_restarter=restart_to_install_update,
+                on_update_started=_on_update_started,
+            )
         except Exception as exc:
             with UPDATE_STATE_LOCK:
                 update_state["checking"] = False
                 update_state["applying"] = False
+                update_state["restarting"] = False
                 update_state["error"] = str(exc) or "Automatic update failed."
 
     AppHandler = make_app_handler(
@@ -4791,6 +4979,15 @@ class SparxBot:
         self.cfg                 = cfg
         self.profile_name        = str(cfg.get("profile_name", "")).strip()
         self.queue_mode          = bool(cfg.get("queue_mode", False))
+        self.queue_run_id        = str(cfg.get("queue_run_id") or "").strip()
+        try:
+            self.queue_index     = int(cfg.get("queue_index", -1))
+        except (TypeError, ValueError):
+            self.queue_index     = -1
+        try:
+            self.queue_total     = max(0, int(cfg.get("queue_total", 0) or 0))
+        except (TypeError, ValueError):
+            self.queue_total     = 0
         self.logout_after        = bool(cfg.get("logout_after", False))
         self.track_bookwork      = bool(cfg.get("track_bookwork", True))
         self.bookwork            = self._load_bookwork() if self.track_bookwork else {}
@@ -4976,13 +5173,21 @@ class SparxBot:
             return
         with LIVE_LOG_LOCK:
             logs = [dict(x) for x in LIVE_SESSION_LOGS[-180:]]
+        started_at = datetime.datetime.fromtimestamp(
+            float(self.session_started_at or time.time())
+        ).astimezone().isoformat()
         entry = {
             "id": str(int(time.time() * 1000)),
             "profile": self.profile_name or "Default profile",
             "solved": solved,
             "duration_sec": max(0, int(time.time() - self.session_started_at)),
+            "started_at": started_at,
             "model": self.model_name or self.base_model or "Unknown model",
             "created_at": datetime.datetime.now().astimezone().isoformat(),
+            "queue_mode": bool(self.queue_mode),
+            "queue_run_id": self.queue_run_id if self.queue_mode else "",
+            "queue_index": self.queue_index if self.queue_mode else -1,
+            "queue_total": self.queue_total if self.queue_mode else 0,
             "bookwork": [{"code":k,"answer":v} for k,v in self.session_bookwork.items()],
             "logs": logs,
         }
@@ -11074,12 +11279,17 @@ async def _run_queue(queue, *, total=None, start_index=0):
         start_index = max(0, int(start_index or 0))
     except (TypeError, ValueError):
         start_index = 0
+    queue_run_id = f"queue-{int(time.time() * 1000)}-{secrets.token_hex(3)}"
     for index in range(start_index, len(queue)):
         entry = queue[index]
         if not isinstance(entry, dict):
             continue
         run_cfg = dict(entry)
         run_cfg["queue_mode"] = True
+        run_cfg["queue_run_id"] = queue_run_id
+        run_cfg["queue_index"] = index
+        run_cfg["queue_total"] = total
+        run_cfg["queue_start_index"] = start_index
         run_cfg["logout_after"] = index < len(queue) - 1
         name = names_all[index] if index < len(names_all) else f"Profile {index + 1}"
         save_queue_progress(names_all, index, index, total=total)
