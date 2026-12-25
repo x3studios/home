@@ -1747,6 +1747,18 @@
         sizeConfettiCanvas();
       });
 
+      // Hidden keyboard trigger for testing the confetti show: Ctrl+Q fires
+      // it once and stays on cooldown until every piece has left the screen
+      // (confettiFinish) before another press can start it again.
+      window.addEventListener("keydown", function (e) {
+        const isCtrlQ = e.ctrlKey && !e.altKey && !e.metaKey && !e.shiftKey
+          && String(e.key || "").toLowerCase() === "q";
+        if (!isCtrlQ) return;
+        e.preventDefault();
+        if (e.repeat || confettiRunning) return;
+        startConfetti();
+      });
+
       /* =========================================================
          2. COUNTDOWN TO SATURDAY 9TH JANUARY 2027 15:00:00 GMT
          ========================================================= */

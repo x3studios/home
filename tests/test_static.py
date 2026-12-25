@@ -819,6 +819,40 @@ def test_v0974_landing_confetti_and_exact_time_unlock():
     assert dl_click[:220].index("tick();") < dl_click[:220].index("if (!unlocked || dlBtn.disabled) return;")
 
 
+def test_hidden_ctrl_q_confetti_trigger_respects_full_show_cooldown():
+    html = _read("index.html")
+    marker = (
+        "const isCtrlQ = e.ctrlKey && !e.altKey && !e.metaKey && !e.shiftKey"
+    )
+    start = html.index(marker)
+    handler_start = html.rindex(
+        'window.addEventListener("keydown", function (e) {', 0, start
+    )
+    handler = html[handler_start:html.index("});", start) + 3]
+    assert 'String(e.key || "").toLowerCase() === "q"' in handler
+    assert "e.preventDefault();" in handler
+    assert "if (e.repeat || confettiRunning) return;" in handler
+    assert handler.index("e.preventDefault();") < handler.index(
+        "if (e.repeat || confettiRunning) return;"
+    )
+    assert handler.index("if (e.repeat || confettiRunning) return;") < handler.index(
+        "startConfetti();"
+    )
+    # Cooldown covers the whole show: startConfetti refuses overlapping runs,
+    # and confettiFinish only runs once pending bursts, rain and every piece are gone.
+    assert "if (!confettiCanvas || !confettiCtx || confettiRunning) return;" in html
+    frame_start = html.index("function confettiFrame(now)")
+    frame = html[frame_start:html.index("function startConfetti()", frame_start)]
+    assert (
+        "if (confettiPending.length || confettiPieces.length || now < confettiRainUntil)"
+        in frame
+    )
+    assert "confettiFinish();" in frame
+    # Hidden: nothing about the shortcut is surfaced in the page markup or text.
+    non_script = re.sub(r"<script\b[^>]*>.*?</script>", "", html, flags=re.S | re.I)
+    assert "ctrl" not in non_script.lower()
+
+
 def test_v0974_launcher_ui_queue_search_hotkeys_schedules_and_shortcuts():
     ui = _read("TurboSparx/app/launcher_ui.py")
     for required in (
