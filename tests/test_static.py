@@ -949,7 +949,6 @@ def test_v0974_landing_confetti_and_exact_time_unlock():
         "const fireworkCount",
         "x: ox",
         "y: oy",
-        
         "y: confettiH * confettiRange(0.08, 0.86)",
         "x: confettiW * confettiRange(0.05, 0.95)",
         "confettiRange(-30, -6)",
