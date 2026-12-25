@@ -23,6 +23,8 @@ DOWNLOAD_URL = "https://github.com/x3studios/home/releases/latest"
 BMC_URL = "https://www.buymeacoffee.com/yourname"
 BMC_COMMENT = "<!-- Replace href with your live Buy Me a Coffee URL -->"
 BMC_SVG_PATH = "M9.197 0L7.578 3.735"
+DISCORD_URL = "https://discord.gg/zY4wkTTwsG"
+DISCORD_SVG_PATH = "M20.317 4.3698"
 
 # External URLs the repository is allowed to publish. Keep this list tight so a
 # typo or a stale/third-party link fails CI instead of shipping.
@@ -30,6 +32,7 @@ ALLOWED_URL_PREFIXES = (
     "https://github.com/x3studios/home",
     "https://x3studios.github.io/home",
     "https://www.buymeacoffee.com/yourname",
+    "https://discord.gg/zY4wkTTwsG",
     "https://img.shields.io/badge/",
     "https://www.python.org/",
     "https://playwright.dev/",
@@ -117,6 +120,25 @@ def check_index(root: Path, errors: list[str]) -> list[str]:
         errors.append(f"{source}: Buy Me a Coffee placeholder href is missing")
     if BMC_SVG_PATH not in html:
         errors.append(f"{source}: Buy Me a Coffee SVG path is missing")
+
+    # Discord invite button in the header: fixed invite, brand icon and label.
+    if html.count('id="discord-btn"') != 1:
+        errors.append(f"{source}: Discord button #discord-btn must appear exactly once")
+    else:
+        discord_match = re.search(r'<a\b[^>]*\bid="discord-btn"[^>]*>(.*?)</a>', html, re.S)
+        if not discord_match:
+            errors.append(f"{source}: #discord-btn must be a link")
+        else:
+            discord_tag = discord_match.group(0)[:discord_match.group(0).index(">") + 1]
+            discord_body = discord_match.group(1)
+            if f'href="{DISCORD_URL}"' not in discord_tag:
+                errors.append(f"{source}: #discord-btn must link to {DISCORD_URL}")
+            if 'target="_blank"' not in discord_tag or 'rel="noopener noreferrer"' not in discord_tag:
+                errors.append(f"{source}: #discord-btn must open safely in a new tab")
+            if "Join Discord" not in discord_body:
+                errors.append(f"{source}: #discord-btn must be labelled Join Discord")
+            if DISCORD_SVG_PATH not in discord_body:
+                errors.append(f"{source}: #discord-btn must include the Discord icon")
 
     # Countdown: the updating grid itself must not be a live region (it would
     # announce every second); only the separate unlock status is announced.

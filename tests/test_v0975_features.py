@@ -97,7 +97,14 @@ def test_schedule_panel_markup_keeps_saved_queue_hidden_and_compatible():
         '<div class="schedule-days" role="group" aria-label="Days of the week">',
         '<label class="schedule-day-chip"><input type="checkbox" class="schedule-day" data-day="1" /> Mon</label>',
         '<label class="schedule-day-chip"><input type="checkbox" class="schedule-day" data-day="0" /> Sun</label>',
-        '<input id="schedule-time" class="input" type="time" value="18:00" />',
+        '<input id="schedule-time" type="hidden" value="18:00" />',
+        '<button id="schedule-time-display" class="input schedule-time-display" type="button" aria-haspopup="dialog" aria-expanded="false" aria-controls="schedule-time-panel" aria-labelledby="schedule-time-label schedule-time-display-value">',
+        '<div id="schedule-time-panel" class="schedule-time-panel" role="dialog" aria-modal="false" aria-label="Choose a scheduled run time" hidden>',
+        '<div class="schedule-time-presets" role="group" aria-label="Common times">',
+        '<button type="button" class="schedule-time-preset" data-schedule-preset="06:00">06:00</button>',
+        '<div id="schedule-time-hours" class="schedule-time-options" role="group" aria-label="Hour"></div>',
+        '<div id="schedule-time-minutes" class="schedule-time-options" role="group" aria-label="Minute"></div>',
+        '<button id="schedule-time-done" class="btn-pill btn-soft" type="button">Done</button>',
         '<div id="schedule-time-summary" class="schedule-time-summary">Pick at least one day to add a scheduled run.</div>',
         '<button id="btn-add-schedule" class="btn-pill btn-soft" type="button">Add scheduled run</button>',
         '<input id="schedule-queue" type="checkbox" checked hidden />',
@@ -107,6 +114,7 @@ def test_schedule_panel_markup_keeps_saved_queue_hidden_and_compatible():
         '<button id="btn-save-schedules" class="btn-pill btn-dark" type="button">Save schedules</button>',
     ):
         assert required in ui, required
+    assert '<input id="schedule-time" class="input" type="time" value="18:00" />' not in ui
     for removed in (
         "Only this session",
         "Save this session only",
@@ -343,7 +351,7 @@ def test_v0975_docs_cover_auto_update_choice_exports_and_package_limits():
     readme = raw.decode("utf-8")
     assert readme.isascii()
     assert len(readme.splitlines()) <= 60
-    assert "TurboSparx [v1.1.0] - Quick Start" in readme
+    assert "TurboSparx [v1.2.0] - Quick Start" in readme
     assert "with Automatic updates on" in readme
     assert "installed automatically when TurboSparx opens" in readme
     assert "session history with per-session bookwork .txt downloads" in readme
@@ -351,7 +359,7 @@ def test_v0975_docs_cover_auto_update_choice_exports_and_package_limits():
     assert "click-to-record hotkeys" in readme
 
     launcher = _read("TurboSparx/launcher/README.txt")
-    assert "TurboSparx [v1.1.0] - Windows package" in launcher
+    assert "TurboSparx [v1.2.0] - Windows package" in launcher
     assert "whether Automatic updates is on" in launcher
     assert "never stages, restarts or installs anything on its own" in launcher
     assert "Each completed session, including every profile in a queued run, can be reviewed on the History page" in launcher
@@ -361,8 +369,8 @@ def test_v0975_docs_cover_auto_update_choice_exports_and_package_limits():
     assert "sharp corners" in launcher
 
     manifest = _read("TurboSparx/launcher/INSTALLER_FILES.txt")
-    assert "TurboSparx [v1.1.0] installer package" in manifest
-    assert "v1.1.0 APP BEHAVIOUR" in manifest
+    assert "TurboSparx [v1.2.0] installer package" in manifest
+    assert "v1.2.0 APP BEHAVIOUR" in manifest
     assert "With Automatic updates on" in manifest
     assert "With Automatic updates off" in manifest
     assert "per-session .txt downloads" in manifest

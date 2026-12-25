@@ -26,24 +26,10 @@ powershell.exe -NoLogo -NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -F
 if errorlevel 42 exit /b 0
 :folder_name_ready
 
-rem Scheduled tasks start the hidden worker directly, so validate the package
-rem here before running without a visible bootstrap window.
-if defined TURBOSPARX_SCHEDULED if /i "%~1"=="--worker" (
-    call :check_required_files
-    if errorlevel 1 exit /b 1
-)
-
+rem The visible bootstrap hands straight off to the hidden worker without a
+rem file preflight so opening TurboSparx is instant. Missing installation files
+rem are reported later, just before launch, with a clear error screen.
 if /i not "%~1"=="--worker" (
-    rem Validate the package once in the visible bootstrap process. The hidden
-    rem worker does not repeat this preflight, which previously left the splash
-    rem showing a misleading 4% phase while it checked the same files again.
-    call :check_required_files
-    if errorlevel 1 (
-        echo.
-        echo TurboSparx installation files are incomplete. Re-extract the full ZIP.
-        pause
-        exit /b 1
-    )
     if defined TURBOSPARX_SCHEDULED (
         wscript.exe "%ROOT%launcher\run_hidden.vbs" "%ROOT%run.bat" --scheduled
     ) else (
@@ -167,7 +153,7 @@ if "!PYTHON_DOWNLOAD_OK!"=="0" (
     )
     if defined PYTHON goto :ensure_pip
     >>"%STARTUP_LOG%" echo [TurboSparx setup] No usable Python runtime was installed. Check transfer diagnostics, TLS and Windows Package Manager availability.
-    call :failed "Python setup failed. Check runtime\startup.log for the exact download or installer error."
+    call :failed "TS-1001" "Python setup failed. Check runtime\startup.log for the exact download or installer error."
     exit /b 1
 )
 call :progress 27 "Installing Python 3.13.17 into the TurboSparx runtime..."
@@ -177,17 +163,17 @@ set "TASK_EXE=%RUNTIME%\python-installer.exe"
 call :managed_task "Installing Python 3.13.17..." 27 600 0 8
 if "!TASK_RC!"=="1223" goto :cancelled
     if errorlevel 1 (
-    call :failed "The Python installer could not complete. See runtime\startup.log."
+    call :failed "TS-1002" "The Python installer could not complete. See runtime\startup.log."
     exit /b 1
 )
 set "PYTHON=%PYDIR%\python.exe"
 if not exist "%PYTHON%" (
-    call :failed "Python setup finished but runtime\python\python.exe is missing. See runtime\startup.log."
+    call :failed "TS-1003" "Python setup finished but runtime\python\python.exe is missing. See runtime\startup.log."
     exit /b 1
 )
 "%PYTHON%" --version >> "%STARTUP_LOG%" 2>&1
 if errorlevel 1 (
-    call :failed "The installed Python runtime could not start. See runtime\startup.log."
+    call :failed "TS-1003" "The installed Python runtime could not start. See runtime\startup.log."
     exit /b 1
 )
 del "%RUNTIME%\python-installer.exe" >nul 2>&1
@@ -207,12 +193,12 @@ if "%USE_VENV%"=="1" (
         "%PYTHON%" -m venv "%VENV%" >> "%STARTUP_LOG%" 2>&1
     )
     if not exist "%VENV%\Scripts\python.exe" (
-        call :failed "Could not create the isolated Python environment. See runtime\startup.log."
+        call :failed "TS-1004" "Could not create the isolated Python environment. See runtime\startup.log."
         exit /b 1
     )
     "%VENV%\Scripts\python.exe" --version >nul 2>&1
     if errorlevel 1 (
-        call :failed "The isolated Python environment could not start. Delete runtime\venv and retry."
+        call :failed "TS-1005" "The isolated Python environment could not start. Delete runtime\venv and retry."
         exit /b 1
     )
     set "PYTHON=%VENV%\Scripts\python.exe"
@@ -239,7 +225,7 @@ if errorlevel 1 (
         )
     )
     if "!PIP_DOWNLOAD_OK!"=="0" (
-        call :failed "Could not download pip after 3 attempts. Check runtime\startup.log."
+        call :failed "TS-1006" "Could not download pip after 3 attempts. Check runtime\startup.log."
         exit /b 1
     )
     set "TASK_KIND=pip-bootstrap"
@@ -248,7 +234,7 @@ if errorlevel 1 (
     call :managed_task "Installing pip into the Python runtime..." 49 600 150 10
     if "!TASK_RC!"=="1223" goto :cancelled
     if errorlevel 1 (
-        call :failed "Could not install pip. See runtime\startup.log."
+        call :failed "TS-1007" "Could not install pip. See runtime\startup.log."
         exit /b 1
     )
     del "%RUNTIME%\get-pip.py" >nul 2>&1
@@ -273,7 +259,7 @@ if "!REQS_MISSING!"=="1" (
     call :managed_task "Installing required Python packages..." 68 1800 150 7
     if "!TASK_RC!"=="1223" goto :cancelled
     if errorlevel 1 (
-        call :failed "Could not install the Python requirements. See runtime\startup.log."
+        call :failed "TS-1008" "Could not install the Python requirements. See runtime\startup.log."
         exit /b 1
     )
 )
@@ -340,7 +326,7 @@ if "!BS_NEEDCHROMIUM!"=="1" (
 set "CAN_LAUNCH_BROWSER=0"
 if "!BS_USABLE!"=="1" set "CAN_LAUNCH_BROWSER=1"
 if not "!CAN_LAUNCH_BROWSER!"=="1" (
-    call :failed "No usable browser could be prepared. Check runtime\startup.log and choose a different browser in Settings."
+    call :failed "TS-1009" "No usable browser could be prepared. Check runtime\startup.log and choose a different browser in Settings."
     exit /b 1
 )
 
@@ -354,7 +340,7 @@ if errorlevel 1 (
     call :managed_task "Downloading interface icons from GitHub..." 96 420 120 1
     if "!TASK_RC!"=="1223" goto :cancelled
     if errorlevel 1 (
-        call :failed "Could not download the TurboSparx interface icons from GitHub. Check your connection and runtime\startup.log."
+        call :failed "TS-1010" "Could not download the TurboSparx interface icons from GitHub. Check your connection and runtime\startup.log."
         exit /b 1
     )
 ) else (
@@ -362,6 +348,17 @@ if errorlevel 1 (
 )
 
 call :progress 98 "Launching your TurboSparx workspace..."
+set "PAYLOAD_MISSING="
+for %%F in (app\turbosparx_bot.py app\launcher_ui.py app\hud_script.py app\maintenance_script.py app\pricing.py app\pricing.json app\theme_data.py launcher\startup.ps1 launcher\startup_splash.ps1 launcher\run_task.ps1 launcher\download_file.ps1 launcher\download_icons.ps1 launcher\browser_state.ps1 launcher\restore_update_backup.ps1 launcher\notify_done.ps1) do (
+    if not exist "%ROOT%%%F" (
+        >>"%STARTUP_LOG%" echo [TurboSparx setup] Missing installation file: %%F
+        set "PAYLOAD_MISSING=1"
+    )
+)
+if defined PAYLOAD_MISSING (
+    call :failed "TS-1012" "TurboSparx installation files are incomplete. Re-extract the full ZIP and relaunch run.bat."
+    exit /b 1
+)
 set "SPARX_ROOT=%ROOT%"
 "%PYTHON%" -W ignore::SyntaxWarning "%ROOT%app\turbosparx_bot.py" >> "%STARTUP_LOG%" 2>&1
 if errorlevel 1 (
@@ -371,9 +368,12 @@ if errorlevel 1 (
         if not errorlevel 1 (
             >>"%STARTUP_LOG%" echo [TurboSparx setup] Previous snapshot restored and relaunched.
             exit /b 0
+        ) else (
+            call :failed "TS-1013" "The previous TurboSparx version could not be restored after the update failed to start. Re-extract the full ZIP and relaunch run.bat."
+            exit /b 1
         )
     )
-    call :failed "TurboSparx stopped unexpectedly. Check runtime\startup.log."
+    call :failed "TS-1011" "TurboSparx stopped unexpectedly. Check runtime\startup.log."
     exit /b 1
 )
 exit /b 0
@@ -611,20 +611,33 @@ rem worker command processor itself so cancellation cannot return to setup code.
 exit 1223
 
 :failed
->>"%STARTUP_LOG%" echo [TurboSparx setup] FAILED: %~1
-set "STATUS_TMP=%STATUS_FILE%.!RANDOM!.tmp"
-> "!STATUS_TMP!" echo FAILED^|%~1
-move /y "!STATUS_TMP!" "%STATUS_FILE%" >nul 2>&1
-if exist "!STATUS_TMP!" ( > "%STATUS_FILE%" echo FAILED^|%~1 & del "!STATUS_TMP!" >nul 2>&1 )
-exit /b 0
-
-:check_required_files
-set "MISSING_INSTALLER_FILE="
-for %%F in (app\turbosparx_bot.py app\launcher_ui.py app\hud_script.py app\maintenance_script.py app\pricing.py app\pricing.json app\theme_data.py launcher\startup.ps1 launcher\startup_splash.ps1 launcher\run_task.ps1 launcher\download_file.ps1 launcher\download_icons.ps1 launcher\browser_state.ps1 launcher\check_engine.ps1 launcher\get_browser_support.ps1 launcher\run_hidden.vbs launcher\check_python.ps1 launcher\ensure_folder_name.ps1 launcher\restore_update_backup.ps1 launcher\notify_done.ps1 launcher\INSTALLER_FILES.txt) do (
-    if not exist "%ROOT%%%F" (
-        echo [MISSING] %%F
-        set "MISSING_INSTALLER_FILE=1"
-    )
+rem %1 = error code (TS-xxxx), %2 = message. Legacy single-argument calls map to TS-1099.
+set "FAIL_CODE=%~1"
+set "FAIL_MSG=%~2"
+if not defined FAIL_MSG (
+    set "FAIL_MSG=%~1"
+    set "FAIL_CODE=TS-1099"
 )
-if defined MISSING_INSTALLER_FILE exit /b 1
+if not defined FAIL_CODE set "FAIL_CODE=TS-1099"
+if not defined FAIL_MSG set "FAIL_MSG=TurboSparx stopped unexpectedly. Check runtime\startup.log."
+>>"%STARTUP_LOG%" echo [TurboSparx setup] FAILED: %FAIL_CODE% - %FAIL_MSG%
+set "ERROR_FILE=%RUNTIME%\startup_error.txt"
+set "ERROR_TMP=%ERROR_FILE%.!RANDOM!.tmp"
+> "!ERROR_TMP!" echo %FAIL_CODE%
+>>"!ERROR_TMP!" echo %FAIL_MSG%
+move /y "!ERROR_TMP!" "%ERROR_FILE%" >nul 2>&1
+if exist "!ERROR_TMP!" (
+    > "%ERROR_FILE%" echo %FAIL_CODE%
+    >>"%ERROR_FILE%" echo %FAIL_MSG%
+    del "!ERROR_TMP!" >nul 2>&1
+)
+set "STATUS_TMP=%STATUS_FILE%.!RANDOM!.tmp"
+> "!STATUS_TMP!" echo FAILED^|%FAIL_CODE%^|%FAIL_MSG%
+move /y "!STATUS_TMP!" "%STATUS_FILE%" >nul 2>&1
+if exist "!STATUS_TMP!" (
+    > "%STATUS_FILE%" echo FAILED^|%FAIL_CODE%^|%FAIL_MSG%
+    del "!STATUS_TMP!" >nul 2>&1
+)
+ping -n 2 127.0.0.1 >nul
+if exist "%ROOT%launcher\error_screen.ps1" start "" powershell.exe -NoLogo -NoProfile -ExecutionPolicy Bypass -STA -WindowStyle Hidden -File "%ROOT%launcher\error_screen.ps1" -RootPath "%ROOT_NOSLASH%" -ErrorFile "%ERROR_FILE%" -LogFile "%STARTUP_LOG%"
 exit /b 0

@@ -181,7 +181,7 @@ def test_download_icons_check_only_reports_valid_repo_icons_and_missing_files(tm
         timeout=60,
     )
     assert valid.returncode == 0, valid.stdout + valid.stderr
-    assert "[icons] All 20 interface icon files are ready." in valid.stdout
+    assert "[icons] All 23 interface icon files are ready." in valid.stdout
 
     empty_dir = tmp_path / "not-created-icons"
     missing = subprocess.run(

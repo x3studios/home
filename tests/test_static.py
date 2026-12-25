@@ -90,18 +90,18 @@ def test_readme_matches_repository_layout():
 
 def test_version_and_dependencies_agree_across_sources():
     pyproject = tomllib.loads(_read("pyproject.toml"))
-    assert pyproject["project"]["version"] == "1.1.0"
+    assert pyproject["project"]["version"] == "1.2.0"
     assert pyproject["project"]["dependencies"] == ["google-genai==3.12.0", "playwright==1.66.1"]
     assert pyproject["tool"]["pytest"]["ini_options"]["testpaths"] == ["tests"]
     assert "TurboSparx" in pyproject["tool"]["ruff"]["extend-exclude"]
 
     bot = _read("TurboSparx/app/turbosparx_bot.py")
-    assert bot.count('APP_VERSION = "1.1.0"') == 1
+    assert bot.count('APP_VERSION = "1.2.0"') == 1
     assert 'APP_NAME = f"TurboSparx [v{APP_VERSION}]"' in bot
     assert "latest published stable release" in bot.lower() or "latest GitHub release is not a stable release" in bot
 
     downloader = _read("TurboSparx/launcher/download_icons.ps1")
-    assert "TurboSparx-Setup/1.1.0" in downloader
+    assert "TurboSparx-Setup/1.2.0" in downloader
 
     task = _read("TurboSparx/launcher/run_task.ps1")
     assert "google-genai==3.12.0" in task
@@ -123,16 +123,46 @@ def test_run_bat_checks_payload_and_downloads_icons_during_setup():
     assert "TASK_KIND=icons-download" in run_bat
     assert "Downloading interface icons from GitHub..." in run_bat
     assert "launcher\\download_icons.ps1" in run_bat
-    preflight = run_bat[run_bat.index(":check_required_files"):]
-    assert "requirements.txt" not in preflight
-    assert "launcher\\download_icons.ps1" in preflight
-    assert "launcher\\ensure_folder_name.ps1" in preflight
-    assert "icons\\" not in preflight
-    assert "pip show playwright" in run_bat
-    assert "pip show google-genai" in run_bat
+    # Opening TurboSparx no longer runs a blocking file preflight in the
+    # visible bootstrap: it hands straight to the hidden worker, and missing
+    # installation files are reported just before launch with TS-1012.
+    assert ":check_required_files" not in run_bat
+    bootstrap = run_bat[run_bat.index('if /i not "%~1"=="--worker" ('):run_bat.index("setlocal EnableDelayedExpansion")]
+    assert "call :failed" not in bootstrap
+    assert "PAYLOAD_MISSING" not in bootstrap
     for module in ("launcher_ui.py", "hud_script.py", "maintenance_script.py", "pricing.py", "theme_data.py"):
         assert f"app\\{module}" in run_bat
         assert (TURBOSPARX / "app" / module).is_file()
+    assert "pip show playwright" in run_bat
+    assert "pip show google-genai" in run_bat
+    progress98 = run_bat.index('call :progress 98 "Launching your TurboSparx workspace..."')
+    payload = run_bat.index('set "PAYLOAD_MISSING="')
+    assert payload > progress98
+    payload_end = run_bat.index('set "SPARX_ROOT=%ROOT%"', payload)
+    payload_block = run_bat[payload:payload_end]
+    for entry in (
+        "app\\turbosparx_bot.py",
+        "app\\launcher_ui.py",
+        "app\\hud_script.py",
+        "app\\maintenance_script.py",
+        "app\\pricing.py",
+        "app\\pricing.json",
+        "app\\theme_data.py",
+        "launcher\\startup.ps1",
+        "launcher\\startup_splash.ps1",
+        "launcher\\run_task.ps1",
+        "launcher\\download_file.ps1",
+        "launcher\\download_icons.ps1",
+        "launcher\\browser_state.ps1",
+        "launcher\\restore_update_backup.ps1",
+        "launcher\\notify_done.ps1",
+    ):
+        assert entry in payload_block, entry
+        assert (TURBOSPARX / entry.replace("\\", "/")).is_file(), entry
+    failed_1012 = payload_block.index('call :failed "TS-1012"')
+    assert payload_block.index("if defined PAYLOAD_MISSING (") < failed_1012
+    assert "requirements.txt" not in payload_block
+    assert "icons\\" not in payload_block
     # Launch-time catch-up for stale version-named install folders runs before
     # the visible bootstrap preflight and exits 42 after handing off.
     assert 'if defined TURBOSPARX_FOLDER_SKIP goto :folder_name_ready' in run_bat
@@ -178,7 +208,7 @@ def test_run_task_installs_pinned_packages_and_downloads_icons():
     assert "-le 3" in downloader
     icons_dir = TURBOSPARX / "icons"
     svgs = sorted(path.name for path in icons_dir.glob("*.svg"))
-    assert len(svgs) == 18
+    assert len(svgs) == 21
     for name in svgs + ["LICENSE.txt", "README.txt"]:
         assert f"'{name}'" in downloader, name
         assert (icons_dir / name).is_file(), name
@@ -190,7 +220,7 @@ def test_package_readme_is_short_plain_text_and_separate_from_github_readme():
 
     assert package_readme != github_readme
     assert package_readme.strip() != github_readme.strip()
-    assert "TurboSparx [v1.1.0] - Quick Start" in package_readme
+    assert "TurboSparx [v1.2.0] - Quick Start" in package_readme
     assert "HOW TO RUN" in package_readme
     assert "run.bat" in package_readme
     assert "Extract the whole ZIP" in package_readme
@@ -245,7 +275,7 @@ def test_installer_manifest_lists_payload():
             assert f"app/{entry.name}" in manifest, entry.name
 
     readme = _read("TurboSparx/launcher/README.txt")
-    assert "TurboSparx [v1.1.0]" in readme
+    assert "TurboSparx [v1.2.0]" in readme
     assert "download_icons.ps1" in readme
     assert "ensure_folder_name.ps1" in readme
     assert "Queue mode" in readme
@@ -816,25 +846,42 @@ def test_v0974_landing_confetti_and_exact_time_unlock():
     for needle in (
         'const confettiCanvas = document.getElementById("confetti-field");',
         "window.crypto.getRandomValues(buf)",
-        "function spawnConfettiFan(cx, cy, count, minSpeed, maxSpeed, angleDeg, spreadDeg)",
+        "const CONFETTI_GRAVITY = 1400;",
+        "const CONFETTI_DRAG_FLOOR = 0.84;",
+        "const CONFETTI_FIREWORK_PALETTES = [",
+        "function spawnConfettiFan(cx, cy, count, minRise, maxRise, angleDeg, spreadDeg)",
         "function sizeConfettiCanvas()",
         "const areaScale = (confettiW * confettiH) / (1280 * 800);",
         "confettiPieceScale = Math.max(0.62, Math.min(1.3, Math.sqrt(areaScale)));",
-        "confettiSpeedScale = Math.max(0.66, Math.min(1.4, Math.pow(areaScale, 0.35)));",
+        "confettiPhysicsScale = Math.max(0.45, Math.min(1.8, confettiH / 800));",
         "confettiCountScale = Math.max(0.4, Math.min(1, areaScale));",
         "document.documentElement.clientWidth || window.innerWidth || 1",
         "document.documentElement.clientHeight || window.innerHeight || 1",
+        "function confettiPiece(x, y, vx, vy, options)",
         "function planConfettiShow()",
+        "confettiReseed();",
         "const bottomY = confettiH + 8;",
-        'x: confettiW * 0.5, y: bottomY, kind: "fan", count: firstFan, min: 760, max: 1420, angle: -90, spread: compact ? 38 : 30',
-        'x: confettiW * 0.5, y: bottomY, kind: "fan", count: secondFan, min: 680, max: 1300, angle: -90, spread: compact ? 46 : 38',
-        'x: confettiW * 0.5, y: bottomY, kind: "fan", count: thirdFan, min: 600, max: 1180, angle: -90, spread: compact ? 54 : 46',
-        'x: -10, y: bottomY, kind: "fan", count: sideCount, min: 720, max: 1340, angle: -62, spread: 20',
-        'x: confettiW + 10, y: bottomY, kind: "fan", count: sideCount, min: 720, max: 1340, angle: -118, spread: 20',
-        "x: confettiW * confettiRange(0.05, 0.95)",
+        'confettiPending.push({ at: confettiStarted, kind: "fan", x: confettiW * 0.5, y: bottomY, count: firstFan, minRise: 0.82, maxRise: 1.36, angle: -90, spread: compact ? 20 : 30 });',
+        'confettiPending.push({ at: confettiStarted + confettiRange(150, 280), kind: "fan", x: confettiW * 0.5, y: bottomY, count: secondFan, minRise: 0.76, maxRise: 1.28, angle: -90, spread: compact ? 25 : 38 });',
+        'confettiPending.push({ at: confettiStarted + confettiRange(310, 500), kind: "fan", x: confettiW * 0.5, y: bottomY, count: thirdFan, minRise: 0.68, maxRise: 1.18, angle: -90, spread: compact ? 30 : 46 });',
+        'confettiPending.push({ at: confettiStarted + confettiRange(180, 360), kind: "fan", x: -10, y: bottomY, count: sideCount, minRise: 0.74, maxRise: 1.22, angle: -62, spread: 20 });',
+        'confettiPending.push({ at: confettiStarted + confettiRange(180, 360), kind: "fan", x: confettiW + 10, y: bottomY, count: sideCount, minRise: 0.74, maxRise: 1.22, angle: -118, spread: 20 });',
+        "const bx = confettiW * confettiRange(0.18, 0.82);",
+        "const inward = (0.5 - bx / confettiW) * 2;",
         "y: bottomY,",
-        "angle: -90 + confettiRange(-14, 14),",
-        "spread: confettiRange(16, 30)",
+        "minRise: 0.54,",
+        "maxRise: 1.12,",
+        "angle: -90 + inward * confettiRange(4, 14),",
+        "spread: compact ? 10 : confettiRange(14, 26)",
+        "const fireworkCount = compact ? 3 : 5;",
+        'kind: "firework",',
+        "x: confettiW * confettiRange(0.25, 0.75),",
+        "y: confettiH * confettiRange(0.10, 0.34)",
+        "function launchConfettiFirework(ev, now)",
+        "function spawnConfettiBurst(cx, cy, count, palette)",
+        "function burstConfettiFirework(rocket, now)",
+        "function drawConfettiFlash(target, flash, now)",
+        "function drawConfettiRocket(target, rocket, now)",
         "function handleConfettiResize()",
         'window.addEventListener("resize", handleConfettiResize);',
         'window.addEventListener("orientationchange", handleConfettiResize);',
@@ -858,9 +905,9 @@ def test_v0974_landing_confetti_and_exact_time_unlock():
         "if (!unlocked) {\n            e.preventDefault();",
     ):
         assert needle in html, needle
-    # Every spray launches upward from the bottom edge (bottom-middle first,
-    # then random spots along the bottom). Nothing tracks the cursor, bursts
-    # mid-page or rains down from the top.
+    # Every ground spray launches upward from the bottom edge (bottom-middle
+    # first, then random spots along the bottom). Nothing tracks the cursor.
+    # Firework shells are the only bursts, and they are deliberate.
     for removed in (
         "rememberConfettiPointer",
         "confettiPointerX",
@@ -873,10 +920,11 @@ def test_v0974_landing_confetti_and_exact_time_unlock():
         '"mousedown"',
         '"touchstart"',
         '"touchmove"',
-        "spawnConfettiBurst",
         "spawnConfettiRain",
         "confettiRainUntil",
         "confettiNextRain",
+        "confettiSpeedScale",
+        "cullTop",
         "bottomX",
         "MIDDLE-BOTTOM",
         "const fanAngle",
@@ -884,11 +932,16 @@ def test_v0974_landing_confetti_and_exact_time_unlock():
         "y: oy",
         "x: confettiW * confettiRange(0.07, 0.93)",
         "y: confettiH * confettiRange(0.08, 0.86)",
+        "x: confettiW * confettiRange(0.05, 0.95)",
         "confettiRange(-30, -6)",
         "y: confettiH - 6",
         "confettiW * confettiRange(0.42, 0.58)",
     ):
         assert removed not in confetti, removed
+    # A firework shell is a radial burst (all 360 degrees), unlike the ground fans.
+    burst = confetti[confetti.index("function spawnConfettiBurst("):confetti.index("function planConfettiShow()")]
+    assert "Math.sin(angle) * speed" in burst
+    assert "-upSpeed" not in burst
     # Unlock inside tick triggers the confetti; GitHub and download clicks catch up first.
     tick_start = html.index("function tick()")
     tick_body = html[tick_start:html.index("function resolveLatestStableZipUrl", tick_start)]
@@ -899,6 +952,83 @@ def test_v0974_landing_confetti_and_exact_time_unlock():
     dl_click = html[html.index("dlBtn.addEventListener(\"click\""):]
     assert "tick();" in dl_click[:180]
     assert dl_click[:220].index("tick();") < dl_click[:220].index("if (!unlocked || dlBtn.disabled) return;")
+
+
+def test_confetti_reaches_top_edge_descends_and_bursts_fireworks():
+    html = _read("index.html")
+    confetti_start = html.index("1b. RELEASE CONFETTI")
+    confetti_end = html.index("2. COUNTDOWN", confetti_start)
+    confetti = html[confetti_start:confetti_end]
+
+    # Ballistic lift is solved from gravity and viewport height (rise given in
+    # viewport heights), so pieces clear the top edge instead of peaking
+    # partway up. The opening fan can rise up to 1.36 viewport heights.
+    fan = confetti[confetti.index("function spawnConfettiFan("):confetti.index("function spawnConfettiBurst(")]
+    assert "const rise = confettiRange(minRise, maxRise) * confettiH;" in fan
+    assert "const upSpeed = Math.sqrt(2 * gravity * Math.max(1, rise));" in fan
+    assert "confettiPieces.push(confettiPiece(" in fan
+    assert "-upSpeed" in fan
+    for rise in ("minRise: 0.82, maxRise: 1.36", "minRise: 0.76, maxRise: 1.28",
+                 "minRise: 0.68, maxRise: 1.18", "minRise: 0.74, maxRise: 1.22"):
+        assert rise in confetti, rise
+    assert "minRise: 0.54," in confetti and "maxRise: 1.12," in confetti
+
+    # Vertical motion is gravity only (no vertical drag) and the lifetime is
+    # always longer than the ballistic fall to the bottom cull line, so no
+    # piece can fade or expire in mid-air on the way down.
+    piece = confetti[confetti.index("function confettiPiece("):confetti.index("function spawnConfettiFan(")]
+    assert "const gravity = CONFETTI_GRAVITY * confettiPhysicsScale;" in piece
+    assert "const fallTo = confettiH + Math.max(80, confettiH * 0.15);" in piece
+    assert "const flight = (-vy + Math.sqrt(Math.max(0, vy * vy + 2 * gravity * fallDistance))) / gravity;" in piece
+    assert "life: Math.max(1.6, flight + 2.2)" in piece
+    assert "gravity: gravity," in piece
+    assert "drag: Math.max(CONFETTI_DRAG_FLOOR, Math.min(0.992, 1 - Math.abs(vx) / (60 * drift)))," in piece
+    assert "function confettiLimitVx(vx, limit)" in confetti
+    frame_start = html.index("function confettiFrame(now)")
+    frame = html[frame_start:html.index("function startConfetti()", frame_start)]
+    assert "p.vx *= Math.pow(p.drag, dragStep);" in frame
+    assert "p.vy += p.gravity * dt;" in frame
+    assert "p.vy = p.vy *" not in frame
+    assert "p.vy *=" not in frame
+
+    # Culling happens only at the bottom and sides: there is no top cut-off,
+    # so pieces that travel above the viewport arc back down into view.
+    assert "const cullBottom = confettiH + Math.max(80, confettiH * 0.15);" in frame
+    assert "const cullSide = Math.max(140, confettiW * 0.2);" in frame
+    assert "if (p.age < p.life && p.y < cullBottom && p.x > -cullSide && p.x < confettiW + cullSide) {" in frame
+    assert "cullTop" not in confetti
+    assert "p.y > -" not in confetti
+
+    # Firework confetti: scheduled shells launch as rockets, then burst into a
+    # 360-degree palette-coloured spray with an expanding flash.
+    plan = confetti[confetti.index("function planConfettiShow()"):confetti.index("function launchConfettiFirework(")]
+    assert "const fireworkCount = compact ? 3 : 5;" in plan
+    assert "at: confettiStarted + confettiRange(380, 620) + i * confettiRange(560, 760)," in plan
+    assert 'kind: "firework",' in plan
+    burst = confetti[confetti.index("function spawnConfettiBurst("):confetti.index("function planConfettiShow()")]
+    assert "const angle = (i / count) * Math.PI * 2 + confettiRange(-0.1, 0.1);" in burst
+    assert "const outer = i % 5 < 3;" in burst
+    assert "const speed = confettiRange(outer ? 560 : 260, outer ? 840 : 440) * confettiPhysicsScale;" in burst
+    assert "confettiLimitVx(Math.cos(angle) * speed, limit)" in burst
+    assert "{ color: confettiPick(colors), driftLimit: limit }" in burst
+    launch = confetti[confetti.index("function launchConfettiFirework("):confetti.index("function confettiRocketPosition(")]
+    assert "burnMs: confettiRange(520, 760)," in launch
+    assert "palette: confettiPick(CONFETTI_FIREWORK_PALETTES)," in launch
+    assert "count: Math.max(32, Math.round((compact ? 48 : 68) * Math.max(0.55, confettiCountScale)))" in launch
+    assert 'if (ev.kind === "firework") {\n            launchConfettiFirework(ev, now);' in frame
+    assert "if (now - rocket.start >= rocket.burnMs) {" in frame
+    assert "burstConfettiFirework(rocket, now);" in frame
+    assert "function burstConfettiFirework(rocket, now)" in confetti
+    assert "spawnConfettiBurst(rocket.x, rocket.y, rocket.count, rocket.palette);" in confetti
+    assert "confettiFlashes.push({" in confetti
+    assert "duration: 460," in confetti
+    assert "if (confettiPending.length || confettiPieces.length || confettiRockets.length || confettiFlashes.length) {" in frame
+
+    # Reduced motion keeps a calm still frame but still includes firework bursts.
+    reduced = confetti[confetti.index("if (prefersReducedMotion)"):]
+    assert "spawnConfettiBurst(\n" in reduced
+    assert "CONFETTI_FIREWORK_PALETTES[i % CONFETTI_FIREWORK_PALETTES.length]" in reduced
+    assert "confettiRockets = [];\n          confettiFlashes = [];" in reduced
 
 
 def test_hidden_ctrl_q_confetti_trigger_respects_full_show_cooldown():
@@ -921,12 +1051,17 @@ def test_hidden_ctrl_q_confetti_trigger_respects_full_show_cooldown():
         "startConfetti();"
     )
     # Cooldown covers the whole show: startConfetti refuses overlapping runs,
-    # and confettiFinish only runs once pending sprays and every piece are gone.
+    # and confettiFinish only runs once pending sprays, pieces, rockets and
+    # flashes are all gone.
     assert "if (!confettiCanvas || !confettiCtx || confettiRunning) return;" in html
     frame_start = html.index("function confettiFrame(now)")
     frame = html[frame_start:html.index("function startConfetti()", frame_start)]
-    assert "if (confettiPending.length || confettiPieces.length)" in frame
+    assert "if (confettiPending.length || confettiPieces.length || confettiRockets.length || confettiFlashes.length) {" in frame
     assert "confettiFinish();" in frame
+    finish_start = html.index("function confettiFinish()")
+    finish = html[finish_start:html.index("function confettiFrame(now)", finish_start)]
+    for cleared in ("confettiPieces = [];", "confettiPending = [];", "confettiRockets = [];", "confettiFlashes = [];"):
+        assert cleared in finish, cleared
     # Hidden: nothing about the shortcut is surfaced in the page markup or text.
     non_script = re.sub(r"<script\b[^>]*>.*?</script>", "", html, flags=re.S | re.I)
     assert "ctrl" not in non_script.lower()
@@ -1075,7 +1210,7 @@ def test_v0974_hud_controls_and_bot_feature_surface():
 
 def test_v0974_payload_scripts_and_manifest_cover_new_features():
     manifest = _read("TurboSparx/launcher/INSTALLER_FILES.txt")
-    assert "TurboSparx [v1.1.0]" in manifest
+    assert "TurboSparx [v1.2.0]" in manifest
     for entry in (
         "app/pricing.py",
         "app/pricing.json",
@@ -1187,16 +1322,16 @@ def test_v100_docs_describe_profiles_page_editing():
     assert "latest published **stable** release only" in readme
 
     package = _read("TurboSparx/README.txt")
-    assert "TurboSparx [v1.1.0] - Quick Start" in package
+    assert "TurboSparx [v1.2.0] - Quick Start" in package
     assert "create, edit and queue them on the Profiles" in package
     assert "dashboard shows the active profile read-only" in package
 
     launcher = _read("TurboSparx/launcher/README.txt")
-    assert "TurboSparx [v1.1.0] - Windows package" in launcher
+    assert "TurboSparx [v1.2.0] - Windows package" in launcher
     assert "profiles are created, edited (including rename, school, username, password and answer delay) and deleted on the Profiles page" in launcher
     assert "shows the active profile read-only" in launcher
 
     manifest = _read("TurboSparx/launcher/INSTALLER_FILES.txt")
-    assert "TurboSparx [v1.1.0] installer package" in manifest
-    assert "v1.1.0 APP BEHAVIOUR" in manifest
+    assert "TurboSparx [v1.2.0] installer package" in manifest
+    assert "v1.2.0 APP BEHAVIOUR" in manifest
     assert "Saved profiles are created, edited (including rename, school, username, password and answer delay) and deleted on the Profiles page." in manifest

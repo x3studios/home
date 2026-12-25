@@ -988,6 +988,13 @@
           <span>Support Me</span>
         </a>
 
+        <a id="discord-btn" class="header-support header-discord" href="https://discord.gg/zY4wkTTwsG" target="_blank" rel="noopener noreferrer" title="Join the TurboSparx Discord">
+          <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+            <path d="M20.317 4.3698a19.7913 19.7913 0 00-4.8851-1.5152.0741.0741 0 00-.0785.0371c-.211.3753-.4447.8648-.6083 1.2495-1.8447-.2762-3.68-.2762-5.4868 0-.1636-.3933-.4058-.8742-.6177-1.2495a.077.077 0 00-.0785-.037 19.7363 19.7363 0 00-4.8852 1.515.0699.0699 0 00-.0321.0277C.5334 9.0458-.319 13.5799.0992 18.0578a.0824.0824 0 00.0312.0561c2.0528 1.5076 4.0413 2.4228 5.9929 3.0294a.0777.0777 0 00.0842-.0276c.4616-.6304.8731-1.2952 1.226-1.9942a.076.076 0 00-.0416-.1057c-.6528-.2476-1.2743-.5495-1.8722-.8923a.077.077 0 01-.0076-.1277c.1258-.0943.2517-.1923.3718-.2914a.0743.0743 0 01.0776-.0105c3.9278 1.7933 8.18 1.7933 12.0614 0a.0739.0739 0 01.0785.0095c.1202.099.246.1981.3728.2924a.077.077 0 01-.0066.1276 12.2986 12.2986 0 01-1.873.8914.0766.0766 0 00-.0407.1067c.3604.698.7719 1.3628 1.225 1.9932a.076.076 0 00.0842.0286c1.961-.6067 3.9495-1.5219 6.0023-3.0294a.077.077 0 00.0313-.0552c.5004-5.177-.8382-9.6739-3.5485-13.6604a.061.061 0 00-.0312-.0286zM8.02 15.3312c-1.1825 0-2.1569-1.0857-2.1569-2.419 0-1.3332.9555-2.4189 2.157-2.4189 1.2108 0 2.1757 1.0952 2.1568 2.419 0 1.3332-.9555 2.4189-2.1569 2.4189zm7.9748 0c-1.1825 0-2.1569-1.0857-2.1569-2.419 0-1.3332.9554-2.4189 2.1569-2.4189 1.2108 0 2.1757 1.0952 2.1568 2.419 0 1.3332-.946 2.4189-2.1568 2.4189Z"/>
+          </svg>
+          <span>Join Discord</span>
+        </a>
+
         <div class="status-pill">
           <span id="status-dot" class="dot"></span>
           <span id="status-text">Releases Jan 9, 2027 15:00 GMT</span>
@@ -1461,24 +1468,39 @@
       requestAnimationFrame(loop);
 
       /* =========================================================
-         1b. RELEASE CONFETTI: BOTTOM-UP SPRAYS FROM THE MIDDLE AND
-         RANDOM SPOTS ALONG THE BOTTOM EDGE
-         Never follows the cursor: every spray fires upward from the
-         bottom of the viewport. Seeded from fresh entropy every page
-         load, so each refresh differs. Piece size, speed and density
-         scale with the current device viewport.
+         1b. RELEASE CONFETTI: BOTTOM-UP BALLISTIC SPRAYS AND
+         FIREWORK SHELLS
+         Never follows the cursor. Every spray fires upward from the
+         bottom of the viewport with enough lift to reach the top edge
+         (some pieces arc above it), then gravity alone brings every
+         piece back down and out through the bottom. Firework shells
+         burst mid-air and scatter confetti in every direction. Seeded
+         from fresh entropy every page load, so each refresh differs.
+         Piece size and density scale with the current device viewport;
+         gravity scales with viewport height so timing stays consistent.
          ========================================================= */
       const confettiCanvas = document.getElementById("confetti-field");
       const confettiCtx = confettiCanvas ? confettiCanvas.getContext("2d") : null;
       const CONFETTI_COLORS = ["#f43f5e", "#fb923c", "#facc15", "#4ade80", "#22d3ee", "#60a5fa", "#a78bfa", "#f472b6", "#f8fafc"];
       const CONFETTI_SHAPES = ["rect", "ribbon", "circle", "triangle"];
+      const CONFETTI_GRAVITY = 1400;
+      const CONFETTI_DRAG_FLOOR = 0.84;
+      const CONFETTI_FIREWORK_PALETTES = [
+        ["#f43f5e", "#fb7185", "#fda4af", "#fecdd3", "#fff1f2"],
+        ["#facc15", "#f59e0b", "#fde047", "#fef08a", "#fffbeb"],
+        ["#22d3ee", "#38bdf8", "#60a5fa", "#a5f3fc", "#e0f2fe"],
+        ["#4ade80", "#34d399", "#a7f3d0", "#86efac", "#f0fdf4"],
+        ["#a78bfa", "#c084fc", "#f472b6", "#e879f9", "#fae8ff"]
+      ];
       let confettiW = 0;
       let confettiH = 0;
       let confettiPieceScale = 1;
-      let confettiSpeedScale = 1;
+      let confettiPhysicsScale = 1;
       let confettiCountScale = 1;
       let confettiPieces = [];
       let confettiPending = [];
+      let confettiRockets = [];
+      let confettiFlashes = [];
       let confettiStarted = 0;
       let confettiLastFrame = 0;
       let confettiRaf = 0;
@@ -1511,6 +1533,14 @@
         return list[Math.floor(confettiRand() * list.length) % list.length];
       }
 
+      function confettiRgba(hex, alpha) {
+        const raw = String(hex || "").replace("#", "");
+        const full = raw.length === 3 ? raw.split("").map(function (c) { return c + c; }).join("") : raw;
+        const value = parseInt(full, 16);
+        if (full.length !== 6 || !isFinite(value)) return "rgba(255,255,255," + alpha + ")";
+        return "rgba(" + ((value >> 16) & 255) + "," + ((value >> 8) & 255) + "," + (value & 255) + "," + alpha + ")";
+      }
+
       function sizeConfettiCanvas() {
         if (!confettiCanvas || !confettiCtx) return;
         const dpr = Math.min(window.devicePixelRatio || 1, 2);
@@ -1523,14 +1553,30 @@
         // tablets/desktops scale up gently, and landscape/short windows stay proportional.
         const areaScale = (confettiW * confettiH) / (1280 * 800);
         confettiPieceScale = Math.max(0.62, Math.min(1.3, Math.sqrt(areaScale)));
-        confettiSpeedScale = Math.max(0.66, Math.min(1.4, Math.pow(areaScale, 0.35)));
+        confettiPhysicsScale = Math.max(0.45, Math.min(1.8, confettiH / 800));
         confettiCountScale = Math.max(0.4, Math.min(1, areaScale));
       }
 
-      function confettiPiece(x, y, vx, vy) {
+      function confettiLimitVx(vx, limit) {
+        // Horizontal drag fades sideways drift without touching vertical
+        // gravity, so every piece follows a clean up-then-down arc.
+        const maxVx = 60 * (1 - CONFETTI_DRAG_FLOOR) * Math.max(36, limit * 0.7);
+        return Math.max(-maxVx, Math.min(maxVx, vx));
+      }
+
+      function confettiPiece(x, y, vx, vy, options) {
+        const opts = options || {};
         const size = confettiRange(5, 11) * confettiPieceScale;
         const shape = confettiPick(CONFETTI_SHAPES);
         const ribbon = shape === "ribbon";
+        const gravity = CONFETTI_GRAVITY * confettiPhysicsScale;
+        const driftLimit = Math.max(36, opts.driftLimit === undefined ? confettiW * 0.46 : opts.driftLimit);
+        const drift = Math.max(36, driftLimit * confettiRange(0.7, 1));
+        // Time until the piece falls past the bottom cull line; lifetime is
+        // always longer than that fall, so no piece ever fades out mid-air.
+        const fallTo = confettiH + Math.max(80, confettiH * 0.15);
+        const fallDistance = Math.max(0, fallTo - y);
+        const flight = (-vy + Math.sqrt(Math.max(0, vy * vy + 2 * gravity * fallDistance))) / gravity;
         return {
           x: x,
           y: y,
@@ -1538,31 +1584,58 @@
           vy: vy,
           w: ribbon ? size * 0.55 : size,
           h: ribbon ? size * (1.8 + confettiRand() * 1.3) : size * confettiRange(0.55, 1.05),
-          color: confettiPick(CONFETTI_COLORS),
+          color: opts.color || confettiPick(CONFETTI_COLORS),
           shape: ribbon ? "ribbon" : shape,
           rot: confettiRange(0, Math.PI * 2),
           vr: confettiRange(-9, 9),
           tilt: confettiRange(0.35, 1),
           wobble: confettiRange(0, Math.PI * 2),
           wobbleSpeed: confettiRange(3, 8),
-          gravity: confettiRange(620, 880) * confettiSpeedScale,
-          drag: confettiRange(0.982, 0.992),
+          gravity: gravity,
+          drag: Math.max(CONFETTI_DRAG_FLOOR, Math.min(0.992, 1 - Math.abs(vx) / (60 * drift))),
           age: 0,
-          life: confettiRange(4.2, 7.2)
+          life: Math.max(1.6, flight + 2.2)
         };
       }
 
-      function spawnConfettiFan(cx, cy, count, minSpeed, maxSpeed, angleDeg, spreadDeg) {
-        const scale = confettiSpeedScale;
+      function spawnConfettiFan(cx, cy, count, minRise, maxRise, angleDeg, spreadDeg) {
+        // minRise/maxRise are fractions of viewport height: ballistic lift
+        // (v^2 / 2g) is solved from gravity so the apex lands where intended.
+        const gravity = CONFETTI_GRAVITY * confettiPhysicsScale;
+        const inside = cx >= 0 && cx <= confettiW;
+        const driftRoom = inside ? Math.min(cx, confettiW - cx) * 0.78 : confettiW * 0.5 * 0.78;
+        const driftLimit = Math.max(32, Math.min(confettiW * 0.46, driftRoom));
         const jitter = 12 * confettiPieceScale;
         for (let i = 0; i < count; i++) {
-          const angle = (angleDeg + confettiRange(-spreadDeg, spreadDeg)) * Math.PI / 180;
-          const speed = confettiRange(minSpeed, maxSpeed) * scale;
+          const rise = confettiRange(minRise, maxRise) * confettiH;
+          const upSpeed = Math.sqrt(2 * gravity * Math.max(1, rise));
+          const offset = (angleDeg + 90 + confettiRange(-spreadDeg, spreadDeg)) * Math.PI / 180;
+          const vx = confettiLimitVx(upSpeed * Math.tan(offset), driftLimit);
           confettiPieces.push(confettiPiece(
             cx + confettiRange(-jitter, jitter),
             cy + confettiRange(-jitter * 0.6, jitter * 0.6),
-            Math.cos(angle) * speed + confettiRange(-40, 40) * scale,
-            Math.sin(angle) * speed
+            vx,
+            -upSpeed,
+            { driftLimit: driftLimit }
+          ));
+        }
+      }
+
+      function spawnConfettiBurst(cx, cy, count, palette) {
+        // Firework shell: a radial 360-degree spray, denser on the outer ring.
+        const limit = Math.max(44, Math.min(confettiW * 0.36, Math.min(cx, confettiW - cx) * 0.86));
+        const colors = palette && palette.length ? palette : CONFETTI_COLORS;
+        const jitter = 5 * confettiPieceScale;
+        for (let i = 0; i < count; i++) {
+          const outer = i % 5 < 3;
+          const angle = (i / count) * Math.PI * 2 + confettiRange(-0.1, 0.1);
+          const speed = confettiRange(outer ? 560 : 260, outer ? 840 : 440) * confettiPhysicsScale;
+          confettiPieces.push(confettiPiece(
+            cx + confettiRange(-jitter, jitter),
+            cy + confettiRange(-jitter, jitter),
+            confettiLimitVx(Math.cos(angle) * speed, limit),
+            Math.sin(angle) * speed,
+            { color: confettiPick(colors), driftLimit: limit }
           ));
         }
       }
@@ -1571,6 +1644,8 @@
         confettiReseed();
         confettiPieces = [];
         confettiPending = [];
+        confettiRockets = [];
+        confettiFlashes = [];
         confettiStarted = performance.now();
         confettiLastFrame = confettiStarted;
         const compact = Math.min(confettiW, confettiH) < 560;
@@ -1579,31 +1654,80 @@
         const secondFan = Math.max(24, Math.round(72 * confettiCountScale));
         const thirdFan = Math.max(18, Math.round(58 * confettiCountScale));
         // 1. The show opens from the bottom middle with tall upward fans that
-        //    rise into the page, then widen out. Never tied to the pointer.
-        confettiPending.push({ at: confettiStarted, x: confettiW * 0.5, y: bottomY, kind: "fan", count: firstFan, min: 760, max: 1420, angle: -90, spread: compact ? 38 : 30 });
-        confettiPending.push({ at: confettiStarted + confettiRange(150, 280), x: confettiW * 0.5, y: bottomY, kind: "fan", count: secondFan, min: 680, max: 1300, angle: -90, spread: compact ? 46 : 38 });
-        confettiPending.push({ at: confettiStarted + confettiRange(310, 500), x: confettiW * 0.5, y: bottomY, kind: "fan", count: thirdFan, min: 600, max: 1180, angle: -90, spread: compact ? 54 : 46 });
+        //    reach the top edge and arc above it before falling back through.
+        confettiPending.push({ at: confettiStarted, kind: "fan", x: confettiW * 0.5, y: bottomY, count: firstFan, minRise: 0.82, maxRise: 1.36, angle: -90, spread: compact ? 20 : 30 });
+        confettiPending.push({ at: confettiStarted + confettiRange(150, 280), kind: "fan", x: confettiW * 0.5, y: bottomY, count: secondFan, minRise: 0.76, maxRise: 1.28, angle: -90, spread: compact ? 25 : 38 });
+        confettiPending.push({ at: confettiStarted + confettiRange(310, 500), kind: "fan", x: confettiW * 0.5, y: bottomY, count: thirdFan, minRise: 0.68, maxRise: 1.18, angle: -90, spread: compact ? 30 : 46 });
         // 2. Bottom corners sweep upward and inward, still rising from below.
         const sideCount = Math.max(16, Math.round(56 * confettiCountScale));
-        confettiPending.push({ at: confettiStarted + confettiRange(180, 360), x: -10, y: bottomY, kind: "fan", count: sideCount, min: 720, max: 1340, angle: -62, spread: 20 });
-        confettiPending.push({ at: confettiStarted + confettiRange(180, 360), x: confettiW + 10, y: bottomY, kind: "fan", count: sideCount, min: 720, max: 1340, angle: -118, spread: 20 });
-        // 3. Upward sprays pop out of random spots anywhere along the bottom
-        //    edge for a few seconds (different every refresh).
+        confettiPending.push({ at: confettiStarted + confettiRange(180, 360), kind: "fan", x: -10, y: bottomY, count: sideCount, minRise: 0.74, maxRise: 1.22, angle: -62, spread: 20 });
+        confettiPending.push({ at: confettiStarted + confettiRange(180, 360), kind: "fan", x: confettiW + 10, y: bottomY, count: sideCount, minRise: 0.74, maxRise: 1.22, angle: -118, spread: 20 });
+        // 3. Upward sprays pop out of random spots along the bottom edge,
+        //    leaning back toward the middle, for a few seconds.
         const bottomFans = Math.max(10, Math.round((18 + Math.floor(confettiRand() * 10)) * Math.max(0.55, confettiCountScale)));
         for (let i = 0; i < bottomFans; i++) {
+          const bx = confettiW * confettiRange(0.18, 0.82);
+          const inward = (0.5 - bx / confettiW) * 2;
           confettiPending.push({
             at: confettiStarted + confettiRange(240, 4200),
-            x: confettiW * confettiRange(0.05, 0.95),
-            y: bottomY,
             kind: "fan",
+            x: bx,
+            y: bottomY,
             count: Math.max(10, Math.round((20 + Math.floor(confettiRand() * 18)) * Math.max(0.5, confettiCountScale))),
-            min: 600,
-            max: 1280,
-            angle: -90 + confettiRange(-14, 14),
-            spread: confettiRange(16, 30)
+            minRise: 0.54,
+            maxRise: 1.12,
+            angle: -90 + inward * confettiRange(4, 14),
+            spread: compact ? 10 : confettiRange(14, 26)
+          });
+        }
+        // 4. Firework shells launch on a spread-out cadence and burst mid-air,
+        //    throwing confetti in every direction (including above the top).
+        const fireworkCount = compact ? 3 : 5;
+        for (let i = 0; i < fireworkCount; i++) {
+          confettiPending.push({
+            at: confettiStarted + confettiRange(380, 620) + i * confettiRange(560, 760),
+            kind: "firework",
+            x: confettiW * confettiRange(0.25, 0.75),
+            y: confettiH * confettiRange(0.10, 0.34)
           });
         }
         confettiPending.sort(function (a, b) { return a.at - b.at; });
+      }
+
+      function launchConfettiFirework(ev, now) {
+        const compact = Math.min(confettiW, confettiH) < 560;
+        confettiRockets.push({
+          x0: Math.max(0, Math.min(confettiW, ev.x + confettiW * confettiRange(-0.07, 0.07))),
+          y0: confettiH + 8,
+          x: Math.max(0, Math.min(confettiW, ev.x)),
+          y: Math.max(0, Math.min(confettiH, ev.y)),
+          start: now,
+          burnMs: confettiRange(520, 760),
+          palette: confettiPick(CONFETTI_FIREWORK_PALETTES),
+          count: Math.max(32, Math.round((compact ? 48 : 68) * Math.max(0.55, confettiCountScale)))
+        });
+      }
+
+      function confettiRocketPosition(rocket, now) {
+        const t = Math.max(0, Math.min(1, (now - rocket.start) / rocket.burnMs));
+        const eased = 1 - (1 - t) * (1 - t);
+        return {
+          x: rocket.x0 + (rocket.x - rocket.x0) * eased,
+          y: rocket.y0 + (rocket.y - rocket.y0) * eased
+        };
+      }
+
+      function burstConfettiFirework(rocket, now) {
+        spawnConfettiBurst(rocket.x, rocket.y, rocket.count, rocket.palette);
+        const compact = Math.min(confettiW, confettiH) < 560;
+        confettiFlashes.push({
+          x: rocket.x,
+          y: rocket.y,
+          start: now,
+          duration: 460,
+          color: rocket.palette[0],
+          radius: (compact ? 72 : 112) * confettiPieceScale
+        });
       }
 
       function drawConfettiPiece(target, p) {
@@ -1638,11 +1762,64 @@
         target.restore();
       }
 
-      function drawConfetti() {
+      function drawConfettiFlash(target, flash, now) {
+        const t = Math.max(0, Math.min(1, (now - flash.start) / flash.duration));
+        const fade = 1 - t;
+        if (fade <= 0) return;
+        const radius = flash.radius * (0.45 + t * 0.75);
+        const glow = target.createRadialGradient(flash.x, flash.y, 0, flash.x, flash.y, radius);
+        glow.addColorStop(0, confettiRgba(flash.color, 0.5 * fade));
+        glow.addColorStop(0.45, confettiRgba(flash.color, 0.22 * fade));
+        glow.addColorStop(1, confettiRgba(flash.color, 0));
+        target.save();
+        target.globalCompositeOperation = "lighter";
+        target.fillStyle = glow;
+        target.beginPath();
+        target.arc(flash.x, flash.y, radius, 0, Math.PI * 2);
+        target.fill();
+        target.strokeStyle = confettiRgba(flash.color, 0.9);
+        target.globalAlpha = 0.55 * fade;
+        target.lineWidth = Math.max(1, 2.4 * confettiPieceScale * fade);
+        target.beginPath();
+        target.arc(flash.x, flash.y, flash.radius * (0.35 + t * 1.1), 0, Math.PI * 2);
+        target.stroke();
+        target.restore();
+      }
+
+      function drawConfettiRocket(target, rocket, now) {
+        const pos = confettiRocketPosition(rocket, now);
+        const tail = confettiRocketPosition(rocket, now - 42);
+        target.save();
+        target.globalCompositeOperation = "lighter";
+        target.lineCap = "round";
+        target.strokeStyle = confettiRgba(rocket.palette[0], 0.55);
+        target.lineWidth = Math.max(1.5, 2.6 * confettiPieceScale);
+        target.beginPath();
+        target.moveTo(tail.x, Math.min(confettiH, tail.y));
+        target.lineTo(pos.x, Math.min(confettiH, pos.y));
+        target.stroke();
+        const head = target.createRadialGradient(pos.x, pos.y, 0, pos.x, pos.y, 16 * confettiPieceScale);
+        head.addColorStop(0, "rgba(255,255,255,0.95)");
+        head.addColorStop(0.35, confettiRgba(rocket.palette[0], 0.8));
+        head.addColorStop(1, confettiRgba(rocket.palette[0], 0));
+        target.fillStyle = head;
+        target.beginPath();
+        target.arc(pos.x, pos.y, 16 * confettiPieceScale, 0, Math.PI * 2);
+        target.fill();
+        target.restore();
+      }
+
+      function drawConfetti(now) {
         if (!confettiCtx) return;
         confettiCtx.clearRect(0, 0, confettiW, confettiH);
+        for (let i = 0; i < confettiFlashes.length; i++) {
+          drawConfettiFlash(confettiCtx, confettiFlashes[i], now);
+        }
         for (let i = 0; i < confettiPieces.length; i++) {
           drawConfettiPiece(confettiCtx, confettiPieces[i]);
+        }
+        for (let i = 0; i < confettiRockets.length; i++) {
+          drawConfettiRocket(confettiCtx, confettiRockets[i], now);
         }
       }
 
@@ -1654,6 +1831,8 @@
         confettiRunning = false;
         confettiPieces = [];
         confettiPending = [];
+        confettiRockets = [];
+        confettiFlashes = [];
         if (confettiCtx) confettiCtx.clearRect(0, 0, confettiW, confettiH);
         if (confettiCanvas) confettiCanvas.style.display = "none";
       }
@@ -1664,28 +1843,51 @@
         confettiLastFrame = now;
         while (confettiPending.length && confettiPending[0].at <= now) {
           const ev = confettiPending.shift();
-          spawnConfettiFan(ev.x, ev.y, ev.count, ev.min, ev.max, ev.angle, ev.spread);
+          if (ev.kind === "firework") {
+            launchConfettiFirework(ev, now);
+          } else {
+            spawnConfettiFan(ev.x, ev.y, ev.count, ev.minRise, ev.maxRise, ev.angle, ev.spread);
+          }
         }
+        const rockets = [];
+        for (let i = 0; i < confettiRockets.length; i++) {
+          const rocket = confettiRockets[i];
+          if (now - rocket.start >= rocket.burnMs) {
+            burstConfettiFirework(rocket, now);
+          } else {
+            rockets.push(rocket);
+          }
+        }
+        confettiRockets = rockets;
+        const flashes = [];
+        for (let i = 0; i < confettiFlashes.length; i++) {
+          if (now - confettiFlashes[i].start < confettiFlashes[i].duration) flashes.push(confettiFlashes[i]);
+        }
+        confettiFlashes = flashes;
         const dragStep = dt * 60;
-        const cullTop = Math.max(220, confettiH * 0.7);
-        const cullBottom = confettiH + Math.max(70, confettiH * 0.15);
+        const cullBottom = confettiH + Math.max(80, confettiH * 0.15);
         const cullSide = Math.max(140, confettiW * 0.2);
+        const wobble = 64 * confettiPhysicsScale;
         const alive = [];
         for (let i = 0; i < confettiPieces.length; i++) {
           const p = confettiPieces[i];
           p.age += dt;
+          // Only sideways drift has drag; vertical motion is pure gravity, so
+          // every piece rises, turns over and falls back out the bottom.
           p.vx *= Math.pow(p.drag, dragStep);
-          p.vy = p.vy * Math.pow(p.drag, dragStep) + p.gravity * dt;
-          p.x += (p.vx + Math.cos(p.wobble + p.age * p.wobbleSpeed) * 26 * confettiSpeedScale) * dt;
+          p.vy += p.gravity * dt;
+          p.x += (p.vx + Math.cos(p.wobble + p.age * p.wobbleSpeed) * wobble) * dt;
           p.y += p.vy * dt;
           p.rot += p.vr * dt;
-          if (p.age < p.life && p.y < cullBottom && p.y > -cullTop && p.x > -cullSide && p.x < confettiW + cullSide) {
+          // Only cull at the bottom and sides: pieces that arc above the top
+          // edge stay alive and drop back into view instead of being cut off.
+          if (p.age < p.life && p.y < cullBottom && p.x > -cullSide && p.x < confettiW + cullSide) {
             alive.push(p);
           }
         }
         confettiPieces = alive;
-        drawConfetti();
-        if (confettiPending.length || confettiPieces.length) {
+        drawConfetti(now);
+        if (confettiPending.length || confettiPieces.length || confettiRockets.length || confettiFlashes.length) {
           confettiRaf = window.requestAnimationFrame(confettiFrame);
         } else {
           confettiFinish();
@@ -1702,7 +1904,16 @@
           // Respect reduced motion: one calm, still frame of the celebration.
           for (let i = 0; i < confettiPending.length; i++) {
             const ev = confettiPending[i];
-            spawnConfettiFan(ev.x, Math.min(ev.y, confettiH - 6), Math.max(8, Math.round(ev.count / 5)), ev.min * 0.35, ev.max * 0.4, ev.angle, ev.spread);
+            if (ev.kind === "firework") {
+              spawnConfettiBurst(
+                ev.x,
+                Math.min(ev.y, confettiH - 6),
+                Math.max(10, Math.round(14 * Math.max(0.55, confettiCountScale))),
+                CONFETTI_FIREWORK_PALETTES[i % CONFETTI_FIREWORK_PALETTES.length]
+              );
+            } else {
+              spawnConfettiFan(ev.x, Math.min(ev.y, confettiH - 6), Math.max(8, Math.round(ev.count / 5)), ev.minRise * 0.35, ev.maxRise * 0.4, ev.angle, ev.spread);
+            }
           }
           for (let i = 0; i < confettiPieces.length; i++) {
             const p = confettiPieces[i];
@@ -1715,7 +1926,9 @@
             p.age = 0.1;
           }
           confettiPending = [];
-          drawConfetti();
+          confettiRockets = [];
+          confettiFlashes = [];
+          drawConfetti(confettiStarted);
           window.setTimeout(function () {
             confettiFinish();
           }, 3200);
@@ -1738,8 +1951,8 @@
       }
 
       // Hidden keyboard shortcut for manually testing the confetti show: it
-      // fires once and stays on cooldown until every piece has left the screen
-      // (confettiFinish) before another press can start it again.
+      // fires once and stays on cooldown until every piece, shell and flash
+      // has finished (confettiFinish) before another press can start it again.
       window.addEventListener("keydown", function (e) {
         const isCtrlQ = e.ctrlKey && !e.altKey && !e.metaKey && !e.shiftKey
           && String(e.key || "").toLowerCase() === "q";

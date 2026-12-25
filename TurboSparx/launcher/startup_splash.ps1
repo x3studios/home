@@ -356,6 +356,7 @@ $script:cancelRequested = $false
 $script:paused = $false
 $script:cancelSince = $null
 $script:readySince = $null
+$script:failedSince = $null
 $script:targetOverall = 0.0
 $script:displayOverall = 0.0
 $script:lastStatusRead = [DateTime]::MinValue
@@ -520,16 +521,26 @@ $timer.Add_Tick({
                     $script:paused = $false
                     $script:controlPending = ''
                     $script:controlRequestedAt = $null
-                    $msg = if ($parts.Count -gt 1 -and $parts[1]) { $parts[1] } else { 'Setup failed' }
-                    $stageText.Text = $msg
+                    # New workers publish FAILED|TS-xxxx|message; legacy files only carry FAILED|message.
+                    $code = ''
+                    $msg = ''
+                    if ($parts.Count -ge 3 -and $parts[1] -match '^TS-[0-9]{4}$') {
+                        $code = $parts[1]
+                        $msg = (@($parts[2..($parts.Count - 1)]) -join '|')
+                    } elseif ($parts.Count -gt 1 -and $parts[1]) {
+                        $msg = (@($parts[1..($parts.Count - 1)]) -join '|')
+                    }
+                    if (-not $msg) { $msg = 'Setup failed' }
+                    $stageText.Text = if ($code) { $code + ' - ' + $msg } else { $msg }
                     $stageText.Foreground = $errorTextBrush
-                    $detailText.Text = 'Setup stopped'
+                    $detailText.Text = if ($code) { 'Setup stopped (' + $code + ')' } else { 'Setup stopped' }
                     $bytesText.Text = ''
-                    $footText.Text = 'Check runtime\startup.log, then relaunch run.bat.'
+                    $footText.Text = 'Opening the TurboSparx error screen...'
                     $overallBar.Foreground = $errorBrush
                     $statusTag.Text = 'FAILED'
                     $pauseButton.IsEnabled = $false
                     Set-CloseAction
+                    $script:failedSince = [DateTime]::UtcNow
                 }
                 'CANCELLED' {
                     $script:isFailedOrCancelled = $true
@@ -638,6 +649,10 @@ $timer.Add_Tick({
         }
     }
     if ($script:readySince -and ([DateTime]::UtcNow - $script:readySince).TotalSeconds -gt 1.25) {
+        $timer.Stop(); $window.Close()
+    }
+    # On failure, get the splash out of the way quickly so the error screen is visible.
+    if ($script:failedSince -and ([DateTime]::UtcNow - $script:failedSince).TotalSeconds -gt 0.55) {
         $timer.Stop(); $window.Close()
     }
 })

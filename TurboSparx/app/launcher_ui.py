@@ -820,7 +820,14 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
   }
   .styles-head { font-size:13px !important; font-weight:720 !important; }
   .dashboard-ai-top { display:flex; align-items:flex-start; justify-content:space-between; gap:12px; }
-  .dashboard-ai-provider { margin-top:5px; font-size:12px; color:var(--muted); }
+  .dashboard-ai-provider { margin-top:5px; font-size:12px; color:var(--muted); display:flex; align-items:center; gap:6px; }
+  #dashboard-ai-provider::before {
+    content:""; display:inline-block; flex:0 0 14px; width:14px; height:14px; background-color:#f5f5f5;
+    -webkit-mask-image:var(--icon-mask,url('/icons/provider-gemini.svg')); mask-image:var(--icon-mask,url('/icons/provider-gemini.svg'));
+    -webkit-mask-repeat:no-repeat; mask-repeat:no-repeat;
+    -webkit-mask-position:center; mask-position:center;
+    -webkit-mask-size:contain; mask-size:contain;
+  }
   .status-chip { display:inline-flex; flex:none; padding:5px 9px; border-radius:999px; font-size:9px; font-weight:700; letter-spacing:.2px; }
   .status-chip.status-on { background:color-mix(in srgb,var(--mint) 18%,transparent); color:var(--mint); }
   .status-chip.status-off { background:color-mix(in srgb,var(--muted) 13%,transparent); color:var(--muted); }
@@ -1103,6 +1110,21 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
     -webkit-mask-position:center; mask-position:center;
     -webkit-mask-size:contain; mask-size:contain;
   }
+  /* Provider marks from Simple Icons are tinted monochrome and reused in every AI provider surface. */
+  .provider-logo {
+    display:inline-block; flex:0 0 auto; width:16px; height:16px;
+    background-color:#f5f5f5;
+    -webkit-mask-image:var(--icon-mask); mask-image:var(--icon-mask);
+    -webkit-mask-repeat:no-repeat; mask-repeat:no-repeat;
+    -webkit-mask-position:center; mask-position:center;
+    -webkit-mask-size:contain; mask-size:contain;
+  }
+  .provider-logo-gemini { --icon-mask:url('/icons/provider-gemini.svg'); }
+  .provider-logo-openai { --icon-mask:url('/icons/provider-openai.svg'); }
+  .provider-logo-deepseek { --icon-mask:url('/icons/provider-deepseek.svg'); }
+  .provider-select-wrap { position:relative; display:flex; align-items:center; width:100%; }
+  .provider-select-wrap #f-provider-logo { position:absolute; left:12px; top:50%; transform:translateY(-50%); pointer-events:none; z-index:1; }
+  html[data-theme] .provider-select-wrap #f-provider { padding-left:36px !important; }
   .icon-dashboard { --icon-mask:url('/icons/layout-dashboard.svg'); --icon-color:#a6b4ff; }
   .icon-profiles { --icon-mask:url('/icons/users-round.svg'); --icon-color:#d6a8ff; }
   .icon-usage { --icon-mask:url('/icons/chart-no-axes-column-increasing.svg'); --icon-color:#83d6b0; }
@@ -1983,6 +2005,12 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
   html[data-theme] .update-message.is-error { color:#e6b3b3 !important; }
   html[data-theme] .update-actions { display:flex !important; flex-direction:row !important; align-items:center !important; justify-content:flex-end !important; gap:8px !important; flex-wrap:wrap !important; flex:0 0 auto !important; }
   html[data-theme] .update-actions .btn-pill { border-radius:0 !important; margin:0 !important; white-space:nowrap !important; }
+  html[data-theme] #btn-check-update {
+    border:1px solid #f5c542 !important; color:#ffe27a !important; background:transparent !important; border-radius:0 !important;
+  }
+  html[data-theme] #btn-check-update:hover:not([disabled]) { border-color:#ffe27a !important; color:#ffe27a !important; background:rgba(245,197,66,.08) !important; }
+  html[data-theme] #btn-check-update:focus-visible { outline:2px solid #f5c542 !important; outline-offset:2px !important; }
+  html[data-theme] #btn-check-update[disabled] { border-color:rgba(245,197,66,.45) !important; color:rgba(255,226,122,.6) !important; opacity:1 !important; }
 
   /* Scrollbars */
   html[data-theme] * { scrollbar-width:thin; scrollbar-color:#404040 transparent; }
@@ -2504,8 +2532,39 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
   .schedule-day-chip { display:inline-flex; align-items:center; gap:6px; min-height:34px; padding:5px 10px; border:1px solid var(--card-border); border-radius:0; font-size:11.5px; color:var(--text); cursor:pointer; user-select:none; }
   .schedule-day-chip:hover { border-color:#484848; }
   .schedule-time-row { display:flex; align-items:flex-end; gap:10px; flex-wrap:wrap; }
-  .schedule-time-row .field { margin:0; min-width:120px; }
+  .schedule-time-row .field { margin:0; min-width:120px; position:relative; }
   .schedule-time-summary { flex:1 1 180px; min-width:0; padding-bottom:10px; font-size:11.5px; line-height:1.45; color:var(--muted); }
+  .schedule-time-display {
+    display:flex !important; align-items:center !important; justify-content:space-between !important; gap:10px !important;
+    width:100% !important; min-width:132px !important; cursor:pointer !important; text-align:left !important;
+    font-family:var(--mono,ui-monospace,Consolas,monospace) !important; font-size:14px !important; font-weight:600 !important;
+  }
+  .schedule-time-caret { width:0; height:0; flex:0 0 auto; border-left:4px solid transparent; border-right:4px solid transparent; border-top:5px solid currentColor; }
+  .schedule-time-panel {
+    position:absolute; left:0; top:calc(100% + 6px); z-index:40; width:288px; max-width:min(300px,calc(100vw - 40px));
+    display:flex; flex-direction:column; gap:12px; padding:12px; border:1px solid #3a3a3a; border-radius:0;
+    background:#0d0d0d; color:#f5f5f5; box-shadow:0 18px 44px rgba(0,0,0,.78); text-align:left;
+    font-family:var(--sans,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif);
+  }
+  .schedule-time-panel[hidden] { display:none !important; }
+  .schedule-time-panel-head { display:flex; align-items:baseline; justify-content:space-between; gap:8px; }
+  .schedule-time-panel-title { font-size:11.5px; font-weight:600; color:#f5f5f5; }
+  .schedule-time-panel-value { font-family:var(--mono,ui-monospace,Consolas,monospace); font-size:16px; font-weight:600; color:#ffe27a; }
+  .schedule-time-presets { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:6px; }
+  .schedule-time-preset, .schedule-time-option {
+    appearance:none; -webkit-appearance:none; border:1px solid #363636; border-radius:0; background:#111111; color:#dcdcdc;
+    font-family:var(--mono,ui-monospace,Consolas,monospace); font-size:11.5px; min-height:30px; padding:4px 6px; cursor:pointer;
+  }
+  .schedule-time-preset:hover, .schedule-time-option:hover { border-color:#f5f5f5; color:#ffffff; background:#1a1a1a; }
+  .schedule-time-preset.is-selected, .schedule-time-option.is-selected { border-color:#f2f2f2; background:#f2f2f2; color:#0a0a0a; font-weight:600; }
+  .schedule-time-preset:focus-visible, .schedule-time-option:focus-visible, .schedule-time-display:focus-visible, #schedule-time-done:focus-visible { outline:2px solid #f5f5f5; outline-offset:2px; }
+  .schedule-time-cols { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; }
+  .schedule-time-col { display:flex; flex-direction:column; gap:6px; min-width:0; }
+  .schedule-time-col-label { font-size:10.5px; font-weight:600; letter-spacing:.06em; text-transform:uppercase; color:#8a8a8a; }
+  .schedule-time-options { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:4px; max-height:150px; overflow-y:auto; padding-right:2px; }
+  .schedule-time-options .schedule-time-option { min-height:28px; padding:3px 2px; font-size:11px; }
+  .schedule-time-panel-foot { display:flex; justify-content:flex-end; }
+  #schedule-time-done { border-radius:0 !important; min-height:32px !important; margin:0 !important; }
   .schedule-panel-foot { display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; padding-top:14px; border-top:1px solid #242424; }
   .schedule-foot-note { flex:1 1 220px; font-size:11.5px; line-height:1.45; color:var(--muted); }
   .schedule-queue-label { display:inline-flex; align-items:center; gap:6px; font-size:11.5px; color:var(--text); cursor:pointer; user-select:none; }
@@ -2528,6 +2587,16 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
   html[data-theme] .schedule-panel-foot { border-top:1px solid #242424 !important; }
   html[data-theme] #schedule-status { font-family:var(--sans) !important; font-size:11.5px !important; color:#aaaaaa !important; }
   html[data-theme] #btn-save-schedules { border-radius:0 !important; min-height:36px !important; margin:0 !important; }
+  html[data-theme] .schedule-time-display { background:#0f0f0f !important; border:1px solid #363636 !important; border-radius:0 !important; color:#f5f5f5 !important; box-shadow:none !important; font-family:var(--mono) !important; padding:10px 12px !important; }
+  html[data-theme] .schedule-time-display:hover, html[data-theme] .schedule-time-display[aria-expanded="true"] { border-color:#f5f5f5 !important; color:#ffffff !important; }
+  html[data-theme] .schedule-time-panel { background:#0d0d0d !important; border:1px solid #3a3a3a !important; border-radius:0 !important; color:#f5f5f5 !important; box-shadow:0 18px 44px rgba(0,0,0,.78) !important; }
+  html[data-theme] .schedule-time-panel-title { color:#f5f5f5 !important; }
+  html[data-theme] .schedule-time-panel-value { color:#ffe27a !important; }
+  html[data-theme] .schedule-time-col-label { color:#8a8a8a !important; }
+  html[data-theme] .schedule-time-preset, html[data-theme] .schedule-time-option { background:#111111 !important; border:1px solid #363636 !important; border-radius:0 !important; color:#dcdcdc !important; }
+  html[data-theme] .schedule-time-preset:hover, html[data-theme] .schedule-time-option:hover { border-color:#f5f5f5 !important; color:#ffffff !important; background:#1a1a1a !important; }
+  html[data-theme] .schedule-time-preset.is-selected, html[data-theme] .schedule-time-option.is-selected { background:#f2f2f2 !important; border-color:#f2f2f2 !important; color:#0a0a0a !important; }
+  html[data-theme] #schedule-time-done { border-radius:0 !important; min-height:32px !important; margin:0 !important; }
   @media (max-width:640px) { .hotkey-grid { grid-template-columns:1fr !important; } }
   /* History page: full vertical list of every completed session with per-session .txt export. */
   .history-page { width:100%; max-width:none; }
@@ -2634,6 +2703,7 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
                 <span class="label">AI provider</span>
                 <button id="btn-open-key-settings" class="key-status-box" type="button">
                   <span class="key-status-left">
+                    <span id="key-provider-logo" class="provider-logo provider-logo-gemini" aria-hidden="true"></span>
                     <span id="key-dot" class="dot" style="background: var(--coral);"></span>
                     <span id="key-status-text"><span class="skel skel-line" style="display:inline-block; width:96px; vertical-align:middle;"></span></span>
                   </span>
@@ -2863,7 +2933,10 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
                 <div class="provider-grid">
                   <div class="field">
                     <label class="label" for="f-provider">Provider</label>
-                    <select id="f-provider" class="input"><option value="gemini">Google Gemini</option><option value="openai">OpenAI API</option><option value="deepseek">DeepSeek</option></select>
+                    <div class="provider-select-wrap">
+                      <span id="f-provider-logo" class="provider-logo provider-logo-gemini" aria-hidden="true"></span>
+                      <select id="f-provider" class="input"><option value="gemini">Google Gemini</option><option value="openai">OpenAI API</option><option value="deepseek">DeepSeek</option></select>
+                    </div>
                   </div>
                   <div class="field">
                     <label class="label" for="f-apikey">API key <span id="key-storage-badge" class="sec-badge">Not configured</span></label>
@@ -3092,8 +3165,39 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
                     </div>
                     <div class="schedule-time-row">
                       <div class="field">
-                        <label class="label" for="schedule-time">Time</label>
-                        <input id="schedule-time" class="input" type="time" value="18:00" />
+                        <span class="label" id="schedule-time-label">Time</span>
+                        <input id="schedule-time" type="hidden" value="18:00" />
+                        <button id="schedule-time-display" class="input schedule-time-display" type="button" aria-haspopup="dialog" aria-expanded="false" aria-controls="schedule-time-panel" aria-labelledby="schedule-time-label schedule-time-display-value">
+                          <span id="schedule-time-display-value">18:00</span>
+                          <span class="schedule-time-caret" aria-hidden="true"></span>
+                        </button>
+                        <div id="schedule-time-panel" class="schedule-time-panel" role="dialog" aria-modal="false" aria-label="Choose a scheduled run time" hidden>
+                          <div class="schedule-time-panel-head">
+                            <span class="schedule-time-panel-title">Choose a time</span>
+                            <span id="schedule-time-panel-value" class="schedule-time-panel-value">18:00</span>
+                          </div>
+                          <div class="schedule-time-presets" role="group" aria-label="Common times">
+                            <button type="button" class="schedule-time-preset" data-schedule-preset="06:00">06:00</button>
+                            <button type="button" class="schedule-time-preset" data-schedule-preset="09:00">09:00</button>
+                            <button type="button" class="schedule-time-preset" data-schedule-preset="12:00">12:00</button>
+                            <button type="button" class="schedule-time-preset" data-schedule-preset="15:00">15:00</button>
+                            <button type="button" class="schedule-time-preset" data-schedule-preset="18:00">18:00</button>
+                            <button type="button" class="schedule-time-preset" data-schedule-preset="21:00">21:00</button>
+                          </div>
+                          <div class="schedule-time-cols">
+                            <div class="schedule-time-col">
+                              <span class="schedule-time-col-label">Hour</span>
+                              <div id="schedule-time-hours" class="schedule-time-options" role="group" aria-label="Hour"></div>
+                            </div>
+                            <div class="schedule-time-col">
+                              <span class="schedule-time-col-label">Minute</span>
+                              <div id="schedule-time-minutes" class="schedule-time-options" role="group" aria-label="Minute"></div>
+                            </div>
+                          </div>
+                          <div class="schedule-time-panel-foot">
+                            <button id="schedule-time-done" class="btn-pill btn-soft" type="button">Done</button>
+                          </div>
+                        </div>
                       </div>
                       <div id="schedule-time-summary" class="schedule-time-summary">Pick at least one day to add a scheduled run.</div>
                       <button id="btn-add-schedule" class="btn-pill btn-soft" type="button">Add scheduled run</button>
@@ -3241,9 +3345,9 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
 
         <section class="setup-step active" data-setup-step="provider">
           <div class="setup-provider-tabs" role="tablist" aria-label="AI provider">
-            <button class="setup-provider-btn active" type="button" data-setup-provider="gemini">Google Gemini <small>Recommended</small></button>
-            <button class="setup-provider-btn" type="button" data-setup-provider="openai">OpenAI API</button>
-            <button class="setup-provider-btn" type="button" data-setup-provider="deepseek">DeepSeek</button>
+            <button class="setup-provider-btn active" type="button" data-setup-provider="gemini"><span class="provider-logo provider-logo-gemini" aria-hidden="true"></span>Google Gemini <small>Recommended</small></button>
+            <button class="setup-provider-btn" type="button" data-setup-provider="openai"><span class="provider-logo provider-logo-openai" aria-hidden="true"></span>OpenAI API</button>
+            <button class="setup-provider-btn" type="button" data-setup-provider="deepseek"><span class="provider-logo provider-logo-deepseek" aria-hidden="true"></span>DeepSeek</button>
           </div>
           <p class="setup-lede">Connect an AI provider now, or skip for now and add a key later in Settings.</p>
           <div class="setup-cols">
@@ -4133,7 +4237,8 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
     else if (u.checked && (u.status === 'error' || u.error)) { statusText = 'Update check failed.'; cls += ' is-error'; }
     else if (u.checked && u.status === 'applying') statusText = 'An update is already being prepared.';
     if (statusEl) { statusEl.textContent = statusText; statusEl.className = cls; }
-    const detail = u.error || u.message || '';
+    const upToDate = Boolean(u.checked && u.status === 'up_to_date' && !u.checking && !u.applying && !u.restarting && !u.ready && !u.available && !u.error);
+    const detail = upToDate ? '' : (u.error || u.message || '');
     if (msgEl) {
       setFeedbackMessage(
         msgEl,
@@ -4313,6 +4418,11 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
     const hint = document.getElementById('key-masked-hint');
     if (hint) hint.innerText = hasKey ? 'Provider keys are stored encrypted on this computer.' : 'Add a provider key and use Verify & load to fetch available models.';
     const provider = document.getElementById('f-provider')?.value || 'gemini';
+    const logoKey = (provider === 'openai' || provider === 'deepseek') ? provider : 'gemini';
+    const keyLogo = document.getElementById('key-provider-logo');
+    if (keyLogo) keyLogo.className = 'provider-logo provider-logo-' + logoKey;
+    const selectLogo = document.getElementById('f-provider-logo');
+    if (selectLogo) selectLogo.className = 'provider-logo provider-logo-' + logoKey;
     const detail = providers[provider];
     const status = document.getElementById('provider-key-status');
     if (status) status.innerText = detail && detail.has_key ? ('Connected · ' + (detail.models || []).length + ' models available') : 'No saved key for this provider.';
@@ -4330,7 +4440,11 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
     const modelEl = document.getElementById('dashboard-ai-model');
     const modelsEl = document.getElementById('dashboard-ai-models');
     const statusEl = document.getElementById('dashboard-ai-status');
-    if (providerEl) providerEl.textContent = labels[provider] || provider;
+    if (providerEl) {
+      const logoKey = (provider === 'openai' || provider === 'deepseek') ? provider : 'gemini';
+      providerEl.textContent = labels[provider] || provider;
+      providerEl.className = 'dashboard-ai-provider provider-logo-' + logoKey;
+    }
     if (modelEl) modelEl.textContent = firstModel ? (firstModel.name || firstModel.model) : (info.has_key ? 'No compatible chat models loaded yet.' : 'Add an API key and verify it in Settings.');
     if (modelsEl) {
       modelsEl.innerHTML = '';
@@ -4584,6 +4698,12 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
       row.className = 'provider-status-row';
       const name = document.createElement('span');
       name.className = 'provider-status-name';
+      if (key === 'gemini' || key === 'openai' || key === 'deepseek') {
+        const logo = document.createElement('span');
+        logo.className = 'provider-status-logo provider-logo provider-logo-' + key;
+        logo.setAttribute('aria-hidden', 'true');
+        name.appendChild(logo);
+      }
       const dot = document.createElement('i');
       name.appendChild(dot);
       name.appendChild(document.createTextNode(labels[key] || p.label || key));
@@ -4638,21 +4758,15 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
     const list=document.getElementById('usage-history-list');
     if(list){
       list.innerHTML='';
-      if(!filtered.length){
-        const empty=document.createElement('div'); empty.className='usage-history-empty';
-        empty.textContent=((u.history||[]).length) ? 'No daily usage matches these filters.' : 'Daily usage will appear here after your first API request.';
-        list.appendChild(empty);
-      } else {
-        filtered.slice().reverse().forEach(item=>{
-          const row=document.createElement('div'); row.className='usage-history-row';
-          const date=document.createElement('span'); date.className='usage-history-date'; date.textContent=item.date||'--';
-          const tokens=document.createElement('span'); tokens.className='usage-history-metric'; tokens.textContent=Number(item.tokens||0).toLocaleString()+' tokens';
-          const calls=document.createElement('span'); calls.className='usage-history-metric'; calls.textContent=Number(item.calls||0).toLocaleString()+' calls';
-          const cache=document.createElement('span'); cache.className='usage-history-metric'; cache.textContent=Number(item.cache_hits||0).toLocaleString()+' cache hits';
-          row.append(date,tokens,calls,cache);
-          list.appendChild(row);
-        });
-      }
+      filtered.slice().reverse().forEach(item=>{
+        const row=document.createElement('div'); row.className='usage-history-row';
+        const date=document.createElement('span'); date.className='usage-history-date'; date.textContent=item.date||'--';
+        const tokens=document.createElement('span'); tokens.className='usage-history-metric'; tokens.textContent=Number(item.tokens||0).toLocaleString()+' tokens';
+        const calls=document.createElement('span'); calls.className='usage-history-metric'; calls.textContent=Number(item.calls||0).toLocaleString()+' calls';
+        const cache=document.createElement('span'); cache.className='usage-history-metric'; cache.textContent=Number(item.cache_hits||0).toLocaleString()+' cache hits';
+        row.append(date,tokens,calls,cache);
+        list.appendChild(row);
+      });
     }
     renderProviderStatus();
   }
@@ -5832,6 +5946,127 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
     scheduleTimeInput.addEventListener('input', updateScheduleEditorSummary);
     scheduleTimeInput.addEventListener('change', updateScheduleEditorSummary);
   }
+  const scheduleTimeDisplay = document.getElementById('schedule-time-display');
+  const scheduleTimePanel = document.getElementById('schedule-time-panel');
+  const scheduleTimeHours = document.getElementById('schedule-time-hours');
+  const scheduleTimeMinutes = document.getElementById('schedule-time-minutes');
+  const scheduleTimeDisplayValue = document.getElementById('schedule-time-display-value');
+  const scheduleTimePanelValue = document.getElementById('schedule-time-panel-value');
+  const scheduleTimeDone = document.getElementById('schedule-time-done');
+  function normalizeScheduleTime(value) {
+    const match = String(value || '').trim().match(/^(\d{1,2}):(\d{2})$/);
+    if (!match) return { hour: '18', minute: '00' };
+    const hour = Math.min(23, Math.max(0, parseInt(match[1], 10)));
+    const minute = Math.min(59, Math.max(0, parseInt(match[2], 10)));
+    return { hour: String(hour).padStart(2, '0'), minute: String(minute).padStart(2, '0') };
+  }
+  function scheduleTimeValue() {
+    const parsed = normalizeScheduleTime((scheduleTimeInput || {}).value || '18:00');
+    return parsed.hour + ':' + parsed.minute;
+  }
+  function syncScheduleTimePicker() {
+    const value = scheduleTimeValue();
+    if (scheduleTimeDisplayValue) scheduleTimeDisplayValue.textContent = value;
+    if (scheduleTimePanelValue) scheduleTimePanelValue.textContent = value;
+    document.querySelectorAll('.schedule-time-preset').forEach(btn => {
+      const active = btn.getAttribute('data-schedule-preset') === value;
+      btn.classList.toggle('is-selected', active);
+      btn.setAttribute('aria-pressed', active ? 'true' : 'false');
+    });
+    const parts = value.split(':');
+    document.querySelectorAll('.schedule-time-option[data-schedule-hour]').forEach(btn => {
+      const active = btn.getAttribute('data-schedule-hour') === parts[0];
+      btn.classList.toggle('is-selected', active);
+      btn.setAttribute('aria-pressed', active ? 'true' : 'false');
+    });
+    document.querySelectorAll('.schedule-time-option[data-schedule-minute]').forEach(btn => {
+      const active = btn.getAttribute('data-schedule-minute') === parts[1];
+      btn.classList.toggle('is-selected', active);
+      btn.setAttribute('aria-pressed', active ? 'true' : 'false');
+    });
+  }
+  function setScheduleTimeValue(value, notify) {
+    if (!scheduleTimeInput) return;
+    const parsed = normalizeScheduleTime(value);
+    const next = parsed.hour + ':' + parsed.minute;
+    const changed = scheduleTimeInput.value !== next;
+    scheduleTimeInput.value = next;
+    syncScheduleTimePicker();
+    if (notify && changed) {
+      scheduleTimeInput.dispatchEvent(new Event('input', { bubbles: true }));
+      scheduleTimeInput.dispatchEvent(new Event('change', { bubbles: true }));
+    }
+  }
+  function closeScheduleTimePanel(returnFocus) {
+    if (!scheduleTimePanel || !scheduleTimeDisplay) return;
+    if (scheduleTimePanel.hidden) return;
+    scheduleTimePanel.hidden = true;
+    scheduleTimeDisplay.setAttribute('aria-expanded', 'false');
+    if (returnFocus) { try { scheduleTimeDisplay.focus(); } catch (e) {} }
+  }
+  function openScheduleTimePanel() {
+    if (!scheduleTimePanel || !scheduleTimeDisplay) return;
+    scheduleTimePanel.hidden = false;
+    scheduleTimeDisplay.setAttribute('aria-expanded', 'true');
+    syncScheduleTimePicker();
+  }
+  function buildScheduleTimeOptions() {
+    if (scheduleTimeHours) {
+      scheduleTimeHours.innerHTML = '';
+      for (let h = 0; h < 24; h += 1) {
+        const value = String(h).padStart(2, '0');
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'schedule-time-option';
+        btn.setAttribute('data-schedule-hour', value);
+        btn.textContent = value;
+        btn.addEventListener('click', () => {
+          const current = scheduleTimeValue().split(':');
+          setScheduleTimeValue(value + ':' + current[1], true);
+        });
+        scheduleTimeHours.appendChild(btn);
+      }
+    }
+    if (scheduleTimeMinutes) {
+      scheduleTimeMinutes.innerHTML = '';
+      for (let m = 0; m < 60; m += 5) {
+        const value = String(m).padStart(2, '0');
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'schedule-time-option';
+        btn.setAttribute('data-schedule-minute', value);
+        btn.textContent = value;
+        btn.addEventListener('click', () => {
+          const current = scheduleTimeValue().split(':');
+          setScheduleTimeValue(current[0] + ':' + value, true);
+        });
+        scheduleTimeMinutes.appendChild(btn);
+      }
+    }
+  }
+  buildScheduleTimeOptions();
+  if (scheduleTimeDisplay && scheduleTimePanel) {
+    scheduleTimeDisplay.addEventListener('click', (event) => {
+      event.stopPropagation();
+      if (scheduleTimePanel.hidden) openScheduleTimePanel(); else closeScheduleTimePanel(false);
+    });
+    document.querySelectorAll('.schedule-time-preset').forEach(btn => {
+      btn.addEventListener('click', () => setScheduleTimeValue(btn.getAttribute('data-schedule-preset') || '18:00', true));
+    });
+    if (scheduleTimeDone) scheduleTimeDone.addEventListener('click', () => closeScheduleTimePanel(true));
+    document.addEventListener('click', (event) => {
+      if (scheduleTimePanel.hidden) return;
+      if (scheduleTimePanel.contains(event.target) || scheduleTimeDisplay.contains(event.target)) return;
+      closeScheduleTimePanel(false);
+    });
+    document.addEventListener('keydown', (event) => {
+      if (event.key !== 'Escape' || scheduleTimePanel.hidden) return;
+      event.preventDefault();
+      event.stopPropagation();
+      closeScheduleTimePanel(true);
+    });
+  }
+  syncScheduleTimePicker();
   renderSchedules();
   updateScheduleEditorSummary();
 

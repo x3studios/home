@@ -5,9 +5,10 @@ param(
     [switch]$CheckOnly
 )
 
-# Downloads the small set of local Lucide SVG icons (plus attribution) during
-# setup so the release ZIP itself only contains run.bat, image.png, README.md,
-# launcher/ and app/. Existing valid files are reused on later launches.
+# Downloads the small set of local Lucide SVG icons, the three AI provider
+# marks (plus attribution) during setup so the release ZIP itself only contains
+# run.bat, image.png, README.md, launcher/ and app/. Existing valid files are
+# reused on later launches.
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
 try { [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12 } catch { }
@@ -24,6 +25,9 @@ $files = @(
     'layers-2.svg',
     'layout-dashboard.svg',
     'play.svg',
+    'provider-deepseek.svg',
+    'provider-gemini.svg',
+    'provider-openai.svg',
     'search.svg',
     'settings-2.svg',
     'shield-check.svg',
@@ -84,7 +88,7 @@ foreach ($name in $files) {
             $uri = "$BaseUrl/$name"
             $request = [System.Net.HttpWebRequest]::Create($uri)
             $request.Method = 'GET'
-            $request.UserAgent = 'TurboSparx-Setup/1.1.0'
+            $request.UserAgent = 'TurboSparx-Setup/1.2.0'
             $request.Timeout = 15000
             $request.ReadWriteTimeout = 15000
             $response = [System.Net.HttpWebResponse]$request.GetResponse()
