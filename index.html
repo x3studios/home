@@ -89,8 +89,9 @@
     #confetti-field {
       position: fixed;
       inset: 0;
-      width: 100%;
-      height: 100%;
+      width: 100vw;
+      height: 100vh;
+      height: 100dvh;
       z-index: 60;
       pointer-events: none;
       display: none;
@@ -474,9 +475,16 @@
     }
 
     .chip.windows svg { color: var(--blue); }
-    .chip.gemini svg { color: var(--blue); }
-    .chip.openai svg { color: var(--green); }
-    .chip.deepseek svg { color: var(--cyan); }
+    .chip.gemini svg { color: #9b72cb; }
+    .chip.openai svg { color: #10a37f; }
+    .chip.deepseek svg { color: #4d6bfe; }
+    .chip { transition: transform .2s ease, border-color .2s ease, background-color .2s ease; }
+    .chip:hover { transform: translateY(-2px); border-color: color-mix(in srgb, var(--blue) 42%, var(--border-strong)); }
+    #discord-btn svg { color: #5865f2; }
+    @media (prefers-reduced-motion: reduce) {
+      .chip { transition: none; }
+      .chip:hover { transform: none; }
+    }
 
     .chip.upcoming {
       border-style: dashed;
@@ -1204,7 +1212,8 @@
               <!-- Gemini -->
               <span class="chip gemini">
                 <svg viewBox="0 0 24 24" aria-hidden="true">
-                  <path fill="currentColor" d="M12 2c.4 5.2 4.8 9.6 10 10-5.2.4-9.6 4.8-10 10-.4-5.2-4.8-9.6-10-10 5.2-.4 9.6-4.8 10-10z"/>
+                  <defs><linearGradient id="website-gemini-gradient" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#4285F4"/><stop offset=".38" stop-color="#9B72CB"/><stop offset=".72" stop-color="#D96570"/><stop offset="1" stop-color="#F4AF4C"/></linearGradient></defs>
+                  <path fill="url(#website-gemini-gradient)" d="M12 2c.4 5.2 4.8 9.6 10 10-5.2.4-9.6 4.8-10 10-.4-5.2-4.8-9.6-10-10 5.2-.4 9.6-4.8 10-10z"/>
                 </svg>
                 <span>Gemini</span>
               </span>
@@ -1212,7 +1221,7 @@
               <!-- OpenAI -->
               <span class="chip openai">
                 <svg viewBox="0 0 24 24" aria-hidden="true">
-                  <path fill="currentColor" d="M22.28 9.82a5.98 5.98 0 0 0-.52-4.91 6.05 6.05 0 0 0-6.51-2.9A6.07 6.07 0 0 0 4.98 4.18a5.98 5.98 0 0 0-4 2.9 6.05 6.05 0 0 0 .74 7.1 5.98 5.98 0 0 0 .51 4.91 6.05 6.05 0 0 0 6.52 2.9A5.98 5.98 0 0 0 13.26 24a6.06 6.06 0 0 0 5.77-4.21 5.99 5.99 0 0 0 4-2.9 6.06 6.06 0 0 0-.75-7.07zm-9.02 12.61a4.48 4.48 0 0 1-2.88-1.04l.14-.08 4.78-2.76a.79.79 0 0 0 .39-.68v-6.74l2.02 1.17a.07.07 0 0 1 .04.06v5.58a4.5 4.5 0 0 1-4.49 4.49zM3.6 18.3a4.47 4.47 0 0 1-.53-3.01l.14.08 4.78 2.76a.77.77 0 0 0 .78 0l5.84-3.37v2.33a.08.08 0 0 1-.03.06L9.74 19.95a4.5 4.5 0 0 1-6.14-1.65zM2.34 7.9a4.49 4.49 0 0 1 2.37-1.97V11.6a.77.77 0 0 0 .39.68l5.81 3.35-2.02 1.17a.08.08 0 0 1-.07 0l-4.83-2.79A4.5 4.5 0 0 1 2.34 7.9zm16.6 3.86L13.1 8.36l2.02-1.16a.08.08 0 0 1 .07 0l4.83 2.79a4.49 4.49 0 0 1-.68 8.1v-5.68a.79.79 0 0 0-.4-.67zm2.01-3.02l-.14-.09-4.77-2.78a.78.78 0 0 0-.79 0L9.41 9.23V6.9a.07.07 0 0 1 .03-.06l4.83-2.79a4.5 4.5 0 0 1 6.68 4.66zM8.31 12.86l-2.02-1.16a.08.08 0 0 1-.04-.06V6.07a4.5 4.5 0 0 1 7.38-3.45l-.14.08-4.78 2.76a.79.79 0 0 0-.4.68zm1.1-2.36l2.6-1.5 2.6 1.5v3l-2.6 1.5-2.6-1.5z"/>
+                  <path fill="#10A37F" d="M22.28 9.82a5.98 5.98 0 0 0-.52-4.91 6.05 6.05 0 0 0-6.51-2.9A6.07 6.07 0 0 0 4.98 4.18a5.98 5.98 0 0 0-4 2.9 6.05 6.05 0 0 0 .74 7.1 5.98 5.98 0 0 0 .51 4.91 6.05 6.05 0 0 0 6.52 2.9A5.98 5.98 0 0 0 13.26 24a6.06 6.06 0 0 0 5.77-4.21 5.99 5.99 0 0 0 4-2.9 6.06 6.06 0 0 0-.75-7.07zm-9.02 12.61a4.48 4.48 0 0 1-2.88-1.04l.14-.08 4.78-2.76a.79.79 0 0 0 .39-.68v-6.74l2.02 1.17a.07.07 0 0 1 .04.06v5.58a4.5 4.5 0 0 1-4.49 4.49zM3.6 18.3a4.47 4.47 0 0 1-.53-3.01l.14.08 4.78 2.76a.77.77 0 0 0 .78 0l5.84-3.37v2.33a.08.08 0 0 1-.03.06L9.74 19.95a4.5 4.5 0 0 1-6.14-1.65zM2.34 7.9a4.49 4.49 0 0 1 2.37-1.97V11.6a.77.77 0 0 0 .39.68l5.81 3.35-2.02 1.17a.08.08 0 0 1-.07 0l-4.83-2.79A4.5 4.5 0 0 1 2.34 7.9zm16.6 3.86L13.1 8.36l2.02-1.16a.08.08 0 0 1 .07 0l4.83 2.79a4.49 4.49 0 0 1-.68 8.1v-5.68a.79.79 0 0 0-.4-.67zm2.01-3.02l-.14-.09-4.77-2.78a.78.78 0 0 0-.79 0L9.41 9.23V6.9a.07.07 0 0 1 .03-.06l4.83-2.79a4.5 4.5 0 0 1 6.68 4.66zM8.31 12.86l-2.02-1.16a.08.08 0 0 1-.04-.06V6.07a4.5 4.5 0 0 1 7.38-3.45l-.14.08-4.78 2.76a.79.79 0 0 0-.4.68zm1.1-2.36l2.6-1.5 2.6 1.5v3l-2.6 1.5-2.6-1.5z"/>
                 </svg>
                 <span>OpenAI</span>
               </span>
@@ -1220,7 +1229,7 @@
               <!-- DeepSeek -->
               <span class="chip deepseek">
                 <svg viewBox="0 0 24 24" aria-hidden="true">
-                  <path fill="currentColor" d="M21.5 9.2c-.9.3-1.9.1-2.6-.5-.7-.6-1.1-1.5-.9-2.4.1-.5-.4-.9-.9-.7-2 .7-3.4 2.4-3.7 4.4-1.8-.8-4-.9-6-.1C4.5 11.1 2.5 13.8 2.5 17c0 .6.4 1 1 1h13.2c2.9 0 5.3-2.4 5.3-5.3 0-1.2-.2-2.3-.5-3.5zM9.2 14.8a1.1 1.1 0 1 1 0-2.2 1.1 1.1 0 0 1 0 2.2z"/>
+                  <path fill="#4D6BFE" d="M21.5 9.2c-.9.3-1.9.1-2.6-.5-.7-.6-1.1-1.5-.9-2.4.1-.5-.4-.9-.9-.7-2 .7-3.4 2.4-3.7 4.4-1.8-.8-4-.9-6-.1C4.5 11.1 2.5 13.8 2.5 17c0 .6.4 1 1 1h13.2c2.9 0 5.3-2.4 5.3-5.3 0-1.2-.2-2.3-.5-3.5zM9.2 14.8a1.1 1.1 0 1 1 0-2.2 1.1 1.1 0 0 1 0 2.2z"/>
                 </svg>
                 <span>DeepSeek</span>
               </span>
@@ -1395,6 +1404,15 @@
 
         ctx.fillStyle = "#070708";
         ctx.fillRect(0, 0, width, height);
+        if (mouseStrength > 0.025) {
+          const radius = Math.max(width, height) * 0.46;
+          const glow = ctx.createRadialGradient(mouseX, mouseY, 0, mouseX, mouseY, radius);
+          glow.addColorStop(0, "rgba(64, 112, 255, " + (0.12 * mouseStrength).toFixed(3) + ")");
+          glow.addColorStop(0.38, "rgba(132, 85, 220, " + (0.065 * mouseStrength).toFixed(3) + ")");
+          glow.addColorStop(1, "rgba(34, 211, 238, 0)");
+          ctx.fillStyle = glow;
+          ctx.fillRect(0, 0, width, height);
+        }
 
         ctx.font = '13px "Cascadia Mono", "SF Mono", Consolas, monospace';
         ctx.textAlign = "center";
@@ -1415,14 +1433,16 @@
             const a = Math.sin(nx + time * 1.1 + Math.cos(ny * 0.7 - time * 0.6));
             const b = Math.cos(ny - time * 0.8 + Math.sin(nx * 0.65 + time * 0.4));
             let val = (a + b) * 0.5;
+            let mouseInfluence = 0;
 
             if (mouseStrength > 0.04) {
               const dx = px - mouseX;
               const dy = py - mouseY;
               const d2 = dx * dx + dy * dy;
-              if (d2 < 32000) {
+              if (d2 < 52000) {
                 const d = Math.sqrt(d2);
-                val += Math.sin(d * 0.055 - time * 7) * 0.35 * mouseStrength * (1 - d / 179);
+                mouseInfluence = Math.max(0, 1 - d / 228) * mouseStrength;
+                val += Math.sin(d * 0.055 - time * 7) * 0.35 * mouseInfluence;
               }
             }
 
@@ -1449,6 +1469,9 @@
                 else if (h > 0.948) fill = "rgba(34, 211, 238, " + alpha + ")";
                 else fill = "rgba(74, 222, 128, " + alpha + ")";
               }
+            }
+            if (mouseInfluence > 0.08) {
+              fill = "rgba(119, 157, 255, " + (0.14 + mouseInfluence * 0.3).toFixed(2) + ")";
             }
 
             ctx.fillStyle = fill;
@@ -1547,8 +1570,10 @@
       function sizeConfettiCanvas() {
         if (!confettiCanvas || !confettiCtx) return;
         const dpr = Math.min(window.devicePixelRatio || 1, 2);
-        confettiW = Math.max(1, document.documentElement.clientWidth || window.innerWidth || 1);
-        confettiH = Math.max(1, document.documentElement.clientHeight || window.innerHeight || 1);
+        confettiW = Math.max(1, Math.round(window.innerWidth || document.documentElement.clientWidth || 1));
+        confettiH = Math.max(1, Math.round(window.innerHeight || document.documentElement.clientHeight || 1));
+        confettiCanvas.style.width = confettiW + "px";
+        confettiCanvas.style.height = confettiH + "px";
         confettiCanvas.width = Math.max(1, Math.floor(confettiW * dpr));
         confettiCanvas.height = Math.max(1, Math.floor(confettiH * dpr));
         confettiCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -1762,6 +1787,20 @@
             y: y
           });
         }
+
+        // Additional shells continue at unpredictable intervals across the
+        // celebration, with burst points spread over the full viewport.
+        let nextFirework = confettiStarted + confettiRange(1450, 2050);
+        const fireworksUntil = confettiStarted + (compact ? 5400 : 6400);
+        while (nextFirework < fireworksUntil) {
+          confettiPending.push({
+            at: nextFirework,
+            kind: "firework",
+            x: confettiW * confettiRange(0.07, 0.93),
+            y: confettiH * confettiRange(0.14, 0.82)
+          });
+          nextFirework += confettiRange(520, 1050);
+        }
         confettiPending.sort(function (a, b) { return a.at - b.at; });
       }
 
@@ -1769,7 +1808,7 @@
         const compact = Math.min(confettiW, confettiH) < 560;
         confettiRockets.push({
           x0: Math.max(0, Math.min(confettiW, ev.x + confettiW * confettiRange(-0.04, 0.04))),
-          y0: confettiH + 8,
+          y0: confettiH + 12,
           x: Math.max(0, Math.min(confettiW, ev.x)),
           y: Math.max(0, Math.min(confettiH, ev.y)),
           start: now,
@@ -2015,7 +2054,29 @@
       // monitor (DPR change) or a mobile URL bar slides in and out.
       function handleConfettiResize() {
         if (!confettiRunning || prefersReducedMotion) return;
+        const oldW = confettiW || window.innerWidth || 1;
+        const oldH = confettiH || window.innerHeight || 1;
         sizeConfettiCanvas();
+        const sx = confettiW / oldW;
+        const sy = confettiH / oldH;
+        const sizeScale = Math.sqrt(sx * sy);
+        confettiPieces.forEach(function (piece) {
+          piece.x *= sx; piece.y *= sy;
+          piece.vx *= sx; piece.vy *= sy; piece.gravity *= sy;
+          piece.w *= sizeScale; piece.h *= sizeScale;
+        });
+        confettiPending.forEach(function (event) {
+          if (typeof event.x === "number") event.x *= sx;
+          if (typeof event.y === "number") event.y *= sy;
+          if (typeof event.driftLimit === "number") event.driftLimit *= sx;
+        });
+        confettiRockets.forEach(function (rocket) {
+          rocket.x0 *= sx; rocket.x *= sx;
+          rocket.y0 *= sy; rocket.y *= sy;
+        });
+        confettiFlashes.forEach(function (flash) {
+          flash.x *= sx; flash.y *= sy; flash.radius *= sizeScale;
+        });
       }
       window.addEventListener("resize", handleConfettiResize);
       window.addEventListener("orientationchange", handleConfettiResize);
