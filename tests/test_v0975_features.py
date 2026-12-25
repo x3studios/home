@@ -229,6 +229,8 @@ def test_key_storage_badge_is_green_when_encrypted_locally():
     ui = _ui()
     for required in (
         ".sec-badge.is-encrypted { background:#e6f6ec; color:#166534; }",
+        ".sec-badge { font-size:9px !important; line-height:13px !important; }",
+        "font-size:9px !important; line-height:12px !important;",
         "html[data-theme] .sec-badge.is-encrypted {",
         "background:#0f2418 !important; color:#4ade80 !important; border-color:#1f5133 !important;",
         "function refreshApiKeyBadge() {",
