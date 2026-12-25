@@ -90,18 +90,18 @@ def test_readme_matches_repository_layout():
 
 def test_version_and_dependencies_agree_across_sources():
     pyproject = tomllib.loads(_read("pyproject.toml"))
-    assert pyproject["project"]["version"] == "1.2.0"
+    assert pyproject["project"]["version"] == "1.2.1"
     assert pyproject["project"]["dependencies"] == ["google-genai==3.12.0", "playwright==1.66.1"]
     assert pyproject["tool"]["pytest"]["ini_options"]["testpaths"] == ["tests"]
     assert "TurboSparx" in pyproject["tool"]["ruff"]["extend-exclude"]
 
     bot = _read("TurboSparx/app/turbosparx_bot.py")
-    assert bot.count('APP_VERSION = "1.2.0"') == 1
+    assert bot.count('APP_VERSION = "1.2.1"') == 1
     assert 'APP_NAME = f"TurboSparx [v{APP_VERSION}]"' in bot
     assert "latest published stable release" in bot.lower() or "latest GitHub release is not a stable release" in bot
 
     downloader = _read("TurboSparx/launcher/download_icons.ps1")
-    assert "TurboSparx-Setup/1.2.0" in downloader
+    assert "TurboSparx-Setup/1.2.1" in downloader
 
     task = _read("TurboSparx/launcher/run_task.ps1")
     assert "google-genai==3.12.0" in task
@@ -220,7 +220,7 @@ def test_package_readme_is_short_plain_text_and_separate_from_github_readme():
 
     assert package_readme != github_readme
     assert package_readme.strip() != github_readme.strip()
-    assert "TurboSparx [v1.2.0] - Quick Start" in package_readme
+    assert "TurboSparx [v1.2.1] - Quick Start" in package_readme
     assert "HOW TO RUN" in package_readme
     assert "run.bat" in package_readme
     assert "Extract the whole ZIP" in package_readme
@@ -275,7 +275,7 @@ def test_installer_manifest_lists_payload():
             assert f"app/{entry.name}" in manifest, entry.name
 
     readme = _read("TurboSparx/launcher/README.txt")
-    assert "TurboSparx [v1.2.0]" in readme
+    assert "TurboSparx [v1.2.1]" in readme
     assert "download_icons.ps1" in readme
     assert "ensure_folder_name.ps1" in readme
     assert "Queue mode" in readme
@@ -849,34 +849,44 @@ def test_v0974_landing_confetti_and_exact_time_unlock():
         "const CONFETTI_GRAVITY = 1400;",
         "const CONFETTI_DRAG_FLOOR = 0.84;",
         "const CONFETTI_FIREWORK_PALETTES = [",
-        "function spawnConfettiFan(cx, cy, count, minRise, maxRise, angleDeg, spreadDeg)",
+        "function spawnConfettiFan(cx, cy, count, minRise, maxRise, angleDeg, spreadDeg, options)",
         "function sizeConfettiCanvas()",
         "const areaScale = (confettiW * confettiH) / (1280 * 800);",
         "confettiPieceScale = Math.max(0.62, Math.min(1.3, Math.sqrt(areaScale)));",
         "confettiPhysicsScale = Math.max(0.45, Math.min(1.8, confettiH / 800));",
-        "confettiCountScale = Math.max(0.4, Math.min(1, areaScale));",
+        "confettiCountScale = Math.max(0.45, Math.min(1.6, Math.sqrt(areaScale)));",
         "document.documentElement.clientWidth || window.innerWidth || 1",
         "document.documentElement.clientHeight || window.innerHeight || 1",
         "function confettiPiece(x, y, vx, vy, options)",
         "function planConfettiShow()",
         "confettiReseed();",
         "const bottomY = confettiH + 8;",
-        'confettiPending.push({ at: confettiStarted, kind: "fan", x: confettiW * 0.5, y: bottomY, count: firstFan, minRise: 0.82, maxRise: 1.36, angle: -90, spread: compact ? 20 : 30 });',
-        'confettiPending.push({ at: confettiStarted + confettiRange(150, 280), kind: "fan", x: confettiW * 0.5, y: bottomY, count: secondFan, minRise: 0.76, maxRise: 1.28, angle: -90, spread: compact ? 25 : 38 });',
-        'confettiPending.push({ at: confettiStarted + confettiRange(310, 500), kind: "fan", x: confettiW * 0.5, y: bottomY, count: thirdFan, minRise: 0.68, maxRise: 1.18, angle: -90, spread: compact ? 30 : 46 });',
-        'confettiPending.push({ at: confettiStarted + confettiRange(180, 360), kind: "fan", x: -10, y: bottomY, count: sideCount, minRise: 0.74, maxRise: 1.22, angle: -62, spread: 20 });',
-        'confettiPending.push({ at: confettiStarted + confettiRange(180, 360), kind: "fan", x: confettiW + 10, y: bottomY, count: sideCount, minRise: 0.74, maxRise: 1.22, angle: -118, spread: 20 });',
-        "const bx = confettiW * confettiRange(0.18, 0.82);",
-        "const inward = (0.5 - bx / confettiW) * 2;",
-        "y: bottomY,",
-        "minRise: 0.54,",
-        "maxRise: 1.12,",
-        "angle: -90 + inward * confettiRange(4, 14),",
-        "spread: compact ? 10 : confettiRange(14, 26)",
-        "const fireworkCount = compact ? 3 : 5;",
+        "const driftSpan = confettiW * 0.62;",
+        "const lanes = compact ? 5 : 7;",
+        "const lane = (i + 0.5) / lanes;",
+        "const laneCount = Math.max(12, Math.round((compact ? 22 : 30) * confettiCountScale));",
+        "minRise: 0.94,",
+        "maxRise: 1.4,",
+        "driftLimit: driftSpan",
+        "const sideRows = compact ? [0.88, 0.58, 0.26] : [0.9, 0.68, 0.46, 0.24];",
+        "const sideCount = Math.max(9, Math.round((compact ? 15 : 22) * confettiCountScale));",
+        "x: fromLeft ? -10 : confettiW + 10,",
+        "y: confettiH * sideRows[i],",
+        "angle: fromLeft ? -90 + inwardTilt : -90 - inwardTilt,",
+        "const fountainLanes = compact ? 14 : 22;",
+        "const totalFountains = Math.max(12, Math.round(fountainLanes * Math.max(0.6, Math.min(1.5, confettiCountScale))));",
+        "const lane = (i + confettiRange(0.15, 0.85)) / totalFountains;",
+        "const inward = (0.5 - lane) * 2;",
+        "minRise: confettiRange(0.55, 0.76),",
+        "maxRise: confettiRange(0.98, 1.26),",
+        "angle: -90 + inward * confettiRange(2, 12),",
+        "const fireworkCols = compact ? 2 : 3;",
+        "const fireworkRows = 2;",
+        "const fireworkCells = [];",
+        "const x = confettiW * (col + confettiRange(0.2, 0.8)) / fireworkCols;",
+        "const y = confettiH * (row === 0 ? confettiRange(0.13, 0.33) : confettiRange(0.54, 0.74));",
+        "at: fireworkStart + slot * confettiRange(520, 680),",
         'kind: "firework",',
-        "x: confettiW * confettiRange(0.25, 0.75),",
-        "y: confettiH * confettiRange(0.10, 0.34)",
         "function launchConfettiFirework(ev, now)",
         "function spawnConfettiBurst(cx, cy, count, palette)",
         "function burstConfettiFirework(rocket, now)",
@@ -888,6 +898,8 @@ def test_v0974_landing_confetti_and_exact_time_unlock():
         'window.visualViewport.addEventListener("resize", handleConfettiResize);',
         "function startConfetti()",
         "function confettiFinish()",
+        "function confettiFrame(now)",
+        "spawnConfettiFan(ev.x, ev.y, ev.count, ev.minRise, ev.maxRise, ev.angle, ev.spread, ev);",
         "if (prefersReducedMotion)",
     ):
         assert needle in confetti, needle
@@ -905,9 +917,10 @@ def test_v0974_landing_confetti_and_exact_time_unlock():
         "if (!unlocked) {\n            e.preventDefault();",
     ):
         assert needle in html, needle
-    # Every ground spray launches upward from the bottom edge (bottom-middle
-    # first, then random spots along the bottom). Nothing tracks the cursor.
-    # Firework shells are the only bursts, and they are deliberate.
+    # Emitters are laid out at the viewport edges (full-width bottom lanes,
+    # left and right side cannons and grid fireworks) instead of an older
+    # centre fan or cursor-tracked or rain-based show. Firework shells are the
+    # only 360-degree bursts, and they are deliberate.
     for removed in (
         "rememberConfettiPointer",
         "confettiPointerX",
@@ -928,6 +941,10 @@ def test_v0974_landing_confetti_and_exact_time_unlock():
         "bottomX",
         "MIDDLE-BOTTOM",
         "const fanAngle",
+        "firstFan",
+        "secondFan",
+        "thirdFan",
+        "const fireworkCount",
         "x: ox",
         "y: oy",
         "x: confettiW * confettiRange(0.07, 0.93)",
@@ -961,23 +978,39 @@ def test_confetti_reaches_top_edge_descends_and_bursts_fireworks():
     confetti = html[confetti_start:confetti_end]
 
     # Ballistic lift is solved from gravity and viewport height (rise given in
-    # viewport heights), so pieces clear the top edge instead of peaking
-    # partway up. The opening fan can rise up to 1.36 viewport heights.
+    # viewport heights), so every upward emitter clears the top edge instead of
+    # peaking partway up: the opening wall lanes rise 0.94-1.4 viewport heights,
+    # side cannons 0.56-1.3, and fountains 0.55-1.26. driftLimit is a fraction
+    # of viewport width so side cannons cross the middle and bottom lanes fan
+    # the full width on every aspect ratio.
     fan = confetti[confetti.index("function spawnConfettiFan("):confetti.index("function spawnConfettiBurst(")]
+    assert "const opts = options || {};" in fan
+    assert "const driftLimit = Math.max(40, opts.driftLimit === undefined ? confettiW * 0.5 : opts.driftLimit);" in fan
     assert "const rise = confettiRange(minRise, maxRise) * confettiH;" in fan
     assert "const upSpeed = Math.sqrt(2 * gravity * Math.max(1, rise));" in fan
     assert "confettiPieces.push(confettiPiece(" in fan
     assert "-upSpeed" in fan
-    for rise in ("minRise: 0.82, maxRise: 1.36", "minRise: 0.76, maxRise: 1.28",
-                 "minRise: 0.68, maxRise: 1.18", "minRise: 0.74, maxRise: 1.22"):
+    for rise in (
+        "const lanes = compact ? 5 : 7;",
+        "minRise: 0.94,",
+        "maxRise: 1.4,",
+        "const sideRows = compact ? [0.88, 0.58, 0.26] : [0.9, 0.68, 0.46, 0.24];",
+        "minRise: 0.56 + (sideRows.length - 1 - i) * 0.06,",
+        "maxRise: 1.18 + (sideRows.length - 1 - i) * 0.04,",
+        "minRise: confettiRange(0.55, 0.76),",
+        "maxRise: confettiRange(0.98, 1.26),",
+        "const driftSpan = confettiW * 0.62;",
+        "driftLimit: driftSpan",
+    ):
         assert rise in confetti, rise
-    assert "minRise: 0.54," in confetti and "maxRise: 1.12," in confetti
 
     # Vertical motion is gravity only (no vertical drag) and the lifetime is
     # always longer than the ballistic fall to the bottom cull line, so no
     # piece can fade or expire in mid-air on the way down.
     piece = confetti[confetti.index("function confettiPiece("):confetti.index("function spawnConfettiFan(")]
     assert "const gravity = CONFETTI_GRAVITY * confettiPhysicsScale;" in piece
+    assert "const driftLimit = Math.max(36, opts.driftLimit === undefined ? confettiW * 0.46 : opts.driftLimit);" in piece
+    assert "const drift = Math.max(36, driftLimit * confettiRange(0.7, 1));" in piece
     assert "const fallTo = confettiH + Math.max(80, confettiH * 0.15);" in piece
     assert "const flight = (-vy + Math.sqrt(Math.max(0, vy * vy + 2 * gravity * fallDistance))) / gravity;" in piece
     assert "life: Math.max(1.6, flight + 2.2)" in piece
@@ -990,6 +1023,7 @@ def test_confetti_reaches_top_edge_descends_and_bursts_fireworks():
     assert "p.vy += p.gravity * dt;" in frame
     assert "p.vy = p.vy *" not in frame
     assert "p.vy *=" not in frame
+    assert "spawnConfettiFan(ev.x, ev.y, ev.count, ev.minRise, ev.maxRise, ev.angle, ev.spread, ev);" in frame
 
     # Culling happens only at the bottom and sides: there is no top cut-off,
     # so pieces that travel above the viewport arc back down into view.
@@ -999,22 +1033,40 @@ def test_confetti_reaches_top_edge_descends_and_bursts_fireworks():
     assert "cullTop" not in confetti
     assert "p.y > -" not in confetti
 
-    # Firework confetti: scheduled shells launch as rockets, then burst into a
-    # 360-degree palette-coloured spray with an expanding flash.
+    # The plan lays emitters out in viewport fractions: full-width bottom lane
+    # cannons, left/right side cannons at staggered heights, repeated
+    # full-width bottom fountains and a shuffled 2x2 or 3x2 firework grid.
     plan = confetti[confetti.index("function planConfettiShow()"):confetti.index("function launchConfettiFirework(")]
-    assert "const fireworkCount = compact ? 3 : 5;" in plan
-    assert "at: confettiStarted + confettiRange(380, 620) + i * confettiRange(560, 760)," in plan
+    assert "const lanes = compact ? 5 : 7;" in plan
+    assert "const lane = (i + 0.5) / lanes;" in plan
+    assert "x: fromLeft ? -10 : confettiW + 10," in plan
+    assert "const sideRows = compact ? [0.88, 0.58, 0.26] : [0.9, 0.68, 0.46, 0.24];" in plan
+    assert "angle: fromLeft ? -90 + inwardTilt : -90 - inwardTilt," in plan
+    assert "const fountainLanes = compact ? 14 : 22;" in plan
+    assert "const totalFountains = Math.max(12, Math.round(fountainLanes * Math.max(0.6, Math.min(1.5, confettiCountScale))));" in plan
+    assert "const fireworkCols = compact ? 2 : 3;" in plan
+    assert "const fireworkRows = 2;" in plan
+    assert "const fireworkCells = [];" in plan
+    assert "const x = confettiW * (col + confettiRange(0.2, 0.8)) / fireworkCols;" in plan
+    assert "const y = confettiH * (row === 0 ? confettiRange(0.13, 0.33) : confettiRange(0.54, 0.74));" in plan
+    assert "at: fireworkStart + slot * confettiRange(520, 680)," in plan
     assert 'kind: "firework",' in plan
+
+    # Firework confetti: scheduled shells launch as rockets, then burst into a
+    # 360-degree palette-coloured spray with an expanding flash. Speed is
+    # solved from viewport height and the drift limit from viewport width.
     burst = confetti[confetti.index("function spawnConfettiBurst("):confetti.index("function planConfettiShow()")]
+    assert "const peakSpeed = Math.sqrt(2 * gravity * Math.max(1, confettiH * 0.46));" in burst
+    assert "const limit = Math.max(48, Math.min(confettiW * 0.36, Math.min(cx, confettiW - cx) * 0.86));" in burst
     assert "const angle = (i / count) * Math.PI * 2 + confettiRange(-0.1, 0.1);" in burst
     assert "const outer = i % 5 < 3;" in burst
-    assert "const speed = confettiRange(outer ? 560 : 260, outer ? 840 : 440) * confettiPhysicsScale;" in burst
+    assert "const speed = confettiRange(outer ? 0.72 : 0.36, outer ? 1 : 0.58) * peakSpeed;" in burst
     assert "confettiLimitVx(Math.cos(angle) * speed, limit)" in burst
     assert "{ color: confettiPick(colors), driftLimit: limit }" in burst
     launch = confetti[confetti.index("function launchConfettiFirework("):confetti.index("function confettiRocketPosition(")]
     assert "burnMs: confettiRange(520, 760)," in launch
     assert "palette: confettiPick(CONFETTI_FIREWORK_PALETTES)," in launch
-    assert "count: Math.max(32, Math.round((compact ? 48 : 68) * Math.max(0.55, confettiCountScale)))" in launch
+    assert "count: Math.max(32, Math.round((compact ? 38 : 52) * Math.max(0.55, confettiCountScale)))" in launch
     assert 'if (ev.kind === "firework") {\n            launchConfettiFirework(ev, now);' in frame
     assert "if (now - rocket.start >= rocket.burnMs) {" in frame
     assert "burstConfettiFirework(rocket, now);" in frame
@@ -1024,10 +1076,14 @@ def test_confetti_reaches_top_edge_descends_and_bursts_fireworks():
     assert "duration: 460," in confetti
     assert "if (confettiPending.length || confettiPieces.length || confettiRockets.length || confettiFlashes.length) {" in frame
 
-    # Reduced motion keeps a calm still frame but still includes firework bursts.
+    # Reduced motion keeps a calm still frame (clamping edge emitters into the
+    # viewport and passing the event drift limit) and still includes bursts.
     reduced = confetti[confetti.index("if (prefersReducedMotion)"):]
+    assert "const ox = Math.max(0, Math.min(confettiW, ev.x));" in reduced
+    assert "const oy = Math.max(0, Math.min(confettiH - 6, ev.y));" in reduced
     assert "spawnConfettiBurst(\n" in reduced
     assert "CONFETTI_FIREWORK_PALETTES[i % CONFETTI_FIREWORK_PALETTES.length]" in reduced
+    assert "ev.angle, ev.spread, ev);" in reduced
     assert "confettiRockets = [];\n          confettiFlashes = [];" in reduced
 
 
@@ -1210,7 +1266,7 @@ def test_v0974_hud_controls_and_bot_feature_surface():
 
 def test_v0974_payload_scripts_and_manifest_cover_new_features():
     manifest = _read("TurboSparx/launcher/INSTALLER_FILES.txt")
-    assert "TurboSparx [v1.2.0]" in manifest
+    assert "TurboSparx [v1.2.1]" in manifest
     for entry in (
         "app/pricing.py",
         "app/pricing.json",
@@ -1322,16 +1378,16 @@ def test_v100_docs_describe_profiles_page_editing():
     assert "latest published **stable** release only" in readme
 
     package = _read("TurboSparx/README.txt")
-    assert "TurboSparx [v1.2.0] - Quick Start" in package
+    assert "TurboSparx [v1.2.1] - Quick Start" in package
     assert "create, edit and queue them on the Profiles" in package
     assert "dashboard shows the active profile read-only" in package
 
     launcher = _read("TurboSparx/launcher/README.txt")
-    assert "TurboSparx [v1.2.0] - Windows package" in launcher
+    assert "TurboSparx [v1.2.1] - Windows package" in launcher
     assert "profiles are created, edited (including rename, school, username, password and answer delay) and deleted on the Profiles page" in launcher
     assert "shows the active profile read-only" in launcher
 
     manifest = _read("TurboSparx/launcher/INSTALLER_FILES.txt")
-    assert "TurboSparx [v1.2.0] installer package" in manifest
-    assert "v1.2.0 APP BEHAVIOUR" in manifest
+    assert "TurboSparx [v1.2.1] installer package" in manifest
+    assert "v1.2.1 APP BEHAVIOUR" in manifest
     assert "Saved profiles are created, edited (including rename, school, username, password and answer delay) and deleted on the Profiles page." in manifest

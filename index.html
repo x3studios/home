@@ -1468,16 +1468,19 @@
       requestAnimationFrame(loop);
 
       /* =========================================================
-         1b. RELEASE CONFETTI: BOTTOM-UP BALLISTIC SPRAYS AND
-         FIREWORK SHELLS
-         Never follows the cursor. Every spray fires upward from the
-         bottom of the viewport with enough lift to reach the top edge
-         (some pieces arc above it), then gravity alone brings every
-         piece back down and out through the bottom. Firework shells
-         burst mid-air and scatter confetti in every direction. Seeded
-         from fresh entropy every page load, so each refresh differs.
-         Piece size and density scale with the current device viewport;
-         gravity scales with viewport height so timing stays consistent.
+         1b. RELEASE CONFETTI: FULL-SCREEN EVERY-EDGE SHOW
+         Never follows the cursor. Emitters are laid out in viewport
+         fractions so the show covers the whole window on any aspect
+         ratio or screen size: a staggered wall of upward cannons spans
+         the entire bottom edge, left and right side cannons fire inward
+         and upward at several heights, repeated fountains run the full
+         width, and firework shells burst in a grid across every part of
+         the screen. Every piece follows a gravity arc (ballistic climb
+         then fall) and is culled only past the bottom or sides, so
+         pieces from the edges or above the top fall back through the
+         whole viewport. Seeded from fresh entropy every page load, so
+         each refresh differs. Piece size, density and physics scale
+         with the current device viewport.
          ========================================================= */
       const confettiCanvas = document.getElementById("confetti-field");
       const confettiCtx = confettiCanvas ? confettiCanvas.getContext("2d") : null;
@@ -1550,11 +1553,12 @@
         confettiCanvas.height = Math.max(1, Math.floor(confettiH * dpr));
         confettiCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
         // Fit the show to the device: phones get smaller, sparser confetti,
-        // tablets/desktops scale up gently, and landscape/short windows stay proportional.
+        // tablets/desktops scale up, and the emitters themselves are placed
+        // in viewport fractions so every aspect ratio is covered edge to edge.
         const areaScale = (confettiW * confettiH) / (1280 * 800);
         confettiPieceScale = Math.max(0.62, Math.min(1.3, Math.sqrt(areaScale)));
         confettiPhysicsScale = Math.max(0.45, Math.min(1.8, confettiH / 800));
-        confettiCountScale = Math.max(0.4, Math.min(1, areaScale));
+        confettiCountScale = Math.max(0.45, Math.min(1.6, Math.sqrt(areaScale)));
       }
 
       function confettiLimitVx(vx, limit) {
@@ -1598,13 +1602,14 @@
         };
       }
 
-      function spawnConfettiFan(cx, cy, count, minRise, maxRise, angleDeg, spreadDeg) {
+      function spawnConfettiFan(cx, cy, count, minRise, maxRise, angleDeg, spreadDeg, options) {
         // minRise/maxRise are fractions of viewport height: ballistic lift
-        // (v^2 / 2g) is solved from gravity so the apex lands where intended.
+        // (v^2 / 2g) is solved from gravity so the apex lands where intended
+        // on any aspect ratio. driftLimit is a fraction of viewport width, so
+        // side cannons cross the screen and bottom fans sweep edge to edge.
+        const opts = options || {};
         const gravity = CONFETTI_GRAVITY * confettiPhysicsScale;
-        const inside = cx >= 0 && cx <= confettiW;
-        const driftRoom = inside ? Math.min(cx, confettiW - cx) * 0.78 : confettiW * 0.5 * 0.78;
-        const driftLimit = Math.max(32, Math.min(confettiW * 0.46, driftRoom));
+        const driftLimit = Math.max(40, opts.driftLimit === undefined ? confettiW * 0.5 : opts.driftLimit);
         const jitter = 12 * confettiPieceScale;
         for (let i = 0; i < count; i++) {
           const rise = confettiRange(minRise, maxRise) * confettiH;
@@ -1623,13 +1628,18 @@
 
       function spawnConfettiBurst(cx, cy, count, palette) {
         // Firework shell: a radial 360-degree spray, denser on the outer ring.
-        const limit = Math.max(44, Math.min(confettiW * 0.36, Math.min(cx, confettiW - cx) * 0.86));
+        // Speed is solved from viewport height so every burst reaches roughly
+        // half the screen in every direction, and horizontal drift is capped
+        // to fan across its part of the width on any aspect ratio.
+        const gravity = CONFETTI_GRAVITY * confettiPhysicsScale;
+        const peakSpeed = Math.sqrt(2 * gravity * Math.max(1, confettiH * 0.46));
+        const limit = Math.max(48, Math.min(confettiW * 0.36, Math.min(cx, confettiW - cx) * 0.86));
         const colors = palette && palette.length ? palette : CONFETTI_COLORS;
         const jitter = 5 * confettiPieceScale;
         for (let i = 0; i < count; i++) {
           const outer = i % 5 < 3;
           const angle = (i / count) * Math.PI * 2 + confettiRange(-0.1, 0.1);
-          const speed = confettiRange(outer ? 560 : 260, outer ? 840 : 440) * confettiPhysicsScale;
+          const speed = confettiRange(outer ? 0.72 : 0.36, outer ? 1 : 0.58) * peakSpeed;
           confettiPieces.push(confettiPiece(
             cx + confettiRange(-jitter, jitter),
             cy + confettiRange(-jitter, jitter),
@@ -1650,45 +1660,106 @@
         confettiLastFrame = confettiStarted;
         const compact = Math.min(confettiW, confettiH) < 560;
         const bottomY = confettiH + 8;
-        const firstFan = Math.max(30, Math.round((compact ? 84 : 112) * confettiCountScale));
-        const secondFan = Math.max(24, Math.round(72 * confettiCountScale));
-        const thirdFan = Math.max(18, Math.round(58 * confettiCountScale));
-        // 1. The show opens from the bottom middle with tall upward fans that
-        //    reach the top edge and arc above it before falling back through.
-        confettiPending.push({ at: confettiStarted, kind: "fan", x: confettiW * 0.5, y: bottomY, count: firstFan, minRise: 0.82, maxRise: 1.36, angle: -90, spread: compact ? 20 : 30 });
-        confettiPending.push({ at: confettiStarted + confettiRange(150, 280), kind: "fan", x: confettiW * 0.5, y: bottomY, count: secondFan, minRise: 0.76, maxRise: 1.28, angle: -90, spread: compact ? 25 : 38 });
-        confettiPending.push({ at: confettiStarted + confettiRange(310, 500), kind: "fan", x: confettiW * 0.5, y: bottomY, count: thirdFan, minRise: 0.68, maxRise: 1.18, angle: -90, spread: compact ? 30 : 46 });
-        // 2. Bottom corners sweep upward and inward, still rising from below.
-        const sideCount = Math.max(16, Math.round(56 * confettiCountScale));
-        confettiPending.push({ at: confettiStarted + confettiRange(180, 360), kind: "fan", x: -10, y: bottomY, count: sideCount, minRise: 0.74, maxRise: 1.22, angle: -62, spread: 20 });
-        confettiPending.push({ at: confettiStarted + confettiRange(180, 360), kind: "fan", x: confettiW + 10, y: bottomY, count: sideCount, minRise: 0.74, maxRise: 1.22, angle: -118, spread: 20 });
-        // 3. Upward sprays pop out of random spots along the bottom edge,
-        //    leaning back toward the middle, for a few seconds.
-        const bottomFans = Math.max(10, Math.round((18 + Math.floor(confettiRand() * 10)) * Math.max(0.55, confettiCountScale)));
-        for (let i = 0; i < bottomFans; i++) {
-          const bx = confettiW * confettiRange(0.18, 0.82);
-          const inward = (0.5 - bx / confettiW) * 2;
+        const driftSpan = confettiW * 0.62;
+
+        // 1. Opening wall: upward cannons evenly span the entire bottom edge
+        //    from left corner to right corner, leaning inward toward the
+        //    centre. Every piece climbs to the top edge or above it before
+        //    gravity returns it through the full height of the screen.
+        const lanes = compact ? 5 : 7;
+        const laneCount = Math.max(12, Math.round((compact ? 22 : 30) * confettiCountScale));
+        for (let i = 0; i < lanes; i++) {
+          const lane = (i + 0.5) / lanes;
+          const inward = (0.5 - lane) * 2;
           confettiPending.push({
-            at: confettiStarted + confettiRange(240, 4200),
+            at: confettiStarted + (i === Math.floor(lanes / 2) ? 0 : confettiRange(0, 170)),
             kind: "fan",
-            x: bx,
+            x: confettiW * lane,
             y: bottomY,
-            count: Math.max(10, Math.round((20 + Math.floor(confettiRand() * 18)) * Math.max(0.5, confettiCountScale))),
-            minRise: 0.54,
-            maxRise: 1.12,
-            angle: -90 + inward * confettiRange(4, 14),
-            spread: compact ? 10 : confettiRange(14, 26)
+            count: laneCount,
+            minRise: 0.94,
+            maxRise: 1.4,
+            angle: -90 + inward * confettiRange(5, 16),
+            spread: compact ? confettiRange(16, 26) : confettiRange(20, 34),
+            driftLimit: driftSpan
           });
         }
-        // 4. Firework shells launch on a spread-out cadence and burst mid-air,
-        //    throwing confetti in every direction (including above the top).
-        const fireworkCount = compact ? 3 : 5;
-        for (let i = 0; i < fireworkCount; i++) {
+
+        // 2. Side cannons: both the left and right edge fire inward and
+        //    upward from staggered heights spanning the full screen, so
+        //    confetti pours out of the sides, climbs the screen and falls
+        //    back down through it. Horizontal drift reaches well past the
+        //    middle from either side on every aspect ratio.
+        const sideRows = compact ? [0.88, 0.58, 0.26] : [0.9, 0.68, 0.46, 0.24];
+        const sideCount = Math.max(9, Math.round((compact ? 15 : 22) * confettiCountScale));
+        for (let side = 0; side < 2; side++) {
+          const fromLeft = side === 0;
+          for (let i = 0; i < sideRows.length; i++) {
+            const inwardTilt = (compact ? 30 : 34) + i * (compact ? 2 : 3);
+            confettiPending.push({
+              at: confettiStarted + confettiRange(70, 220) + i * confettiRange(130, 230) + (fromLeft ? 0 : confettiRange(50, 180)),
+              kind: "fan",
+              x: fromLeft ? -10 : confettiW + 10,
+              y: confettiH * sideRows[i],
+              count: sideCount,
+              minRise: 0.56 + (sideRows.length - 1 - i) * 0.06,
+              maxRise: 1.18 + (sideRows.length - 1 - i) * 0.04,
+              angle: fromLeft ? -90 + inwardTilt : -90 - inwardTilt,
+              spread: compact ? 12 : 17,
+              driftLimit: driftSpan
+            });
+          }
+        }
+
+        // 3. Repeated bottom fountains across the whole width for the entire
+        //    show: evenly spread lanes with jittered x and timing keep the
+        //    full bottom edge feeding upward arcs and falling confetti.
+        const fountainLanes = compact ? 14 : 22;
+        const totalFountains = Math.max(12, Math.round(fountainLanes * Math.max(0.6, Math.min(1.5, confettiCountScale))));
+        const fountainSpan = compact ? 4200 : 4600;
+        for (let i = 0; i < totalFountains; i++) {
+          const lane = (i + confettiRange(0.15, 0.85)) / totalFountains;
+          const inward = (0.5 - lane) * 2;
           confettiPending.push({
-            at: confettiStarted + confettiRange(380, 620) + i * confettiRange(560, 760),
+            at: confettiStarted + confettiRange(220, fountainSpan),
+            kind: "fan",
+            x: confettiW * lane,
+            y: bottomY,
+            count: Math.max(8, Math.round((compact ? 12 : 16) * confettiCountScale)),
+            minRise: confettiRange(0.55, 0.76),
+            maxRise: confettiRange(0.98, 1.26),
+            angle: -90 + inward * confettiRange(2, 12),
+            spread: compact ? confettiRange(11, 19) : confettiRange(14, 25),
+            driftLimit: driftSpan
+          });
+        }
+
+        // 4. Firework shells: a shuffled grid of cells covers the whole screen
+        //    in both directions (top and lower rows, left through right
+        //    columns). Shells rise from the bottom, burst mid-air and throw
+        //    confetti 360 degrees in every direction.
+        const fireworkCols = compact ? 2 : 3;
+        const fireworkRows = 2;
+        const fireworkCells = [];
+        for (let i = 0; i < fireworkCols * fireworkRows; i++) fireworkCells.push(i);
+        for (let i = fireworkCells.length - 1; i > 0; i--) {
+          const j = Math.floor(confettiRand() * (i + 1));
+          const tmp = fireworkCells[i];
+          fireworkCells[i] = fireworkCells[j];
+          fireworkCells[j] = tmp;
+        }
+        const fireworkStart = confettiStarted + confettiRange(420, 600);
+        for (let slot = 0; slot < fireworkCells.length; slot++) {
+          const cell = fireworkCells[slot];
+          const col = cell % fireworkCols;
+          const row = Math.floor(cell / fireworkCols);
+          const x = confettiW * (col + confettiRange(0.2, 0.8)) / fireworkCols;
+          const y = confettiH * (row === 0 ? confettiRange(0.13, 0.33) : confettiRange(0.54, 0.74));
+          confettiPending.push({
+            at: fireworkStart + slot * confettiRange(520, 680),
             kind: "firework",
-            x: confettiW * confettiRange(0.25, 0.75),
-            y: confettiH * confettiRange(0.10, 0.34)
+            x: x,
+            y: y
           });
         }
         confettiPending.sort(function (a, b) { return a.at - b.at; });
@@ -1697,14 +1768,14 @@
       function launchConfettiFirework(ev, now) {
         const compact = Math.min(confettiW, confettiH) < 560;
         confettiRockets.push({
-          x0: Math.max(0, Math.min(confettiW, ev.x + confettiW * confettiRange(-0.07, 0.07))),
+          x0: Math.max(0, Math.min(confettiW, ev.x + confettiW * confettiRange(-0.04, 0.04))),
           y0: confettiH + 8,
           x: Math.max(0, Math.min(confettiW, ev.x)),
           y: Math.max(0, Math.min(confettiH, ev.y)),
           start: now,
           burnMs: confettiRange(520, 760),
           palette: confettiPick(CONFETTI_FIREWORK_PALETTES),
-          count: Math.max(32, Math.round((compact ? 48 : 68) * Math.max(0.55, confettiCountScale)))
+          count: Math.max(32, Math.round((compact ? 38 : 52) * Math.max(0.55, confettiCountScale)))
         });
       }
 
@@ -1846,7 +1917,7 @@
           if (ev.kind === "firework") {
             launchConfettiFirework(ev, now);
           } else {
-            spawnConfettiFan(ev.x, ev.y, ev.count, ev.minRise, ev.maxRise, ev.angle, ev.spread);
+            spawnConfettiFan(ev.x, ev.y, ev.count, ev.minRise, ev.maxRise, ev.angle, ev.spread, ev);
           }
         }
         const rockets = [];
@@ -1904,15 +1975,17 @@
           // Respect reduced motion: one calm, still frame of the celebration.
           for (let i = 0; i < confettiPending.length; i++) {
             const ev = confettiPending[i];
+            const ox = Math.max(0, Math.min(confettiW, ev.x));
+            const oy = Math.max(0, Math.min(confettiH - 6, ev.y));
             if (ev.kind === "firework") {
               spawnConfettiBurst(
-                ev.x,
-                Math.min(ev.y, confettiH - 6),
+                ox,
+                oy,
                 Math.max(10, Math.round(14 * Math.max(0.55, confettiCountScale))),
                 CONFETTI_FIREWORK_PALETTES[i % CONFETTI_FIREWORK_PALETTES.length]
               );
             } else {
-              spawnConfettiFan(ev.x, Math.min(ev.y, confettiH - 6), Math.max(8, Math.round(ev.count / 5)), ev.minRise * 0.35, ev.maxRise * 0.4, ev.angle, ev.spread);
+              spawnConfettiFan(ox, oy, Math.max(8, Math.round(ev.count / 5)), ev.minRise * 0.35, ev.maxRise * 0.4, ev.angle, ev.spread, ev);
             }
           }
           for (let i = 0; i < confettiPieces.length; i++) {
