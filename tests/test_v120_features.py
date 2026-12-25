@@ -346,6 +346,7 @@ def test_error_screen_catalog_covers_all_codes_and_fixability():
         'x:Name="CloseButton"',
         'x:Name="DiscordButton" Grid.Column="0" Width="44" Height="44" Padding="0"',
         "Data=\"M20.317 4.3698",
+        'Fill="#5865F2"',
         "Start-Process -FilePath 'https://discord.gg/zY4wkTTwsG'",
         "[System.Windows.Clipboard]::SetText($script:detailsText)",
         "if ($e.Key -eq [System.Windows.Input.Key]::Escape) { $window.Close() }",
