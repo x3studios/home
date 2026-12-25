@@ -1,4 +1,4 @@
-"""Offline tests for v1.2.1: full-screen, every-edge landing-page confetti."""
+"""Offline tests for v1.2.5: full-screen, every-edge landing-page confetti."""
 
 from __future__ import annotations
 
@@ -196,10 +196,10 @@ fs.writeFileSync(process.argv[3], JSON.stringify(results));
 
 
 def test_v121_version_pins_and_docs():
-    assert 'version = "1.2.1"' in _read("pyproject.toml")
+    assert 'version = "1.2.5"' in _read("pyproject.toml")
     bot = _read("TurboSparx/app/turbosparx_bot.py")
-    assert bot.count('APP_VERSION = "1.2.1"') == 1
-    assert "TurboSparx-Setup/1.2.1" in _read("TurboSparx/launcher/download_icons.ps1")
+    assert bot.count('APP_VERSION = "1.2.5"') == 1
+    assert "TurboSparx-Setup/1.2.5" in _read("TurboSparx/launcher/download_icons.ps1")
     assert "TurboSparx-Setup/1.2.0" not in _read("TurboSparx/launcher/download_icons.ps1")
 
     for path in (
@@ -208,13 +208,13 @@ def test_v121_version_pins_and_docs():
         "TurboSparx/launcher/INSTALLER_FILES.txt",
     ):
         text = _read(path)
-        assert "TurboSparx [v1.2.1]" in text, path
+        assert "TurboSparx [v1.2.5]" in text, path
         assert "TurboSparx [v1.2.0]" not in text, path
     manifest = _read("TurboSparx/launcher/INSTALLER_FILES.txt")
-    assert "v1.2.1 APP BEHAVIOUR" in manifest
+    assert "v1.2.5 APP BEHAVIOUR" in manifest
 
     github = _read("README.md")
-    assert "v1.2.1" in github
+    assert "v1.2.5" in github
     assert "confetti" in github.lower()
 
 
@@ -224,7 +224,7 @@ def test_package_readme_stays_short_ascii_and_mentions_v121_confetti():
     assert len(raw.splitlines()) <= 60
     assert raw.count(b"\r\n") == raw.count(b"\n")
     text = raw.decode("ascii")
-    assert "TurboSparx [v1.2.1] - Quick Start" in text
+    assert "TurboSparx [v1.2.5] - Quick Start" in text
     for phrase in (
         "Landing confetti",
         "side cannons",
@@ -337,10 +337,15 @@ def test_confetti_simulation_covers_every_screen_region_and_edge():
         # covering top and lower rows across the full width.
         cols = 2 if compact else 3
         rows = 2
-        assert len(fireworks) == cols * rows, key
+        grid_fireworks = [event for event in fireworks if not event.get("random")]
+        random_fireworks = [event for event in fireworks if event.get("random")]
+        assert len(grid_fireworks) == cols * rows, key
+        assert len(random_fireworks) >= 1, key
+        assert all(0.07 * w <= event["x"] <= 0.93 * w for event in random_fireworks), key
+        assert all(0.14 * h <= event["y"] <= 0.82 * h for event in random_fireworks), key
         cells = set()
         col_width = w / cols
-        for event in fireworks:
+        for event in grid_fireworks:
             col = min(cols - 1, int(event["x"] / col_width))
             row = 0 if event["y"] < 0.45 * h else 1
             cells.add((col, row))
