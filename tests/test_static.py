@@ -859,6 +859,8 @@ def test_v0974_landing_confetti_and_exact_time_unlock():
         "document.documentElement.clientHeight || window.innerHeight || 1",
         "function confettiPiece(x, y, vx, vy, options)",
         "function planConfettiShow()",
+        "random: true",
+        "x: confettiW * confettiRange(0.07, 0.93)",
         "confettiReseed();",
         "const bottomY = confettiH + 8;",
         "const driftSpan = confettiW * 0.62;",
@@ -947,7 +949,7 @@ def test_v0974_landing_confetti_and_exact_time_unlock():
         "const fireworkCount",
         "x: ox",
         "y: oy",
-        "x: confettiW * confettiRange(0.07, 0.93)",
+        
         "y: confettiH * confettiRange(0.08, 0.86)",
         "x: confettiW * confettiRange(0.05, 0.95)",
         "confettiRange(-30, -6)",
