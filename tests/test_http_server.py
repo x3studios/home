@@ -1269,6 +1269,124 @@ def test_update_helper_replaces_all_files_removes_renames_and_keeps_user_state(t
 
 
 @pytest.mark.skipif(os.name != "nt", reason="Windows PowerShell update helper")
+def test_update_helper_renames_versioned_install_folder_and_updates_shortcuts(tmp_path):
+    old_root = tmp_path / "TurboSparx-v0.9.0"
+    (old_root / "app").mkdir(parents=True)
+    (old_root / "launcher").mkdir()
+    (old_root / "runtime" / "update_staging").mkdir(parents=True)
+    (old_root / "runtime" / "venv" / "Scripts").mkdir(parents=True)
+    run_bat = (
+        "@echo off\r\n"
+        'echo relaunched>"%TURBOSPARX_TEST_RELAUNCH_MARKER%"\r\n'
+        'echo %~dp0>"%TURBOSPARX_TEST_RELAUNCH_CWD%"\r\n'
+        "exit /b 0\r\n"
+    )
+    (old_root / "run.bat").write_text(run_bat, encoding="ascii")
+    (old_root / "README.md").write_text("old readme\n", encoding="utf-8")
+    (old_root / "image.png").write_bytes(b"old image")
+    (old_root / "app" / "turbosparx_bot.py").write_text('APP_VERSION = "0.9.0"\n', encoding="utf-8")
+    (old_root / "launcher" / "README.txt").write_text("old launcher\n", encoding="utf-8")
+    (old_root / "runtime" / "venv" / "pyvenv.cfg").write_text(
+        f"command = python -m venv {old_root / 'runtime' / 'venv'}\n", encoding="utf-8"
+    )
+    (old_root / "runtime" / "venv" / "Scripts" / "activate.bat").write_text(
+        f'set VIRTUAL_ENV={old_root / "runtime" / "venv"}\r\n', encoding="utf-8"
+    )
+
+    shortcuts = tmp_path / "shortcuts"
+    shortcuts.mkdir()
+    shortcut_path = shortcuts / "TurboSparx.lnk"
+    create = subprocess.run(
+        ["powershell.exe", "-NoLogo", "-NoProfile", "-ExecutionPolicy", "Bypass", "-Command",
+         "$s = (New-Object -ComObject WScript.Shell).CreateShortcut($env:TARGET_LNK);"
+         "$s.TargetPath = $env:TARGET_PATH; $s.Arguments = $env:TARGET_ARGS;"
+         "$s.WorkingDirectory = $env:TARGET_CWD; $s.IconLocation = $env:TARGET_ICON;"
+         "$s.Save()"],
+        env={
+            **os.environ,
+            "TARGET_LNK": str(shortcut_path),
+            "TARGET_PATH": str(old_root / "run.bat"),
+            "TARGET_ARGS": f'--root "{old_root}"',
+            "TARGET_CWD": str(old_root),
+            "TARGET_ICON": f"{old_root / 'image.png'},0",
+        },
+        capture_output=True, text=True, timeout=60,
+    )
+    assert create.returncode == 0, create.stderr
+
+    stage = tmp_path / "stage"
+    (stage / "app").mkdir(parents=True)
+    (stage / "launcher").mkdir()
+    (stage / "README.md").write_text("new readme\n", encoding="utf-8")
+    (stage / "image.png").write_bytes(b"new image")
+    (stage / "run.bat").write_text(run_bat, encoding="ascii")
+    (stage / "app" / "turbosparx_bot.py").write_text('APP_VERSION = "0.10.0"\n', encoding="utf-8")
+    (stage / "launcher" / "README.txt").write_text("new launcher\n", encoding="utf-8")
+
+    zip_path = old_root / "runtime" / "update_staging" / "pending-update.zip"
+    with zipfile.ZipFile(zip_path, "w") as archive:
+        for file in sorted(stage.rglob("*")):
+            if file.is_file():
+                archive.write(file, file.relative_to(stage).as_posix())
+    (old_root / "runtime" / "update_staging" / "pending-update.json").write_text(
+        json.dumps({"version": "0.10.0"}), encoding="utf-8"
+    )
+
+    helper = tmp_path / "helper.ps1"
+    helper.write_text(bot._POST_EXIT_UPDATE_SCRIPT, encoding="utf-8-sig")
+    marker = tmp_path / "relaunched.txt"
+    cwd_file = tmp_path / "relaunch_cwd.txt"
+    result = subprocess.run(
+        ["powershell.exe", "-NoLogo", "-NoProfile", "-ExecutionPolicy", "Bypass",
+         "-File", str(helper), "-WaitPid", "999999", "-Root", str(old_root),
+         "-ZipPath", str(zip_path), "-ShortcutRoot", str(shortcuts)],
+        env={
+            **os.environ,
+            "TURBOSPARX_TEST_RELAUNCH_MARKER": str(marker),
+            "TURBOSPARX_TEST_RELAUNCH_CWD": str(cwd_file),
+        },
+        capture_output=True, text=True, timeout=120,
+    )
+    assert result.returncode == 0
+
+    new_root = tmp_path / "TurboSparx-v0.10.0"
+    assert new_root.is_dir()
+    assert not old_root.exists()
+    assert (new_root / "app" / "turbosparx_bot.py").read_text(encoding="utf-8") == 'APP_VERSION = "0.10.0"\n'
+    assert (new_root / "README.md").read_text(encoding="utf-8") == "new readme\n"
+    assert (new_root / "launcher" / "README.txt").read_text(encoding="utf-8") == "new launcher\n"
+    assert (new_root / "runtime" / "update_manifest.txt").is_file()
+    assert not (new_root / "runtime" / "update_staging" / "pending-update.zip").exists()
+    assert not (new_root / "runtime" / "update_staging" / "pending-update.json").exists()
+    assert str(new_root / "runtime" / "venv") in (new_root / "runtime" / "venv" / "pyvenv.cfg").read_text(encoding="utf-8")
+    assert str(new_root / "runtime" / "venv") in (
+        new_root / "runtime" / "venv" / "Scripts" / "activate.bat"
+    ).read_text(encoding="utf-8")
+
+    deadline = time.monotonic() + 20
+    while time.monotonic() < deadline and not marker.is_file():
+        time.sleep(0.2)
+    assert marker.is_file()
+    assert marker.read_text(encoding="utf-8").strip() == "relaunched"
+    assert Path(cwd_file.read_text(encoding="utf-8").strip().rstrip("\\")) == new_root
+
+    shortcut_out = tmp_path / "shortcut.txt"
+    inspect = subprocess.run(
+        ["powershell.exe", "-NoLogo", "-NoProfile", "-ExecutionPolicy", "Bypass", "-Command",
+         "$s = (New-Object -ComObject WScript.Shell).CreateShortcut($env:TARGET_LNK);"
+         "[System.IO.File]::WriteAllLines($env:SHORTCUT_OUT, @($s.TargetPath, $s.Arguments, $s.WorkingDirectory, $s.IconLocation), [System.Text.Encoding]::UTF8)"],
+        env={**os.environ, "TARGET_LNK": str(shortcut_path), "SHORTCUT_OUT": str(shortcut_out)},
+        capture_output=True, text=True, timeout=60,
+    )
+    assert inspect.returncode == 0, inspect.stderr
+    target, arguments, working_dir, icon = shortcut_out.read_text(encoding="utf-8-sig").splitlines()[:4]
+    assert target == str(new_root / "run.bat")
+    assert arguments == f'--root "{new_root}"'
+    assert Path(working_dir) == new_root
+    assert icon.startswith(str(new_root / "image.png"))
+
+
+@pytest.mark.skipif(os.name != "nt", reason="Windows PowerShell update helper")
 def test_schedule_update_install_runs_hidden_helper_and_applies_after_exit(app_env, tmp_path, monkeypatch):
     root = tmp_path
     monkeypatch.setenv("TURBOSPARX_TEST_RELAUNCH_MARKER", str(tmp_path / "relaunched.txt"))

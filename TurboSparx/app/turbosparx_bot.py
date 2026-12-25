@@ -59,7 +59,7 @@ from pricing import MODEL_PRICING_PER_1M, compute_call_cost_and_credits
 from theme_data import SINGLE_THEME, THEME_MODAL_PALETTES, VALID_THEMES
 
 
-APP_VERSION = "0.9.7.1"
+APP_VERSION = "0.9.7.2"
 APP_NAME = f"TurboSparx [v{APP_VERSION}]"
 GITHUB_REPO = "x3studios/home"
 GITHUB_LATEST_RELEASE_API = f"https://api.github.com/repos/{GITHUB_REPO}/releases/latest"
@@ -2825,7 +2825,8 @@ def _run_auto_update_worker(store, update_state, stop_event, probe=None,
 _POST_EXIT_UPDATE_SCRIPT = r"""param(
     [Parameter(Mandatory=$true)][int]$WaitPid,
     [Parameter(Mandatory=$true)][string]$Root,
-    [Parameter(Mandatory=$true)][string]$ZipPath
+    [Parameter(Mandatory=$true)][string]$ZipPath,
+    [string[]]$ShortcutRoot = @()
 )
 $ErrorActionPreference = 'SilentlyContinue'
 $logFile = Join-Path $env:TEMP 'turbosparx_update.log'
@@ -2837,6 +2838,7 @@ $allowedRootDirs = @('app', 'launcher')
 $protectedStateNames = @('profiles.json', 'session.json', 'usage.json', 'bookwork_codes.txt', 'ai_config.json', 'apikey.enc', 'apikey.txt', 'recent_activity.json', 'response_cache.json', 'startup_status.txt')
 $manifestDir = Join-Path $Root 'runtime'
 $manifestPath = Join-Path $manifestDir 'update_manifest.txt'
+$newVersion = ''
 
 function Write-UpdateLog([string]$message) {
     try { Add-Content -LiteralPath $logFile -Value ("[{0}] {1}" -f (Get-Date -Format 'yyyy-MM-dd HH:mm:ss'), $message) -Encoding UTF8 } catch {}
@@ -2981,6 +2983,145 @@ function Remove-RetiredPayloadFiles([string[]]$oldPaths, [string[]]$newPaths) {
         if (Test-Path -LiteralPath $full -PathType Leaf) { Remove-PathWithRetry $full }
     }
 }
+function Get-ArchiveVersion([string]$stageDir, [string]$zipPath) {
+    $botPath = Join-Path $stageDir 'app\turbosparx_bot.py'
+    if (Test-Path -LiteralPath $botPath -PathType Leaf) {
+        try {
+            $text = [System.IO.File]::ReadAllText($botPath)
+            $match = [regex]::Match($text, '(?m)^APP_VERSION\s*=\s*"([^"]+)"')
+            if ($match.Success) {
+                $value = ([string]$match.Groups[1].Value).Trim() -replace '^[vV]', ''
+                if ($value -match '^\d+(\.\d+){1,3}$') { return $value }
+            }
+        } catch { }
+    }
+    $metaPath = Join-Path (Split-Path -Parent $zipPath) 'pending-update.json'
+    if (Test-Path -LiteralPath $metaPath -PathType Leaf) {
+        try {
+            $meta = Get-Content -LiteralPath $metaPath -Raw -ErrorAction Stop | ConvertFrom-Json
+            $value = ([string]$meta.version).Trim() -replace '^[vV]', ''
+            if ($value -match '^\d+(\.\d+){1,3}$') { return $value }
+        } catch { }
+    }
+    return ''
+}
+function Rename-InstallRoot([string]$currentRoot, [string]$version) {
+    if (-not $version) { return $currentRoot }
+    $leaf = Split-Path -Leaf $currentRoot
+    $match = [regex]::Match($leaf, '^(?i)(TurboSparx-)(v?)(\d+(?:\.\d+){1,3})$')
+    if (-not $match.Success) { return $currentRoot }
+    $newLeaf = $match.Groups[1].Value + $match.Groups[2].Value + $version
+    if ($newLeaf -ieq $leaf) { return $currentRoot }
+    $parent = Split-Path -Parent $currentRoot
+    if (-not $parent) { return $currentRoot }
+    $target = Join-Path $parent $newLeaf
+    if (Test-Path -LiteralPath $target) {
+        Write-UpdateLog ("install folder rename skipped; target exists: " + $target)
+        return $currentRoot
+    }
+    for ($i = 0; $i -lt 20; $i++) {
+        try {
+            Move-Item -LiteralPath $currentRoot -Destination $target -ErrorAction Stop
+            if ((Test-Path -LiteralPath $target -PathType Container) -and (-not (Test-Path -LiteralPath $currentRoot))) {
+                Write-UpdateLog ("renamed install folder to " + $target)
+                return $target
+            }
+        } catch { }
+        Start-Sleep -Milliseconds 300
+    }
+    Write-UpdateLog ("install folder rename failed: " + $leaf + " -> " + $newLeaf)
+    return $currentRoot
+}
+function Replace-PathText([string]$text, [string]$oldRoot, [string]$newRoot) {
+    if (-not $text) { return $text }
+    $pattern = [regex]::Escape($oldRoot)
+    $replacement = $newRoot.Replace('$', '$$')
+    return [regex]::Replace($text, $pattern, $replacement, [System.Text.RegularExpressions.RegexOptions]::IgnoreCase)
+}
+function Update-ShortcutFiles([string]$oldRoot, [string]$newRoot, [string[]]$roots) {
+    $seen = @{}
+    $dirs = New-Object System.Collections.Generic.List[string]
+    foreach ($dir in @($roots)) {
+        if (-not $dir) { continue }
+        try { $clean = [System.IO.Path]::GetFullPath([string]$dir).TrimEnd('\') } catch { continue }
+        if (-not (Test-Path -LiteralPath $clean -PathType Container)) { continue }
+        $key = $clean.ToLowerInvariant()
+        if ($seen.ContainsKey($key)) { continue }
+        $seen[$key] = $true
+        $dirs.Add($clean)
+    }
+    if ($dirs.Count -eq 0) { return }
+    $shell = $null
+    try { $shell = New-Object -ComObject WScript.Shell } catch { return }
+    $updated = 0
+    foreach ($dir in $dirs) {
+        $links = @(Get-ChildItem -LiteralPath $dir -Recurse -File -Force -Filter '*.lnk' -ErrorAction SilentlyContinue)
+        foreach ($link in $links) {
+            try {
+                $shortcut = $shell.CreateShortcut($link.FullName)
+                $changed = $false
+                $targetPath = [string]$shortcut.TargetPath
+                $replaced = Replace-PathText $targetPath $oldRoot $newRoot
+                if ($replaced -ne $targetPath) { $shortcut.TargetPath = $replaced; $changed = $true }
+                $arguments = [string]$shortcut.Arguments
+                $replaced = Replace-PathText $arguments $oldRoot $newRoot
+                if ($replaced -ne $arguments) { $shortcut.Arguments = $replaced; $changed = $true }
+                $workingDir = [string]$shortcut.WorkingDirectory
+                $replaced = Replace-PathText $workingDir $oldRoot $newRoot
+                if ($replaced -ne $workingDir) { $shortcut.WorkingDirectory = $replaced; $changed = $true }
+                $iconLocation = [string]$shortcut.IconLocation
+                $replaced = Replace-PathText $iconLocation $oldRoot $newRoot
+                if ($replaced -ne $iconLocation) { $shortcut.IconLocation = $replaced; $changed = $true }
+                if ($changed) { $shortcut.Save(); $updated++ }
+            } catch { }
+        }
+    }
+    if ($updated -gt 0) { Write-UpdateLog ("updated shortcuts: " + $updated) }
+}
+function Get-ShortcutRoots([string[]]$customRoots) {
+    if ($customRoots -and $customRoots.Count -gt 0) { return @($customRoots) }
+    $list = New-Object System.Collections.Generic.List[string]
+    foreach ($id in @('Desktop', 'Programs', 'Startup', 'CommonDesktopDirectory', 'CommonPrograms', 'CommonStartup')) {
+        try {
+            $path = [Environment]::GetFolderPath($id)
+            if ($path) { $list.Add($path) }
+        } catch { }
+    }
+    if ($env:USERPROFILE) { $list.Add((Join-Path $env:USERPROFILE 'Desktop')) }
+    if ($env:PUBLIC) {
+        $list.Add((Join-Path $env:PUBLIC 'Desktop'))
+        $list.Add((Join-Path $env:PUBLIC 'Start Menu\Programs'))
+        $list.Add((Join-Path $env:PUBLIC 'Start Menu\Startup'))
+    }
+    if ($env:APPDATA) {
+        $list.Add((Join-Path $env:APPDATA 'Microsoft\Windows\Start Menu\Programs'))
+        $list.Add((Join-Path $env:APPDATA 'Microsoft\Windows\Start Menu\Startup'))
+        $list.Add((Join-Path $env:APPDATA 'Microsoft\Internet Explorer\Quick Launch'))
+        $list.Add((Join-Path $env:APPDATA 'Microsoft\Internet Explorer\Quick Launch\User Pinned\TaskBar'))
+    }
+    if ($env:ProgramData) {
+        $list.Add((Join-Path $env:ProgramData 'Microsoft\Windows\Start Menu\Programs'))
+        $list.Add((Join-Path $env:ProgramData 'Microsoft\Windows\Start Menu\Startup'))
+    }
+    return $list.ToArray()
+}
+function Update-VenvConfig([string]$newRoot, [string]$oldRoot) {
+    foreach ($relative in @(
+        'runtime\venv\pyvenv.cfg',
+        'runtime\venv\Scripts\activate',
+        'runtime\venv\Scripts\activate.bat',
+        'runtime\venv\Scripts\Activate.ps1',
+        'runtime\venv\Scripts\deactivate.bat'
+    )) {
+        $target = Join-Path $newRoot $relative
+        if (-not (Test-Path -LiteralPath $target -PathType Leaf)) { continue }
+        try {
+            $text = [System.IO.File]::ReadAllText($target)
+            $updated = Replace-PathText $text $oldRoot $newRoot
+            if ($updated -ne $text) { [System.IO.File]::WriteAllText($target, $updated) }
+        } catch { }
+    }
+}
 function Write-PayloadManifest([string[]]$paths) {
     if (-not (Test-Path -LiteralPath $manifestDir -PathType Container)) {
         New-Item -ItemType Directory -Path $manifestDir -Force -ErrorAction Stop | Out-Null
@@ -3045,6 +3186,7 @@ try {
             $oldPayload = @(Get-Content -LiteralPath $manifestPath -ErrorAction Stop | ForEach-Object { ([string]$_).Trim() } | Where-Object { $_ })
         } catch { $oldPayload = @() }
     }
+    $newVersion = Get-ArchiveVersion $stage $ZipPath
     Sync-PayloadDirectory (Join-Path $stage 'app') (Join-Path $Root 'app')
     Sync-PayloadDirectory (Join-Path $stage 'launcher') (Join-Path $Root 'launcher')
     foreach ($rootFile in $allowedRootFiles) {
@@ -3066,6 +3208,18 @@ try {
             $stagedMeta = Join-Path (Split-Path -Parent $ZipPath) 'pending-update.json'
             if (Test-Path -LiteralPath $stagedMeta -PathType Leaf) { Remove-Item -LiteralPath $stagedMeta -Force -ErrorAction SilentlyContinue }
         } catch { }
+    }
+}
+if ($ok) {
+    $oldRoot = $Root
+    $renamedRoot = Rename-InstallRoot $Root $newVersion
+    if ($renamedRoot -and ($renamedRoot -ne $oldRoot)) {
+        $Root = $renamedRoot
+        $rootPrefix = $Root + '\'
+        $manifestDir = Join-Path $Root 'runtime'
+        $manifestPath = Join-Path $manifestDir 'update_manifest.txt'
+        Update-ShortcutFiles $oldRoot $Root (Get-ShortcutRoots $ShortcutRoot)
+        Update-VenvConfig $Root $oldRoot
     }
 }
 if ($ok -or (Test-Path -LiteralPath (Join-Path $Root 'run.bat') -PathType Leaf)) {
