@@ -261,7 +261,7 @@ def test_provider_logos_exist_and_are_wired_into_setup_settings_dashboard_and_st
 
     assert 'id="key-dot"' not in ui
     assert "getElementById('key-dot')" not in ui
-    assert ".sec-badge { font-size:9px !important; }" in ui
+    assert ".sec-badge { font-size:9px !important; line-height:13px !important; }" in ui
 
     downloader = _read("TurboSparx/launcher/download_icons.ps1")
     for name in expected:
