@@ -63,20 +63,85 @@ def _release(version="0.10.0"):
 # ── UI static pins ────────────────────────────────────────────────────────────
 
 
-def test_schedule_cards_editor_and_day_chips_use_sharp_corners():
+def test_schedule_cards_editor_and_day_chips_use_sharp_usage_style_panel():
     ui = _ui()
     for required in (
-        ".schedule-row { display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap; padding:10px 12px; border:1px solid var(--card-border); border-radius:0;",
-        ".schedule-editor { padding:12px; border:1px solid var(--card-border); border-radius:0;",
-        ".schedule-day-chip { display:inline-flex; align-items:center; gap:4px; padding:5px 9px; border:1px solid var(--card-border); border-radius:0;",
-        "html[data-theme] .schedule-row, html[data-theme] .schedule-editor { background:#101010 !important; border-color:#2a2a2a !important; }",
-        "html[data-theme] .schedule-day-chip { border-color:#2a2a2a !important; color:#e8e8e8 !important; }",
+        ".schedule-panel { display:flex; flex-direction:column; gap:14px; padding:16px; border:1px solid var(--card-border); border-radius:0;",
+        ".schedule-row { display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; padding:11px 12px; border:1px solid var(--card-border); border-radius:0;",
+        ".schedule-editor { display:flex; flex-direction:column; gap:12px; padding:12px; border:1px solid var(--card-border); border-radius:0;",
+        ".schedule-day-chip { display:inline-flex; align-items:center; gap:6px; min-height:34px; padding:5px 10px; border:1px solid var(--card-border); border-radius:0;",
+        "html[data-theme] .schedule-panel { background:#0f0f0f !important; border:1px solid #2a2a2a !important; border-radius:0 !important; padding:18px !important;",
+        "html[data-theme] .schedule-row { background:#141414 !important; border-color:#2a2a2a !important; }",
+        "html[data-theme] .schedule-editor { background:#0a0a0a !important; border:1px solid #2a2a2a !important; border-radius:0 !important; }",
+        "html[data-theme] .schedule-day-chip { border-color:#363636 !important; background:#0f0f0f !important; color:#e8e8e8 !important;",
     ):
         assert required in ui, required
-    for selector in (".schedule-row {", ".schedule-editor {", ".schedule-day-chip {"):
+    for selector in (".schedule-panel {", ".schedule-row {", ".schedule-editor {", ".schedule-day-chip {"):
         start = ui.index(selector)
         block = ui[start:ui.index("}", start) + 1]
         assert "border-radius:0;" in block, selector
+    # The older darker boxed schedule look is gone in favour of the Usage-style panel.
+    assert "html[data-theme] .schedule-row, html[data-theme] .schedule-editor { background:#101010 !important;" not in ui
+    assert "html[data-theme] .schedule-day-chip { border-color:#2a2a2a !important; color:#e8e8e8 !important; }" not in ui
+
+
+def test_schedule_panel_markup_keeps_saved_queue_hidden_and_compatible():
+    ui = _ui()
+    for required in (
+        '<div class="schedule-panel">',
+        '<div class="schedule-panel-title">Saved scheduled runs</div>',
+        '<div id="schedule-count" class="schedule-panel-sub">No scheduled runs saved yet.</div>',
+        '<div id="schedule-list" class="schedule-list"><div class="schedule-empty">No scheduled runs yet. Choose days and a time below, then add one.</div></div>',
+        '<div class="schedule-editor-title">Add a scheduled run</div>',
+        '<div class="schedule-editor-sub">Each scheduled run always works through your saved queue in order.</div>',
+        '<div class="schedule-days" role="group" aria-label="Days of the week">',
+        '<label class="schedule-day-chip"><input type="checkbox" class="schedule-day" data-day="1" /> Mon</label>',
+        '<label class="schedule-day-chip"><input type="checkbox" class="schedule-day" data-day="0" /> Sun</label>',
+        '<input id="schedule-time" class="input" type="time" value="18:00" />',
+        '<div id="schedule-time-summary" class="schedule-time-summary">Pick at least one day to add a scheduled run.</div>',
+        '<button id="btn-add-schedule" class="btn-pill btn-soft" type="button">Add scheduled run</button>',
+        '<input id="schedule-queue" type="checkbox" checked hidden />',
+        '<div id="schedule-status" class="hint-small" role="status"></div>',
+        '<div class="schedule-panel-foot">',
+        '<div class="schedule-foot-note">Saving updates Windows Task Scheduler for every enabled run.</div>',
+        '<button id="btn-save-schedules" class="btn-pill btn-dark" type="button">Save schedules</button>',
+    ):
+        assert required in ui, required
+    for removed in (
+        "Only this session",
+        "Save this session only",
+        "queue-amazon-mode",
+        "Queue only this session",
+        "Session only",
+    ):
+        assert removed not in ui, removed
+
+
+def test_checkboxes_and_time_input_are_dark_monochrome_and_square():
+    ui = _ui()
+    for required in (
+        'html[data-theme] input[type="checkbox"], html[data-theme] input[type="radio"] {',
+        "appearance:none !important; -webkit-appearance:none !important;",
+        "width:18px !important; height:18px !important; min-width:18px !important; flex:0 0 18px !important;",
+        "margin:0 !important; padding:0 !important; border:1px solid #5a5a5a !important; border-radius:0 !important;",
+        "background:#0f0f0f !important; box-shadow:none !important; outline:none !important;",
+        "display:inline-grid !important; place-content:center !important; vertical-align:middle !important;",
+        "html[data-theme] input[type=\"checkbox\"]:hover, html[data-theme] input[type=\"radio\"]:hover { border-color:#f5f5f5 !important; background:#1a1a1a !important; }",
+        "html[data-theme] input[type=\"checkbox\"]:checked {",
+        "background-color:#f2f2f2 !important; border-color:#f2f2f2 !important;",
+        "html[data-theme] input[type=\"radio\"]:checked {",
+        "html[data-theme] input[type=\"checkbox\"]:focus-visible, html[data-theme] input[type=\"radio\"]:focus-visible {",
+        "html[data-theme] input[type=\"checkbox\"][hidden], html[data-theme] input[type=\"radio\"][hidden] { display:none !important; }",
+        "html[data-theme] input[type=\"time\"] {",
+        "color-scheme:dark !important; background:#0f0f0f !important; color:#f5f5f5 !important;",
+        "border:1px solid #363636 !important; border-radius:0 !important; font-family:var(--mono) !important;",
+        "html[data-theme] input[type=\"time\"]::-webkit-calendar-picker-indicator { filter:invert(1) brightness(1.05) !important; opacity:.85 !important; cursor:pointer !important; }",
+        "html[data-theme] input[type=\"time\"]::-webkit-datetime-edit,",
+        "html[data-theme] input[type=\"time\"]::-webkit-datetime-edit-fields-wrapper { color:#f5f5f5 !important; }",
+    ):
+        assert required in ui, required
+    # Checkbox/radio and time rules must precede the legacy native light fallbacks.
+    assert ui.index('html[data-theme] input[type="checkbox"], html[data-theme] input[type="radio"] {') < ui.index(".schedule-panel {")
 
 
 def test_hotkey_buttons_record_full_combos_including_shift_and_modifiers():
@@ -278,7 +343,7 @@ def test_v0975_docs_cover_auto_update_choice_exports_and_package_limits():
     readme = raw.decode("utf-8")
     assert readme.isascii()
     assert len(readme.splitlines()) <= 60
-    assert "TurboSparx [v1.0.3] - Quick Start" in readme
+    assert "TurboSparx [v1.1.0] - Quick Start" in readme
     assert "with Automatic updates on" in readme
     assert "installed automatically when TurboSparx opens" in readme
     assert "session history with per-session bookwork .txt downloads" in readme
@@ -286,7 +351,7 @@ def test_v0975_docs_cover_auto_update_choice_exports_and_package_limits():
     assert "click-to-record hotkeys" in readme
 
     launcher = _read("TurboSparx/launcher/README.txt")
-    assert "TurboSparx [v1.0.3] - Windows package" in launcher
+    assert "TurboSparx [v1.1.0] - Windows package" in launcher
     assert "whether Automatic updates is on" in launcher
     assert "never stages, restarts or installs anything on its own" in launcher
     assert "Each completed session, including every profile in a queued run, can be reviewed on the History page" in launcher
@@ -296,8 +361,8 @@ def test_v0975_docs_cover_auto_update_choice_exports_and_package_limits():
     assert "sharp corners" in launcher
 
     manifest = _read("TurboSparx/launcher/INSTALLER_FILES.txt")
-    assert "TurboSparx [v1.0.3] installer package" in manifest
-    assert "v1.0.3 APP BEHAVIOUR" in manifest
+    assert "TurboSparx [v1.1.0] installer package" in manifest
+    assert "v1.1.0 APP BEHAVIOUR" in manifest
     assert "With Automatic updates on" in manifest
     assert "With Automatic updates off" in manifest
     assert "per-session .txt downloads" in manifest

@@ -1,4 +1,4 @@
-TurboSparx [v1.0.3] installer package
+TurboSparx [v1.1.0] installer package
 =======================================
 
 RELEASE ZIP TOP LEVEL (exactly these five entries)
@@ -42,14 +42,15 @@ NOT BUNDLED IN THE ZIP
 SETUP / RUNTIME
 - Uses the official Python Software Foundation Windows installer (Python 3.13.17) when a compatible Python runtime is not already available.
 - Prefers a private isolated Python environment when reusing a system Python installation.
-- Installs the pinned packages directly only when missing, plus the optional keyboard shortcut package, then downloads interface icons from GitHub at 96%.
+- Installs the pinned packages directly only when missing, plus the optional keyboard shortcut package, then downloads interface icons from GitHub at 96%. Before that download it runs launcher/download_icons.ps1 -CheckOnly, which exits 0 when all 18 SVG icons and attribution files are already valid and exits 1 listing anything missing or invalid, so icons are only re-downloaded when needed.
+- The setup splash (launcher/startup.ps1 / startup_splash.ps1) is started lazily by run.bat through its :ensure_splash helper, guarded by SPLASH_STARTED so it starts at most once. A normal launch with a ready runtime and valid icons never starts the splash and goes straight to the dashboard; the splash appears only when this launch actually has to install, repair or download something (legacy/broken Python, missing pip, venv creation, packages, keyboard package, chosen browser, Chromium backup or missing icons).
 - Browser choice is a single preference. Automatic follows the Windows default browser (Edge when it cannot be detected). Pinning Edge, Chrome, Firefox or Brave downloads only that browser during setup; choosing Chromium downloads the Playwright Chromium engine.
 - The Playwright Chromium backup engine is downloaded only when the chosen browser is unusable or Chromium is the selected browser; otherwise setup skips it.
 - One launcher/browser_state.ps1 probe reports the preference and installed/usable browser state for run.bat, so the "Checking browser downloads..." stage always advances and does not stall on repeated probes.
 - Python installer SHA-256 and Authenticode signer checks, get-pip.py SHA-256 pinning (commit-pinned raw GitHub URL) and Brave's Authenticode check are performed by download_file.ps1.
 
-v1.0.3 APP BEHAVIOUR
-- The app name, window title and brand read TurboSparx [v1.0.3].
+v1.1.0 APP BEHAVIOUR
+- The app name, window title and brand read TurboSparx [v1.1.0].
 - Staged updates snapshot the payload to runtime/backup and runtime/update_pending.json before replacing files; if the updated app fails to start, run.bat restores the snapshot. A failed bot start exits nonzero, and a READY startup clears the pending marker.
 - Settings offers Create Desktop / Start Menu shortcut buttons through ensure_folder_name.ps1, reusing the folder-rename shortcut update path.
 - Queue mode is shown only when more than one saved profile exists and lives on its own Queue page. Profiles can be added, removed, reordered by drag-and-drop or Up/Down, saved, and resumed after stopping midway. Queue progress is persisted in profiles.json.
@@ -59,8 +60,10 @@ v1.0.3 APP BEHAVIOUR
 - The live-run HUD adds clearer Pause, Skip Question, Recapture Screenshot and Stop after current controls plus a configurable-hotkey hint. Skip and recapture hotkeys/buttons interrupt the question safely.
 - Bookwork for each completed session is downloaded as a .txt file from the History page or exported at the end of the session; there is no standalone bookwork sheet. The History page groups queued runs and offers per-session .txt downloads with queue position, solved count, time taken, saved bookwork preview, and a detail view with session events.
 - Global hotkeys for Pause/Resume, Skip Question, Stop after current and Recapture Screenshot are configured in Settings by clicking a hotkey button and pressing the full key combination (including Shift/modifiers, for example Shift+S); Escape cancels.
-- The API-key badge shows a green "Encrypted locally" indicator when a key is saved; schedule rows, the schedule editor and day chips use the theme's sharp corners; session history keeps every completed session.
-- Scheduled runs use Windows Task Scheduler: pick days and a time, launch hidden, run the queue and show a Windows notification when finished.
+- The API-key badge shows a green "Encrypted locally" indicator when a key is saved; session history keeps every completed session.
+- Checkboxes and radios are sharp monochrome squares (appearance:none, 18px, 0 radius, dark background with a white checkmark, hover/focus states and a hidden override), and their label rows are clickable. Schedule time inputs use a dark color-scheme, dark background, light text and an inverted picker icon so they stay legible.
+- Scheduled runs use a Usage-style #0f0f0f panel with fine borders and sharp corners: saved runs list each time, day set, enabled state and Remove action, while a separate editor provides day chips, a dark time input, a live summary, Add scheduled run and a footer Save schedules button. Each scheduled run always works through the saved queue; the queue checkbox remains only as a hidden compatibility input. Scheduled runs use Windows Task Scheduler: pick days and a time, launch hidden, run the queue and show a Windows notification when finished.
+- Settings > Storage & Reset shows the total size across all tracked files and an approximate freed size (~N MB) beside Clear downloads & cache. The Uninstall button is dark with a red outline and red "Uninstall" text; the maintenance dialog has a single question title and no duplicate Uninstall kicker. Storage & Reset offers Clear & re-download and Uninstall; closing the Sparx browser while TurboSparx is working stops that session cleanly and reopens the dashboard directly without rerunning setup or the splash, both for a single profile and for a queued run.
 - Pricing can refresh from app/pricing.json into runtime/pricing_cache.json so cost caps stay accurate without a new release; the hardcoded table remains the offline fallback.
 - Login and question controls prefer accessible Playwright role/label/text locators where available, keeping the existing CSS selectors as fallback.
 - The launcher dashboard opens as a centered, resizable 16:9 window. The Sparx Maths browser opens maximized as a normal OS window at 75% page zoom with its title bar and taskbar visible (never borderless fullscreen), and stays resizable/restorable. Chromium-family browsers get the zoom through --force-device-scale-factor; Firefox gets the same 75% scale through its layout.css.devPixelsPerPx pref.

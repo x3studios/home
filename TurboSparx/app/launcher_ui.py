@@ -1404,7 +1404,45 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
   html[data-theme] .search-wrap .search-input { padding-left:36px !important; }
   html[data-theme] .model-search { padding-left:12px !important; min-height:34px !important; height:34px !important; width:210px; font-size:12.5px !important; }
   html[data-theme] input[type="search"]::-webkit-search-cancel-button { -webkit-appearance:none; }
-  html[data-theme] input[type="checkbox"], html[data-theme] input[type="radio"] { accent-color:#f2f2f2 !important; width:16px; height:16px; }
+  html[data-theme] input[type="checkbox"], html[data-theme] input[type="radio"] {
+    appearance:none !important; -webkit-appearance:none !important;
+    width:18px !important; height:18px !important; min-width:18px !important; flex:0 0 18px !important;
+    margin:0 !important; padding:0 !important; border:1px solid #5a5a5a !important; border-radius:0 !important;
+    background:#0f0f0f !important; box-shadow:none !important; outline:none !important;
+    display:inline-grid !important; place-content:center !important; vertical-align:middle !important;
+    cursor:pointer !important; opacity:1 !important; accent-color:#f2f2f2 !important;
+    transition:background-color .12s ease, border-color .12s ease !important;
+  }
+  html[data-theme] input[type="checkbox"]:hover, html[data-theme] input[type="radio"]:hover { border-color:#f5f5f5 !important; background:#1a1a1a !important; }
+  html[data-theme] input[type="checkbox"]:checked {
+    background-color:#f2f2f2 !important; border-color:#f2f2f2 !important;
+    background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M3 8.4l3.1 3.1L13 4.7' fill='none' stroke='%230a0a0a' stroke-width='2.4' stroke-linecap='square' stroke-linejoin='miter'/%3E%3C/svg%3E") !important;
+    background-repeat:no-repeat !important; background-position:center !important; background-size:12px 12px !important;
+  }
+  html[data-theme] input[type="radio"]:checked {
+    background-color:#f2f2f2 !important; border-color:#f2f2f2 !important;
+    background-image:radial-gradient(circle, #0a0a0a 0 34%, transparent 36%) !important;
+    background-repeat:no-repeat !important; background-position:center !important;
+  }
+  html[data-theme] input[type="checkbox"]:focus-visible, html[data-theme] input[type="radio"]:focus-visible {
+    outline:2px solid #f5f5f5 !important; outline-offset:2px !important;
+  }
+  html[data-theme] input[type="checkbox"]:disabled, html[data-theme] input[type="radio"]:disabled { opacity:.45 !important; cursor:not-allowed !important; }
+  html[data-theme] input[type="checkbox"][hidden], html[data-theme] input[type="radio"][hidden] { display:none !important; }
+  html[data-theme] input[type="time"] {
+    color-scheme:dark !important; background:#0f0f0f !important; color:#f5f5f5 !important;
+    border:1px solid #363636 !important; border-radius:0 !important; font-family:var(--mono) !important;
+    font-size:13px !important; min-height:42px !important; padding:10px 12px !important;
+  }
+  html[data-theme] input[type="time"]:hover { border-color:#484848 !important; }
+  html[data-theme] input[type="time"]:focus { border-color:#e0e0e0 !important; outline:none !important; box-shadow:0 0 0 3px rgba(220,220,220,.16) !important; background:#141414 !important; }
+  html[data-theme] input[type="time"]::-webkit-calendar-picker-indicator { filter:invert(1) brightness(1.05) !important; opacity:.85 !important; cursor:pointer !important; }
+  html[data-theme] input[type="time"]::-webkit-calendar-picker-indicator:hover { opacity:1 !important; }
+  html[data-theme] input[type="time"]::-webkit-datetime-edit,
+  html[data-theme] input[type="time"]::-webkit-datetime-edit-fields-wrapper { color:#f5f5f5 !important; }
+  html[data-theme] input[type="time"]::-webkit-datetime-edit-hour-field:focus,
+  html[data-theme] input[type="time"]::-webkit-datetime-edit-minute-field:focus,
+  html[data-theme] input[type="time"]::-webkit-datetime-edit-ampm-field:focus { background:rgba(255,255,255,.14) !important; color:#ffffff !important; }
   html[data-theme] input[type="range"] { accent-color:#f2f2f2 !important; }
   html[data-theme] .input.invalid, html[data-theme] select.invalid, html[data-theme] textarea.invalid {
     border-color:#e5484d !important;
@@ -1786,10 +1824,12 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
   html[data-theme] .toggle-input-row {
     display:flex !important; align-items:center !important; justify-content:space-between !important; gap:18px !important;
     background:transparent !important; border:0 !important; border-radius:0 !important; padding:0 !important; align-self:end !important;
+    cursor:pointer !important; user-select:none !important; -webkit-user-select:none !important;
   }
   html[data-theme] .toggle-input-row b { display:block !important; font-size:13px !important; font-weight:500 !important; color:#f5f5f5 !important; margin-bottom:3px !important; }
   html[data-theme] .toggle-input-row .model-note { margin:0 !important; max-width:46ch; }
-  html[data-theme] .toggle-input-row > input[type="checkbox"] { width:18px !important; height:18px !important; flex:0 0 18px !important; }
+  html[data-theme] .toggle-input-row > input[type="checkbox"] { width:20px !important; height:20px !important; flex:0 0 20px !important; }
+  html[data-theme] .toggle-input-row:hover > input[type="checkbox"] { border-color:#f5f5f5 !important; }
   html[data-theme] .modal-footer {
     display:flex !important; align-items:center !important; justify-content:space-between !important; gap:14px !important; flex-wrap:wrap !important;
     padding-top:18px !important; margin-top:0 !important; border-top:1px solid #242424 !important;
@@ -1840,8 +1880,13 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
   html[data-theme] .maint-card.is-danger .maint-title { color:#dcdcdc !important; }
   html[data-theme] .maint-desc { font-size:12px !important; line-height:1.55 !important; color:#808080 !important; margin-top:3px !important; max-width:68ch !important; }
   html[data-theme] .maint-card .btn-pill { border-radius:0 !important; padding:8px 14px !important; font-size:12.5px !important; min-height:36px !important; margin:0 !important; white-space:nowrap !important; }
+  html[data-theme] .maint-action { display:flex !important; align-items:center !important; justify-content:flex-end !important; gap:10px !important; flex-wrap:wrap !important; flex:0 0 auto !important; }
+  html[data-theme] .maint-action-note { font-family:var(--mono) !important; font-size:11.5px !important; color:#8a8a8a !important; white-space:nowrap !important; }
   html[data-theme] .btn-pill.btn-danger-outline { background:transparent !important; color:#c8c8c8 !important; border:1px solid rgba(200,200,200,.4) !important; }
   html[data-theme] .btn-pill.btn-danger-outline:hover { background:rgba(200,200,200,.07) !important; border-color:#c8c8c8 !important; color:#dcdcdc !important; }
+  html[data-theme] .btn-pill.btn-uninstall { background:#0f0f0f !important; color:#ff6b6b !important; border:1px solid #e5484d !important; }
+  html[data-theme] .btn-pill.btn-uninstall:hover { background:rgba(229,72,77,.14) !important; border-color:#ff6b6b !important; color:#ff8a8a !important; }
+  html[data-theme] .btn-pill.btn-uninstall:focus-visible { outline:2px solid #e5484d !important; outline-offset:2px !important; }
   html[data-theme] .btn-pill.btn-solid-danger { background:#c8c8c8 !important; color:#080808 !important; border:1px solid #c8c8c8 !important; font-weight:600 !important; }
   html[data-theme] .btn-pill.btn-solid-danger:hover { background:#dcdcdc !important; border-color:#dcdcdc !important; color:#080808 !important; }
   html[data-theme] .btn-pill.btn-solid-danger:disabled, html[data-theme] .btn-solid-danger[disabled] {
@@ -1914,17 +1959,29 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
   html[data-theme] #queue-message { font-family:var(--sans) !important; font-size:11.5px !important; color:#9a9a9a !important; }
   html[data-theme] #queue-message.err { color:#f0b7b7 !important; }
   html[data-theme] #queue-count { font-family:var(--mono) !important; font-size:11px !important; color:#8a8a8a !important; white-space:nowrap !important; }
-  html[data-theme] .update-card .maint-copy { display:flex !important; flex-direction:column !important; gap:8px !important; }
+  html[data-theme] .maint-card.update-card {
+    flex-direction:column !important; align-items:stretch !important; justify-content:flex-start !important; gap:14px !important;
+  }
+  html[data-theme] .update-head { display:flex !important; align-items:flex-start !important; justify-content:space-between !important; gap:16px !important; flex-wrap:wrap !important; width:100% !important; }
+  html[data-theme] .update-head .maint-copy { flex:1 1 340px !important; display:flex !important; flex-direction:column !important; gap:8px !important; }
   html[data-theme] .update-card .maint-title { display:flex !important; align-items:center !important; gap:10px !important; flex-wrap:wrap !important; }
   html[data-theme] .update-status-text { font-family:var(--sans) !important; font-size:12.5px !important; line-height:1.5 !important; color:#dcdcdc !important; }
   html[data-theme] .update-status-text.is-available { color:#ffffff !important; font-weight:600 !important; }
   html[data-theme] .update-status-text.is-error { color:#e6b3b3 !important; }
-  html[data-theme] .update-toggle-row { display:flex !important; align-items:center !important; justify-content:space-between !important; gap:14px !important; padding:10px 12px !important; border:1px solid #2a2a2a !important; background:rgba(16,16,16,.72) !important; cursor:pointer !important; font-family:var(--sans) !important; font-size:12.5px !important; color:#f5f5f5 !important; max-width:560px !important; }
-  html[data-theme] .update-toggle-row b { display:block !important; font-size:12.5px !important; font-weight:600 !important; color:#f5f5f5 !important; }
-  html[data-theme] .update-toggle-row input { width:17px !important; height:17px !important; accent-color:#ffffff !important; flex:0 0 auto !important; }
+  html[data-theme] .update-toggle-row {
+    display:flex !important; align-items:center !important; justify-content:space-between !important; gap:14px !important;
+    width:100% !important; max-width:none !important; box-sizing:border-box !important;
+    padding:12px 14px !important; border:1px solid #2a2a2a !important; border-radius:0 !important; background:rgba(16,16,16,.72) !important;
+    cursor:pointer !important; user-select:none !important; -webkit-user-select:none !important;
+    font-family:var(--sans) !important; font-size:12.5px !important; color:#f5f5f5 !important;
+  }
+  html[data-theme] .update-toggle-row:hover { border-color:#484848 !important; background:rgba(22,22,22,.86) !important; }
+  html[data-theme] .update-toggle-row b { display:block !important; font-size:12.5px !important; font-weight:600 !important; color:#f5f5f5 !important; margin-bottom:3px !important; }
+  html[data-theme] .update-toggle-row .model-note { display:block !important; font-family:var(--sans) !important; font-size:11.5px !important; line-height:1.5 !important; color:#8a8a8a !important; }
+  html[data-theme] .update-toggle-row input { width:20px !important; height:20px !important; min-width:20px !important; flex:0 0 20px !important; margin:0 !important; }
   html[data-theme] .update-message { font-family:var(--sans) !important; font-size:11.5px !important; line-height:1.5 !important; color:#8f8f8f !important; min-height:1.5em !important; }
   html[data-theme] .update-message.is-error { color:#e6b3b3 !important; }
-  html[data-theme] .update-actions { display:flex !important; flex-direction:column !important; align-items:stretch !important; gap:8px !important; flex:0 0 auto !important; }
+  html[data-theme] .update-actions { display:flex !important; flex-direction:row !important; align-items:center !important; justify-content:flex-end !important; gap:8px !important; flex-wrap:wrap !important; flex:0 0 auto !important; }
   html[data-theme] .update-actions .btn-pill { border-radius:0 !important; margin:0 !important; white-space:nowrap !important; }
 
   /* Scrollbars */
@@ -2425,19 +2482,52 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
   html[data-theme] .hotkey-record:hover { border-color:#484848 !important; }
   html[data-theme] .hotkey-record.is-recording { border-color:#f5f5f5 !important; box-shadow:0 0 0 3px rgba(255,255,255,.16) !important; color:#ffffff !important; background:#141414 !important; }
   .shortcut-row { display:flex; align-items:center; gap:8px; flex-wrap:wrap; margin-top:10px; }
-  .schedule-list { display:flex; flex-direction:column; gap:8px; margin:12px 0; }
-  .schedule-row { display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap; padding:10px 12px; border:1px solid var(--card-border); border-radius:0; background:color-mix(in srgb,var(--surface) 55%,transparent); }
-  .schedule-row-copy { display:flex; align-items:center; gap:8px; flex-wrap:wrap; font-size:11.5px; color:var(--text); }
+  .schedule-panel { display:flex; flex-direction:column; gap:14px; padding:16px; border:1px solid var(--card-border); border-radius:0; background:color-mix(in srgb,var(--surface) 55%,transparent); }
+  .schedule-panel-head { display:flex; align-items:flex-start; justify-content:space-between; gap:12px; flex-wrap:wrap; }
+  .schedule-panel-title { font-size:13px; font-weight:600; color:var(--text); }
+  .schedule-panel-sub { margin-top:3px; font-size:11.5px; color:var(--muted); }
+  .schedule-list { display:flex; flex-direction:column; gap:8px; margin:0; }
+  .schedule-empty { padding:14px; border:1px dashed #363636; font-size:12px; line-height:1.5; color:var(--muted); }
+  .schedule-row { display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; padding:11px 12px; border:1px solid var(--card-border); border-radius:0; background:color-mix(in srgb,var(--surface) 55%,transparent); }
+  .schedule-row-main { display:flex; align-items:center; gap:12px; min-width:0; flex:1 1 200px; }
+  .schedule-row-time { font-family:var(--mono,ui-monospace,Consolas,monospace); font-size:16px; font-weight:600; color:var(--text); white-space:nowrap; }
+  .schedule-row-copy { display:flex; flex-direction:column; gap:2px; min-width:0; font-size:11.5px; color:var(--text); }
+  .schedule-row-days { font-weight:600; color:var(--text); }
+  .schedule-row-meta { font-size:11px; color:var(--muted); }
   .schedule-row-actions { display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
-  .schedule-editor { padding:12px; border:1px solid var(--card-border); border-radius:0; background:color-mix(in srgb,var(--surface) 45%,transparent); }
-  .schedule-days { display:flex; align-items:center; gap:6px; flex-wrap:wrap; margin-bottom:10px; }
-  .schedule-day-chip { display:inline-flex; align-items:center; gap:4px; padding:5px 9px; border:1px solid var(--card-border); border-radius:0; font-size:11px; color:var(--text); cursor:pointer; }
-  .schedule-day-chip input, .schedule-queue-label input { accent-color:var(--indigo); }
+  .schedule-editor { display:flex; flex-direction:column; gap:12px; padding:12px; border:1px solid var(--card-border); border-radius:0; background:color-mix(in srgb,var(--surface) 45%,transparent); }
+  .schedule-editor-head { display:flex; flex-direction:column; gap:2px; }
+  .schedule-editor-title { font-size:12.5px; font-weight:600; color:var(--text); }
+  .schedule-editor-sub { font-size:11.5px; line-height:1.45; color:var(--muted); }
+  .schedule-field { display:flex; flex-direction:column; gap:7px; }
+  .schedule-days { display:flex; align-items:center; gap:6px; flex-wrap:wrap; }
+  .schedule-day-chip { display:inline-flex; align-items:center; gap:6px; min-height:34px; padding:5px 10px; border:1px solid var(--card-border); border-radius:0; font-size:11.5px; color:var(--text); cursor:pointer; user-select:none; }
+  .schedule-day-chip:hover { border-color:#484848; }
   .schedule-time-row { display:flex; align-items:flex-end; gap:10px; flex-wrap:wrap; }
-  .schedule-time-row .field { margin:0; min-width:110px; }
-  .schedule-queue-label { display:inline-flex; align-items:center; gap:6px; font-size:11.5px; color:var(--text); padding-bottom:9px; }
-  html[data-theme] .schedule-row, html[data-theme] .schedule-editor { background:#101010 !important; border-color:#2a2a2a !important; }
-  html[data-theme] .schedule-day-chip { border-color:#2a2a2a !important; color:#e8e8e8 !important; }
+  .schedule-time-row .field { margin:0; min-width:120px; }
+  .schedule-time-summary { flex:1 1 180px; min-width:0; padding-bottom:10px; font-size:11.5px; line-height:1.45; color:var(--muted); }
+  .schedule-panel-foot { display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; padding-top:14px; border-top:1px solid #242424; }
+  .schedule-foot-note { flex:1 1 220px; font-size:11.5px; line-height:1.45; color:var(--muted); }
+  .schedule-queue-label { display:inline-flex; align-items:center; gap:6px; font-size:11.5px; color:var(--text); cursor:pointer; user-select:none; }
+  html[data-theme] .schedule-panel { background:#0f0f0f !important; border:1px solid #2a2a2a !important; border-radius:0 !important; padding:18px !important; display:flex !important; flex-direction:column !important; gap:16px !important; }
+  html[data-theme] .schedule-panel-title { font-family:var(--sans) !important; font-size:13.5px !important; font-weight:600 !important; color:#f5f5f5 !important; }
+  html[data-theme] .schedule-panel-sub { font-family:var(--sans) !important; font-size:11.5px !important; line-height:1.5 !important; color:#808080 !important; }
+  html[data-theme] .schedule-empty { border:1px dashed #363636 !important; border-radius:0 !important; font-family:var(--sans) !important; font-size:12px !important; color:#8a8a8a !important; }
+  html[data-theme] .schedule-row { background:#141414 !important; border-color:#2a2a2a !important; }
+  html[data-theme] .schedule-row:hover { border-color:#484848 !important; }
+  html[data-theme] .schedule-row-time { color:#ffffff !important; }
+  html[data-theme] .schedule-row-days { color:#f5f5f5 !important; }
+  html[data-theme] .schedule-row-meta { color:#8a8a8a !important; }
+  html[data-theme] .schedule-editor { background:#0a0a0a !important; border:1px solid #2a2a2a !important; border-radius:0 !important; }
+  html[data-theme] .schedule-editor-title { font-family:var(--sans) !important; font-size:12.5px !important; font-weight:600 !important; color:#f5f5f5 !important; }
+  html[data-theme] .schedule-editor-sub, html[data-theme] .schedule-time-summary, html[data-theme] .schedule-foot-note { font-family:var(--sans) !important; color:#8a8a8a !important; }
+  html[data-theme] .schedule-day-chip { border-color:#363636 !important; background:#0f0f0f !important; color:#e8e8e8 !important; font-family:var(--sans) !important; }
+  html[data-theme] .schedule-day-chip:hover { border-color:#f5f5f5 !important; color:#ffffff !important; }
+  html[data-theme] .schedule-day-chip:has(input:checked) { background:rgba(255,255,255,.08) !important; border-color:rgba(245,245,245,.55) !important; color:#ffffff !important; }
+  html[data-theme] .schedule-day-chip:has(input:focus-visible) { outline:2px solid #f5f5f5; outline-offset:2px; }
+  html[data-theme] .schedule-panel-foot { border-top:1px solid #242424 !important; }
+  html[data-theme] #schedule-status { font-family:var(--sans) !important; font-size:11.5px !important; color:#aaaaaa !important; }
+  html[data-theme] #btn-save-schedules { border-radius:0 !important; min-height:36px !important; margin:0 !important; }
   @media (max-width:640px) { .hotkey-grid { grid-template-columns:1fr !important; } }
   /* History page: full vertical list of every completed session with per-session .txt export. */
   .history-page { width:100%; max-width:none; }
@@ -2923,13 +3013,13 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
                     <select id="f-layout" class="input"><option value="top-wide">Top - Long</option><option value="side-left">Left sidebar</option><option value="side-right">Right sidebar</option><option value="corner">Corner</option></select>
                     <div class="hint-small">Applies when the next session starts.</div>
                   </div>
-                  <div class="toggle-input-row">
-                    <div>
+                  <label class="toggle-input-row" for="f-smart-save">
+                    <span>
                       <b>Smart Save</b>
-                      <div class="model-note">Uses the fastest suitable text model for written questions and a vision model when an image is detected.</div>
-                    </div>
+                      <span class="model-note">Uses the fastest suitable text model for written questions and a vision model when an image is detected.</span>
+                    </span>
                     <input id="f-smart-save" type="checkbox" checked />
-                  </div>
+                  </label>
                 </div>
               </section>
 
@@ -2973,29 +3063,48 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
               <section class="settings-section" id="schedules-section">
                 <div class="section-heading">
                   <div class="section-title">Scheduled runs</div>
-                  <div class="section-desc">Pick days and a time for TurboSparx to launch minimized, run the queue and show a Windows notification when it finishes. Windows Task Scheduler runs it, so TurboSparx does not need to be open.</div>
+                  <div class="section-desc">Pick days and a time for TurboSparx to launch minimized, run your saved queue from start to finish and show a Windows notification when it is done. Windows Task Scheduler runs it, so TurboSparx does not need to be open.</div>
                 </div>
-                <div id="schedule-list" class="schedule-list"><div class="model-note">No scheduled runs yet.</div></div>
-                <div class="schedule-editor">
-                  <div class="schedule-days" role="group" aria-label="Days of the week">
-                    <label class="schedule-day-chip"><input type="checkbox" class="schedule-day" data-day="1" /> Mon</label>
-                    <label class="schedule-day-chip"><input type="checkbox" class="schedule-day" data-day="2" /> Tue</label>
-                    <label class="schedule-day-chip"><input type="checkbox" class="schedule-day" data-day="3" /> Wed</label>
-                    <label class="schedule-day-chip"><input type="checkbox" class="schedule-day" data-day="4" /> Thu</label>
-                    <label class="schedule-day-chip"><input type="checkbox" class="schedule-day" data-day="5" /> Fri</label>
-                    <label class="schedule-day-chip"><input type="checkbox" class="schedule-day" data-day="6" /> Sat</label>
-                    <label class="schedule-day-chip"><input type="checkbox" class="schedule-day" data-day="0" /> Sun</label>
-                  </div>
-                  <div class="schedule-time-row">
-                    <div class="field">
-                      <label class="label" for="schedule-time">Time</label>
-                      <input id="schedule-time" class="input" type="time" value="18:00" />
+                <div class="schedule-panel">
+                  <div class="schedule-panel-head">
+                    <div>
+                      <div class="schedule-panel-title">Saved scheduled runs</div>
+                      <div id="schedule-count" class="schedule-panel-sub">No scheduled runs saved yet.</div>
                     </div>
-                    <label class="schedule-queue-label"><input id="schedule-queue" type="checkbox" checked /> Run the queue</label>
-                    <button id="btn-add-schedule" class="btn-pill btn-soft" type="button">Add scheduled run</button>
+                  </div>
+                  <div id="schedule-list" class="schedule-list"><div class="schedule-empty">No scheduled runs yet. Choose days and a time below, then add one.</div></div>
+                  <div class="schedule-editor">
+                    <div class="schedule-editor-head">
+                      <div class="schedule-editor-title">Add a scheduled run</div>
+                      <div class="schedule-editor-sub">Each scheduled run always works through your saved queue in order.</div>
+                    </div>
+                    <div class="schedule-field">
+                      <span class="label">Days</span>
+                      <div class="schedule-days" role="group" aria-label="Days of the week">
+                        <label class="schedule-day-chip"><input type="checkbox" class="schedule-day" data-day="1" /> Mon</label>
+                        <label class="schedule-day-chip"><input type="checkbox" class="schedule-day" data-day="2" /> Tue</label>
+                        <label class="schedule-day-chip"><input type="checkbox" class="schedule-day" data-day="3" /> Wed</label>
+                        <label class="schedule-day-chip"><input type="checkbox" class="schedule-day" data-day="4" /> Thu</label>
+                        <label class="schedule-day-chip"><input type="checkbox" class="schedule-day" data-day="5" /> Fri</label>
+                        <label class="schedule-day-chip"><input type="checkbox" class="schedule-day" data-day="6" /> Sat</label>
+                        <label class="schedule-day-chip"><input type="checkbox" class="schedule-day" data-day="0" /> Sun</label>
+                      </div>
+                    </div>
+                    <div class="schedule-time-row">
+                      <div class="field">
+                        <label class="label" for="schedule-time">Time</label>
+                        <input id="schedule-time" class="input" type="time" value="18:00" />
+                      </div>
+                      <div id="schedule-time-summary" class="schedule-time-summary">Pick at least one day to add a scheduled run.</div>
+                      <button id="btn-add-schedule" class="btn-pill btn-soft" type="button">Add scheduled run</button>
+                    </div>
+                    <input id="schedule-queue" type="checkbox" checked hidden />
+                    <div id="schedule-status" class="hint-small" role="status"></div>
+                  </div>
+                  <div class="schedule-panel-foot">
+                    <div class="schedule-foot-note">Saving updates Windows Task Scheduler for every enabled run.</div>
                     <button id="btn-save-schedules" class="btn-pill btn-dark" type="button">Save schedules</button>
                   </div>
-                  <div id="schedule-status" class="hint-small" role="status"></div>
                 </div>
               </section>
             </div>
@@ -3006,8 +3115,8 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
                 <div class="storage-head">
                   <div>
                     <div class="storage-label">Downloads &amp; cache</div>
-                    <div class="storage-total"><b id="storage-total-size">--</b> can be freed</div>
-                    <div class="storage-sub">TurboSparx downloads, browser data and cached AI answers.</div>
+                    <div class="storage-total"><b id="storage-total-size">--</b> total across all tracked files</div>
+                    <div class="storage-sub">TurboSparx downloads, browser data and cached AI answers. The total includes files that Clear downloads &amp; cache keeps.</div>
                   </div>
                   <button id="btn-refresh-storage" class="btn-pill btn-soft" type="button">Recalculate</button>
                 </div>
@@ -3024,23 +3133,25 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
 
                 <div class="maint-section-label">Updates</div>
                 <div class="maint-card update-card" id="update-card">
-                  <div class="maint-copy">
-                    <div class="maint-title">GitHub updates <span id="update-version-chip" class="sec-badge">v__APP_VERSION__</span></div>
-                    <div class="maint-desc">Checks GitHub for the latest stable release only. Drafts and pre-releases are ignored, and the ZIP is validated and staged before it can install. With Automatic updates on, a new release is installed and TurboSparx restarts automatically when it opens. With it off, TurboSparx only reports the available update so you can install it manually.</div>
-                    <div id="update-status-text" class="update-status-text">Not checked yet.</div>
-                    <label class="update-toggle-row" for="f-auto-update">
-                      <span>
-                        <b>Automatic updates</b>
-                        <span class="model-note">Install new stable releases automatically when TurboSparx opens. Turn off to only be notified and update manually from Settings.</span>
-                      </span>
-                      <input id="f-auto-update" type="checkbox" checked />
-                    </label>
-                    <div id="update-message" class="update-message" role="status"></div>
+                  <div class="update-head">
+                    <div class="maint-copy">
+                      <div class="maint-title">GitHub updates <span id="update-version-chip" class="sec-badge">v__APP_VERSION__</span></div>
+                      <div class="maint-desc">Checks GitHub for the latest stable release only. Drafts and pre-releases are ignored, and the ZIP is validated and staged before it can install. With Automatic updates on, a new release is installed and TurboSparx restarts automatically when it opens. With it off, TurboSparx only reports the available update so you can install it manually.</div>
+                    </div>
+                    <div class="update-actions">
+                      <button id="btn-check-update" class="btn-pill btn-soft" type="button">Check for updates</button>
+                      <button id="btn-apply-update" class="btn-pill btn-dark" type="button" hidden disabled>Update now</button>
+                    </div>
                   </div>
-                  <div class="update-actions">
-                    <button id="btn-check-update" class="btn-pill btn-soft" type="button">Check for updates</button>
-                    <button id="btn-apply-update" class="btn-pill btn-dark" type="button" hidden disabled>Update now</button>
-                  </div>
+                  <div id="update-status-text" class="update-status-text">Not checked yet.</div>
+                  <label class="update-toggle-row" for="f-auto-update">
+                    <span>
+                      <b>Automatic updates</b>
+                      <span class="model-note">Install new stable releases automatically when TurboSparx opens. Turn off to only be notified and update manually from Settings.</span>
+                    </span>
+                    <input id="f-auto-update" type="checkbox" checked />
+                  </label>
+                  <div id="update-message" class="update-message" role="status"></div>
                 </div>
                 <div class="maint-section-label">Maintenance</div>
                 <div class="maint-card">
@@ -3048,7 +3159,10 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
                     <div class="maint-title">Clear downloads &amp; cache</div>
                     <div class="maint-desc">Frees space by removing downloads, browser data and cached answers. TurboSparx restarts and downloads fresh copies. Profiles, keys and usage history stay.</div>
                   </div>
-                  <button id="btn-clear-cache" class="btn-pill btn-danger-outline" type="button">Clear &amp; re-download</button>
+                  <div class="maint-action">
+                    <span id="clear-cache-size" class="maint-action-note" title="Approximate space freed by this action">~-- MB</span>
+                    <button id="btn-clear-cache" class="btn-pill btn-danger-outline" type="button">Clear &amp; re-download</button>
+                  </div>
                 </div>
                 <div class="maint-card">
                   <div class="maint-copy">
@@ -3062,7 +3176,7 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
                     <div class="maint-title">Uninstall TurboSparx</div>
                     <div class="maint-desc">Closes TurboSparx and permanently deletes the whole app folder, including profiles, API keys, history and downloads. This cannot be undone.</div>
                   </div>
-                  <button id="btn-uninstall-app" class="btn-pill btn-solid-danger" type="button">Uninstall</button>
+                  <button id="btn-uninstall-app" class="btn-pill btn-uninstall" type="button">Uninstall</button>
                 </div>
               </div>
             </div>
@@ -3279,7 +3393,6 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
   <!-- Maintenance confirmation dialog (Clear downloads & cache / Uninstall) -->
   <div id="maint-modal" class="maint-backdrop" role="dialog" aria-modal="true" aria-labelledby="maint-title">
     <div class="maint-dialog">
-      <div class="setup-kicker" id="maint-kicker">Confirm action</div>
       <h2 class="setup-title" id="maint-title"></h2>
       <p class="maint-dialog-desc" id="maint-desc"></p>
       <ul class="maint-dialog-list" id="maint-list"></ul>
@@ -3623,7 +3736,7 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
     }
     const school = String(profile.school || '').trim() || 'No school saved';
     const username = String(profile.username || '').trim() || 'No username saved';
-    meta.textContent = school + ' · ' + username + ' · ' + profileDelaySeconds(profile) + 's delay';
+    meta.textContent = school + ' / ' + username + ' / ' + profileDelaySeconds(profile) + 's delay';
   }
 
   function setQueueMessage(msg, isErr) {
@@ -5582,24 +5695,57 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
   function newScheduleId() {
     return 's' + Date.now().toString(36) + Math.floor(Math.random() * 46656).toString(36);
   }
+  function scheduleDayNames(days) {
+    const dayNames = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+    const clean = (Array.isArray(days) ? days : []).map(Number).filter(d => d >= 0 && d <= 6).sort((a, b) => a - b);
+    return clean.length ? clean.map(d => dayNames[d]).filter(Boolean).join(', ') : 'No days';
+  }
+  function updateScheduleEditorSummary() {
+    const summary = document.getElementById('schedule-time-summary');
+    if (!summary) return;
+    const days = Array.from(document.querySelectorAll('.schedule-day:checked'))
+      .map(el => Number(el.getAttribute('data-day')))
+      .filter(d => Number.isInteger(d) && d >= 0 && d <= 6);
+    const time = String((document.getElementById('schedule-time') || {}).value || '').trim();
+    if (!days.length) {
+      summary.textContent = 'Pick at least one day to add a scheduled run.';
+    } else if (!/^\d{1,2}:\d{2}$/.test(time)) {
+      summary.textContent = 'Choose a time for the scheduled run.';
+    } else {
+      summary.textContent = 'Runs ' + scheduleDayNames(days) + ' at ' + time + ' · saved queue starts automatically.';
+    }
+  }
   function renderSchedules() {
     const list = document.getElementById('schedule-list');
     if (!list) return;
     const schedules = Array.isArray(state.schedules) ? state.schedules : [];
+    const count = document.getElementById('schedule-count');
+    if (count) count.textContent = schedules.length
+      ? (schedules.length + ' saved scheduled run' + (schedules.length === 1 ? '' : 's'))
+      : 'No scheduled runs saved yet.';
     list.innerHTML = '';
     if (!schedules.length) {
-      list.innerHTML = '<div class="model-note">No scheduled runs yet.</div>';
+      list.innerHTML = '<div class="schedule-empty">No scheduled runs yet. Choose days and a time below, then add one.</div>';
       return;
     }
-    const dayNames = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
     schedules.forEach((schedule, index) => {
       const row = document.createElement('div');
       row.className = 'schedule-row';
+      const main = document.createElement('div');
+      main.className = 'schedule-row-main';
+      const timeEl = document.createElement('div');
+      timeEl.className = 'schedule-row-time';
+      timeEl.textContent = schedule.time || '--:--';
       const copy = document.createElement('div');
       copy.className = 'schedule-row-copy';
-      const days = (Array.isArray(schedule.days) ? schedule.days : []).map(Number).filter(d => d >= 0 && d <= 6).sort((a, b) => a - b);
-      const dayText = days.length ? days.map(d => dayNames[d]).filter(Boolean).join(', ') : 'No days';
-      copy.textContent = dayText + ' at ' + (schedule.time || '--:--') + (schedule.queue ? ' - run queue' : ' - session only');
+      const daysEl = document.createElement('div');
+      daysEl.className = 'schedule-row-days';
+      daysEl.textContent = scheduleDayNames(schedule.days);
+      const metaEl = document.createElement('div');
+      metaEl.className = 'schedule-row-meta';
+      metaEl.textContent = (schedule.enabled === false ? 'Paused · ' : '') + 'Runs your saved queue';
+      copy.append(daysEl, metaEl);
+      main.append(timeEl, copy);
       const actions = document.createElement('div');
       actions.className = 'schedule-row-actions';
       const toggleLabel = document.createElement('label');
@@ -5610,6 +5756,7 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
       toggle.addEventListener('change', () => {
         if (!Array.isArray(state.schedules) || !state.schedules[index]) return;
         state.schedules[index].enabled = toggle.checked;
+        renderSchedules();
         setScheduleStatus('Unsaved changes. Click Save schedules.');
       });
       toggleLabel.append(toggle, document.createTextNode('Enabled'));
@@ -5624,7 +5771,7 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
         setScheduleStatus('Unsaved changes. Click Save schedules.');
       });
       actions.append(toggleLabel, remove);
-      row.append(copy, actions);
+      row.append(main, actions);
       list.appendChild(row);
     });
   }
@@ -5642,10 +5789,11 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
         id: newScheduleId(),
         days: Array.from(new Set(days)).sort((a, b) => a - b),
         time,
-        queue: Boolean((document.getElementById('schedule-queue') || {}).checked),
+        queue: true,
         enabled: true
       });
       renderSchedules();
+      updateScheduleEditorSummary();
       setScheduleStatus('Added. Click Save schedules to register it with Windows.');
     });
   }
@@ -5678,7 +5826,14 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
       }
     });
   }
+  document.querySelectorAll('.schedule-day').forEach(el => el.addEventListener('change', updateScheduleEditorSummary));
+  const scheduleTimeInput = document.getElementById('schedule-time');
+  if (scheduleTimeInput) {
+    scheduleTimeInput.addEventListener('input', updateScheduleEditorSummary);
+    scheduleTimeInput.addEventListener('change', updateScheduleEditorSummary);
+  }
   renderSchedules();
+  updateScheduleEditorSummary();
 
   function bindShortcutButton(id, kind) {
     const btn = document.getElementById(id);
@@ -6672,7 +6827,6 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
   // ---------- Settings: Storage tab & maintenance confirmation ----------
   const MAINT_ACTIONS = {
     'clear-cache': {
-      kicker: 'Clear downloads & cache',
       title: 'Remove downloads and cache?',
       desc: 'TurboSparx closes, removes the items below, then reopens and downloads fresh copies. This can take a few minutes.',
       confirmLabel: 'Clear & re-download',
@@ -6687,7 +6841,6 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
       closingDesc: 'TurboSparx is closing and removing the downloaded files. Setup reopens automatically and downloads fresh copies. Keep this PC on while it finishes.'
     },
     'uninstall': {
-      kicker: 'Uninstall',
       title: 'Uninstall TurboSparx?',
       desc: 'This permanently deletes the whole TurboSparx folder from this PC, including everything listed below. This cannot be undone.',
       confirmLabel: 'Uninstall TurboSparx',
@@ -6719,16 +6872,20 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
     const list = document.getElementById('storage-list');
     const kept = document.getElementById('storage-kept-list');
     const total = document.getElementById('storage-total-size');
+    const clearSize = document.getElementById('clear-cache-size');
     if (list) list.innerHTML = '<div class="model-note" style="padding:12px;">Calculating sizes...</div>';
     if (kept) kept.innerHTML = '';
     if (total) total.textContent = '--';
+    if (clearSize) clearSize.textContent = '~-- MB';
     try {
       const res = await fetch('/api/storage');
       const data = await res.json();
       if (!data || !data.ok || !Array.isArray(data.items)) throw new Error('Storage information is unavailable.');
       const removable = data.items.filter(item => !item.kept);
       const keptItems = data.items.filter(item => item.kept);
-      if (total) total.textContent = formatStorageBytes(data.removable_total || 0);
+      const allTotal = data.items.reduce((sum, item) => sum + (Number(item && item.size) || 0), 0);
+      if (total) total.textContent = formatStorageBytes(allTotal);
+      if (clearSize) clearSize.textContent = '~' + Math.max(0, Math.round((Number(data.removable_total) || 0) / 1048576)) + ' MB';
       if (list) list.innerHTML = removable.length ? removable.map(storageItemHtml).join('') : '<div class="model-note" style="padding:12px;">Nothing to clear.</div>';
       if (kept) kept.innerHTML = keptItems.length ? keptItems.map(storageItemHtml).join('') : '<div class="model-note" style="padding:12px;">No saved data yet.</div>';
     } catch (e) {
@@ -6739,7 +6896,6 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
     const cfg = MAINT_ACTIONS[kind];
     if (!cfg) return;
     maintState = { kind, confirmLabel: cfg.confirmLabel, running: false };
-    document.getElementById('maint-kicker').textContent = cfg.kicker;
     document.getElementById('maint-title').textContent = cfg.title;
     document.getElementById('maint-desc').textContent = cfg.desc;
     document.getElementById('maint-list').hidden = false;

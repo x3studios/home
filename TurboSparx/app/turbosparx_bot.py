@@ -66,7 +66,7 @@ from pricing import (
 from theme_data import SINGLE_THEME, THEME_MODAL_PALETTES, VALID_THEMES
 
 
-APP_VERSION = "1.0.3"
+APP_VERSION = "1.1.0"
 APP_NAME = f"TurboSparx [v{APP_VERSION}]"
 GITHUB_REPO = "x3studios/home"
 GITHUB_LATEST_RELEASE_API = f"https://api.github.com/repos/{GITHUB_REPO}/releases/latest"
@@ -5060,6 +5060,12 @@ class SparxBot:
         self.solved              = 0
         self.session_solved      = 0
         self.terminate_requested = False
+        # Set only when the user closes/crashes the study browser mid-session;
+        # async_main reopens the dashboard without rerunning setup or splash.
+        self.browser_closed      = False
+        # Cleanup itself closes the context and browser via Playwright; raise
+        # this before doing so to ignore those self-inflicted close events.
+        self._cleanup_started    = False
         self.current_code        = "--"
         self.hud_theme           = SINGLE_THEME
         self.ai_config           = cfg.get("ai_config") or load_ai_config()
@@ -10913,6 +10919,15 @@ class SparxBot:
             except Exception as exc: last_err=exc
         raise last_err
 
+    def _on_browser_gone(self, *_):
+        # Closing the Sparx browser window while it is working is a stop
+        # request that must bring the dashboard back. Ignore close events
+        # fired while our own shutdown cleanup closes the context/browser.
+        if self._cleanup_started:
+            return
+        self.terminate_requested = True
+        self.browser_closed = True
+
     async def run(self):
         async with async_playwright() as pw:
             if keyboard:
@@ -10975,7 +10990,7 @@ class SparxBot:
                 # event below covers normal window closure; disconnected covers
                 # browser crashes and external force-close.
                 try:
-                    browser.on("disconnected", lambda *_: setattr(self, "terminate_requested", True))
+                    browser.on("disconnected", self._on_browser_gone)
                 except Exception:
                     pass
                 ctx = await browser.new_context(no_viewport=True, accept_downloads=True)
@@ -10987,7 +11002,7 @@ class SparxBot:
                 page = await ctx.new_page()
                 # Closing the browser window is an explicit stop request. The
                 # loop checks this flag and skips follow-up UI on the closed page.
-                page.on("close", lambda *_: setattr(self, "terminate_requested", True))
+                page.on("close", self._on_browser_gone)
                 self._install_network_question_capture(page)
                 try:
                     await page.bring_to_front()
@@ -11276,6 +11291,7 @@ class SparxBot:
                     else:
                         await self._prompt_download_session_codes(ctx, page)
             finally:
+                self._cleanup_started = True
                 # Persistence and logging must never prevent browser/process
                 # cleanup. Each operation is isolated so a damaged profile or
                 # disk write error cannot skip the shutdown path.
@@ -11330,8 +11346,15 @@ def _queue_profile_names(queue):
     return names
 
 
+# True when the latest queue run stopped because the study browser was closed
+# by the user; async_main then reopens the dashboard without the setup splash.
+_LAST_SESSION_BROWSER_CLOSED = False
+
+
 async def _run_queue(queue, *, total=None, start_index=0):
     """Run queued profiles sequentially, persisting resume progress after each one."""
+    global _LAST_SESSION_BROWSER_CLOSED
+    _LAST_SESSION_BROWSER_CLOSED = False
     if not isinstance(queue, list) or not queue:
         return True
     names_all = _queue_profile_names(queue)
@@ -11371,6 +11394,7 @@ async def _run_queue(queue, *, total=None, start_index=0):
                 except Exception:
                     pass
         if bot.terminate_requested:
+            _LAST_SESSION_BROWSER_CLOSED = bool(getattr(bot, "browser_closed", False))
             save_queue_progress(names_all, index, index, total=total)
             if index < total - 1:
                 print(f"[Queue] Stopped at profile {index + 1}/{total}; remaining profiles were not started.")
@@ -11483,23 +11507,32 @@ async def async_main():
     if is_scheduled_run():
         await async_scheduled_main()
         return
-    cfg = await launch_app_screen()
-    if not cfg:
-        print("  Launcher closed.")
+    while True:
+        cfg = await launch_app_screen()
+        if not cfg:
+            print("  Launcher closed.")
+            return
+        queue = cfg.get("queue") if cfg.get("queue_mode") else None
+        if isinstance(queue, list) and queue:
+            await _run_queue(
+                queue,
+                total=cfg.get("queue_total", len(queue)),
+                start_index=cfg.get("queue_start_index", 0),
+            )
+            if _LAST_SESSION_BROWSER_CLOSED:
+                # The study browser was closed while the queue was working:
+                # reopen the dashboard directly, without setup or the splash.
+                continue
+            return
+        run_cfg = dict(cfg)
+        run_cfg["queue_mode"] = False
+        run_cfg["logout_after"] = False
+        bot = SparxBot(run_cfg)
+        await bot.run()
+        if getattr(bot, "browser_closed", False):
+            # Same browser-close behaviour for a single saved-profile session.
+            continue
         return
-    queue = cfg.get("queue") if cfg.get("queue_mode") else None
-    if isinstance(queue, list) and queue:
-        await _run_queue(
-            queue,
-            total=cfg.get("queue_total", len(queue)),
-            start_index=cfg.get("queue_start_index", 0),
-        )
-        return
-    run_cfg = dict(cfg)
-    run_cfg["queue_mode"] = False
-    run_cfg["logout_after"] = False
-    bot = SparxBot(run_cfg)
-    await bot.run()
 
 
 def main():

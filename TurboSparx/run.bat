@@ -89,6 +89,7 @@ set "BS_ENABLED=edge"
 set "BS_USABLE=0"
 set "BS_NEEDCHROMIUM=0"
 set "BS_CHROMIUM=0"
+set "SPLASH_STARTED="
 
 if not exist "%RUNTIME%" mkdir "%RUNTIME%"
 if exist "%STARTUP_LOG%" copy /y "%STARTUP_LOG%" "%RUNTIME%\startup.previous.log" >nul 2>&1
@@ -96,7 +97,9 @@ if exist "%STARTUP_LOG%" copy /y "%STARTUP_LOG%" "%RUNTIME%\startup.previous.log
 del "%CONTROL_FILE%" >nul 2>&1
 del "%STATUS_FILE%" >nul 2>&1
 call :progress 0 "Starting the TurboSparx setup engine..."
-start /b powershell.exe -NoLogo -NoProfile -ExecutionPolicy Bypass -STA -WindowStyle Hidden -File "%ROOT%launcher\startup.ps1" -StatusFile "%STATUS_FILE%" -ControlFile "%CONTROL_FILE%" -RootPath "%ROOT_NOSLASH%"
+rem The splash is started lazily by :ensure_splash only when this launch
+rem actually has to install, repair or download something. Normal launches go
+rem straight from Python discovery to the dashboard with no splash window.
 
 rem The outer run.bat preflight has already checked every required package file.
 rem Do not perform a second filesystem scan in the worker: on synced/network
@@ -110,6 +113,7 @@ set "USE_VENV=0"
 rem Replace the older embeddable Python runtime used by previous TurboSparx builds.
 rem It can run python.exe but has no bundled pip/ensurepip, which caused setup loops.
 if exist "%PYDIR%\python312._pth" (
+    call :ensure_splash
     >>"%STARTUP_LOG%" echo [TurboSparx setup] Legacy embedded Python detected; replacing it with the signed full Python installer.
     rmdir /s /q "%PYDIR%" >nul 2>&1
     rmdir /s /q "%VENV%" >nul 2>&1
@@ -120,6 +124,7 @@ if exist "%PYDIR%\python.exe" (
         set "PYTHON=%PYDIR%\python.exe"
         goto :ensure_pip
     )
+    call :ensure_splash
     >>"%STARTUP_LOG%" echo [TurboSparx setup] Existing private Python runtime is incomplete; rebuilding it.
     rmdir /s /q "%PYDIR%" >nul 2>&1
     rmdir /s /q "%VENV%" >nul 2>&1
@@ -130,6 +135,7 @@ if defined LOCALAPPDATA (
 )
 if defined PYTHON goto :ensure_pip
 
+call :ensure_splash
 set "PYTHON_DOWNLOAD_OK=0"
 for /l %%R in (1,1,3) do (
     if "!PYTHON_DOWNLOAD_OK!"=="0" (
@@ -190,9 +196,13 @@ del "%RUNTIME%\python-installer.exe" >nul 2>&1
 if "%USE_VENV%"=="1" (
     if exist "%VENV%\Scripts\python.exe" (
         "%VENV%\Scripts\python.exe" --version >nul 2>&1
-        if errorlevel 1 rmdir /s /q "%VENV%" >nul 2>&1
+        if errorlevel 1 (
+            call :ensure_splash
+            rmdir /s /q "%VENV%" >nul 2>&1
+        )
     )
     if not exist "%VENV%\Scripts\python.exe" (
+        call :ensure_splash
         call :progress 40 "Creating an isolated Python environment..."
         "%PYTHON%" -m venv "%VENV%" >> "%STARTUP_LOG%" 2>&1
     )
@@ -209,11 +219,13 @@ if "%USE_VENV%"=="1" (
 )
 "%PYTHON%" -m pip --version >nul 2>&1
 if errorlevel 1 (
+    call :ensure_splash
     call :progress 42 "Repairing Python's pip installation..."
     "%PYTHON%" -m ensurepip --upgrade >> "%STARTUP_LOG%" 2>&1
 )
 "%PYTHON%" -m pip --version >nul 2>&1
 if errorlevel 1 (
+    call :ensure_splash
     set "PIP_DOWNLOAD_OK=0"
     for /l %%R in (1,1,3) do (
         if "!PIP_DOWNLOAD_OK!"=="0" (
@@ -253,6 +265,7 @@ if errorlevel 1 set "REQS_MISSING=1"
 "%PYTHON%" -m pip show google-genai >nul 2>&1
 if errorlevel 1 set "REQS_MISSING=1"
 if "!REQS_MISSING!"=="1" (
+    call :ensure_splash
     call :progress 68 "Installing required Python packages..."
     set "TASK_KIND=pip-install-reqs"
     set "TASK_TARGET=requirements"
@@ -267,6 +280,7 @@ if "!REQS_MISSING!"=="1" (
 
 "%PYTHON%" -m pip show keyboard >nul 2>&1
 if errorlevel 1 (
+    call :ensure_splash
     call :progress 82 "Installing optional keyboard shortcuts..."
     set "TASK_KIND=pip-install"
     set "TASK_TARGET=keyboard"
@@ -299,6 +313,7 @@ rem not usable or when Chromium is explicitly selected; otherwise it is skipped.
 if not exist "%PLAYWRIGHT_BROWSERS_PATH%" mkdir "%PLAYWRIGHT_BROWSERS_PATH%"
 call :refresh_browser_state
 if "!BS_NEEDCHROMIUM!"=="1" (
+    call :ensure_splash
     set "CHROMIUM_OK=0"
     for /l %%R in (1,1,3) do (
         if "!CHROMIUM_OK!"=="0" (
@@ -329,15 +344,21 @@ if not "!CAN_LAUNCH_BROWSER!"=="1" (
     exit /b 1
 )
 
-call :progress 96 "Downloading interface icons from GitHub..."
-set "TASK_KIND=icons-download"
-set "TASK_TARGET=icons"
-set "TASK_EXE=%SystemRoot%\System32\WindowsPowerShell\v1.0\powershell.exe"
-call :managed_task "Downloading interface icons from GitHub..." 96 420 120 1
-if "!TASK_RC!"=="1223" goto :cancelled
+powershell.exe -NoLogo -NoProfile -ExecutionPolicy Bypass -File "%ROOT%launcher\download_icons.ps1" -TargetDir "%ROOT%icons" -CheckOnly >>"%STARTUP_LOG%" 2>&1
 if errorlevel 1 (
-    call :failed "Could not download the TurboSparx interface icons from GitHub. Check your connection and runtime\startup.log."
-    exit /b 1
+    call :ensure_splash
+    call :progress 96 "Downloading interface icons from GitHub..."
+    set "TASK_KIND=icons-download"
+    set "TASK_TARGET=icons"
+    set "TASK_EXE=%SystemRoot%\System32\WindowsPowerShell\v1.0\powershell.exe"
+    call :managed_task "Downloading interface icons from GitHub..." 96 420 120 1
+    if "!TASK_RC!"=="1223" goto :cancelled
+    if errorlevel 1 (
+        call :failed "Could not download the TurboSparx interface icons from GitHub. Check your connection and runtime\startup.log."
+        exit /b 1
+    )
+) else (
+    >>"%STARTUP_LOG%" echo [TurboSparx setup] Interface icons are already present; skipping download.
 )
 
 call :progress 98 "Launching your TurboSparx workspace..."
@@ -370,6 +391,13 @@ if not errorlevel 1 (
     >>"%STARTUP_LOG%" echo [TurboSparx setup] Python candidate not usable or check timed out: %~1
 )
 goto :eof
+
+:ensure_splash
+rem Start the setup splash once, and only when real setup work is needed.
+if defined SPLASH_STARTED exit /b 0
+set "SPLASH_STARTED=1"
+start /b powershell.exe -NoLogo -NoProfile -ExecutionPolicy Bypass -STA -WindowStyle Hidden -File "%ROOT%launcher\startup.ps1" -StatusFile "%STATUS_FILE%" -ControlFile "%CONTROL_FILE%" -RootPath "%ROOT_NOSLASH%"
+exit /b 0
 
 :refresh_browser_state
 rem One PowerShell call inspects profiles.json and every browser engine once.
@@ -420,6 +448,7 @@ if "!BROWSER_INSTALLED!"=="1" (
     >>"%STARTUP_LOG%" echo [TurboSparx setup] !BROWSER_LABEL! is already installed and ready.
     exit /b 0
 )
+call :ensure_splash
 if /i "!BROWSER_ID!"=="brave" goto :install_brave
 
 rem Chrome, Edge and Firefox use their matching Playwright-managed engines.

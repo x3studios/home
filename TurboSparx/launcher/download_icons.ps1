@@ -1,7 +1,8 @@
 [CmdletBinding()]
 param(
     [Parameter(Mandatory=$true)][string]$TargetDir,
-    [string]$BaseUrl = 'https://raw.githubusercontent.com/x3studios/home/main/TurboSparx/icons'
+    [string]$BaseUrl = 'https://raw.githubusercontent.com/x3studios/home/main/TurboSparx/icons',
+    [switch]$CheckOnly
 )
 
 # Downloads the small set of local Lucide SVG icons (plus attribution) during
@@ -49,6 +50,19 @@ function Test-IconFile([string]$Path, [string]$Name) {
     }
 }
 
+if ($CheckOnly) {
+    $missing = New-Object 'System.Collections.Generic.List[string]'
+    foreach ($name in $files) {
+        if (-not (Test-IconFile (Join-Path $TargetDir $name) $name)) { $missing.Add($name) }
+    }
+    if ($missing.Count -gt 0) {
+        Write-Output ("[icons] Missing or invalid: " + ($missing -join ', '))
+        exit 1
+    }
+    Write-Output "[icons] All $($files.Count) interface icon files are ready."
+    exit 0
+}
+
 [void][System.IO.Directory]::CreateDirectory($TargetDir)
 $BaseUrl = $BaseUrl.TrimEnd('/')
 $failed = New-Object 'System.Collections.Generic.List[string]'
@@ -70,7 +84,7 @@ foreach ($name in $files) {
             $uri = "$BaseUrl/$name"
             $request = [System.Net.HttpWebRequest]::Create($uri)
             $request.Method = 'GET'
-            $request.UserAgent = 'TurboSparx-Setup/1.0.3'
+            $request.UserAgent = 'TurboSparx-Setup/1.1.0'
             $request.Timeout = 15000
             $request.ReadWriteTimeout = 15000
             $response = [System.Net.HttpWebResponse]$request.GetResponse()
