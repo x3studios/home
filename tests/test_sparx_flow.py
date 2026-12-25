@@ -322,16 +322,31 @@ def test_sparx_dom_contract_matches_verified_live_login_page():
     assert src.index("await self._recover_previous_checkpoint(page)") < src.index("await self._login(page)")
 
 
-def test_interface_sound_engine_is_quiet_and_has_no_noise_or_sawtooth():
+def test_interface_sound_engine_is_removed_and_validation_feedback_stays_visual():
     ui = (ROOT / "TurboSparx" / "app" / "launcher_ui.py").read_text(encoding="utf-8")
-    assert "const MASTER_GAIN = 0.12;" in ui
-    assert "noiseBuffer" not in ui
-    assert "createBufferSource" not in ui
-    assert "createBiquadFilter" not in ui
-    assert "'sawtooth'" not in ui
-    assert '"sawtooth"' not in ui
-    assert "if (target.closest('#btn-sound-toggle')) return;" in ui
-    assert "if (now - lastHover < 140) return;" in ui
+    for removed in (
+        "const Sound",
+        "AudioContext",
+        "webkitAudioContext",
+        "createOscillator",
+        "createGain",
+        "createDynamicsCompressor",
+        "MASTER_GAIN",
+        "btn-sound-toggle",
+        "sound-toggle-label",
+        "renderSoundToggle",
+        "Sound.",
+        "turbosparx.sound",
+        "sound-waves",
+        "sawtooth",
+        "noiseBuffer",
+    ):
+        assert removed not in ui, removed
+    assert "function shakeField(el)" in ui
+    assert "function setFieldInvalid(input, invalid, opts = {})" in ui
+    assert "if (!opts.silent) shakeField(input);" in ui
+    assert "tsUserActive = true" in ui
+    assert "shakeField(input)" in ui
 
 
 # ---------------------------------------------------------------------------

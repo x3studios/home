@@ -178,8 +178,8 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
   .switch.on::after { left:calc(100% - 19px); }
   .switch:focus-visible { outline:2px solid var(--text); outline-offset:3px; }
   .switch:disabled { cursor:default; opacity:.55; }
-  .footer-bar { margin-top:20px; padding-top:16px; border-top:1px solid var(--card-border); display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; }
-  .footer-actions { display:flex; align-items:center; gap:8px; }
+  .dashboard-launch-row { position:relative; z-index:1; display:flex; flex-direction:column; align-items:stretch; gap:9px; margin-top:auto; padding-top:16px; }
+  .dashboard-launch-row .toast:empty, .dashboard-launch-row .validation-hint:empty { display:none; }
   .btn-launch { border:none; border-radius:999px; padding:12px 26px; background:var(--pill-bg); color:var(--pill-text); font-size:13.5px; font-weight:700; cursor:pointer; box-shadow:var(--shadow-sm); transition:transform .15s,opacity .15s; }
   .btn-launch:hover { transform:translateY(-1px); opacity:.93; }
   .toast { font-size:12px; font-weight:600; color:var(--indigo); min-height:18px; }
@@ -416,17 +416,6 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
   .header-metric .dot { width:7px; height:7px; background:#65a184 !important; }
   .header-metric strong { display:block; font-size:11.5px; font-weight:680; font-variant-numeric:tabular-nums; }
   .header-metric small { display:block; margin-top:2px; color:#929aa4; font-size:8px; font-weight:700; letter-spacing:.75px; }
-  .header-metric.sound-toggle {
-    min-width:0; padding:7px 10px; gap:6px; border:1px solid var(--ui-border); border-radius:8px;
-    background:transparent; color:var(--ui-text); cursor:pointer; font:inherit;
-    transition:border-color .15s ease, color .15s ease, opacity .15s ease;
-  }
-  .header-metric.sound-toggle:hover { border-color:#8a939e; }
-  .header-metric.sound-toggle:focus-visible { outline:2px solid #8a939e; outline-offset:2px; }
-  .header-metric.sound-toggle svg { width:13px; height:13px; flex:0 0 13px; }
-  .header-metric.sound-toggle strong { font-size:11px; font-weight:600; }
-  .header-metric.sound-toggle.is-off { opacity:.58; }
-  .header-metric.sound-toggle.is-off .sound-waves { opacity:.2; }
   .page-content { width:100%; max-width:none; margin:0; }
   .dashboard-page { display:none; }
   .dashboard-page.active { display:block; }
@@ -525,16 +514,6 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
   .switch { background:#d6dbe1; border-color:#c6ced7; box-shadow:none; }
   .switch::after { background:#fff; box-shadow:0 1px 3px rgba(0,0,0,.18); }
   .switch.on { background:#557b69; border-color:#557b69; }
-  .footer-bar {
-    display:flex;
-    align-items:center;
-    justify-content:space-between;
-    gap:12px;
-    margin-top:18px;
-    padding-top:15px;
-    border-top:1px solid #edf0f2;
-  }
-  .footer-actions { display:flex; align-items:center; flex-wrap:wrap; gap:7px; }
   .btn-launch {
     min-height:38px;
     padding:9px 17px;
@@ -615,7 +594,6 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
     .grid, .sub-grid, .form-grid { grid-template-columns:1fr; }
     .provider-row { grid-template-columns:1fr; }
     .usage-grid { grid-template-columns:repeat(2,minmax(0,1fr)); }
-    .footer-bar { align-items:stretch; flex-direction:column; }
     .btn-launch { width:100%; }
     .sidebar { gap:7px; }
     .brand-title { font-size:13px; }
@@ -649,7 +627,7 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
   .btn-dark:hover, .btn-launch:hover { filter:brightness(.94); }
   .btn-soft, .chip-btn { background:var(--pill-soft-bg) !important; color:var(--pill-soft-text) !important; }
   .btn-danger { background:var(--danger-bg) !important; color:var(--danger-text) !important; }
-  .footer-bar, .modal-footer, .usage-chart { border-color:var(--card-border) !important; }
+  .modal-footer, .usage-chart { border-color:var(--card-border) !important; }
   .usage-chart-bar { background:var(--indigo) !important; }
   .avatar { background:var(--pill-soft-bg) !important; color:var(--pill-soft-text) !important; }
   .switch.on { background:var(--mint) !important; }
@@ -852,14 +830,10 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
   .dashboard-ai-chip { display:inline-flex; align-items:center; max-width:100%; padding:4px 9px; border:1px solid var(--ts-line); border-radius:8px; background:color-mix(in srgb,var(--surface) 55%,transparent); color:var(--muted); font-size:10px; font-weight:600; line-height:1.3; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
   .dashboard-ai-chip.is-first { color:var(--text); border-color:color-mix(in srgb,var(--indigo) 45%,var(--ts-line)); background:color-mix(in srgb,var(--indigo) 10%,var(--surface)); }
   .dashboard-ai-chip.is-more { background:transparent; border-style:dashed; }
-  .dashboard-ai-manage { margin-top:15px; padding:0; border:0; background:transparent; color:var(--indigo); font-size:11px; font-weight:700; cursor:pointer; }
+  .dashboard-ai-manage { align-self:flex-start; margin-top:15px; padding:0; border:0; background:transparent; color:var(--indigo); font-size:11px; font-weight:700; cursor:pointer; }
   .dashboard-ai-manage span { margin-left:6px; transition:transform .15s; display:inline-block; }
   .dashboard-ai-manage:hover span { transform:translateX(3px); }
   .toggle-row { padding:12px 11px !important; border-radius:11px !important; }
-  .footer-bar {
-    margin-top:22px !important; padding-top:17px !important;
-    border-top:1px solid var(--ts-line) !important;
-  }
   .btn-pill,.btn-launch { min-height:40px !important; border-radius:11px !important; padding:10px 15px !important; font-size:11.5px !important; }
   .btn-launch { min-width:178px; box-shadow:0 7px 18px color-mix(in srgb,var(--indigo) 22%,transparent) !important; }
   .btn-launch:hover { transform:translateY(-1px) !important; }
@@ -874,7 +848,7 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
   .dashboard-page .form-grid { grid-template-columns:repeat(2,minmax(0,1fr)) !important; gap:18px 20px !important; }
   .dashboard-page .form-grid .field:nth-child(5) { grid-column:1 / 2; }
   .dashboard-page .form-grid .field:nth-child(6) { grid-column:2 / 3; }
-  .dashboard-ai-card { position:relative; overflow:hidden; }
+  .dashboard-ai-card { position:relative; overflow:hidden; display:flex; flex-direction:column; }
   .dashboard-ai-card:after { content:""; position:absolute; width:150px; height:150px; right:-72px; bottom:-90px; border-radius:50%; background:color-mix(in srgb,var(--indigo) 13%,transparent); pointer-events:none; }
   .session-box { gap:12px !important; }
   .field .label { margin-bottom:1px; }
@@ -889,7 +863,6 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
   .model-opt:focus-visible { outline:2px solid var(--indigo); outline-offset:2px; }
   .model-opt .model-order-num:last-child { opacity:.35; }
   .model-list:empty:after { content:"No supported chat models loaded."; padding:14px 4px; color:var(--muted); font-size:11px; }
-  .footer-bar { gap:14px !important; }
   .toast { min-width:0; }
   .settings-card .form-grid { grid-template-columns:repeat(2,minmax(0,1fr)) !important; }
   .settings-card .model-manager-foot { line-height:1.45; }
@@ -981,8 +954,6 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
     .model-search { width:100%; }
     .model-manager-controls { align-items:flex-start; flex-direction:column; }
     .usage-grid { grid-template-columns:repeat(2,minmax(0,1fr)) !important; }
-    .footer-bar { align-items:stretch; flex-direction:column; }
-    .footer-actions { width:100%; }
     .btn-launch { width:100%; }
     .nav-btn { gap:6px !important; padding:0 8px !important; }
     .nav-btn svg { width:14px !important; height:14px !important; }
@@ -1000,7 +971,7 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
   .profile-create-head .card-title { font-size:14px; font-weight:680; }
   .profile-create-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px 16px; }
   .profile-create-grid .field { min-width:0; }
-  .required-mark,.optional-mark { margin-left:5px; font-size:9px; font-weight:600; letter-spacing:.15px; color:var(--muted); text-transform:none; }
+  .required-mark { margin-left:5px; font-size:9px; font-weight:600; letter-spacing:.15px; color:var(--muted); text-transform:none; }
   .required-mark { color:#d6a8ff; }
   .profile-create-footer { padding-top:11px; border-top:1px solid var(--ts-line); }
   .profile-create-message { min-height:16px; }
@@ -1218,7 +1189,6 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
     box-shadow:none !important; transform:none !important; pointer-events:none;
   }
   .btn-pill:not(:disabled):hover, .btn-launch:not(:disabled):hover { transform:translateY(-1px); }
-  .footer-actions { align-items:center !important; gap:10px !important; flex-wrap:wrap; }
   .profile-create-footer { align-items:center !important; gap:12px !important; }
   .profile-selected-actions { align-items:center !important; gap:9px !important; }
   .btn-launch .launch-arrow { margin-left:1px; }
@@ -1242,7 +1212,7 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
     .shake { animation:none !important; }
   }
   .field-error { min-height:13px; margin-top:-2px; font-size:10px; line-height:1.3; color:var(--error, #f17471); }
-  .validation-hint { flex:1 1 180px; min-width:0; font-size:11px; line-height:1.4; color:var(--muted); text-align:right; }
+  .validation-hint { min-width:0; font-size:11px; line-height:1.4; color:var(--muted); text-align:left; }
   .validation-hint.is-error { color:var(--error, #f17471); }
   .validation-hint.is-ready { color:var(--success, #6bd586); }
 
@@ -1383,14 +1353,6 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
   html[data-theme] .header-metric .dot { width:6px !important; height:6px !important; background:#ffffff !important; flex:0 0 6px !important; }
   html[data-theme] .header-metric strong { display:inline !important; font-family:var(--mono) !important; font-size:12px !important; font-weight:500 !important; color:#f5f5f5 !important; letter-spacing:0 !important; }
   html[data-theme] .header-metric small { display:inline !important; margin:0 !important; font-family:var(--sans) !important; font-size:11.5px !important; font-weight:400 !important; letter-spacing:0 !important; color:#808080 !important; }
-  html[data-theme] .header-metric.sound-toggle {
-    padding:5px 8px !important; gap:6px !important; border:1px solid #2e2e2e !important;
-    border-radius:0 !important; color:#bdbdbd !important; cursor:pointer;
-  }
-  html[data-theme] .header-metric.sound-toggle:hover { border-color:#555555 !important; color:#ffffff !important; }
-  html[data-theme] .header-metric.sound-toggle:focus-visible { outline:1px solid #f2f2f2 !important; outline-offset:2px !important; }
-  html[data-theme] .header-metric.sound-toggle strong { font-family:var(--sans) !important; font-size:11px !important; font-weight:500 !important; color:inherit !important; }
-  html[data-theme] .header-metric.sound-toggle.is-off { color:#777777 !important; }
 
   /* Cards */
   html[data-theme] .card, html[data-theme] .grid > .card, html[data-theme] .settings-card,
@@ -1611,12 +1573,12 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
   html[data-theme] .switch.on::after { left:calc(100% - 19px) !important; transform:translateY(-50%) !important; background:#ffffff !important; }
   html[data-theme] .switch:focus-visible { outline:2px solid #f5f5f5 !important; outline-offset:3px !important; }
   html[data-theme] .switch:disabled { opacity:.55 !important; cursor:default !important; }
-  html[data-theme] .footer-bar {
-    margin-top:22px !important; padding-top:18px !important; border-top:1px solid #242424 !important;
-    display:flex !important; align-items:center !important; justify-content:space-between !important; gap:14px !important; flex-wrap:wrap !important;
+  html[data-theme] .dashboard-launch-row {
+    display:flex !important; flex-direction:column !important; align-items:stretch !important;
+    gap:10px !important; margin-top:auto !important; padding-top:18px !important;
   }
-  html[data-theme] .footer-actions { display:flex !important; align-items:center !important; gap:10px !important; min-width:0; flex-wrap:wrap; }
-  html[data-theme] .validation-hint { flex:1 1 120px !important; text-align:right !important; }
+  html[data-theme] .dashboard-launch-row .btn-launch { width:100%; }
+  html[data-theme] .validation-hint { text-align:left !important; }
   html[data-theme] .validation-hint:empty { display:none !important; }
 
   /* Profiles */
@@ -2316,9 +2278,6 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
     html[data-theme] .usage-stat:nth-child(odd), html[data-theme] .usage-panel .usage-stat:nth-child(odd) { padding-left:0 !important; }
     html[data-theme] .usage-stat:nth-child(even), html[data-theme] .usage-panel .usage-stat:nth-child(even) { border-left:1px solid #242424 !important; }
     html[data-theme] .page-header { flex-direction:column !important; align-items:flex-start !important; gap:12px !important; }
-    html[data-theme] .footer-bar { align-items:stretch !important; flex-direction:column !important; }
-    html[data-theme] .footer-actions { width:100%; }
-    html[data-theme] .validation-hint { text-align:left !important; flex-basis:auto !important; }
     html[data-theme] .btn-launch { width:100%; }
     html[data-theme] .profile-current-field { flex-wrap:wrap !important; }
     html[data-theme] .profile-current-copy { flex:1 1 150px !important; }
@@ -2550,10 +2509,6 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
           <p id="page-description">Manage profiles, connect a model and start a study session.</p>
         </div>
         <div class="page-header-actions">
-          <button id="btn-sound-toggle" class="header-metric sound-toggle" type="button" aria-pressed="true" title="Toggle subtle interface sounds">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4z"></path><path class="sound-waves" d="M15.5 8.5a5 5 0 0 1 0 7"></path><path class="sound-waves" d="M18.5 5.5a9 9 0 0 1 0 13"></path></svg>
-            <strong id="sound-toggle-label">Sound on</strong>
-          </button>
           <div id="top-credits-pill" class="header-metric" title="Credits used this session">
             <span class="dot"></span>
             <strong id="top-credits-text">0.0 cr</strong>
@@ -2574,7 +2529,7 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
 
             <div class="form-grid">
               <div class="field span-2">
-                <span class="label">Active profile <span class="optional-mark">Read-only</span></span>
+                <span class="label">Active profile</span>
                 <div class="profile-current-field">
                   <span id="f-profile-avatar" class="profile-current-avatar" aria-hidden="true"><span class="icon-mask icon-profile-title"></span><span id="f-profile-avatar-text"></span></span>
                   <div class="profile-current-copy">
@@ -2609,6 +2564,11 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
                 <div id="dashboard-ai-model" class="dashboard-ai-model">Add an API key in Settings to choose a model.</div>
                 <div id="dashboard-ai-models" class="dashboard-ai-models" aria-label="Fallback order preview"></div>
                 <button id="btn-open-model-settings" class="dashboard-ai-manage" type="button">AI settings <span aria-hidden="true">&rarr;</span></button>
+                <div class="dashboard-launch-row">
+                  <span id="toast" class="toast"></span>
+                  <span id="dashboard-validation-hint" class="validation-hint" role="status"></span>
+                  <button id="btn-launch" class="btn-launch" type="button" disabled><span class="icon-mask button-icon icon-launch" aria-hidden="true"></span><span id="btn-launch-label">Start session</span><span class="launch-arrow" aria-hidden="true">&rarr;</span></button>
+                </div>
               </div>
 
               <div class="session-box">
@@ -2646,14 +2606,6 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
                 <button id="btn-queue-resume" class="btn-pill btn-dark" type="button">Resume queue</button>
                 <button id="btn-queue-start-over" class="btn-pill btn-soft" type="button">Start over</button>
               </div>
-            </div>
-
-            <div class="footer-bar">
-              <div class="footer-actions">
-                <span id="toast" class="toast"></span>
-              </div>
-              <span id="dashboard-validation-hint" class="validation-hint" role="status"></span>
-              <button id="btn-launch" class="btn-launch" type="button" disabled><span class="icon-mask button-icon icon-launch" aria-hidden="true"></span><span id="btn-launch-label">Start session</span><span class="launch-arrow" aria-hidden="true">&rarr;</span></button>
             </div>
           </div>
         </section>
@@ -3388,117 +3340,8 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
   };
   let updateStateRefreshPending = false;
 
-  // ---------- Subtle interface sounds (synthesized, no audio assets) ----------
+  // ---------- Form validation feedback ----------
   let tsUserActive = false;
-  const Sound = (() => {
-    let ctx = null;
-    let master = null;
-    let comp = null;
-    let enabled = true;
-    try { enabled = localStorage.getItem('turbosparx.sound') !== 'off'; } catch (e) {}
-    let lastHover = 0;
-    let lastInvalid = 0;
-    let lastValid = 0;
-    let lastClick = 0;
-
-    // Gentle master level: all cues stay well below the UI sounds of typical
-    // desktop apps, and a soft limiter only catches stacked notes.
-    const MASTER_GAIN = 0.12;
-
-    function ensure() {
-      if (!enabled) return null;
-      if (!ctx) {
-        const AC = window.AudioContext || window.webkitAudioContext;
-        if (!AC) return null;
-        try {
-          ctx = new AC();
-          master = ctx.createGain();
-          master.gain.value = MASTER_GAIN;
-          try {
-            if (typeof ctx.createDynamicsCompressor === 'function') {
-              comp = ctx.createDynamicsCompressor();
-              comp.threshold.value = -12;
-              comp.knee.value = 18;
-              comp.ratio.value = 3.5;
-              comp.attack.value = 0.006;
-              comp.release.value = 0.22;
-              master.connect(comp);
-              comp.connect(ctx.destination);
-            }
-          } catch (e) { comp = null; }
-          if (!comp) master.connect(ctx.destination);
-        } catch (e) { ctx = null; master = null; comp = null; return null; }
-      }
-      if (ctx.state === 'suspended') { try { Promise.resolve(ctx.resume()).catch(() => {}); } catch (e) {} }
-      return ctx;
-    }
-    function tone(freq, offset, duration, gain, type, slideTo, attack) {
-      const c = ensure();
-      if (!c || !master) return;
-      try {
-        const t0 = c.currentTime + Math.max(0, offset || 0);
-        const osc = c.createOscillator();
-        const g = c.createGain();
-        osc.type = type || 'sine';
-        osc.frequency.setValueAtTime(freq, t0);
-        if (slideTo) osc.frequency.exponentialRampToValueAtTime(Math.max(1, slideTo), t0 + duration);
-        const atk = Math.max(0.004, Math.min(attack || 0.016, duration * 0.5));
-        g.gain.setValueAtTime(0.0001, t0);
-        g.gain.exponentialRampToValueAtTime(Math.max(0.0002, gain), t0 + atk);
-        g.gain.exponentialRampToValueAtTime(0.0001, t0 + duration);
-        osc.connect(g);
-        g.connect(master);
-        osc.start(t0);
-        osc.stop(t0 + duration + 0.04);
-      } catch (e) {}
-    }
-    return {
-      get enabled() { return enabled; },
-      setEnabled(value) {
-        enabled = Boolean(value);
-        try { localStorage.setItem('turbosparx.sound', enabled ? 'on' : 'off'); } catch (e) {}
-        if (!enabled && ctx && ctx.state === 'running') { try { Promise.resolve(ctx.suspend()).catch(() => {}); } catch (e) {} }
-        if (enabled && tsUserActive) ensure();
-      },
-      unlock() { if (enabled) ensure(); },
-      // Soft, short, low-volume cues: single sine/triangle tones, no buzzy sawtooth
-      // or noise bursts, and generous throttles so moving the mouse stays quiet.
-      hover() {
-        if (!enabled || !tsUserActive) return;
-        const now = performance.now();
-        if (now - lastHover < 140) return;
-        lastHover = now;
-        tone(760, 0, 0.026, 0.035, 'sine');
-      },
-      click() {
-        if (!enabled) return;
-        const now = performance.now();
-        if (now - lastClick < 70) return;
-        lastClick = now;
-        tone(330, 0, 0.06, 0.08, 'sine', 262);
-        tone(660, 0, 0.032, 0.022, 'sine');
-      },
-      invalid() {
-        if (!enabled) return;
-        const now = performance.now();
-        if (now - lastInvalid < 280) return;
-        lastInvalid = now;
-        tone(196, 0, 0.11, 0.06, 'sine', 174.61);
-        tone(174.61, 0.085, 0.13, 0.05, 'sine', 146.83);
-      },
-      valid() {
-        if (!enabled) return;
-        const now = performance.now();
-        if (now - lastValid < 200) return;
-        lastValid = now;
-        tone(523.25, 0, 0.09, 0.055, 'sine');
-        tone(659.25, 0.075, 0.13, 0.05, 'sine');
-      },
-      toggle() {
-        tone(587.33, 0, 0.055, 0.05, 'sine', 659.25);
-      }
-    };
-  })();
 
   const tsFieldInvalid = new WeakSet();
   const tsShakeTimers = new WeakMap();
@@ -3524,14 +3367,12 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
     if (flag) {
       if (!was) {
         tsFieldInvalid.add(input);
-        if (!opts.silent) { shakeField(input); Sound.invalid(); }
+        if (!opts.silent) shakeField(input);
       } else if (opts.force && !opts.silent) {
         shakeField(input);
-        Sound.invalid();
       }
     } else if (was) {
       tsFieldInvalid.delete(input);
-      if (!opts.silent) Sound.valid();
     }
   }
   function resetFieldInvalid(input) {
@@ -3543,44 +3384,8 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
     if (timer) { clearTimeout(timer); tsShakeTimers.delete(input); }
   }
 
-  document.addEventListener('pointerdown', () => { tsUserActive = true; Sound.unlock(); }, { capture: true, passive: true });
-  document.addEventListener('keydown', () => { tsUserActive = true; Sound.unlock(); }, { capture: true, passive: true });
-  document.addEventListener('pointerover', (e) => {
-    const target = e.target && e.target.closest
-      ? e.target.closest('button, a[href], [role="button"], [role="switch"], .toggle-row, .setup-layout-btn, .setup-provider-btn')
-      : null;
-    if (!target) return;
-    if (target.disabled || target.getAttribute('aria-disabled') === 'true') return;
-    if (e.relatedTarget && target.contains(e.relatedTarget)) return;
-    Sound.hover();
-  }, { capture: true, passive: true });
-  document.addEventListener('click', (e) => {
-    const target = e.target && e.target.closest
-      ? e.target.closest('button, a[href], [role="button"], [role="switch"], .toggle-row')
-      : null;
-    if (!target) return;
-    if (target.disabled || target.getAttribute('aria-disabled') === 'true') return;
-    // The Sound toggle plays its own single toggle cue; never stack a click cue on it.
-    if (target.closest('#btn-sound-toggle')) return;
-    Sound.click();
-  }, true);
-
-  const soundToggleBtn = document.getElementById('btn-sound-toggle');
-  function renderSoundToggle() {
-    if (!soundToggleBtn) return;
-    const on = Sound.enabled;
-    soundToggleBtn.setAttribute('aria-pressed', on ? 'true' : 'false');
-    soundToggleBtn.classList.toggle('is-off', !on);
-    soundToggleBtn.title = on ? 'Interface sounds on' : 'Interface sounds off';
-    const label = document.getElementById('sound-toggle-label');
-    if (label) label.textContent = on ? 'Sound on' : 'Sound off';
-  }
-  if (soundToggleBtn) soundToggleBtn.addEventListener('click', () => {
-    Sound.setEnabled(!Sound.enabled);
-    renderSoundToggle();
-    if (Sound.enabled) Sound.toggle();
-  });
-  renderSoundToggle();
+  document.addEventListener('pointerdown', () => { tsUserActive = true; }, { capture: true, passive: true });
+  document.addEventListener('keydown', () => { tsUserActive = true; }, { capture: true, passive: true });
 
   const asciiEngine = (() => {
     const canvas = document.getElementById('bg-ascii-canvas');

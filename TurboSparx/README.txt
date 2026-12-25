@@ -1,4 +1,4 @@
-TurboSparx [v1.0.1] - Quick Start
+TurboSparx [v1.0.2] - Quick Start
 ===================================
 
 HOW TO RUN
@@ -21,12 +21,12 @@ WHAT YOU GET
   (chosen in the setup wizard or Settings) the latest stable ZIP is staged
   and installed automatically when TurboSparx opens. Turn it off to only
   see the yellow update notice and restart manually. A version-named install
-  folder (for example TurboSparx-v1.0.1) is renamed to match, shortcuts
+  folder (for example TurboSparx-v1.0.2) is renamed to match, shortcuts
   are updated, and older version-named folders catch up on launch. Profiles,
   keys, usage and bookwork codes stay only on this PC.
-- A Sound on/off toggle with quiet, soft synthesized feedback tones, red
-  validation shakes, and warnings/guidance that fade out and return to normal.
-  The Sparx browser opens maximized as a normal window at 75% zoom (title bar
+- Red validation outlines and shakes give form feedback, and warnings/guidance
+  fade out and return to normal while inline errors stay until fixed. The Sparx
+  browser opens maximized as a normal window at 75% zoom (title bar
   and taskbar visible, never borderless fullscreen). It accepts the login
   cookie banner, picks your school, signs in, and redoes the last step if a
   login or homework click is interrupted.

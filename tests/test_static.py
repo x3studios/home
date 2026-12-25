@@ -90,18 +90,18 @@ def test_readme_matches_repository_layout():
 
 def test_version_and_dependencies_agree_across_sources():
     pyproject = tomllib.loads(_read("pyproject.toml"))
-    assert pyproject["project"]["version"] == "1.0.1"
+    assert pyproject["project"]["version"] == "1.0.2"
     assert pyproject["project"]["dependencies"] == ["google-genai==3.12.0", "playwright==1.66.1"]
     assert pyproject["tool"]["pytest"]["ini_options"]["testpaths"] == ["tests"]
     assert "TurboSparx" in pyproject["tool"]["ruff"]["extend-exclude"]
 
     bot = _read("TurboSparx/app/turbosparx_bot.py")
-    assert bot.count('APP_VERSION = "1.0.1"') == 1
+    assert bot.count('APP_VERSION = "1.0.2"') == 1
     assert 'APP_NAME = f"TurboSparx [v{APP_VERSION}]"' in bot
     assert "latest published stable release" in bot.lower() or "latest GitHub release is not a stable release" in bot
 
     downloader = _read("TurboSparx/launcher/download_icons.ps1")
-    assert "TurboSparx-Setup/1.0.1" in downloader
+    assert "TurboSparx-Setup/1.0.2" in downloader
 
     task = _read("TurboSparx/launcher/run_task.ps1")
     assert "google-genai==3.12.0" in task
@@ -190,7 +190,7 @@ def test_package_readme_is_short_plain_text_and_separate_from_github_readme():
 
     assert package_readme != github_readme
     assert package_readme.strip() != github_readme.strip()
-    assert "TurboSparx [v1.0.1] - Quick Start" in package_readme
+    assert "TurboSparx [v1.0.2] - Quick Start" in package_readme
     assert "HOW TO RUN" in package_readme
     assert "run.bat" in package_readme
     assert "Extract the whole ZIP" in package_readme
@@ -245,7 +245,7 @@ def test_installer_manifest_lists_payload():
             assert f"app/{entry.name}" in manifest, entry.name
 
     readme = _read("TurboSparx/launcher/README.txt")
-    assert "TurboSparx [v1.0.1]" in readme
+    assert "TurboSparx [v1.0.2]" in readme
     assert "download_icons.ps1" in readme
     assert "ensure_folder_name.ps1" in readme
     assert "Queue mode" in readme
@@ -535,7 +535,7 @@ def test_sparx_browser_opens_as_normal_maximized_window():
     assert "--app=" not in launch_fn
 
 
-def test_launcher_feedback_validation_sounds_and_queue_updates_ui():
+def test_launcher_feedback_validation_and_queue_updates_ui():
     ui = _read("TurboSparx/app/launcher_ui.py")
     for required in (
         "--error",
@@ -546,22 +546,6 @@ def test_launcher_feedback_validation_sounds_and_queue_updates_ui():
         "function shakeField(el)",
         "function setFieldInvalid(input, invalid, opts = {})",
         "function resetFieldInvalid(input)",
-        "const Sound = (() => {",
-        "AudioContext",
-        "createOscillator",
-        "createDynamicsCompressor",
-        "const MASTER_GAIN = 0.12",
-        "master.gain.value = MASTER_GAIN",
-        "comp.threshold.value = -12",
-        "comp.ratio.value = 3.5",
-        "tone(760, 0, 0.026, 0.035, 'sine')",
-        "if (now - lastHover < 140) return;",
-        "tone(330, 0, 0.06, 0.08, 'sine', 262)",
-        "tone(523.25, 0, 0.09, 0.055, 'sine')",
-        "if (target.closest('#btn-sound-toggle')) return;",
-        "Sound.toggle()",
-        "localStorage.getItem('turbosparx.sound')",
-        "localStorage.setItem('turbosparx.sound'",
         "TS_FEEDBACK_HOLD_MS = 5200",
         "TS_FEEDBACK_FADE_MS = 700",
         "function cancelFeedbackFade(el)",
@@ -571,13 +555,6 @@ def test_launcher_feedback_validation_sounds_and_queue_updates_ui():
         "setSetupKeyStatus(SETUP_KEY_NORMAL)",
         "setupProfileMessage",
         "ts-feedback-fading",
-        'id="btn-sound-toggle"',
-        'id="sound-toggle-label"',
-        "function renderSoundToggle()",
-        "Sound.invalid()",
-        "Sound.valid()",
-        "Sound.hover()",
-        "Sound.click()",
         "tsUserActive = true",
         'id="queue-mode-row"',
         'id="queue-mode-switch"',
@@ -599,11 +576,60 @@ def test_launcher_feedback_validation_sounds_and_queue_updates_ui():
         "/api/update/restart",
     ):
         assert required in ui, required
+    # The sound feature was removed completely; validation feedback is visual only.
+    for forbidden in (
+        "const Sound",
+        "AudioContext",
+        "createOscillator",
+        "createDynamicsCompressor",
+        "MASTER_GAIN",
+        "btn-sound-toggle",
+        "sound-toggle-label",
+        "sound-toggle",
+        "sound-waves",
+        "renderSoundToggle",
+        "Sound.",
+        "turbosparx.sound",
+    ):
+        assert forbidden not in ui, forbidden
     assert "__APP_NAME__" in ui and "__APP_VERSION__" in ui
     # Existing markup placeholders are substituted from the backend constants.
     bot = _read("TurboSparx/app/turbosparx_bot.py")
     for placeholder in ("__APP_VERSION__", "__APP_NAME__", "__APP_TOKEN__"):
         assert placeholder in bot
+
+
+def test_dashboard_launch_action_sits_under_ai_assistant_without_footer_gap():
+    ui = _read("TurboSparx/app/launcher_ui.py")
+    ai_start = ui.index('<div class="styles-box dashboard-ai-card">')
+    session_start = ui.index('<div class="session-box">', ai_start)
+    ai_card = ui[ai_start:session_start]
+    manage_start = ai_card.index('id="btn-open-model-settings"')
+    launch_start = ai_card.index('<div class="dashboard-launch-row">')
+    assert manage_start < launch_start
+    launch_row = ai_card[launch_start:]
+    launch_row = launch_row[:launch_row.index('</div>')]
+    for expected in (
+        'id="toast"',
+        'id="dashboard-validation-hint"',
+        'id="btn-launch"',
+        'id="btn-launch-label"',
+    ):
+        assert expected in launch_row, expected
+    assert ui.count('id="btn-launch"') == 1
+    assert ui.count('id="toast"') == 1
+    assert ui.count('id="dashboard-validation-hint"') == 1
+    assert "footer-bar" not in ui
+    assert "footer-actions" not in ui.replace("modal-footer-actions", "")
+
+    ai_rule = ui[ui.index("  .dashboard-ai-card { position:relative;"):ui.index("  .dashboard-ai-card:after")]
+    assert "display:flex; flex-direction:column;" in ai_rule
+    launch_rule = ui[ui.index("  .dashboard-launch-row {"):ui.index("  .btn-launch { border:none;")]
+    assert "margin-top:auto" in launch_rule
+    assert "flex-direction:column" in launch_rule
+    assert "html[data-theme] .dashboard-launch-row {" in ui
+    assert "html[data-theme] .dashboard-launch-row .btn-launch { width:100%; }" in ui
+    assert "html[data-theme] .validation-hint { text-align:left !important; }" in ui
 
 
 def test_update_ui_auto_restarts_only_when_enabled_and_always_shows_header_notice():
@@ -748,7 +774,7 @@ def test_title_session_switches_and_queue_ui_polish():
         assert 'role="switch"' in ui[marker:marker + 180], switch_id
     assert 'id="f-queue-enabled-page"' not in ui
     assert "html[data-theme] .switch {" in ui
-    switch_theme = ui[ui.index("html[data-theme] .switch {"):ui.index("html[data-theme] .footer-bar {")]
+    switch_theme = ui[ui.index("html[data-theme] .switch {"):ui.index("html[data-theme] .dashboard-launch-row {")]
     assert "width:44px !important; height:24px !important;" in switch_theme
     assert "top:50% !important; left:3px !important;" in switch_theme
     assert "left:calc(100% - 19px) !important" in switch_theme
@@ -1029,7 +1055,7 @@ def test_v0974_hud_controls_and_bot_feature_surface():
 
 def test_v0974_payload_scripts_and_manifest_cover_new_features():
     manifest = _read("TurboSparx/launcher/INSTALLER_FILES.txt")
-    assert "TurboSparx [v1.0.1]" in manifest
+    assert "TurboSparx [v1.0.2]" in manifest
     for entry in (
         "app/pricing.py",
         "app/pricing.json",
@@ -1102,7 +1128,9 @@ def test_dashboard_profile_display_is_read_only_and_profiles_page_owns_editing()
     assert '<input id="f-profile-name"' not in ui
     assert "nameEl.textContent = name; nameEl.classList.remove('is-empty');" in ui
     assert "nameEl.textContent = 'No active profile'; nameEl.classList.add('is-empty');" in ui
-    assert '<span class="label">Active profile <span class="optional-mark">Read-only</span></span>' in ui
+    assert '<span class="label">Active profile</span>' in ui
+    assert 'Read-only</span>' not in ui
+    assert 'optional-mark' not in ui
     assert 'id="f-profile-meta" class="profile-current-meta"' in ui
     for removed in (
         'for="f-profile-name"',
@@ -1139,16 +1167,16 @@ def test_v100_docs_describe_profiles_page_editing():
     assert "latest published **stable** release only" in readme
 
     package = _read("TurboSparx/README.txt")
-    assert "TurboSparx [v1.0.1] - Quick Start" in package
+    assert "TurboSparx [v1.0.2] - Quick Start" in package
     assert "create, edit and queue them on the Profiles" in package
     assert "dashboard shows the active profile read-only" in package
 
     launcher = _read("TurboSparx/launcher/README.txt")
-    assert "TurboSparx [v1.0.1] - Windows package" in launcher
+    assert "TurboSparx [v1.0.2] - Windows package" in launcher
     assert "profiles are created, edited (including rename, school, username, password and answer delay) and deleted on the Profiles page" in launcher
     assert "shows the active profile read-only" in launcher
 
     manifest = _read("TurboSparx/launcher/INSTALLER_FILES.txt")
-    assert "TurboSparx [v1.0.1] installer package" in manifest
-    assert "v1.0.1 APP BEHAVIOUR" in manifest
+    assert "TurboSparx [v1.0.2] installer package" in manifest
+    assert "v1.0.2 APP BEHAVIOUR" in manifest
     assert "Saved profiles are created, edited (including rename, school, username, password and answer delay) and deleted on the Profiles page." in manifest

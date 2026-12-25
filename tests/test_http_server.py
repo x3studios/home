@@ -1230,11 +1230,11 @@ def test_update_restart_requires_ready_staged_update_and_surfaces_failure(app_en
 
 def test_apply_update_stages_and_persists_until_manual_restart(app_env, tmp_path, monkeypatch):
     release = {
-        "version": "1.0.2",
-        "asset_name": "TurboSparx-v1.0.2.zip",
-        "asset_url": "https://github.com/x3studios/home/releases/download/v1.0.2/TurboSparx-v1.0.2.zip",
+        "version": "1.0.3",
+        "asset_name": "TurboSparx-v1.0.3.zip",
+        "asset_url": "https://github.com/x3studios/home/releases/download/v1.0.3/TurboSparx-v1.0.3.zip",
     }
-    source_zip = _write_update_zip(tmp_path / "downloaded.zip", "1.0.2")
+    source_zip = _write_update_zip(tmp_path / "downloaded.zip", "1.0.3")
     downloads = []
 
     def fake_download(item, dest_dir=None, **kwargs):
@@ -1251,14 +1251,14 @@ def test_apply_update_stages_and_persists_until_manual_restart(app_env, tmp_path
     zip_path, meta_path = bot._staged_update_paths()
     assert zip_path.is_file() and meta_path.is_file()
     staged = bot.load_staged_update()
-    assert staged["version"] == "1.0.2" and staged["files"] == 5
+    assert staged["version"] == "1.0.3" and staged["files"] == 5
     assert staged["zip_path"] == zip_path
 
     state = bot._empty_update_state()
-    assert bot.restore_staged_update_state(state)["version"] == "1.0.2"
+    assert bot.restore_staged_update_state(state)["version"] == "1.0.3"
     assert state["ready"] is True and state["available"] is False and state["status"] == "ready"
-    assert state["latest_version"] == "1.0.2"
-    assert state["message"] == "TurboSparx v1.0.2 is ready. Restart to install."
+    assert state["latest_version"] == "1.0.3"
+    assert state["message"] == "TurboSparx v1.0.3 is ready. Restart to install."
 
     calls = []
 
