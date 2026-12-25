@@ -1,4 +1,4 @@
-TurboSparx [v0.9.7.3] - Quick Start
+TurboSparx [v0.9.7.4] - Quick Start
 ===================================
 
 HOW TO RUN
@@ -18,14 +18,13 @@ WHAT YOU GET
 - Saved profiles and queue mode: run several logins in order, with a fresh
   sign-in for each profile.
 - Built-in stable updates from GitHub Releases: the latest stable ZIP is
-  staged in the background. The header notice left of Settings is always
-  visible: a greyed-out "Up to date" label with your version when there is
-  nothing to install, or yellow when an update is ready. Click it (or use
-  Settings > Restart to install) to apply the staged update when you choose.
-  A version-named install folder (for example TurboSparx-v0.9.7.3) is renamed
-  to match the new version and shortcuts pointing inside it are updated.
-  Older version-named folders also catch up on launch.
-  Profiles, keys, usage and bookwork codes stay only on this PC.
+  staged in the background. The header notice left of Settings shows a
+  greyed-out "Up to date" label with your version, or yellow when an update
+  is ready. Click it (or use Settings > Restart to install) to apply the
+  staged update when you choose. A version-named install folder (for example
+  TurboSparx-v0.9.7.4) is renamed to match, shortcuts are updated, and older
+  version-named folders catch up on launch. Profiles, keys, usage and
+  bookwork codes stay only on this PC.
 - A Sound on/off toggle with quiet, soft synthesized feedback tones, red
   validation shakes, and warnings/guidance that fade out and return to normal.
   The Sparx browser opens maximized as a normal window at 75% zoom (title bar
@@ -35,6 +34,9 @@ WHAT YOU GET
 - Slow Wi-Fi and older PCs are handled automatically: waits stretch with the
   observed connection speed, page loads retry with backoff, and a page that is
   still loading is never mistaken for a failed click or a rejected login.
+- Profiles can be queued and reordered (2+ profiles) with resume-after-stop,
+  searchable history, bookwork sheet export, custom hotkeys and Task Scheduler
+  runs with a Windows notification when finished.
 
 GOOD TO KNOW
 - Windows 10/11 only for now. macOS, Android and iOS are planned later.

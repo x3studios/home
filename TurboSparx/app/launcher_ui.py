@@ -2364,6 +2364,54 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
   html[data-theme] .update-header-notice.is-up-to-date,
   html[data-theme] .update-header-notice.is-up-to-date[disabled] { color:#808080 !important; opacity:1 !important; cursor:default !important; }
   html[data-theme] .update-header-notice[hidden] { display:none !important; }
+
+  /* Queue page, resume banner, filters, history list, schedules and shortcuts */
+  #btn-queue-page[hidden], .toggle-row[hidden], .queue-resume-banner[hidden] { display:none !important; }
+  .icon-queue { --icon-mask:url('/icons/layers-2.svg'); --icon-color:#83d6d1; }
+  .nav-queue { --nav-accent:#83d6d1; }
+  html[data-theme] .icon-queue, html[data-theme] .nav-queue .nav-icon { --icon-color:#e8e8e8 !important; }
+  .queue-page { display:none; flex-direction:column; gap:15px; width:100%; max-width:none; }
+  .queue-page.active { display:flex; }
+  .page-content,.page-header,.queue-page { width:100% !important; max-width:none !important; }
+  .queue-page > .card { padding:20px 21px; }
+  .queue-item[draggable="true"] { cursor:grab; }
+  .queue-item.is-dragging { opacity:.45; }
+  .queue-item.is-drop-target { border-color:var(--indigo) !important; }
+  html[data-theme] .queue-item.is-drop-target { border-color:#f5f5f5 !important; }
+  .queue-resume-banner { display:flex; align-items:center; justify-content:space-between; gap:14px; flex-wrap:wrap; margin:0 0 12px; padding:13px 16px; border:1px solid var(--card-border); border-radius:14px; background:color-mix(in srgb,var(--card) 68%,transparent); }
+  .queue-resume-copy { display:flex; flex-direction:column; gap:2px; min-width:0; }
+  .queue-resume-copy b { font-size:12px; color:var(--text); }
+  .queue-resume-actions { display:flex; gap:8px; flex-wrap:wrap; }
+  html[data-theme] .queue-resume-banner { background:#101010 !important; border-color:#2a2a2a !important; }
+  .filter-row { display:flex; align-items:center; gap:8px; flex-wrap:wrap; margin:0 0 12px; }
+  .filter-row .filter-search { flex:1 1 200px; width:auto; min-width:160px; margin:0; }
+  .filter-date { display:inline-flex; align-items:center; gap:6px; font-size:11px; color:var(--muted); white-space:nowrap; }
+  .filter-date .input { width:auto; min-width:132px; padding:8px 10px; font-size:11px; }
+  .usage-history-list { display:flex; flex-direction:column; gap:6px; margin-top:14px; max-height:320px; overflow-y:auto; }
+  .usage-history-row { display:grid; grid-template-columns:minmax(88px,1fr) repeat(3,minmax(70px,auto)); gap:10px; align-items:center; padding:8px 12px; border:1px solid var(--card-border); border-radius:10px; font-size:11px; color:var(--text); background:color-mix(in srgb,var(--surface) 55%,transparent); }
+  .usage-history-row .usage-history-date { font-weight:650; }
+  .usage-history-row .usage-history-metric { color:var(--muted); text-align:right; white-space:nowrap; }
+  .usage-history-empty { color:var(--muted); font-size:11px; padding:8px 2px; }
+  html[data-theme] .usage-history-row { background:#101010 !important; border-color:#2a2a2a !important; }
+  html[data-theme] .usage-history-row .usage-history-date { color:#f0f0f0 !important; }
+  html[data-theme] .usage-history-row .usage-history-metric { color:#9a9a9a !important; }
+  html[data-theme] .usage-history-empty { color:#8a8a8a !important; }
+  .hotkey-grid { grid-template-columns:repeat(2,minmax(0,1fr)) !important; }
+  .shortcut-row, .bookwork-export-row { display:flex; align-items:center; gap:8px; flex-wrap:wrap; margin-top:10px; }
+  .schedule-list { display:flex; flex-direction:column; gap:8px; margin:12px 0; }
+  .schedule-row { display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap; padding:10px 12px; border:1px solid var(--card-border); border-radius:10px; background:color-mix(in srgb,var(--surface) 55%,transparent); }
+  .schedule-row-copy { display:flex; align-items:center; gap:8px; flex-wrap:wrap; font-size:11.5px; color:var(--text); }
+  .schedule-row-actions { display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
+  .schedule-editor { padding:12px; border:1px solid var(--card-border); border-radius:12px; background:color-mix(in srgb,var(--surface) 45%,transparent); }
+  .schedule-days { display:flex; align-items:center; gap:6px; flex-wrap:wrap; margin-bottom:10px; }
+  .schedule-day-chip { display:inline-flex; align-items:center; gap:4px; padding:5px 9px; border:1px solid var(--card-border); border-radius:999px; font-size:11px; color:var(--text); cursor:pointer; }
+  .schedule-day-chip input, .schedule-queue-label input { accent-color:var(--indigo); }
+  .schedule-time-row { display:flex; align-items:flex-end; gap:10px; flex-wrap:wrap; }
+  .schedule-time-row .field { margin:0; min-width:110px; }
+  .schedule-queue-label { display:inline-flex; align-items:center; gap:6px; font-size:11.5px; color:var(--text); padding-bottom:9px; }
+  html[data-theme] .schedule-row, html[data-theme] .schedule-editor { background:#101010 !important; border-color:#2a2a2a !important; }
+  html[data-theme] .schedule-day-chip { border-color:#2a2a2a !important; color:#e8e8e8 !important; }
+  @media (max-width:640px) { .hotkey-grid { grid-template-columns:1fr !important; } }
 </style>
 </head>
 <body>
@@ -2387,6 +2435,10 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
         <button id="btn-profiles-page" class="nav-btn nav-profiles" type="button">
           <span class="icon-mask nav-icon icon-profiles" aria-hidden="true"></span>
           <span>Profiles</span>
+        </button>
+        <button id="btn-queue-page" class="nav-btn nav-queue" type="button" hidden>
+          <span class="icon-mask nav-icon icon-queue" aria-hidden="true"></span>
+          <span>Queue</span>
         </button>
         <button id="btn-usage-page" class="nav-btn nav-usage" type="button">
           <span class="icon-mask nav-icon icon-usage" aria-hidden="true"></span>
@@ -2426,7 +2478,16 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
         <section id="dashboard-page" class="dashboard-page active">
           <div id="recent-activity-wrap">
             <div class="card-head">
-              <div class="card-title">Recent sessions</div>
+              <div>
+                <div class="card-title">Recent sessions</div>
+                <div class="card-sub">Search and filter by date, then click a session to review its log.</div>
+              </div>
+              <button id="btn-export-bookwork-dashboard" class="btn-pill btn-soft" type="button">Export Bookwork Sheet</button>
+            </div>
+            <div class="filter-row activity-filters">
+              <input id="recent-search" class="search-input filter-search" type="search" placeholder="Search sessions by profile, model or bookwork..." aria-label="Search recent sessions" />
+              <label class="filter-date"><span>From</span><input id="recent-from" class="input" type="date" aria-label="Filter recent sessions from date" /></label>
+              <label class="filter-date"><span>To</span><input id="recent-to" class="input" type="date" aria-label="Filter recent sessions to date" /></label>
             </div>
             <div id="recent-activity-row" class="activity-row"><div class="activity-empty">Your recent sessions will appear here.</div></div>
           </div>
@@ -2525,6 +2586,17 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
               </div>
             </div>
 
+            <div id="queue-resume-banner" class="queue-resume-banner" hidden>
+              <div class="queue-resume-copy">
+                <b>Queue paused partway</b>
+                <span id="queue-resume-text" class="model-note"></span>
+              </div>
+              <div class="queue-resume-actions">
+                <button id="btn-queue-resume" class="btn-pill btn-dark" type="button">Resume queue</button>
+                <button id="btn-queue-start-over" class="btn-pill btn-soft" type="button">Start over</button>
+              </div>
+            </div>
+
             <div class="footer-bar">
               <div class="footer-actions">
                 <button id="btn-save-profile" class="btn-pill btn-soft" type="button" disabled>Save changes</button>
@@ -2537,35 +2609,6 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
         </section>
 
         <section id="profiles-page" class="profiles-page">
-          <div class="card queue-card" id="queue-card">
-            <div class="card-head">
-              <div>
-                <div class="card-title">Profile queue</div>
-                <div class="card-sub">Add saved profiles in the order they should run. TurboSparx signs out after each profile and signs in with the next one.</div>
-              </div>
-              <span id="queue-count" class="model-note">0 profiles</span>
-            </div>
-            <div class="queue-add-row">
-              <select id="queue-profile-select" class="input" aria-label="Profile to add to queue"></select>
-              <button id="btn-queue-add" class="btn-pill btn-soft" type="button">Add to queue</button>
-              <button id="btn-queue-clear" class="btn-pill btn-soft" type="button">Clear</button>
-            </div>
-            <div id="queue-list-page" class="queue-list" aria-label="Queued profiles"></div>
-            <div class="queue-foot">
-              <div id="queue-enable-row" class="queue-enable-row">
-                <span>
-                  <b>Enable queue mode</b>
-                  <span class="model-note">Runs every queued profile in order and changes the dashboard button to Start queue.</span>
-                </span>
-                <button id="queue-enable-switch" class="switch" type="button" role="switch" aria-checked="false" aria-label="Enable queue mode"></button>
-              </div>
-              <div class="queue-actions">
-                <span id="queue-message" class="toast" role="status"></span>
-                <button id="btn-queue-save" class="btn-pill btn-dark" type="button">Save queue</button>
-              </div>
-            </div>
-          </div>
-
           <div class="card profiles-card">
             <div class="card-head">
               <div>
@@ -2619,6 +2662,37 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
           </div>
         </section>
 
+        <section id="queue-page" class="queue-page">
+          <div class="card queue-card" id="queue-card">
+            <div class="card-head">
+              <div>
+                <div class="card-title">Profile queue</div>
+                <div class="card-sub">Add saved profiles in the order they should run. Drag rows or use the arrows to reorder. TurboSparx signs out after each profile and signs in with the next one.</div>
+              </div>
+              <span id="queue-count" class="model-note">0 profiles</span>
+            </div>
+            <div class="queue-add-row">
+              <select id="queue-profile-select" class="input" aria-label="Profile to add to queue"></select>
+              <button id="btn-queue-add" class="btn-pill btn-soft" type="button">Add to queue</button>
+              <button id="btn-queue-clear" class="btn-pill btn-soft" type="button">Clear</button>
+            </div>
+            <div id="queue-list-page" class="queue-list" aria-label="Queued profiles"></div>
+            <div class="queue-foot">
+              <div id="queue-enable-row" class="queue-enable-row">
+                <span>
+                  <b>Enable queue mode</b>
+                  <span class="model-note">Runs every queued profile in order and changes the dashboard button to Start queue.</span>
+                </span>
+                <button id="queue-enable-switch" class="switch" type="button" role="switch" aria-checked="false" aria-label="Enable queue mode"></button>
+              </div>
+              <div class="queue-actions">
+                <span id="queue-message" class="toast" role="status"></span>
+                <button id="btn-queue-save" class="btn-pill btn-dark" type="button">Save queue</button>
+              </div>
+            </div>
+          </div>
+        </section>
+
         <div id="usage-page" class="usage-page">
           <div class="card usage-stats-card">
             <div class="usage-grid">
@@ -2629,8 +2703,19 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
             </div>
           </div>
           <div class="card">
-            <div class="card-head"><div class="card-title">Daily token usage</div></div>
+            <div class="card-head">
+              <div>
+                <div class="card-title">Daily token usage</div>
+                <div class="card-sub">Search and filter your usage history by date range.</div>
+              </div>
+            </div>
+            <div class="filter-row usage-filters">
+              <input id="usage-search" class="search-input filter-search" type="search" placeholder="Search usage history by date or count..." aria-label="Search usage history" />
+              <label class="filter-date"><span>From</span><input id="usage-from" class="input" type="date" aria-label="Filter usage history from date" /></label>
+              <label class="filter-date"><span>To</span><input id="usage-to" class="input" type="date" aria-label="Filter usage history to date" /></label>
+            </div>
             <div id="usage-chart" class="usage-chart"><div class="usage-empty">Usage history will appear after your first request.</div></div>
+            <div id="usage-history-list" class="usage-history-list" aria-label="Daily usage list"></div>
           </div>
           <div class="card">
             <div class="card-head">
@@ -2824,6 +2909,84 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
                     </div>
                     <input id="f-smart-save" type="checkbox" checked />
                   </div>
+                </div>
+              </section>
+
+              <section class="settings-section" id="hotkeys-section">
+                <div class="section-heading">
+                  <div class="section-title">Global hotkeys</div>
+                  <div class="section-desc">Control a running session from any window. Click a box and press a modifier plus a letter or number, for example alt+h. Saved with Settings.</div>
+                </div>
+                <div class="form-grid hotkey-grid">
+                  <div class="field">
+                    <label class="label" for="f-hotkey-pause">Pause / Resume</label>
+                    <input id="f-hotkey-pause" class="input" type="text" autocomplete="off" spellcheck="false" placeholder="alt+h" />
+                  </div>
+                  <div class="field">
+                    <label class="label" for="f-hotkey-skip">Skip Question</label>
+                    <input id="f-hotkey-skip" class="input" type="text" autocomplete="off" spellcheck="false" placeholder="alt+s" />
+                  </div>
+                  <div class="field">
+                    <label class="label" for="f-hotkey-stop">Stop after current</label>
+                    <input id="f-hotkey-stop" class="input" type="text" autocomplete="off" spellcheck="false" placeholder="ctrl+o" />
+                  </div>
+                  <div class="field">
+                    <label class="label" for="f-hotkey-screenshot">Recapture Screenshot</label>
+                    <input id="f-hotkey-screenshot" class="input" type="text" autocomplete="off" spellcheck="false" placeholder="alt+r" />
+                  </div>
+                </div>
+              </section>
+
+              <section class="settings-section" id="bookwork-export-section">
+                <div class="section-heading">
+                  <div class="section-title">Bookwork sheet</div>
+                  <div class="section-desc">Export every bookwork code and answer saved in bookwork_codes.txt as a clean printable sheet or a Markdown table.</div>
+                </div>
+                <div class="bookwork-export-row">
+                  <button id="btn-export-bookwork-html" class="btn-pill btn-dark" type="button">Export Bookwork Sheet</button>
+                  <button id="btn-export-bookwork-md" class="btn-pill btn-soft" type="button">Export Markdown</button>
+                  <span id="bookwork-export-status" class="hint-small" role="status"></span>
+                </div>
+              </section>
+
+              <section class="settings-section" id="shortcuts-section">
+                <div class="section-heading">
+                  <div class="section-title">Shortcuts</div>
+                  <div class="section-desc">Create a Desktop or Start Menu shortcut that launches TurboSparx. Shortcuts follow the install folder when updates rename it.</div>
+                </div>
+                <div class="shortcut-row">
+                  <button id="btn-create-desktop-shortcut" class="btn-pill btn-soft" type="button">Create Desktop shortcut</button>
+                  <button id="btn-create-startmenu-shortcut" class="btn-pill btn-soft" type="button">Create Start Menu shortcut</button>
+                  <span id="shortcut-status" class="hint-small" role="status"></span>
+                </div>
+              </section>
+
+              <section class="settings-section" id="schedules-section">
+                <div class="section-heading">
+                  <div class="section-title">Scheduled runs</div>
+                  <div class="section-desc">Pick days and a time for TurboSparx to launch minimized, run the queue and show a Windows notification when it finishes. Windows Task Scheduler runs it, so TurboSparx does not need to be open.</div>
+                </div>
+                <div id="schedule-list" class="schedule-list"><div class="model-note">No scheduled runs yet.</div></div>
+                <div class="schedule-editor">
+                  <div class="schedule-days" role="group" aria-label="Days of the week">
+                    <label class="schedule-day-chip"><input type="checkbox" class="schedule-day" data-day="1" /> Mon</label>
+                    <label class="schedule-day-chip"><input type="checkbox" class="schedule-day" data-day="2" /> Tue</label>
+                    <label class="schedule-day-chip"><input type="checkbox" class="schedule-day" data-day="3" /> Wed</label>
+                    <label class="schedule-day-chip"><input type="checkbox" class="schedule-day" data-day="4" /> Thu</label>
+                    <label class="schedule-day-chip"><input type="checkbox" class="schedule-day" data-day="5" /> Fri</label>
+                    <label class="schedule-day-chip"><input type="checkbox" class="schedule-day" data-day="6" /> Sat</label>
+                    <label class="schedule-day-chip"><input type="checkbox" class="schedule-day" data-day="0" /> Sun</label>
+                  </div>
+                  <div class="schedule-time-row">
+                    <div class="field">
+                      <label class="label" for="schedule-time">Time</label>
+                      <input id="schedule-time" class="input" type="time" value="18:00" />
+                    </div>
+                    <label class="schedule-queue-label"><input id="schedule-queue" type="checkbox" checked /> Run the queue</label>
+                    <button id="btn-add-schedule" class="btn-pill btn-soft" type="button">Add scheduled run</button>
+                    <button id="btn-save-schedules" class="btn-pill btn-dark" type="button">Save schedules</button>
+                  </div>
+                  <div id="schedule-status" class="hint-small" role="status"></div>
                 </div>
               </section>
             </div>
@@ -3149,6 +3312,11 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
     queue: [],
     queueEnabled: false,
     queueSaving: false,
+    queueProgress: { queue: [], next_index: 0, total: 0, completed: 0, updated_at: '' },
+    queueResumeHidden: false,
+    queueDragName: '',
+    hotkeys: { pause: 'alt+h', skip: 'alt+s', stop: 'ctrl+o', screenshot: 'alt+r' },
+    schedules: [],
     autoUpdate: true,
     update: { checked: false, checking: false, applying: false, restarting: false, ready: false, available: false, latest_version: '', status: '', message: '', error: '' },
     launchCancelled: false
@@ -3552,7 +3720,7 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
       seen.add(name);
       return true;
     });
-    if (!state.queue.length) state.queueEnabled = false;
+    if (!state.queue.length || Object.keys(profiles).length <= 1) state.queueEnabled = false;
     return state.queue;
   }
 
@@ -3576,31 +3744,85 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
     el.setAttribute('aria-checked', on ? 'true' : 'false');
   }
 
-  function refreshQueueModeUI() {
+  function queueFeatureAvailable() {
+    return Object.keys(state.profiles || {}).length > 1;
+  }
+
+  function normaliseQueueProgress(raw) {
+    const p = raw && typeof raw === 'object' ? raw : {};
+    const queue = Array.isArray(p.queue) ? p.queue.map(name => String(name || '').trim()).filter(Boolean) : [];
+    const toInt = (value) => {
+      const n = parseInt(value, 10);
+      return Number.isFinite(n) && n > 0 ? n : 0;
+    };
+    const total = queue.length || toInt(p.total);
+    let nextIndex = Math.min(toInt(p.next_index), total);
+    let completed = Math.min(toInt(p.completed), total);
+    return {
+      queue,
+      next_index: nextIndex,
+      total,
+      completed,
+      updated_at: String(p.updated_at || '')
+    };
+  }
+
+  function queueResumeState() {
     const profiles = state.profiles || {};
     const queue = (state.queue || []).filter(name => profiles[name]);
-    const enabled = Boolean(state.queueEnabled) && queue.length > 0;
+    const progress = normaliseQueueProgress(state.queueProgress);
+    if (!queue.length || !state.queueEnabled) return { active: false, queue, progress, nextIndex: 0 };
+    const same = progress.queue.length === queue.length && progress.queue.every((name, index) => name === queue[index]);
+    const midway = same && progress.next_index > 0 && progress.next_index < queue.length;
+    return { active: midway, queue, progress, nextIndex: midway ? progress.next_index : 0 };
+  }
+
+  function renderQueueResumeBanner() {
+    const banner = document.getElementById('queue-resume-banner');
+    if (!banner) return;
+    const info = queueResumeState();
+    const active = Boolean(info.active) && !state.queueResumeHidden;
+    banner.hidden = !active;
+    if (!active) return;
+    const text = document.getElementById('queue-resume-text');
+    if (text) {
+      const nextName = info.queue[info.nextIndex] || '';
+      const remaining = info.queue.length - info.nextIndex;
+      text.textContent = 'Stopped before profile ' + (info.nextIndex + 1) + ' of ' + info.queue.length
+        + ' (' + nextName + '). ' + remaining + (remaining === 1 ? ' profile' : ' profiles') + ' left in the queue.';
+    }
+  }
+
+  function refreshQueueModeUI() {
+    const profiles = state.profiles || {};
+    const available = Object.keys(profiles).length > 1;
+    const queue = (state.queue || []).filter(name => profiles[name]);
+    const enabled = Boolean(state.queueEnabled) && available && queue.length > 0;
     const saving = Boolean(state.queueSaving);
     const sw = document.getElementById('queue-mode-switch');
     const pageSw = document.getElementById('queue-enable-switch');
     const row = document.getElementById('queue-mode-row');
     const pageRow = document.getElementById('queue-enable-row');
+    const navQueue = document.getElementById('btn-queue-page');
     const sub = document.getElementById('queue-mode-sub');
     const label = document.getElementById('btn-launch-label');
+    if (navQueue) navQueue.hidden = !available;
+    if (row) row.hidden = !available;
     if (sw) {
       syncSwitch(sw, enabled);
-      sw.disabled = saving;
-      sw.setAttribute('aria-disabled', saving ? 'true' : 'false');
+      sw.disabled = saving || !available;
+      sw.setAttribute('aria-disabled', (saving || !available) ? 'true' : 'false');
     }
     if (pageSw) {
       syncSwitch(pageSw, enabled);
-      pageSw.disabled = saving;
-      pageSw.setAttribute('aria-disabled', saving ? 'true' : 'false');
+      pageSw.disabled = saving || !available;
+      pageSw.setAttribute('aria-disabled', (saving || !available) ? 'true' : 'false');
     }
     if (row) row.classList.toggle('is-busy', saving);
     if (pageRow) pageRow.classList.toggle('is-busy', saving);
     if (sub) {
-      if (!queue.length) sub.textContent = 'Add profiles to the queue on the Profiles page';
+      if (!available) sub.textContent = 'Available when you have more than one saved profile';
+      else if (!queue.length) sub.textContent = 'Add profiles to the queue on the Queue page';
       else if (enabled) sub.textContent = queue.length + (queue.length === 1 ? ' profile' : ' profiles') + ': ' + queue.join(', ');
       else sub.textContent = queue.length + (queue.length === 1 ? ' profile' : ' profiles') + ' queued. Switch on to run them in order.';
     }
@@ -3612,6 +3834,7 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
     if (!list) return;
     sanitiseQueue();
     const profiles = state.profiles || {};
+    const available = queueFeatureAvailable();
     const queue = state.queue || [];
     const saving = Boolean(state.queueSaving);
     const select = document.getElementById('queue-profile-select');
@@ -3620,35 +3843,39 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
     const clearBtn = document.getElementById('btn-queue-clear');
     const saveBtn = document.getElementById('btn-queue-save');
     if (countEl) countEl.textContent = queue.length ? (queue.length + (queue.length === 1 ? ' profile' : ' profiles')) : 'Empty';
-    if (clearBtn) clearBtn.disabled = saving || queue.length === 0;
+    if (clearBtn) clearBtn.disabled = saving || !available || queue.length === 0;
     if (saveBtn) {
-      saveBtn.disabled = saving;
+      saveBtn.disabled = saving || !available;
       saveBtn.textContent = saving ? 'Saving...' : 'Save queue';
     }
     if (select) {
       const previous = select.value;
-      const available = Object.keys(profiles).filter(name => !queue.includes(name));
+      const availableNames = Object.keys(profiles).filter(name => !queue.includes(name));
       select.innerHTML = '';
-      if (!available.length) {
+      if (!available || !availableNames.length) {
         const opt = document.createElement('option');
         opt.value = '';
-        opt.textContent = Object.keys(profiles).length ? 'All saved profiles are queued' : 'Create a profile first';
+        opt.textContent = !available
+          ? 'Save more than one profile to unlock queue mode'
+          : (Object.keys(profiles).length ? 'All saved profiles are queued' : 'Create a profile first');
         select.appendChild(opt);
         select.disabled = true;
       } else {
-        available.forEach(name => {
+        availableNames.forEach(name => {
           const opt = document.createElement('option');
           opt.value = name;
           opt.textContent = name + (queuedProfileIncomplete(name) ? ' (incomplete)' : '');
           select.appendChild(opt);
         });
         select.disabled = saving;
-        if (available.includes(previous)) select.value = previous;
+        if (availableNames.includes(previous)) select.value = previous;
       }
     }
-    if (addBtn) addBtn.disabled = saving || !select || select.disabled || !select.value;
+    if (addBtn) addBtn.disabled = saving || !available || !select || select.disabled || !select.value;
 
-    if (!queue.length) {
+    if (!available) {
+      list.innerHTML = '<div class="queue-empty">Queue mode unlocks when you have more than one saved profile. Create another profile on the Profiles page first.</div>';
+    } else if (!queue.length) {
       list.innerHTML = '<div class="queue-empty">No profiles queued yet. Add a saved profile above, then enable queue mode to run them in order.</div>';
     } else {
       list.innerHTML = '';
@@ -3658,12 +3885,14 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
         const row = document.createElement('div');
         row.className = 'queue-item' + (incomplete ? ' is-incomplete' : '');
         row.dataset.queueProfile = name;
+        row.draggable = !saving && queue.length > 1;
+        if (row.draggable) row.title = 'Drag to reorder';
         row.innerHTML = '<span class="queue-order"></span><span class="queue-copy"><span class="queue-name"></span><span class="queue-meta"></span></span><span class="queue-item-actions"><button type="button" class="btn-pill btn-soft" data-queue-action="up" aria-label="Move up">&#8593;</button><button type="button" class="btn-pill btn-soft" data-queue-action="down" aria-label="Move down">&#8595;</button><button type="button" class="btn-pill btn-danger-outline" data-queue-action="remove">Remove</button></span>';
         row.querySelector('.queue-order').textContent = String(index + 1).padStart(2, '0');
         row.querySelector('.queue-name').textContent = name;
         row.querySelector('.queue-meta').textContent = incomplete
           ? 'Incomplete: add school, username and password to this saved profile before queueing.'
-          : [p.school || 'No school', p.username || 'No username'].join(' · ');
+          : [p.school || 'No school', p.username || 'No username'].join(' \u00b7 ');
         const up = row.querySelector('[data-queue-action="up"]');
         const down = row.querySelector('[data-queue-action="down"]');
         const remove = row.querySelector('[data-queue-action="remove"]');
@@ -3685,10 +3914,76 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
             refreshDashboardValidation();
           });
         });
+        if (row.draggable) {
+          row.addEventListener('dragstart', (e) => {
+            if (state.queueSaving || (state.queue || []).length < 2) {
+              e.preventDefault();
+              return;
+            }
+            state.queueDragName = name;
+            row.classList.add('is-dragging');
+            if (e.dataTransfer) {
+              e.dataTransfer.effectAllowed = 'move';
+              try { e.dataTransfer.setData('text/plain', name); } catch (err) {}
+            }
+          });
+          row.addEventListener('dragover', (e) => {
+            if (!state.queueDragName || state.queueDragName === name) return;
+            e.preventDefault();
+            if (e.dataTransfer) e.dataTransfer.dropEffect = 'move';
+            row.classList.add('is-drop-target');
+          });
+          row.addEventListener('dragleave', () => row.classList.remove('is-drop-target'));
+          row.addEventListener('drop', (e) => {
+            e.preventDefault();
+            row.classList.remove('is-drop-target');
+            const source = state.queueDragName;
+            state.queueDragName = '';
+            if (!source || source === name || state.queueSaving) return;
+            const current = (state.queue || []).slice();
+            const from = current.indexOf(source);
+            const to = current.indexOf(name);
+            if (from < 0 || to < 0 || from === to) return;
+            const [moved] = current.splice(from, 1);
+            current.splice(to, 0, moved);
+            state.queue = current;
+            sanitiseQueue();
+            setQueueMessage('Queue changed. Save queue to keep it.');
+            renderQueuePage();
+            refreshDashboardValidation();
+          });
+          row.addEventListener('dragend', () => {
+            state.queueDragName = '';
+            row.classList.remove('is-dragging');
+            document.querySelectorAll('#queue-list-page .is-drop-target').forEach(el => el.classList.remove('is-drop-target'));
+          });
+        }
         list.appendChild(row);
       });
     }
     refreshQueueModeUI();
+    renderQueueResumeBanner();
+    const queuePageEl = document.getElementById('queue-page');
+    if (!available && queuePageEl && queuePageEl.classList.contains('active')) showPage('dashboard');
+  }
+
+  async function clearQueueProgress() {
+    try {
+      const res = await fetch('/api/clear_queue_progress', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: '{}'
+      });
+      const data = await res.json();
+      if (data.ok) {
+        state.queueProgress = normaliseQueueProgress(data.queue_progress);
+        state.queueResumeHidden = false;
+        renderQueueResumeBanner();
+        setToast('Queue will start from the first profile');
+      }
+    } catch (err) {
+      setToast('Could not reset queue progress.', true);
+    }
   }
 
   async function persistQueue() {
@@ -3706,6 +4001,9 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
       if (!data.ok) throw new Error(data.error || 'Could not save queue.');
       state.queue = Array.isArray(data.queue) ? data.queue.slice() : (state.queue || []).slice();
       state.queueEnabled = Boolean(data.queue_enabled) && state.queue.length > 0;
+      if (data.queue_progress !== undefined) {
+        state.queueProgress = normaliseQueueProgress(data.queue_progress);
+      }
       sanitiseQueue();
       return data;
     } finally {
@@ -3719,6 +4017,15 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
     if (state.queueSaving) return false;
     const wants = Boolean(enabled);
     const queue = (state.queue || []).filter(name => (state.profiles || {})[name]);
+    if (wants && !queueFeatureAvailable()) {
+      state.queueEnabled = false;
+      renderQueuePage();
+      refreshDashboardValidation();
+      const message = 'Queue mode unlocks when you have more than one saved profile.';
+      setToast(message, true);
+      setQueueMessage(message, true);
+      return false;
+    }
     if (wants && !queue.length) {
       state.queueEnabled = false;
       renderQueuePage();
@@ -3855,6 +4162,15 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
         if (versionMeta) versionMeta.setAttribute('content', data.version);
       }
       if (data.auto_update !== undefined) state.autoUpdate = data.auto_update !== false;
+      if (data.queue_progress !== undefined) {
+        const nextProgress = normaliseQueueProgress(data.queue_progress);
+        const changed = JSON.stringify(nextProgress) !== JSON.stringify(normaliseQueueProgress(state.queueProgress));
+        if (changed) {
+          state.queueProgress = nextProgress;
+          if (!nextProgress.queue.length) state.queueResumeHidden = false;
+          renderQueueResumeBanner();
+        }
+      }
       if (data.update && typeof data.update === 'object') {
         state.update = Object.assign({
           checked: false, checking: false, applying: false, restarting: false,
@@ -4267,6 +4583,23 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
     });
   }
 
+  function usageFilterValues() {
+    return {
+      q: (document.getElementById('usage-search') || {}).value || '',
+      from: (document.getElementById('usage-from') || {}).value || '',
+      to: (document.getElementById('usage-to') || {}).value || ''
+    };
+  }
+
+  function filteredUsageHistory() {
+    const filters = usageFilterValues();
+    const hist = ((state.usage || {}).history || []).filter(item => item && typeof item === 'object');
+    return hist.filter(item => {
+      if (!matchesDateRange(item.date, filters.from, filters.to)) return false;
+      return matchesSearchQuery(filters.q, [item.date || '', item.tokens || 0, item.calls || 0, item.cache_hits || 0]);
+    });
+  }
+
   function renderUsagePage() {
     const u = state.usage || {}, ls = u.last_session || {};
     const set = (id, value) => { const el=document.getElementById(id); if(el) el.innerText=value; };
@@ -4275,23 +4608,46 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
     set('page-u-calls', Number(ls.api_calls||0).toLocaleString());
     set('page-u-cache', Number(ls.cache_hits||0).toLocaleString());
     set('page-u-saved', Number(ls.cache_saved_tokens||0).toLocaleString());
+    const filtered = filteredUsageHistory();
     const chart=document.getElementById('usage-chart');
     if(chart){
-      const hist=(u.history||[]).slice(-7); const max=Math.max(1,...hist.map(x=>Number(x.tokens||0)));
+      const hist=filtered.slice(-14); const max=Math.max(1,...hist.map(x=>Number(x.tokens||0)));
       chart.innerHTML='';
-      if(!hist.length){chart.innerHTML='<div class="model-note">Usage history will appear after your first API request.</div>';}
+      if(!hist.length){chart.innerHTML='<div class="model-note">' + (((u.history||[]).length) ? 'No usage history matches these filters.' : 'Usage history will appear after your first API request.') + '</div>';}
       hist.forEach(item=>{
         const col=document.createElement('div'); col.className='usage-chart-col';
         const bar=document.createElement('div'); bar.className='usage-chart-bar';
-        const amount=Number(item.tokens||0); bar.style.height=Math.max(2,(amount/max)*125)+'px'; bar.title=amount.toLocaleString()+' tokens';
+        const amount=Number(item.tokens||0); bar.style.height=Math.max(2,(amount/max)*125)+'px'; bar.title=amount.toLocaleString()+' tokens - '+Number(item.calls||0)+' calls';
         const lbl=document.createElement('div'); lbl.className='usage-chart-label'; lbl.textContent=(item.date||'').slice(5);
         col.appendChild(bar); col.appendChild(lbl); chart.appendChild(col);
       });
+    }
+    const list=document.getElementById('usage-history-list');
+    if(list){
+      list.innerHTML='';
+      if(!filtered.length){
+        const empty=document.createElement('div'); empty.className='usage-history-empty';
+        empty.textContent=((u.history||[]).length) ? 'No daily usage matches these filters.' : 'Daily usage will appear here after your first API request.';
+        list.appendChild(empty);
+      } else {
+        filtered.slice().reverse().forEach(item=>{
+          const row=document.createElement('div'); row.className='usage-history-row';
+          const date=document.createElement('span'); date.className='usage-history-date'; date.textContent=item.date||'--';
+          const tokens=document.createElement('span'); tokens.className='usage-history-metric'; tokens.textContent=Number(item.tokens||0).toLocaleString()+' tokens';
+          const calls=document.createElement('span'); calls.className='usage-history-metric'; calls.textContent=Number(item.calls||0).toLocaleString()+' calls';
+          const cache=document.createElement('span'); cache.className='usage-history-metric'; cache.textContent=Number(item.cache_hits||0).toLocaleString()+' cache hits';
+          row.append(date,tokens,calls,cache);
+          list.appendChild(row);
+        });
+      }
     }
     renderProviderStatus();
   }
 
   function showPage(page) {
+    if (page === 'queue' && Object.keys(state.profiles || {}).length <= 1) {
+      page = (state.active_profile && state.profiles[state.active_profile]) ? 'dashboard' : 'profiles';
+    }
     if (page === 'dashboard' && (!state.active_profile || !state.profiles[state.active_profile])) {
       const firstProfile = Object.keys(state.profiles || {})[0];
       if (firstProfile) loadFormFromProfile(firstProfile);
@@ -4303,23 +4659,29 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
     const usage = page === 'usage';
     const settings = page === 'settings';
     const profiles = page === 'profiles';
-    const dashboard = !usage && !settings && !profiles;
+    const queue = page === 'queue';
+    const dashboard = !usage && !settings && !profiles && !queue;
     document.getElementById('dashboard-page').classList.toggle('active', dashboard);
     document.getElementById('profiles-page').classList.toggle('active', profiles);
+    const queuePageEl = document.getElementById('queue-page');
+    if (queuePageEl) queuePageEl.classList.toggle('active', queue);
     document.getElementById('usage-page').classList.toggle('active', usage);
     document.getElementById('settings-page').classList.toggle('active', settings);
     document.getElementById('btn-dashboard').classList.toggle('active', dashboard);
     document.getElementById('btn-profiles-page').classList.toggle('active', profiles);
+    const btnQueue = document.getElementById('btn-queue-page');
+    if (btnQueue) btnQueue.classList.toggle('active', queue);
     document.getElementById('btn-usage-page').classList.toggle('active', usage);
     document.getElementById('btn-settings').classList.toggle('active', settings);
     const heading = document.getElementById('page-heading');
     const description = document.getElementById('page-description');
-    if (heading) heading.textContent = settings ? 'Settings' : usage ? 'Usage' : profiles ? 'Profiles' : 'Dashboard';
-    if (description) description.textContent = settings ? 'Manage providers, usage limits, browser preference and HUD position.' : usage ? 'A clear view of API activity, cache savings and provider status.' : profiles ? (state.firstRunProfileRequired ? 'Create your first profile to unlock your study dashboard.' : 'Create, select and manage your saved study profiles.') : 'Your study workspace and session controls.';
+    if (heading) heading.textContent = settings ? 'Settings' : usage ? 'Usage' : queue ? 'Queue' : profiles ? 'Profiles' : 'Dashboard';
+    if (description) description.textContent = settings ? 'Manage providers, usage limits, browser preference and HUD position.' : usage ? 'A clear view of API activity, cache savings and provider status.' : queue ? 'Choose the order saved profiles run in. Drag rows or use the arrows, then save and enable queue mode.' : profiles ? (state.firstRunProfileRequired ? 'Create your first profile to unlock your study dashboard.' : 'Create, select and manage your saved study profiles.') : 'Your study workspace and session controls.';
     const eyebrow = document.querySelector('.page-eyebrow');
-    if (eyebrow) eyebrow.textContent = settings ? 'PREFERENCES' : usage ? 'ACTIVITY' : profiles ? 'SAVED PROFILES' : 'YOUR WORKSPACE';
+    if (eyebrow) eyebrow.textContent = settings ? 'PREFERENCES' : usage ? 'ACTIVITY' : queue ? 'PROFILE QUEUE' : profiles ? 'SAVED PROFILES' : 'YOUR WORKSPACE';
     if (usage) renderUsagePage();
     if (profiles) renderProfilesPage();
+    if (queue) { renderQueuePage(); renderQueueResumeBanner(); }
   }
 
   function setResumeToggle(enabled) {
@@ -4732,12 +5094,48 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
     return `${Math.floor(sec/60)}m ${String(sec%60).padStart(2,'0')}s`;
   }
 
+  function dateOnly(value) {
+    const text = String(value || '').trim();
+    if (!text) return '';
+    if (/^\d{4}-\d{2}-\d{2}/.test(text)) return text.slice(0, 10);
+    const parsed = new Date(text);
+    if (!Number.isNaN(parsed.getTime())) {
+      return parsed.getFullYear() + '-' + String(parsed.getMonth() + 1).padStart(2, '0') + '-' + String(parsed.getDate()).padStart(2, '0');
+    }
+    return text.slice(0, 10);
+  }
+
+  function matchesDateRange(value, from, to) {
+    const date = dateOnly(value);
+    if (!date) return !from && !to;
+    if (from && date < from) return false;
+    if (to && date > to) return false;
+    return true;
+  }
+
+  function matchesSearchQuery(query, parts) {
+    const q = String(query || '').trim().toLowerCase();
+    if (!q) return true;
+    return parts.join(' ').toLowerCase().includes(q);
+  }
+
   function renderRecentActivity() {
     const row = document.getElementById('recent-activity-row');
     if (!row) return;
     row.innerHTML = '';
-    const items = (state.recentActivity || []).slice().reverse();
-    if (!items.length) { row.innerHTML = '<div class="activity-empty">No completed sessions yet.</div>'; return; }
+    const q = (document.getElementById('recent-search') || {}).value || '';
+    const from = (document.getElementById('recent-from') || {}).value || '';
+    const to = (document.getElementById('recent-to') || {}).value || '';
+    const allItems = (state.recentActivity || []).slice().reverse();
+    if (!allItems.length) { row.innerHTML = '<div class="activity-empty">No completed sessions yet.</div>'; return; }
+    const items = allItems.filter(item => {
+      if (!item || typeof item !== 'object') return false;
+      if (!matchesDateRange(item.created_at, from, to)) return false;
+      const modelLabel = String(item.model || '').split(':').slice(-1)[0];
+      const bookworkText = (item.bookwork || []).map(x => ((x && x.code) || '') + ' ' + ((x && x.answer) || '')).join(' ');
+      return matchesSearchQuery(q, [item.profile || 'Default profile', item.solved || 0, modelLabel, item.model || '', bookworkText]);
+    });
+    if (!items.length) { row.innerHTML = '<div class="activity-empty">No sessions match these filters.</div>'; return; }
     items.forEach(item => {
       const card = document.createElement('button'); card.type = 'button'; card.className = 'activity-card';
       const detail = document.createElement('span');
@@ -4898,15 +5296,235 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
     if (aiData.ai_config) state.aiConfig = aiData.ai_config;
     const res = await fetch('/api/save_settings', { method:'POST', headers:{'Content-Type':'application/json'},
       body:JSON.stringify({ token_cap:tokenCap, spending_cap_usd:spendCap, cap_action:capAction,
-        preferred_browser:state.preferredBrowser }) });
+        preferred_browser:state.preferredBrowser, hotkeys:collectHotkeyInputs() }) });
     const data = await res.json();
     if (data.ok) {
       if (data.usage) state.usage = data.usage;
+      if (data.hotkeys) { state.hotkeys = Object.assign(defaultHotkeys(), data.hotkeys); hydrateHotkeyInputs(); }
       renderModelOrder(); refreshApiKeyBadge(); refreshUsageUI();
       setSettingsToast('Settings saved'); setToast('Settings saved');
       document.getElementById('f-apikey').value = '';
     } else setSettingsToast(data.error || 'Could not save settings', true);
   });
+
+  // ---------- Hotkeys, schedules, shortcuts and bookwork export ----------
+  const HOTKEY_FIELDS = [
+    ['pause', 'f-hotkey-pause'],
+    ['skip', 'f-hotkey-skip'],
+    ['stop', 'f-hotkey-stop'],
+    ['screenshot', 'f-hotkey-screenshot']
+  ];
+  function defaultHotkeys() { return { pause: 'alt+h', skip: 'alt+s', stop: 'ctrl+o', screenshot: 'alt+r' }; }
+  function hydrateHotkeyInputs() {
+    const current = Object.assign(defaultHotkeys(), state.hotkeys || {});
+    HOTKEY_FIELDS.forEach(([key, id]) => {
+      const el = document.getElementById(id);
+      if (el) el.value = current[key] || defaultHotkeys()[key];
+    });
+  }
+  function collectHotkeyInputs() {
+    const defaults = defaultHotkeys();
+    const out = {};
+    HOTKEY_FIELDS.forEach(([key, id]) => {
+      const el = document.getElementById(id);
+      const value = el ? String(el.value || '').trim().toLowerCase() : '';
+      out[key] = value || defaults[key];
+    });
+    return out;
+  }
+  const HOTKEY_MODIFIER_KEYS = new Set(['Control', 'Alt', 'Shift', 'Meta']);
+  HOTKEY_FIELDS.forEach(([key, id]) => {
+    const el = document.getElementById(id);
+    if (!el) return;
+    el.addEventListener('keydown', (e) => {
+      if (e.key === 'Backspace' || e.key === 'Delete' || e.key === 'Tab') return;
+      if (HOTKEY_MODIFIER_KEYS.has(e.key)) return;
+      const raw = String(e.key || '');
+      if (raw.length !== 1 || !/[a-z0-9]/i.test(raw)) return;
+      e.preventDefault();
+      const parts = [];
+      if (e.ctrlKey) parts.push('ctrl');
+      if (e.altKey) parts.push('alt');
+      if (e.shiftKey) parts.push('shift');
+      if (e.metaKey) parts.push('windows');
+      parts.push(raw.toLowerCase());
+      el.value = parts.join('+');
+    });
+  });
+  hydrateHotkeyInputs();
+
+  function setScheduleStatus(message, isError) {
+    const el = document.getElementById('schedule-status');
+    if (!el) return;
+    el.textContent = message || '';
+    el.style.color = isError ? '#e5484d' : '';
+  }
+  function newScheduleId() {
+    return 's' + Date.now().toString(36) + Math.floor(Math.random() * 46656).toString(36);
+  }
+  function renderSchedules() {
+    const list = document.getElementById('schedule-list');
+    if (!list) return;
+    const schedules = Array.isArray(state.schedules) ? state.schedules : [];
+    list.innerHTML = '';
+    if (!schedules.length) {
+      list.innerHTML = '<div class="model-note">No scheduled runs yet.</div>';
+      return;
+    }
+    const dayNames = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+    schedules.forEach((schedule, index) => {
+      const row = document.createElement('div');
+      row.className = 'schedule-row';
+      const copy = document.createElement('div');
+      copy.className = 'schedule-row-copy';
+      const days = (Array.isArray(schedule.days) ? schedule.days : []).map(Number).filter(d => d >= 0 && d <= 6).sort((a, b) => a - b);
+      const dayText = days.length ? days.map(d => dayNames[d]).filter(Boolean).join(', ') : 'No days';
+      copy.textContent = dayText + ' at ' + (schedule.time || '--:--') + (schedule.queue ? ' - run queue' : ' - session only');
+      const actions = document.createElement('div');
+      actions.className = 'schedule-row-actions';
+      const toggleLabel = document.createElement('label');
+      toggleLabel.className = 'schedule-queue-label';
+      const toggle = document.createElement('input');
+      toggle.type = 'checkbox';
+      toggle.checked = schedule.enabled !== false;
+      toggle.addEventListener('change', () => {
+        if (!Array.isArray(state.schedules) || !state.schedules[index]) return;
+        state.schedules[index].enabled = toggle.checked;
+        setScheduleStatus('Unsaved changes. Click Save schedules.');
+      });
+      toggleLabel.append(toggle, document.createTextNode('Enabled'));
+      const remove = document.createElement('button');
+      remove.type = 'button';
+      remove.className = 'btn-pill btn-soft';
+      remove.textContent = 'Remove';
+      remove.addEventListener('click', () => {
+        if (!Array.isArray(state.schedules)) return;
+        state.schedules.splice(index, 1);
+        renderSchedules();
+        setScheduleStatus('Unsaved changes. Click Save schedules.');
+      });
+      actions.append(toggleLabel, remove);
+      row.append(copy, actions);
+      list.appendChild(row);
+    });
+  }
+  const btnAddSchedule = document.getElementById('btn-add-schedule');
+  if (btnAddSchedule) {
+    btnAddSchedule.addEventListener('click', () => {
+      const days = Array.from(document.querySelectorAll('.schedule-day:checked'))
+        .map(el => Number(el.getAttribute('data-day')))
+        .filter(d => Number.isInteger(d) && d >= 0 && d <= 6);
+      const time = String((document.getElementById('schedule-time') || {}).value || '').trim();
+      if (!days.length) { setScheduleStatus('Pick at least one day for the scheduled run.', true); return; }
+      if (!/^\d{1,2}:\d{2}$/.test(time)) { setScheduleStatus('Choose a time for the scheduled run.', true); return; }
+      if (!Array.isArray(state.schedules)) state.schedules = [];
+      state.schedules.push({
+        id: newScheduleId(),
+        days: Array.from(new Set(days)).sort((a, b) => a - b),
+        time,
+        queue: Boolean((document.getElementById('schedule-queue') || {}).checked),
+        enabled: true
+      });
+      renderSchedules();
+      setScheduleStatus('Added. Click Save schedules to register it with Windows.');
+    });
+  }
+  const btnSaveSchedules = document.getElementById('btn-save-schedules');
+  if (btnSaveSchedules) {
+    btnSaveSchedules.addEventListener('click', async () => {
+      if (btnSaveSchedules.disabled) return;
+      btnSaveSchedules.disabled = true;
+      setScheduleStatus('Saving scheduled runs...');
+      try {
+        const res = await fetch('/api/save_schedules', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ schedules: state.schedules || [] })
+        });
+        const data = await res.json();
+        if (!data.ok) throw new Error(data.error || 'Could not save scheduled runs.');
+        state.schedules = Array.isArray(data.schedules) ? data.schedules.slice() : (state.schedules || []);
+        renderSchedules();
+        const sync = data.task_sync || {};
+        const message = sync.message || (sync.ok ? 'Scheduled runs saved.' : 'Scheduled runs saved, but Windows Task Scheduler could not be updated.');
+        setScheduleStatus(message, sync.ok === false);
+        setSettingsToast(message, sync.ok === false);
+      } catch (err) {
+        const message = err.message || 'Could not save scheduled runs.';
+        setScheduleStatus(message, true);
+        setSettingsToast(message, true);
+      } finally {
+        btnSaveSchedules.disabled = false;
+      }
+    });
+  }
+  renderSchedules();
+
+  function bindShortcutButton(id, kind) {
+    const btn = document.getElementById(id);
+    if (!btn) return;
+    btn.addEventListener('click', async () => {
+      const status = document.getElementById('shortcut-status');
+      if (btn.disabled) return;
+      btn.disabled = true;
+      if (status) status.textContent = 'Creating shortcut...';
+      try {
+        const res = await fetch('/api/create_shortcut', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ kind })
+        });
+        const data = await res.json();
+        if (!data.ok) throw new Error(data.error || 'Could not create the shortcut.');
+        if (status) status.textContent = data.message || 'Shortcut created.';
+        setSettingsToast(data.message || 'Shortcut created.');
+      } catch (err) {
+        const message = err.message || 'Could not create the shortcut.';
+        if (status) status.textContent = message;
+        setSettingsToast(message, true);
+      } finally {
+        btn.disabled = false;
+      }
+    });
+  }
+  bindShortcutButton('btn-create-desktop-shortcut', 'desktop');
+  bindShortcutButton('btn-create-startmenu-shortcut', 'startmenu');
+
+  async function exportBookwork(format) {
+    const status = document.getElementById('bookwork-export-status');
+    if (status) status.textContent = 'Preparing bookwork sheet...';
+    try {
+      const res = await fetch('/api/export_bookwork?format=' + encodeURIComponent(format));
+      if (!res.ok) throw new Error('Could not export the bookwork sheet.');
+      const blob = await res.blob();
+      const disposition = res.headers.get('Content-Disposition') || '';
+      const match = /filename="([^"]+)"/.exec(disposition);
+      const filename = match ? match[1] : ('turbosparx-bookwork-sheet.' + (format === 'md' ? 'md' : 'html'));
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = filename;
+      link.rel = 'noopener';
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      setTimeout(() => { try { URL.revokeObjectURL(url); } catch (err) {} }, 4000);
+      if (status) status.textContent = 'Exported ' + filename + '.';
+      setToast('Bookwork sheet exported');
+      setSettingsToast('Bookwork sheet exported');
+    } catch (err) {
+      const message = err.message || 'Could not export the bookwork sheet.';
+      if (status) status.textContent = message;
+      setToast(message, true);
+      setSettingsToast(message, true);
+    }
+  }
+  const btnExportHtml = document.getElementById('btn-export-bookwork-html');
+  if (btnExportHtml) btnExportHtml.addEventListener('click', () => exportBookwork('html'));
+  const btnExportMd = document.getElementById('btn-export-bookwork-md');
+  if (btnExportMd) btnExportMd.addEventListener('click', () => exportBookwork('md'));
+  const btnExportDash = document.getElementById('btn-export-bookwork-dashboard');
+  if (btnExportDash) btnExportDash.addEventListener('click', () => exportBookwork('html'));
 
   document.getElementById('btn-discover-models').addEventListener('click', async () => {
     const provider = document.getElementById('f-provider').value || 'gemini';
@@ -4946,7 +5564,20 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
   });
   document.getElementById('btn-dashboard').addEventListener('click', () => showPage('dashboard'));
   document.getElementById('btn-profiles-page').addEventListener('click', () => showPage('profiles'));
+  document.getElementById('btn-queue-page').addEventListener('click', () => showPage('queue'));
   document.getElementById('btn-usage-page').addEventListener('click', () => showPage('usage'));
+  ['recent-search', 'recent-from', 'recent-to'].forEach(id => {
+    const el = document.getElementById(id);
+    if (!el) return;
+    el.addEventListener('input', renderRecentActivity);
+    el.addEventListener('change', renderRecentActivity);
+  });
+  ['usage-search', 'usage-from', 'usage-to'].forEach(id => {
+    const el = document.getElementById(id);
+    if (!el) return;
+    el.addEventListener('input', renderUsagePage);
+    el.addEventListener('change', renderUsagePage);
+  });
   document.getElementById('btn-open-settings-from-usage').addEventListener('click', () => openSettingsModal());
   document.getElementById('btn-dashboard-manage-profiles').addEventListener('click', () => showPage('profiles'));
 
@@ -5047,6 +5678,8 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
       renderQueuePage();
     }
   });
+  document.getElementById('btn-queue-resume').addEventListener('click', () => { startSessionLaunch({ resumeQueue: true }); });
+  document.getElementById('btn-queue-start-over').addEventListener('click', () => { clearQueueProgress(); });
 
   document.getElementById('btn-check-update').addEventListener('click', () => checkForUpdates(false));
   document.getElementById('btn-apply-update').addEventListener('click', () => {
@@ -5117,7 +5750,7 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
   }
   document.getElementById('btn-cancel-launch').addEventListener('click', cancelLaunchAnimation);
 
-  document.getElementById('btn-launch').addEventListener('click', async () => {
+  async function startSessionLaunch(opts = {}) {
     if (!state.active_profile || !state.profiles[state.active_profile]) {
       setToast('Create or select a profile before starting a session.', true);
       showPage('profiles');
@@ -5146,6 +5779,10 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
       setTimeout(() => document.getElementById('f-apikey').focus(), 40);
       return;
     }
+    if (opts && opts.resumeQueue) {
+      const resumeInfo = queueResumeState();
+      if (resumeInfo.active) payload.resume_queue = true;
+    }
     state.launchCancelled = false;
     document.getElementById('launch-ai-overlay').classList.add('open');
     await new Promise(r => setTimeout(r, 420));
@@ -5160,8 +5797,13 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
     if (!data.ok) {
       document.getElementById('launch-ai-overlay').classList.remove('open');
       setToast(data.error || 'Could not launch', true);
+    } else if (payload.queue_mode) {
+      state.queueResumeHidden = true;
+      renderQueueResumeBanner();
+      setToast(payload.resume_queue ? 'Resuming the queue' : 'Queue launched');
     }
-  });
+  }
+  document.getElementById('btn-launch').addEventListener('click', () => startSessionLaunch());
 
   // ---------- First-time setup wizard: API key -> profile -> browser -> HUD -> finish ----------
   const SETUP_STEPS = ['provider', 'profile', 'browser', 'hud', 'done'];
@@ -5984,6 +6626,40 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
   });
   document.getElementById('maint-modal').addEventListener('click', (e) => { if (e.target.id === 'maint-modal') closeMaintenanceModal(); });
 
+  let windowStateTimer = null;
+  let lastWindowStateSent = '';
+  async function reportWindowState() {
+    const width = Math.round(Number(window.outerWidth || 0));
+    const height = Math.round(Number(window.outerHeight || 0));
+    if (!(width >= 100 && height >= 100)) return;
+    const payload = {
+      x: Math.round(Number(window.screenX || 0)),
+      y: Math.round(Number(window.screenY || 0)),
+      width,
+      height
+    };
+    const key = [payload.x, payload.y, payload.width, payload.height].join(',');
+    if (key === lastWindowStateSent) return;
+    lastWindowStateSent = key;
+    try {
+      const res = await fetch('/api/window_state', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      });
+      if (!res.ok) lastWindowStateSent = '';
+    } catch (err) {
+      lastWindowStateSent = '';
+    }
+  }
+  function scheduleWindowStateReport() {
+    if (windowStateTimer) clearTimeout(windowStateTimer);
+    windowStateTimer = setTimeout(reportWindowState, 300);
+  }
+  window.addEventListener('resize', scheduleWindowStateReport);
+  window.addEventListener('focus', scheduleWindowStateReport);
+  window.addEventListener('pagehide', () => { reportWindowState(); });
+
   async function init() {
     const res = await fetch('/api/state');
     const data = await res.json();
@@ -6006,11 +6682,18 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
     }
     state.queue = Array.isArray(data.queue) ? data.queue.slice() : [];
     state.queueEnabled = Boolean(data.queue_enabled) && state.queue.length > 0;
+    state.queueProgress = normaliseQueueProgress(data.queue_progress);
+    state.queueResumeHidden = false;
+    state.hotkeys = Object.assign(defaultHotkeys(), data.hotkeys && typeof data.hotkeys === 'object' ? data.hotkeys : {});
+    state.schedules = Array.isArray(data.schedules) ? data.schedules.map(item => Object.assign({}, item)) : [];
     state.autoUpdate = data.auto_update !== false;
     state.update = Object.assign({ checked: false, checking: false, applying: false, restarting: false, ready: false, available: false, latest_version: '', status: '', message: '', error: '' }, data.update || {});
     sanitiseQueue();
+    hydrateHotkeyInputs();
+    renderSchedules();
     renderRecentActivity();
     renderProfilesPage();
+    renderQueueResumeBanner();
     renderUpdateUI();
     state.active_profile = data.active_profile || '';
     state.savedApiKey = data.api_key || '';
@@ -6028,6 +6711,7 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
     refreshUsageUI();
 
     document.getElementById('f-apikey').value = '';
+    scheduleWindowStateReport();
 
     if (!state.onboardingComplete) {
       // Fresh install: run the first-time setup wizard before the profile form opens.

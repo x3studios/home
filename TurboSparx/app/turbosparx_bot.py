@@ -13,6 +13,9 @@ Local runtime and cache files remain inside the TurboSparx folder.
 
 import os
 import re
+import sys
+import html as html_lib
+import math
 import hmac
 import time
 import json
@@ -34,7 +37,7 @@ from pathlib import Path
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.request import HTTPRedirectHandler, Request, build_opener, urlopen
 from urllib.error import HTTPError, URLError
-from urllib.parse import unquote, urljoin, urlparse
+from urllib.parse import parse_qs, unquote, urljoin, urlparse
 
 warnings.filterwarnings("ignore", category=SyntaxWarning)
 print("  [*] Loading TurboSparx modules...", flush=True)
@@ -55,11 +58,16 @@ from playwright.async_api import async_playwright
 from hud_script import HUD_SCRIPT
 from launcher_ui import LAUNCHER_HTML
 from maintenance_script import _POST_EXIT_MAINTENANCE_SCRIPT
-from pricing import MODEL_PRICING_PER_1M, compute_call_cost_and_credits
+from pricing import (
+    MODEL_PRICING_PER_1M,
+    compute_call_cost_and_credits,
+    ensure_pricing_loaded,
+    sync_pricing_async,
+)
 from theme_data import SINGLE_THEME, THEME_MODAL_PALETTES, VALID_THEMES
 
 
-APP_VERSION = "0.9.7.3"
+APP_VERSION = "0.9.7.4"
 APP_NAME = f"TurboSparx [v{APP_VERSION}]"
 GITHUB_REPO = "x3studios/home"
 GITHUB_LATEST_RELEASE_API = f"https://api.github.com/repos/{GITHUB_REPO}/releases/latest"
@@ -74,7 +82,8 @@ UPDATE_STAGED_META_NAME = "pending-update.json"
 UPDATE_STATE_FILENAMES = frozenset({
     "profiles.json", "session.json", "usage.json", "bookwork_codes.txt",
     "ai_config.json", "apikey.enc", "apikey.txt", "recent_activity.json",
-    "response_cache.json", "startup_status.txt",
+    "response_cache.json", "startup_status.txt", "window_state.json",
+    "pricing_cache.json",
 })
 UPDATE_STATE_LOCK = threading.Lock()
 
@@ -509,6 +518,10 @@ AI_CONFIG_FILE   = ROOT_DIR / "ai_config.json"
 RESPONSE_CACHE_FILE = ROOT_DIR / "response_cache.json"
 RECENT_ACTIVITY_FILE = ROOT_DIR / "recent_activity.json"
 STARTUP_STATUS_FILE = RUNTIME_DIR / "startup_status.txt"
+UPDATE_PENDING_FILE = RUNTIME_DIR / "update_pending.json"
+UPDATE_BACKUP_DIR = RUNTIME_DIR / "backup"
+WINDOW_STATE_FILE = RUNTIME_DIR / "window_state.json"
+PRICING_CACHE_FILE = RUNTIME_DIR / "pricing_cache.json"
 FLOW_CHECKPOINT_FILE = RUNTIME_DIR / "flow_checkpoint.json"
 LIVE_LOG_LOCK = threading.Lock()
 LIVE_SESSION_LOGS = []
@@ -1617,10 +1630,455 @@ def detect_windows_default_browser():
 APP_ROOT_DIR = (Path(os.environ["SPARX_ROOT"]) if os.environ.get("SPARX_ROOT") else Path(__file__).resolve().parent.parent).resolve()
 
 
+# ── CONFIGURABLE HOTKEYS, SCHEDULES, QUEUE PROGRESS, WINDOW GEOMETRY ────────
+DEFAULT_HOTKEYS = {
+    "pause": "alt+h",
+    "skip": "alt+s",
+    "stop": "ctrl+o",
+    "screenshot": "alt+r",
+}
+_WEEKDAY_NAMES = ("SUN", "MON", "TUE", "WED", "THU", "FRI", "SAT")
+
+
+def normalise_hotkeys(raw):
+    """Return a complete, valid hotkey map using keyboard-package syntax."""
+    result = dict(DEFAULT_HOTKEYS)
+    if isinstance(raw, dict):
+        for key, default in DEFAULT_HOTKEYS.items():
+            value = str(raw.get(key, "") or "").strip().lower().replace(" ", "")
+            if value and re.fullmatch(r"(?:(?:ctrl|alt|shift|windows)\+)*[a-z0-9_]+", value):
+                result[key] = value
+    used = set()
+    for key in ("pause", "skip", "stop", "screenshot"):
+        candidate = result[key]
+        while candidate in used:
+            candidate = DEFAULT_HOTKEYS[key]
+            if candidate in used:
+                candidate += "_key"
+        result[key] = candidate
+        used.add(candidate)
+    return result
+
+
+def normalise_schedules(raw):
+    """Validate user schedules: local week day numbers (Sunday=0), HH:MM times."""
+    result = []
+    seen = set()
+    if not isinstance(raw, list):
+        return result
+    for item in raw[:64]:
+        if not isinstance(item, dict):
+            continue
+        sid = str(item.get("id", "") or "").strip()
+        if not re.fullmatch(r"[A-Za-z0-9_-]{1,40}", sid) or sid.lower() in seen:
+            continue
+        match = re.fullmatch(r"(\d{1,2}):(\d{2})", str(item.get("time", "") or "").strip())
+        if not match or int(match.group(1)) > 23 or int(match.group(2)) > 59:
+            continue
+        days = []
+        if isinstance(item.get("days"), list):
+            for value in item.get("days"):
+                try:
+                    day = int(value)
+                except (TypeError, ValueError):
+                    continue
+                if 0 <= day <= 6 and day not in days:
+                    days.append(day)
+        if not days:
+            continue
+        days.sort()
+        result.append({
+            "id": sid,
+            "days": days,
+            "time": f"{int(match.group(1)):02d}:{match.group(2)}",
+            "queue": bool(item.get("queue", True)),
+            "enabled": bool(item.get("enabled", True)),
+        })
+        seen.add(sid.lower())
+    return result
+
+
+def _scheduled_task_name(schedule_id):
+    return f"TurboSparx-Schedule-{schedule_id}"
+
+
+def sync_scheduled_tasks(schedules, old_schedules, root, runner=None):
+    """Mirror enabled schedules into Windows Task Scheduler.
+
+    ``runner`` is injectable so tests never invoke real ``schtasks``. Returns a
+    JSON-safe ``{"ok": bool, "message": str}`` result and never raises.
+    """
+    root_path = Path(root).resolve()
+    script = root_path / "launcher" / "run_hidden.vbs"
+    batch = root_path / "run.bat"
+    enabled = [s for s in normalise_schedules(schedules) if s.get("enabled")]
+    enabled_ids = {s["id"].lower() for s in enabled}
+    old_ids = {}
+    for item in (old_schedules if isinstance(old_schedules, list) else []):
+        if isinstance(item, dict):
+            oid = str(item.get("id", "") or "").strip()
+            if oid:
+                old_ids[oid.lower()] = oid
+    for sid in enabled:
+        old_ids[sid["id"].lower()] = sid["id"]
+
+    def run(args):
+        if runner is not None:
+            return runner(args)
+        return subprocess.run(args, capture_output=True, text=True, timeout=25)
+
+    messages = []
+    errors = []
+    for key, sid in old_ids.items():
+        if key in enabled_ids:
+            continue
+        args = ["schtasks", "/Delete", "/TN", _scheduled_task_name(sid), "/F"]
+        try:
+            result = run(args)
+            code = getattr(result, "returncode", 0)
+            if code not in (0, None):
+                detail = str(getattr(result, "stderr", "") or getattr(result, "stdout", "") or "").strip()
+                if "cannot find" not in detail.lower() and "does not exist" not in detail.lower():
+                    errors.append(detail or f"schtasks exited {code}")
+        except Exception as exc:
+            errors.append(str(exc))
+    for item in enabled:
+        if not script.is_file() or not batch.is_file():
+            errors.append("TurboSparx launcher files are missing; cannot create scheduled tasks.")
+            break
+        days = ",".join(_WEEKDAY_NAMES[day] for day in item["days"])
+        task_command = (
+            f'"wscript.exe" "{script}" "{batch}" --scheduled'
+        )
+        args = [
+            "schtasks", "/Create", "/TN", _scheduled_task_name(item["id"]),
+            "/TR", task_command, "/SC", "WEEKLY", "/D", days,
+            "/ST", item["time"], "/F",
+        ]
+        try:
+            result = run(args)
+            code = getattr(result, "returncode", 0)
+            if code not in (0, None):
+                detail = str(getattr(result, "stderr", "") or getattr(result, "stdout", "") or "").strip()
+                errors.append(detail or f"schtasks exited {code}")
+            else:
+                messages.append(f"{item['time']} on {days}")
+        except Exception as exc:
+            errors.append(str(exc))
+    if errors:
+        return {"ok": False, "message": "; ".join(errors[:3])[:500]}
+    if messages:
+        return {"ok": True, "message": "Scheduled tasks updated: " + "; ".join(messages)[:400]}
+    return {"ok": True, "message": "No enabled scheduled runs."}
+
+
+def create_shortcut(kind="desktop", name="", root=None):
+    """Create a Desktop or Start Menu shortcut through the existing helper."""
+    root_path = Path(root) if root else APP_ROOT_DIR
+    script = root_path / "launcher" / "ensure_folder_name.ps1"
+    if not script.is_file():
+        return False, "Shortcut helper launcher/ensure_folder_name.ps1 is missing."
+    shortcut_kind = "startmenu" if str(kind).strip().lower() in ("startmenu", "start-menu", "start_menu") else "desktop"
+    args = [
+        "powershell.exe", "-NoLogo", "-NoProfile", "-ExecutionPolicy", "Bypass",
+        "-WindowStyle", "Hidden", "-File", str(script), "-Root", str(root_path.resolve()),
+        "-CreateShortcut", "-ShortcutKind", shortcut_kind,
+    ]
+    clean_name = str(name or "").strip()
+    if clean_name:
+        args += ["-ShortcutName", clean_name[:80]]
+    try:
+        result = subprocess.run(args, capture_output=True, text=True, timeout=45)
+    except Exception as exc:
+        return False, str(exc) or "Could not create the shortcut."
+    if getattr(result, "returncode", 1) == 0:
+        label = "Start Menu" if shortcut_kind == "startmenu" else "Desktop"
+        return True, f"{label} shortcut created."
+    detail = str(getattr(result, "stderr", "") or getattr(result, "stdout", "") or "").strip()
+    return False, (detail or "Could not create the shortcut.")[:300]
+
+
+def _empty_window_state():
+    return {"x": None, "y": None, "width": None, "height": None}
+
+
+def _coerce_window_rect(data):
+    if not isinstance(data, dict):
+        return None
+    rect = {}
+    for key in ("x", "y", "width", "height"):
+        try:
+            value = float(data.get(key))
+        except (TypeError, ValueError):
+            return None
+        if not math.isfinite(value):
+            return None
+        rect[key] = value
+    if rect["width"] < 100 or rect["height"] < 100:
+        return None
+    return rect
+
+
+def clamp_window_bounds(data, work_area=None, scale=None):
+    """Clamp a saved dashboard rectangle (DIP) inside the current work area."""
+    rect = _coerce_window_rect(data)
+    if rect is None:
+        return None
+    try:
+        area_left, area_top, area_width, area_height = (
+            float(v or 0) for v in (work_area if work_area is not None else get_windows_work_area())
+        )
+    except Exception:
+        area_left, area_top, area_width, area_height = 0.0, 0.0, 1920.0, 1040.0
+    try:
+        scale = float(scale if scale is not None else get_windows_dpi_scale())
+    except (TypeError, ValueError):
+        scale = 1.0
+    if not math.isfinite(scale) or scale <= 0:
+        scale = 1.0
+    work_left = area_left / scale
+    work_top = area_top / scale
+    work_w = max(1.0, area_width / scale)
+    work_h = max(1.0, area_height / scale)
+    min_w = min(480.0, work_w)
+    min_h = min(360.0, work_h)
+    width = min(max(rect["width"], min_w), work_w)
+    height = min(max(rect["height"], min_h), work_h)
+    width_i = int(round(width))
+    height_i = int(round(height))
+    max_left = max(work_left, work_left + work_w - width_i)
+    max_top = max(work_top, work_top + work_h - height_i)
+    left = min(max(rect["x"], work_left), max_left)
+    top = min(max(rect["y"], work_top), max_top)
+    return {
+        "x": int(round(left)),
+        "y": int(round(top)),
+        "width": width_i,
+        "height": height_i,
+    }
+
+
+def load_window_state(path=None, work_area=None, scale=None):
+    target = Path(path) if path is not None else WINDOW_STATE_FILE
+    try:
+        if not target.exists():
+            return None
+        data = json.loads(target.read_text(encoding="utf-8"))
+    except Exception:
+        return None
+    return clamp_window_bounds(data, work_area=work_area, scale=scale)
+
+
+def save_window_state(data, path=None, work_area=None, scale=None):
+    rect = clamp_window_bounds(data, work_area=work_area, scale=scale)
+    if rect is None:
+        return None
+    target = Path(path) if path is not None else WINDOW_STATE_FILE
+    try:
+        target.parent.mkdir(parents=True, exist_ok=True)
+        tmp = target.with_suffix(".json.tmp")
+        tmp.write_text(json.dumps(rect, indent=2), encoding="utf-8")
+        os.replace(tmp, target)
+    except Exception:
+        return None
+    return rect
+
+
+async def apply_saved_window_bounds(ctx, page, rect):
+    """Apply the dashboard's saved window rectangle via CDP when available."""
+    data = _coerce_window_rect(rect)
+    if data is None:
+        return False
+    try:
+        cdp = await ctx.new_cdp_session(page)
+        win = await cdp.send("Browser.getWindowForTarget")
+        bounds = {
+            "left": int(round(data["x"])),
+            "top": int(round(data["y"])),
+            "width": int(round(data["width"])),
+            "height": int(round(data["height"])),
+        }
+        await cdp.send("Browser.setWindowBounds", {
+            "windowId": win["windowId"],
+            "bounds": {"windowState": "normal"},
+        })
+        await cdp.send("Browser.setWindowBounds", {
+            "windowId": win["windowId"],
+            "bounds": bounds,
+        })
+        return True
+    except Exception:
+        return False
+
+
+def _empty_queue_progress():
+    return {
+        "queue": [],
+        "next_index": 0,
+        "total": 0,
+        "completed": 0,
+        "updated_at": "",
+    }
+
+
+def normalise_queue_progress(raw):
+    result = _empty_queue_progress()
+    if not isinstance(raw, dict):
+        return result
+    queue = []
+    if isinstance(raw.get("queue"), list):
+        for item in raw["queue"]:
+            name = str(item or "").strip()
+            if name and name not in queue:
+                queue.append(name)
+    total = len(queue)
+    try:
+        next_index = max(0, int(raw.get("next_index", 0) or 0))
+    except (TypeError, ValueError):
+        next_index = 0
+    try:
+        completed = max(0, int(raw.get("completed", 0) or 0))
+    except (TypeError, ValueError):
+        completed = 0
+    if total:
+        next_index = min(next_index, total)
+        completed = min(completed, total)
+    else:
+        next_index = 0
+        completed = 0
+    result["queue"] = queue
+    result["next_index"] = next_index
+    result["total"] = total
+    result["completed"] = completed
+    result["updated_at"] = str(raw.get("updated_at", "") or "")
+    return result
+
+
+def save_queue_progress(queue, next_index, completed=0, total=None, updated_at=None):
+    names = []
+    for item in (queue if isinstance(queue, list) else []):
+        name = str(item or "").strip()
+        if name and name not in names:
+            names.append(name)
+    payload = normalise_queue_progress({
+        "queue": names,
+        "next_index": next_index,
+        "completed": completed,
+        "total": len(names) if total is None else total,
+        "updated_at": updated_at or datetime.datetime.now().isoformat(),
+    })
+    try:
+        store = load_profiles_store()
+        store["queue_progress"] = payload
+        save_profiles_store(store)
+    except Exception:
+        pass
+    return payload
+
+
+def clear_queue_progress():
+    payload = _empty_queue_progress()
+    try:
+        store = load_profiles_store()
+        store["queue_progress"] = payload
+        save_profiles_store(store)
+    except Exception:
+        pass
+    return payload
+
+
+def _bookwork_export_entries():
+    entries = []
+    try:
+        if BOOKWORK_FILE.exists():
+            for raw_line in BOOKWORK_FILE.read_text(encoding="utf-8").splitlines():
+                line = raw_line.strip()
+                if not line or line.startswith("#") or " = " not in line:
+                    continue
+                code, answer = line.split(" = ", 1)
+                code = code.strip()
+                answer = answer.strip()
+                if code and answer:
+                    entries.append((code, answer))
+    except Exception:
+        return []
+    return entries
+
+
+def _bookwork_export_html(entries):
+    rows = []
+    for code, answer in entries:
+        rows.append(
+            "<tr><td class=\"code\">" + html_lib.escape(code) + "</td><td>"
+            + html_lib.escape(answer) + "</td></tr>"
+        )
+    table_body = "\n".join(rows) if rows else '<tr><td colspan="2">No saved bookwork codes yet.</td></tr>'
+    return (
+        "<!doctype html>\n<html lang=\"en\"><head><meta charset=\"utf-8\">\n"
+        "<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n"
+        "<title>TurboSparx Bookwork Sheet</title>\n"
+        "<style>body{font-family:Segoe UI,Arial,sans-serif;margin:24px;color:#111}"
+        "h1{font-size:20px;margin:0 0 4px}p{margin:0 0 16px;color:#555;font-size:12px}"
+        "table{border-collapse:collapse;width:100%;font-size:13px}"
+        "th,td{border:1px solid #bbb;padding:7px 9px;text-align:left;vertical-align:top}"
+        "th{background:#eee}.code{font-family:Consolas,monospace;font-weight:700;white-space:nowrap}"
+        "@media print{body{margin:10mm}h1{font-size:16px}th{background:#eee !important}}"
+        "</style></head><body>\n"
+        "<h1>TurboSparx Bookwork Sheet</h1>\n"
+        f"<p>{len(entries)} saved code{'s' if len(entries) != 1 else ''} &middot; generated "
+        + datetime.datetime.now().strftime("%Y-%m-%d %H:%M") + "</p>\n"
+        "<table><thead><tr><th>Code</th><th>Answer</th></tr></thead><tbody>\n"
+        + table_body + "\n</tbody></table>\n</body></html>\n"
+    )
+
+
+def _bookwork_export_markdown(entries):
+    lines = [
+        "# TurboSparx Bookwork Sheet",
+        "",
+        f"_{len(entries)} saved code{'s' if len(entries) != 1 else ''} - generated "
+        + datetime.datetime.now().strftime("%Y-%m-%d %H:%M") + "_",
+        "",
+        "| Code | Answer |",
+        "| --- | --- |",
+    ]
+    for code, answer in entries:
+        safe_code = code.replace("|", "\\|").replace("\n", " ")
+        safe_answer = answer.replace("|", "\\|").replace("\r", " ").replace("\n", "<br>")
+        lines.append(f"| {safe_code} | {safe_answer} |")
+    if not entries:
+        lines.append("| - | No saved bookwork codes yet. |")
+    return "\n".join(lines) + "\n"
+
+
+def is_scheduled_run():
+    return str(os.environ.get("TURBOSPARX_SCHEDULED", "") or "").strip().lower() in ("1", "true", "yes", "on")
+
+
+def notify_scheduled_done(message="Scheduled TurboSparx queue finished."):
+    """Show a Windows balloon notification through launcher/notify_done.ps1."""
+    if str(os.environ.get("TURBOSPARX_DISABLE_NOTIFY", "") or "").strip().lower() in ("1", "true", "yes", "on"):
+        return
+    script = APP_ROOT_DIR / "launcher" / "notify_done.ps1"
+    if not script.is_file():
+        return
+    try:
+        subprocess.Popen(
+            ["powershell.exe", "-NoLogo", "-NoProfile", "-ExecutionPolicy", "Bypass",
+             "-WindowStyle", "Hidden", "-File", str(script),
+             "-Title", "TurboSparx", "-Message", str(message)[:220]],
+            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+        )
+    except Exception:
+        pass
+
+
 def load_profiles_store():
     default = {"theme": SINGLE_THEME, "active_profile": "", "profiles": {}, "preferred_browser": "auto",
                "browser_support": [], "accent_color": "", "onboarding_complete": False,
-               "queue": [], "queue_enabled": False, "auto_update": True}
+               "queue": [], "queue_enabled": False, "auto_update": True,
+               "hotkeys": dict(DEFAULT_HOTKEYS), "schedules": [],
+               "queue_progress": _empty_queue_progress()}
     if PROFILES_FILE.exists():
         try:
             data = json.loads(PROFILES_FILE.read_text(encoding="utf-8"))
@@ -1657,6 +2115,10 @@ def load_profiles_store():
                 default["queue"] = queue
                 default["queue_enabled"] = bool(data.get("queue_enabled", False)) and bool(queue)
                 default["auto_update"] = bool(data.get("auto_update", True))
+                default["hotkeys"] = normalise_hotkeys(data.get("hotkeys"))
+                default["schedules"] = normalise_schedules(data.get("schedules"))
+                progress = normalise_queue_progress(data.get("queue_progress"))
+                default["queue_progress"] = progress
         except Exception:
             pass
     if not isinstance(default.get("profiles"), dict):
@@ -1664,6 +2126,9 @@ def load_profiles_store():
     if not isinstance(default.get("queue"), list):
         default["queue"] = []
     default["queue_enabled"] = bool(default.get("queue_enabled")) and bool(default["queue"])
+    default["hotkeys"] = normalise_hotkeys(default.get("hotkeys"))
+    default["schedules"] = normalise_schedules(default.get("schedules"))
+    default["queue_progress"] = normalise_queue_progress(default.get("queue_progress"))
     return default
 
 
@@ -2592,6 +3057,22 @@ def restore_staged_update_state(update_state):
     return staged
 
 
+def clear_update_pending_marker(path=None):
+    """Remove the post-update launch marker once startup reaches READY.
+
+    The post-exit helper writes ``runtime/update_pending.json`` after applying
+    an update. If the updated app fails to launch, run.bat sees this marker and
+    restores the snapshot in ``runtime/backup``. Reaching READY proves the new
+    payload started, so the marker is no longer needed.
+    """
+    target = Path(path) if path is not None else UPDATE_PENDING_FILE
+    try:
+        target.unlink(missing_ok=True)
+        return True
+    except Exception:
+        return False
+
+
 def schedule_update_install(zip_path, wait_pid=None):
     """Start a detached helper that waits for TurboSparx to exit, applies the
     already-downloaded update ZIP and relaunches the app."""
@@ -2838,7 +3319,46 @@ $allowedRootDirs = @('app', 'launcher')
 $protectedStateNames = @('profiles.json', 'session.json', 'usage.json', 'bookwork_codes.txt', 'ai_config.json', 'apikey.enc', 'apikey.txt', 'recent_activity.json', 'response_cache.json', 'startup_status.txt')
 $manifestDir = Join-Path $Root 'runtime'
 $manifestPath = Join-Path $manifestDir 'update_manifest.txt'
+$backupDir = Join-Path $manifestDir 'backup'
+$pendingMarkerPath = Join-Path $manifestDir 'update_pending.json'
 $newVersion = ''
+$backupReady = $false
+
+function Backup-Payload([string]$rootDir) {
+    if (Test-Path -LiteralPath $backupDir) { Remove-PathWithRetry $backupDir }
+    New-Item -ItemType Directory -Path $backupDir -Force -ErrorAction Stop | Out-Null
+    foreach ($dirName in @('app', 'launcher')) {
+        $sourceDir = Join-Path $rootDir $dirName
+        if (Test-Path -LiteralPath $sourceDir -PathType Container) {
+            Copy-Item -LiteralPath $sourceDir -Destination (Join-Path $backupDir $dirName) -Recurse -Force -ErrorAction Stop
+        }
+    }
+    foreach ($fileName in @('README.md', 'image.png', 'run.bat')) {
+        $sourceFile = Join-Path $rootDir $fileName
+        if (Test-Path -LiteralPath $sourceFile -PathType Leaf) {
+            Copy-Item -LiteralPath $sourceFile -Destination (Join-Path $backupDir $fileName) -Force -ErrorAction Stop
+        }
+    }
+}
+function Restore-PayloadBackup([string]$rootDir) {
+    if (-not (Test-Path -LiteralPath $backupDir -PathType Container)) { return $false }
+    foreach ($dirName in @('app', 'launcher')) {
+        $savedDir = Join-Path $backupDir $dirName
+        $liveDir = Join-Path $rootDir $dirName
+        if (Test-Path -LiteralPath $liveDir) { Remove-PathWithRetry $liveDir }
+        if (Test-Path -LiteralPath $savedDir -PathType Container) {
+            Copy-Item -LiteralPath $savedDir -Destination $liveDir -Recurse -Force -ErrorAction Stop
+        }
+    }
+    foreach ($fileName in @('README.md', 'image.png', 'run.bat')) {
+        $savedFile = Join-Path $backupDir $fileName
+        if (Test-Path -LiteralPath $savedFile -PathType Leaf) {
+            Copy-FileWithRetry $savedFile (Join-Path $rootDir $fileName)
+        }
+    }
+    try { if (Test-Path -LiteralPath $pendingMarkerPath) { Remove-Item -LiteralPath $pendingMarkerPath -Force -ErrorAction SilentlyContinue } } catch { }
+    return $true
+}
 
 function Write-UpdateLog([string]$message) {
     try { Add-Content -LiteralPath $logFile -Value ("[{0}] {1}" -f (Get-Date -Format 'yyyy-MM-dd HH:mm:ss'), $message) -Encoding UTF8 } catch {}
@@ -3186,6 +3706,8 @@ try {
             $oldPayload = @(Get-Content -LiteralPath $manifestPath -ErrorAction Stop | ForEach-Object { ([string]$_).Trim() } | Where-Object { $_ })
         } catch { $oldPayload = @() }
     }
+    Backup-Payload $Root
+    $backupReady = $true
     $newVersion = Get-ArchiveVersion $stage $ZipPath
     Sync-PayloadDirectory (Join-Path $stage 'app') (Join-Path $Root 'app')
     Sync-PayloadDirectory (Join-Path $stage 'launcher') (Join-Path $Root 'launcher')
@@ -3196,10 +3718,24 @@ try {
     }
     Remove-RetiredPayloadFiles $oldPayload $newPayload
     Write-PayloadManifest $newPayload
+    $pending = @{
+        version = $newVersion
+        applied_at = (Get-Date).ToString('o')
+        backup = 'runtime/backup'
+        root = $Root
+    } | ConvertTo-Json -Compress
+    $pendingTmp = $pendingMarkerPath + '.tmp'
+    [System.IO.File]::WriteAllText($pendingTmp, $pending, (New-Object System.Text.UTF8Encoding($false)))
+    Move-Item -LiteralPath $pendingTmp -Destination $pendingMarkerPath -Force -ErrorAction Stop
     $ok = $true
-    Write-UpdateLog 'update applied'
+    Write-UpdateLog 'update applied and backup snapshot saved'
 } catch {
     Write-UpdateLog ("update failed: " + $_.Exception.Message)
+    if ($backupReady) {
+        try {
+            if (Restore-PayloadBackup $Root) { Write-UpdateLog 'payload restored after failed update apply' }
+        } catch { Write-UpdateLog ("backup restore failed: " + $_.Exception.Message) }
+    }
 } finally {
     try { if (Test-Path -LiteralPath $stage) { Remove-Item -LiteralPath $stage -Recurse -Force -ErrorAction SilentlyContinue } } catch { }
     if ($ok) {
@@ -3234,7 +3770,8 @@ APP_MAX_POST_BYTES = 1_048_576
 def make_app_handler(store, session_store, usage_store, app_token, on_launched=None,
                      on_maintenance_started=None, schedule_action=None,
                      update_checker=None, update_applier=None, on_update_started=None,
-                     update_state=None, update_restarter=None):
+                     update_state=None, update_restarter=None,
+                     schedule_registrar=None, shortcut_creator=None):
     """Build the dashboard ``BaseHTTPRequestHandler`` bound to the given state.
 
     Every ``/api/*`` request must present the per-launch token in ``X-App-Token``;
@@ -3252,6 +3789,12 @@ def make_app_handler(store, session_store, usage_store, app_token, on_launched=N
     update_checker = update_checker or check_for_update
     update_applier = update_applier or apply_update
     update_restarter = update_restarter or restart_to_install_update
+    schedule_registrar = schedule_registrar or (
+        lambda schedules, old_schedules: sync_scheduled_tasks(schedules, old_schedules, APP_ROOT_DIR)
+    )
+    shortcut_creator = shortcut_creator or (
+        lambda kind, name="": create_shortcut(kind, name, APP_ROOT_DIR)
+    )
     if not isinstance(update_state, dict):
         update_state = _empty_update_state()
 
@@ -3394,6 +3937,9 @@ def make_app_handler(store, session_store, usage_store, app_token, on_launched=N
                     "onboarding_complete": bool(store.get("onboarding_complete", False)),
                     "queue": queue_names,
                     "queue_enabled": _queue_enabled(queue_names),
+                    "queue_progress": normalise_queue_progress(store.get("queue_progress")),
+                    "hotkeys": normalise_hotkeys(store.get("hotkeys")),
+                    "schedules": normalise_schedules(store.get("schedules")),
                     "auto_update": bool(store.get("auto_update", True)),
                     "update": _update_state_snapshot(update_state),
                 })
@@ -3447,6 +3993,29 @@ def make_app_handler(store, session_store, usage_store, app_token, on_launched=N
                 self._send_json({"ok": True, "usage": load_usage_store()})
             elif self.path == "/api/storage":
                 self._send_json(get_storage_report())
+            elif self.path.startswith("/api/export_bookwork"):
+                query = parse_qs(urlparse(self.path).query)
+                fmt = str((query.get("format") or ["html"])[0] or "html").strip().lower()
+                if fmt not in ("html", "md", "markdown"):
+                    self._send_json({"ok": False, "error": "Unsupported export format."}, 400)
+                    return
+                entries = _bookwork_export_entries()
+                if fmt == "html":
+                    body = _bookwork_export_html(entries).encode("utf-8")
+                    content_type = "text/html; charset=utf-8"
+                    filename = "turbosparx-bookwork-sheet.html"
+                else:
+                    body = _bookwork_export_markdown(entries).encode("utf-8")
+                    content_type = "text/markdown; charset=utf-8"
+                    filename = "turbosparx-bookwork-sheet.md"
+                self.send_response(200)
+                self.send_header("Content-Type", content_type)
+                self.send_header("Content-Disposition", f'attachment; filename="{filename}"')
+                self.send_header("Content-Length", str(len(body)))
+                self.send_header("Cache-Control", "no-store")
+                self.send_header("X-Content-Type-Options", "nosniff")
+                self.end_headers()
+                self.wfile.write(body)
             else:
                 self.send_response(404)
                 self.end_headers()
@@ -3550,6 +4119,8 @@ def make_app_handler(store, session_store, usage_store, app_token, on_launched=N
                     store["browser_support"] = normalise_browser_support(data.get("browser_support"))
                 if "auto_update" in data:
                     store["auto_update"] = bool(data.get("auto_update"))
+                if "hotkeys" in data:
+                    store["hotkeys"] = normalise_hotkeys(data.get("hotkeys"))
                 save_profiles_store(store)
                 save_usage_store(u)
                 usage_store.clear()
@@ -3562,6 +4133,7 @@ def make_app_handler(store, session_store, usage_store, app_token, on_launched=N
                     "preferred_browser": normalise_browser_preference(store.get("preferred_browser", "auto")),
                     "browser_support": normalise_browser_support(store.get("browser_support", [])),
                     "auto_update": bool(store.get("auto_update", True)),
+                    "hotkeys": normalise_hotkeys(store.get("hotkeys")),
                 })
 
             elif self.path == "/api/save_queue":
@@ -3584,10 +4156,64 @@ def make_app_handler(store, session_store, usage_store, app_token, on_launched=N
                     if qname not in cleaned:
                         cleaned.append(qname)
                 enabled = bool(data.get("queue_enabled", _queue_enabled(cleaned))) and bool(cleaned)
+                old_queue = _normalised_queue()
                 store["queue"] = cleaned
                 store["queue_enabled"] = enabled
+                if cleaned != old_queue:
+                    store["queue_progress"] = _empty_queue_progress()
                 save_profiles_store(store)
-                self._send_json({"ok": True, "queue": cleaned, "queue_enabled": enabled})
+                self._send_json({
+                    "ok": True,
+                    "queue": cleaned,
+                    "queue_enabled": enabled,
+                    "queue_progress": normalise_queue_progress(store.get("queue_progress")),
+                })
+
+            elif self.path == "/api/clear_queue_progress":
+                store["queue_progress"] = _empty_queue_progress()
+                save_profiles_store(store)
+                self._send_json({"ok": True, "queue_progress": store["queue_progress"]})
+
+            elif self.path == "/api/window_state":
+                saved = save_window_state(data)
+                if saved is None:
+                    self._send_json({"ok": False, "error": "Invalid window geometry."}, 400)
+                else:
+                    self._send_json({"ok": True, "window_state": saved})
+
+            elif self.path == "/api/save_schedules":
+                old_schedules = normalise_schedules(store.get("schedules"))
+                schedules = normalise_schedules(data.get("schedules"))
+                store["schedules"] = schedules
+                save_profiles_store(store)
+                try:
+                    task_sync = schedule_registrar(schedules, old_schedules)
+                    if not isinstance(task_sync, dict):
+                        task_sync = {"ok": False, "message": "Scheduled task sync returned an invalid result."}
+                except Exception as exc:
+                    task_sync = {"ok": False, "message": str(exc) or "Could not update scheduled tasks."}
+                self._send_json({"ok": True, "schedules": schedules, "task_sync": task_sync})
+
+            elif self.path == "/api/create_shortcut":
+                kind = str(data.get("kind", "desktop") or "desktop").strip().lower()
+                if kind not in ("desktop", "startmenu"):
+                    self._send_json({"ok": False, "error": "Shortcut kind must be desktop or startmenu."}, 400)
+                    return
+                name = str(data.get("name", "") or "").strip()[:80]
+                try:
+                    created = shortcut_creator(kind, name)
+                    if isinstance(created, tuple) and len(created) == 2:
+                        ok, message = bool(created[0]), str(created[1] or "")
+                    elif isinstance(created, dict):
+                        ok, message = bool(created.get("ok")), str(created.get("message") or created.get("error") or "")
+                    else:
+                        ok, message = bool(created), "Shortcut created." if created else "Could not create the shortcut."
+                except Exception as exc:
+                    ok, message = False, str(exc) or "Could not create the shortcut."
+                if not ok:
+                    self._send_json({"ok": False, "error": message or "Could not create the shortcut."}, 400)
+                else:
+                    self._send_json({"ok": True, "kind": kind, "message": message or "Shortcut created."})
 
             elif self.path == "/api/update/apply":
                 with UPDATE_STATE_LOCK:
@@ -3800,6 +4426,7 @@ def make_app_handler(store, session_store, usage_store, app_token, on_launched=N
                     self._send_json({"ok": False, "error": "Complete the profile before launching: " + ", ".join(launch_missing) + "."}, 400)
                     return
                 resume = bool(data.get("resume"))
+                resume_queue = bool(data.get("resume_queue"))
                 # Session settings may update an existing profile, but launching can
                 # never create a new profile implicitly from the dashboard payload.
                 store["profiles"][pname] = {
@@ -3848,9 +4475,18 @@ def make_app_handler(store, session_store, usage_store, app_token, on_launched=N
                                      + ", ".join(incomplete) + ".",
                         }, 400)
                         return
+                queue_start_index = 0
+                if queue_mode and resume_queue:
+                    saved_progress = normalise_queue_progress(store.get("queue_progress"))
+                    if (saved_progress["queue"] == queue_names
+                            and 0 <= saved_progress["next_index"] < len(queue_names)):
+                        queue_start_index = saved_progress["next_index"]
                 store["queue"] = queue_names
                 store["queue_enabled"] = bool(queue_mode and queue_names)
-                store["active_profile"] = queue_names[0] if queue_mode else pname
+                store["active_profile"] = (
+                    queue_names[queue_start_index]
+                    if queue_mode and queue_start_index < len(queue_names) else pname
+                )
                 theme = SINGLE_THEME
                 track_bw = bool(data.get("track_bookwork", True))
                 store["track_bookwork"] = track_bw
@@ -3884,15 +4520,19 @@ def make_app_handler(store, session_store, usage_store, app_token, on_launched=N
                         "browser_path":   selected_browser_path,
                         "theme":          theme,
                         "usage_cfg":      u_now,
+                        "hotkeys":        normalise_hotkeys(store.get("hotkeys")),
                     }
 
                 launch_cfg = _build_cfg(pname)
                 launch_cfg["queue_mode"] = queue_mode
                 launch_cfg["queue"] = [_build_cfg(qname) for qname in queue_names] if queue_mode else []
+                launch_cfg["queue_total"] = len(queue_names) if queue_mode else 1
+                launch_cfg["queue_start_index"] = queue_start_index if queue_mode else 0
                 self._send_json({
                     "ok": True,
                     "queue_mode": queue_mode,
-                    "queue_count": len(queue_names) if queue_mode else 1,
+                    "queue_count": (len(queue_names) - queue_start_index) if queue_mode else 1,
+                    "queue_start_index": queue_start_index if queue_mode else 0,
                     "version": APP_VERSION,
                 })
                 if on_launched:
@@ -3934,6 +4574,12 @@ async def launch_app_screen():
         worker_stop.set()
         threading.Timer(0.9, lambda: loop.call_soon_threadsafe(launch_event.set)).start()
 
+    def _schedule_registrar(schedules, old_schedules):
+        return sync_scheduled_tasks(schedules, old_schedules, APP_ROOT_DIR)
+
+    def _shortcut_creator(kind, name=""):
+        return create_shortcut(kind, name, APP_ROOT_DIR)
+
     def _auto_update_worker():
         disabled = str(os.environ.get("TURBOSPARX_DISABLE_UPDATE", "")).strip().lower()
         if disabled in ("1", "true", "yes", "on"):
@@ -3955,6 +4601,8 @@ async def launch_app_screen():
         on_maintenance_started=_on_maintenance_started,
         on_update_started=_on_update_started,
         update_state=update_state,
+        schedule_registrar=_schedule_registrar,
+        shortcut_creator=_shortcut_creator,
     )
 
 
@@ -3975,9 +4623,15 @@ async def launch_app_screen():
     app_url = f"http://127.0.0.1:{port}/"
     app_profile_dir = RUNTIME_DIR / f"app_profile_{browser_id}"
     app_profile_dir.mkdir(parents=True, exist_ok=True)
-    win_left, win_top, win_w, win_h = compute_window_bounds(
-        get_windows_work_area(), get_windows_dpi_scale(),
-    )
+    saved_window = load_window_state()
+    if saved_window:
+        win_left, win_top, win_w, win_h = (
+            saved_window["x"], saved_window["y"], saved_window["width"], saved_window["height"],
+        )
+    else:
+        win_left, win_top, win_w, win_h = compute_window_bounds(
+            get_windows_work_area(), get_windows_dpi_scale(),
+        )
 
     app_args = [
         f"--app={app_url}",
@@ -4058,7 +4712,16 @@ async def launch_app_screen():
                 STARTUP_STATUS_FILE.write_text("READY", encoding="utf-8")
             except Exception:
                 pass
+            try:
+                clear_update_pending_marker()
+            except Exception:
+                pass
             await apply_page_window_bounds(ctx, page)
+            if saved_window:
+                try:
+                    await apply_saved_window_bounds(ctx, page, saved_window)
+                except Exception:
+                    pass
             await page.wait_for_timeout(300)
             apply_window_icon_by_title(APP_NAME, ICON_FILE)
 
@@ -4141,6 +4804,10 @@ class SparxBot:
         self.model_order         = cfg.get("model_order") or self.ai_config.get("model_order", [])
         self.smart_save          = bool(cfg.get("smart_save", self.ai_config.get("smart_save", True)))
         self.display_layout      = normalise_hud_layout(cfg.get("layout", self.ai_config.get("layout", "corner")))
+        self.hotkeys             = normalise_hotkeys(
+            cfg.get("hotkeys") if isinstance(cfg.get("hotkeys"), dict)
+            else load_profiles_store().get("hotkeys")
+        )
         self.base_model          = cfg.get("model") or (self.model_order[0]["provider"] + ":" + self.model_order[0]["model"] if self.model_order else "")
         self.model_name          = self.base_model
 
@@ -4193,6 +4860,10 @@ class SparxBot:
         self.paused               = False
         self._last_hotkey_ts      = 0.0
         self._last_ui_pause_req   = 0
+        self._last_ui_skip_req    = 0
+        self._last_ui_recapture_req = 0
+        self.skip_question_requested = False
+        self.recapture_requested  = False
         self._ai_interrupt_flag   = False
         self._cap_triggered       = False
 
@@ -4348,28 +5019,48 @@ class SparxBot:
                     pass
         return total
 
+    def _hotkey_label(self, key):
+        value = str(self.hotkeys.get(key) or DEFAULT_HOTKEYS.get(key, "") or "")
+        return "+".join(part.capitalize() for part in value.split("+") if part)
+
     async def _sync_hud_controls(self, page):
         try:
             flags = await page.evaluate("""
             (() => ({
               terminated: Boolean(window.__turbosparx_terminated),
               pauseReq: Number(window.__turbosparx_pause_toggle_req || 0),
+              skipReq: Number(window.__turbosparx_skip_question_req || 0),
+              recaptureReq: Number(window.__turbosparx_recapture_req || 0),
               uiPaused: Boolean(window.__turbosparx_paused),
               aiInterrupted: Boolean(window.__turbosparx_ai_interrupted)
             }))();
             """)
             if flags.get("terminated") and not self.terminate_requested:
-                print("\n[Stop] HUD Stop / Ctrl+O triggered.")
+                print(f"\n[Stop] HUD Stop / {self._hotkey_label('stop')} triggered.")
                 self.terminate_requested = True
             if flags.get("aiInterrupted"):
                 self._ai_interrupt_flag = True
                 await page.evaluate("window.__turbosparx_ai_interrupted = false;")
+            skip_req = int(flags.get("skipReq", 0) or 0)
+            if skip_req != self._last_ui_skip_req:
+                self._last_ui_skip_req = skip_req
+                if skip_req > 0:
+                    self.skip_question_requested = True
+                    self._ai_interrupt_flag = True
+                    print(f"\n[Skip] Skipping current question via HUD / {self._hotkey_label('skip')}.")
+            recapture_req = int(flags.get("recaptureReq", 0) or 0)
+            if recapture_req != self._last_ui_recapture_req:
+                self._last_ui_recapture_req = recapture_req
+                if recapture_req > 0:
+                    self.recapture_requested = True
+                    self._ai_interrupt_flag = True
+                    print(f"\n[Recapture] Re-capturing screenshot via HUD / {self._hotkey_label('screenshot')}.")
             req = int(flags.get("pauseReq", 0) or 0)
             if req != self._last_ui_pause_req:
                 self._last_ui_pause_req = req
                 if (time.monotonic() - self._last_hotkey_ts) > 0.45:
                     self.paused = bool(flags.get("uiPaused"))
-                    print(f"\n[{'Paused' if self.paused else 'Resumed'}] Toggled via HUD / Alt+H.")
+                    print(f"\n[{'Paused' if self.paused else 'Resumed'}] Toggled via HUD / {self._hotkey_label('pause')}.")
         except Exception:
             pass
 
@@ -4386,7 +5077,7 @@ class SparxBot:
         await self._sync_hud_controls(page)
         if not self.paused or self.terminate_requested:
             return
-        await self._set_ai_state(page, "paused", "Paused (Alt+H to resume)")
+        await self._set_ai_state(page, "paused", f"Paused ({self._hotkey_label('pause')} to resume)")
         while self.paused and not self.terminate_requested:
             await asyncio.sleep(0.15)
             await self._sync_hud_controls(page)
@@ -4477,9 +5168,9 @@ class SparxBot:
             self.terminate_requested = True
             return True
         else:
-            print(f"\n[Cap] {reason} reached! Pausing bot (press Alt+H to continue).")
+            print(f"\n[Cap] {reason} reached! Pausing bot (press {self._hotkey_label('pause')} to continue).")
             self.paused = True
-            await self._set_ai_state(page, "paused", f"{reason} reached! Paused (Alt+H)")
+            await self._set_ai_state(page, "paused", f"{reason} reached! Paused ({self._hotkey_label('pause')})")
             return True
 
     async def _update_hud(self, page, action=""):
@@ -4513,6 +5204,23 @@ class SparxBot:
                 self.hud_theme = theme_now
 
             await self._sync_hud_controls(page)
+            hotkey_labels = {
+                "pause": self._hotkey_label("pause"),
+                "skip": self._hotkey_label("skip"),
+                "stop": self._hotkey_label("stop"),
+                "screenshot": self._hotkey_label("screenshot"),
+            }
+            try:
+                await page.evaluate(
+                    """(hk) => {
+                      window.__turbosparx_hotkeys = hk;
+                      const hint = document.getElementById('ts-hint');
+                      if (hint) hint.innerText = hk.pause + ' pause \u2022 ' + hk.skip + ' skip \u2022 ' + hk.stop + ' stop';
+                    }""",
+                    hotkey_labels,
+                )
+            except Exception:
+                pass
 
             has_cap = (self.token_cap > 0 or self.spending_cap_usd > 0)
             cap_pct = self._compute_cap_pct()
@@ -4773,10 +5481,19 @@ class SparxBot:
             body_low = (await page.inner_text("body", timeout=self._adaptive_ms(5000, minimum=5000, maximum=25000))).lower()
             if "/student/homework" in url_low or "homework due" in body_low:
                 return False
-            cont_btn = page.locator("button:visible, a:visible, [role='button']:visible").filter(
-                has_text=re.compile(r"^\s*continue\s*$", re.I)
-            ).first
-            if await cont_btn.is_visible(timeout=250) and await self._is_button_enabled(cont_btn):
+            cont_pattern = re.compile(r"^\s*continue\s*$", re.I)
+            cont_btn = await self._role_control(page, ("button", "link"), cont_pattern)
+            if cont_btn is None:
+                cont_btn = page.locator("button:visible, a:visible, [role='button']:visible").filter(
+                    has_text=cont_pattern
+                ).first
+            cont_ready = await cont_btn.is_visible(timeout=250)
+            if not cont_ready:
+                text_btn = await self._text_control(page, cont_pattern, timeout=250)
+                if text_btn is not None:
+                    cont_btn = text_btn
+                    cont_ready = True
+            if cont_ready and await self._is_button_enabled(cont_btn):
                 await self._update_hud(page, "Clicking Continue...")
                 await self._safe_click(cont_btn)
                 await page.wait_for_timeout(1000)
@@ -5298,6 +6015,57 @@ class SparxBot:
                 continue
         return None
 
+    async def _role_control(self, page, roles, name, timeout=None, exact=False, last=False):
+        """Prefer accessible Playwright role locators over brittle CSS selectors.
+
+        Returns ``None`` when the page exposes no ``get_by_role`` (the fake pages
+        used by tests) or no matching control is present, so callers fall back to
+        their exact legacy selectors.
+        """
+        get_role = getattr(page, "get_by_role", None)
+        if not callable(get_role):
+            return None
+        if isinstance(roles, str):
+            roles = (roles,)
+        for role in roles:
+            try:
+                candidate = get_role(role, name=name, exact=exact)
+                if await candidate.count() <= 0:
+                    continue
+                loc = candidate.last if last else candidate.first
+                if timeout is not None and not await loc.is_visible(timeout=timeout):
+                    continue
+                return loc
+            except Exception:
+                continue
+        return None
+
+    async def _label_control(self, page, label, timeout=180):
+        """Prefer get_by_label for form fields instead of placeholder/type guesses."""
+        get_label = getattr(page, "get_by_label", None)
+        if not callable(get_label):
+            return None
+        try:
+            loc = get_label(label).first
+            if await loc.is_visible(timeout=timeout):
+                return loc
+        except Exception:
+            pass
+        return None
+
+    async def _text_control(self, page, text, timeout=180, exact=False):
+        """Prefer get_by_text for loose text controls when no role matches."""
+        get_text = getattr(page, "get_by_text", None)
+        if not callable(get_text):
+            return None
+        try:
+            loc = get_text(text, exact=exact).first
+            if await loc.is_visible(timeout=timeout):
+                return loc
+        except Exception:
+            pass
+        return None
+
     # ── COOKIES / CONSENT ───────────────────────────────────────────
 
     async def _accept_cookie_banner_once(self, page):
@@ -5498,13 +6266,28 @@ class SparxBot:
             is_auth_page = "auth.sparx-learning.com" in url_low
             if not is_auth_page:
                 try:
-                    is_auth_page = await page.locator("input[type='password']:visible").count() > 0
+                    is_auth_page = (
+                        await self._label_control(page, re.compile(r"password", re.I), timeout=250)
+                    ) is not None
+                    if not is_auth_page:
+                        is_auth_page = await page.locator("input[type='password']:visible").count() > 0
                 except Exception:
                     is_auth_page = False
             if not is_auth_page:
                 return ""
         except Exception:
             return ""
+        alert = await self._role_control(
+            page, "alert", None,
+            timeout=self._adaptive_ms(120, minimum=120, maximum=1500),
+        )
+        if alert is not None:
+            try:
+                txt = re.sub(r"\s+", " ", (await alert.inner_text(timeout=self._adaptive_ms(1500, minimum=1000, maximum=8000)) or "")).strip()
+                if txt:
+                    return txt[:300]
+            except Exception:
+                pass
         for sel in (
             "div.error:visible",
             ".error:visible",
@@ -5523,7 +6306,12 @@ class SparxBot:
         return ""
 
     async def _find_login_button(self, page):
-        loc = await self._first_visible_locator(page, LOGIN_BUTTON_SELECTORS)
+        loc = await self._role_control(
+            page, "button", re.compile(r"log\s*in", re.I),
+            timeout=self._adaptive_ms(180, minimum=180, maximum=1500),
+        )
+        if loc is None:
+            loc = await self._first_visible_locator(page, LOGIN_BUTTON_SELECTORS)
         if loc is not None:
             return loc
         try:
@@ -5550,14 +6338,19 @@ class SparxBot:
         await self._handle_cookies(page)
         btn = await self._find_login_button(page)
         if btn is None:
-            try:
-                btn = page.locator("a:visible, button:visible, [role='button']:visible").filter(
-                    has_text=re.compile(r"(?:^|\s)log\s*in(?:\s|$)", re.I)
-                ).first
-                if not await btn.is_visible(timeout=500):
+            login_re = re.compile(r"(?:^|\s)log\s*in(?:\s|$)", re.I)
+            btn = await self._role_control(page, ("link", "button"), login_re, timeout=500)
+            if btn is None:
+                btn = await self._text_control(page, login_re, timeout=500)
+            if btn is None:
+                try:
+                    legacy_btn = page.locator("a:visible, button:visible, [role='button']:visible").filter(
+                        has_text=login_re
+                    ).first
+                    if await legacy_btn.is_visible(timeout=500):
+                        btn = legacy_btn
+                except Exception:
                     btn = None
-            except Exception:
-                btn = None
         if btn is None:
             return False
         await self._update_hud(page, "Opening the Sparx login page...")
@@ -5626,6 +6419,12 @@ class SparxBot:
         pacer = self._adaptive_timing()
 
         async def _continue_btn():
+            btn = await self._role_control(
+                page, "button", re.compile(r"^\s*(?:continue|confirm|next)\s*$", re.I),
+                timeout=pacer.ms(250, minimum=250, maximum=3000),
+            )
+            if btn is not None:
+                return btn
             btn = page.locator(
                 "button:visible:has-text('Continue'), [role='button']:visible:has-text('Continue'), "
                 "button:visible:has-text('Confirm'), button:visible:has-text('Next')"
@@ -5653,7 +6452,17 @@ class SparxBot:
         if state != "select_school":
             return state in ("auth", "homework", "app")
 
-        school_input = await self._first_visible_locator(page, SCHOOL_INPUT_SELECTORS)
+        school_input = await self._role_control(
+            page, ("searchbox", "textbox"), re.compile(r"school", re.I),
+            timeout=self._adaptive_ms(180, minimum=180, maximum=1500),
+        )
+        if school_input is None:
+            school_input = await self._label_control(
+                page, re.compile(r"school", re.I),
+                timeout=self._adaptive_ms(180, minimum=180, maximum=1500),
+            )
+        if school_input is None:
+            school_input = await self._first_visible_locator(page, SCHOOL_INPUT_SELECTORS)
         if school_input is not None:
             await self._update_hud(page, f"Entering school: '{school_name}'...")
             chosen = False
@@ -5672,7 +6481,12 @@ class SparxBot:
                 nudged = False
                 deadline = loop.time() + pacer.seconds(6.0, minimum=6.0, maximum=45.0)
                 while loop.time() < deadline and not self.terminate_requested:
-                    option = await self._first_visible_locator(page, SCHOOL_OPTION_SELECTORS, timeout=120)
+                    option = await self._role_control(
+                        page, "option", re.compile(re.escape(school_name), re.I),
+                        timeout=self._adaptive_ms(120, minimum=120, maximum=1000),
+                    )
+                    if option is None:
+                        option = await self._first_visible_locator(page, SCHOOL_OPTION_SELECTORS, timeout=120)
                     if option is not None:
                         break
                     if not nudged and loop.time() >= nudge_at:
@@ -6615,9 +7429,14 @@ class SparxBot:
                 return True
 
             if all(p["isGreenDone"] for p in pills):
-                summary_btn = page.locator("button:visible, a:visible, [role='button']:visible, [role='tab']:visible").filter(
-                    has_text=re.compile(r"^\s*(?:view\s+)?summary\s*$", re.I)
-                ).last
+                summary_re = re.compile(r"^\s*(?:view\s+)?summary\s*$", re.I)
+                summary_btn = await self._role_control(
+                    page, ("button", "link", "tab"), summary_re, last=True,
+                )
+                if summary_btn is None:
+                    summary_btn = page.locator("button:visible, a:visible, [role='button']:visible, [role='tab']:visible").filter(
+                        has_text=summary_re
+                    ).last
                 if await summary_btn.is_visible(timeout=300):
                     await self._update_hud(page, "Task complete -> opening Summary...")
                     await self._safe_click(summary_btn)
@@ -7637,9 +8456,12 @@ class SparxBot:
 
         submitted = False
         if entry_verified:
-            tt_submit = page.locator("button:visible, [role='button']:visible").filter(
-                has_text=re.compile(r"^\s*(?:submit(?:\s+answer)?|enter|ok|check(?:\s+answer)?)\s*$", re.I)
-            ).first
+            tt_submit_re = re.compile(r"^\s*(?:submit(?:\s+answer)?|enter|ok|check(?:\s+answer)?)\s*$", re.I)
+            tt_submit = await self._role_control(page, "button", tt_submit_re)
+            if tt_submit is None:
+                tt_submit = page.locator("button:visible, [role='button']:visible").filter(
+                    has_text=tt_submit_re
+                ).first
             try:
                 if await tt_submit.is_visible(timeout=180):
                     if await self._is_button_enabled(tt_submit):
@@ -8634,6 +9456,21 @@ class SparxBot:
         await self._detect_current_code(page)
         code_key = self.current_code if self.current_code != "--" else page.url
 
+        if self.skip_question_requested:
+            self.skip_question_requested = False
+            self.recapture_requested = False
+            self._ai_interrupt_flag = False
+            self.permanently_skipped.add(code_key)
+            await self._update_hud(page, f"Skipped {code_key} -> moving on...")
+            if not await self._advance_or_retry_pills(page):
+                await self._exit_task_to_list(page)
+            return
+        if self.recapture_requested:
+            self.recapture_requested = False
+            self._ai_interrupt_flag = False
+            self.question_attempts[code_key] = 0
+            await self._update_hud(page, f"Recapturing {code_key}...")
+
         if code_key in self.permanently_skipped:
             await self._update_hud(page, f"{code_key} permanently skipped -> moving on...")
             if not await self._advance_or_retry_pills(page):
@@ -8655,7 +9492,11 @@ class SparxBot:
 
         is_final_retry = attempts >= 3
 
-        try_again = page.locator("button:has-text('Try again'):visible, button:has-text('Second chance'):visible").first
+        try_again = await self._role_control(
+            page, "button", re.compile(r"try\s+again|second\s+chance", re.I)
+        )
+        if try_again is None:
+            try_again = page.locator("button:has-text('Try again'):visible, button:has-text('Second chance'):visible").first
         try:
             if await try_again.is_visible(timeout=400):
                 await self._update_hud(page, f"{code_key}: Clicking 'Try again'...")
@@ -8665,9 +9506,12 @@ class SparxBot:
         except Exception:
             pass
 
-        answer_btn = page.locator("button:visible, [role='button']:visible, a:visible").filter(
-            has_text=re.compile(r"^\s*answer\s*$", re.I)
-        ).first
+        answer_re = re.compile(r"^\s*answer\s*$", re.I)
+        answer_btn = await self._role_control(page, ("button", "link"), answer_re)
+        if answer_btn is None:
+            answer_btn = page.locator("button:visible, [role='button']:visible, a:visible").filter(
+                has_text=answer_re
+            ).first
 
         # Only return from a keypad-only sub-screen; never leave an inline interactive question!
         try:
@@ -8770,6 +9614,21 @@ class SparxBot:
             )
 
         answer_text = await run_ai(question_images, q_clip, saved_pct)
+        if self.skip_question_requested:
+            self.skip_question_requested = False
+            self.recapture_requested = False
+            self._ai_interrupt_flag = False
+            self.permanently_skipped.add(code_key)
+            await self._update_hud(page, f"Skipped {code_key} -> moving on...")
+            if not await self._advance_or_retry_pills(page):
+                await self._exit_task_to_list(page)
+            return
+        if self.recapture_requested:
+            self.recapture_requested = False
+            self._ai_interrupt_flag = False
+            self.question_attempts[code_key] = 0
+            await self._update_hud(page, f"Recapturing {code_key}...")
+            return
         if self.terminate_requested:
             return
         if self._ai_interrupt_flag:
@@ -8989,9 +9848,12 @@ class SparxBot:
 
         await page.wait_for_timeout(450)
 
-        submit_btn = page.locator("button:visible, [role='button']:visible, a:visible").filter(
-            has_text=re.compile(r"^\s*(?:submit(?:\s+answer)?|check(?:\s+answer)?|mark(?:\s+answer)?|verify(?:\s+answer)?|enter)\s*$", re.I)
-        ).first
+        submit_re = re.compile(r"^\s*(?:submit(?:\s+answer)?|check(?:\s+answer)?|mark(?:\s+answer)?|verify(?:\s+answer)?|enter)\s*$", re.I)
+        submit_btn = await self._role_control(page, ("button", "link"), submit_re)
+        if submit_btn is None:
+            submit_btn = page.locator("button:visible, [role='button']:visible, a:visible").filter(
+                has_text=submit_re
+            ).first
 
         # 3. Verify Submit is actually enabled before submitting; if still disabled, run mouse recovery
         for fix_try in range(2):
@@ -9231,9 +10093,12 @@ class SparxBot:
 
     async def _click_bookwork_submit(self, page):
         """Find and click the Submit/Check button on a Bookwork Check screen."""
-        submit_loc = page.locator(
-            "button:visible, [role='button']:visible"
-        ).filter(has_text=re.compile(r"^\s*(?:submit(?:\s+answer)?|check(?:\s+answer)?|confirm)\s*$", re.I)).first
+        bw_submit_re = re.compile(r"^\s*(?:submit(?:\s+answer)?|check(?:\s+answer)?|confirm)\s*$", re.I)
+        submit_loc = await self._role_control(page, "button", bw_submit_re)
+        if submit_loc is None:
+            submit_loc = page.locator(
+                "button:visible, [role='button']:visible"
+            ).filter(has_text=bw_submit_re).first
 
         try:
             if await submit_loc.is_visible(timeout=800):
@@ -9254,15 +10119,21 @@ class SparxBot:
         except Exception:
             body = ""
 
-        submit_btn_probe = page.locator(
-            "button:visible, [role='button']:visible"
-        ).filter(has_text=re.compile(r"^\s*(?:submit(?:\s+answer)?|check(?:\s+answer)?|confirm)\s*$", re.I)).first
-        after_btn = page.locator(
-            "button:has-text('Continue'):visible, "
-            "button:has-text('Start question'):visible, "
-            "button:has-text('Retry question'):visible, "
-            "button:has-text('Got it'):visible, a:has-text('Continue'):visible"
-        ).first
+        bw_probe_re = re.compile(r"^\s*(?:submit(?:\s+answer)?|check(?:\s+answer)?|confirm)\s*$", re.I)
+        submit_btn_probe = await self._role_control(page, "button", bw_probe_re)
+        if submit_btn_probe is None:
+            submit_btn_probe = page.locator(
+                "button:visible, [role='button']:visible"
+            ).filter(has_text=bw_probe_re).first
+        after_re = re.compile(r"continue|start question|retry question|got it", re.I)
+        after_btn = await self._role_control(page, ("button", "link"), after_re)
+        if after_btn is None:
+            after_btn = page.locator(
+                "button:has-text('Continue'):visible, "
+                "button:has-text('Start question'):visible, "
+                "button:has-text('Retry question'):visible, "
+                "button:has-text('Got it'):visible, a:has-text('Continue'):visible"
+            ).first
         try:
             has_submit = await submit_btn_probe.is_visible(timeout=250)
         except Exception:
@@ -9775,8 +10646,11 @@ class SparxBot:
     async def run(self):
         async with async_playwright() as pw:
             if keyboard:
+                hotkeys = normalise_hotkeys(self.hotkeys)
+                self.hotkeys = hotkeys
+
                 def on_global_terminate():
-                    print("\n[Stop] Ctrl+O pressed! Stopping after current step...")
+                    print(f"\n[Stop] {self._hotkey_label('stop')} pressed! Stopping after current step...")
                     self.terminate_requested = True
 
                 def on_global_pause():
@@ -9785,12 +10659,30 @@ class SparxBot:
                         return
                     self._last_hotkey_ts = now
                     self.paused = not self.paused
-                    print(f"\n[{'Paused' if self.paused else 'Resumed'}] Alt+H pressed.")
+                    print(f"\n[{'Paused' if self.paused else 'Resumed'}] {self._hotkey_label('pause')} pressed.")
+
+                def on_global_skip():
+                    self.skip_question_requested = True
+                    self._ai_interrupt_flag = True
+                    print(f"\n[Skip] {self._hotkey_label('skip')} pressed! Skipping current question...")
+
+                def on_global_recapture():
+                    self.recapture_requested = True
+                    self._ai_interrupt_flag = True
+                    print(f"\n[Recapture] {self._hotkey_label('screenshot')} pressed! Re-capturing screenshot...")
 
                 try:
-                    keyboard.add_hotkey("ctrl+o", on_global_terminate)
-                    keyboard.add_hotkey("alt+h", on_global_pause)
-                    print("  [i] Global Alt+H (pause) & Ctrl+O (stop) shortcuts activated.")
+                    keyboard.add_hotkey(hotkeys["stop"], on_global_terminate)
+                    keyboard.add_hotkey(hotkeys["pause"], on_global_pause)
+                    keyboard.add_hotkey(hotkeys["skip"], on_global_skip)
+                    keyboard.add_hotkey(hotkeys["screenshot"], on_global_recapture)
+                    print(
+                        "  [i] Global shortcuts activated: "
+                        f"{self._hotkey_label('pause')} (pause), "
+                        f"{self._hotkey_label('skip')} (skip), "
+                        f"{self._hotkey_label('stop')} (stop), "
+                        f"{self._hotkey_label('screenshot')} (recapture)."
+                    )
                 except Exception as e:
                     print(f"  [!] Keyboard hook skipped: {e}")
 
@@ -9918,16 +10810,22 @@ class SparxBot:
                             self.skipped_tasks.add(self.current_task_key)
 
                         # 5. Post-question / Task-complete transition buttons (including Continue on right/wrong screens)
-                        transition_btn = page.locator(
-                            "button:has-text('Next question'):visible, "
-                            "a:has-text('Next question'):visible, "
-                            "button:has-text('Back to task list'):visible, "
-                            "a:has-text('Back to task list'):visible, "
-                            "button:has-text('Back to tasks'):visible, "
-                            "button:has-text('Back to homework'):visible, "
-                            "button:has-text('View summary'):visible, "
-                            "button:has-text('Finish'):visible"
-                        ).first
+                        transition_re = re.compile(
+                            r"next question|back to task list|back to tasks|back to homework|view summary|finish",
+                            re.I,
+                        )
+                        transition_btn = await self._role_control(page, ("button", "link"), transition_re)
+                        if transition_btn is None:
+                            transition_btn = page.locator(
+                                "button:has-text('Next question'):visible, "
+                                "a:has-text('Next question'):visible, "
+                                "button:has-text('Back to task list'):visible, "
+                                "a:has-text('Back to task list'):visible, "
+                                "button:has-text('Back to tasks'):visible, "
+                                "button:has-text('Back to homework'):visible, "
+                                "button:has-text('View summary'):visible, "
+                                "button:has-text('Finish'):visible"
+                            ).first
                         try:
                             if await transition_btn.is_visible(timeout=250):
                                 idle_cycles = 0
@@ -9947,9 +10845,14 @@ class SparxBot:
 
                         # End-of-task green banner Summary button
                         if "correct!" in body or "great work" in body:
-                            summary_action = page.locator(
-                                "button:visible, a:visible, [role='button']:visible"
-                            ).filter(has_text=re.compile(r"^\s*summary\s*$", re.I)).last
+                            end_summary_re = re.compile(r"^\s*summary\s*$", re.I)
+                            summary_action = await self._role_control(
+                                page, ("button", "link"), end_summary_re, last=True,
+                            )
+                            if summary_action is None:
+                                summary_action = page.locator(
+                                    "button:visible, a:visible, [role='button']:visible"
+                                ).filter(has_text=end_summary_re).last
                             try:
                                 if await summary_action.is_visible(timeout=250):
                                     idle_cycles = 0
@@ -9962,12 +10865,20 @@ class SparxBot:
                                 pass
 
                         # 6. Active Question Screen
-                        has_answer_btn = await page.locator("button:visible, [role='button']:visible, a:visible").filter(
-                            has_text=re.compile(r"^\s*answer\s*$", re.I)
-                        ).count() > 0
-                        submit_controls = page.locator("button:visible, [role='button']:visible, a:visible").filter(
-                            has_text=re.compile(r"^\s*(?:submit(?:\s+answer)?|check(?:\s+answer)?|mark(?:\s+answer)?|verify(?:\s+answer)?|enter)\s*$", re.I)
-                        )
+                        loop_answer_re = re.compile(r"^\s*answer\s*$", re.I)
+                        answer_controls = await self._role_control(page, ("button", "link"), loop_answer_re)
+                        if answer_controls is not None:
+                            has_answer_btn = True
+                        else:
+                            has_answer_btn = await page.locator("button:visible, [role='button']:visible, a:visible").filter(
+                                has_text=loop_answer_re
+                            ).count() > 0
+                        loop_submit_re = re.compile(r"^\s*(?:submit(?:\s+answer)?|check(?:\s+answer)?|mark(?:\s+answer)?|verify(?:\s+answer)?|enter)\s*$", re.I)
+                        submit_controls = await self._role_control(page, ("button", "link"), loop_submit_re)
+                        if submit_controls is None:
+                            submit_controls = page.locator("button:visible, [role='button']:visible, a:visible").filter(
+                                has_text=loop_submit_re
+                            )
                         has_submit_btn = await submit_controls.count() > 0
                         revision_context = any(term in url or term in body for term in ("revision", "revise", "revision practice"))
                         revision_inputs = False
@@ -10138,37 +11049,176 @@ class SparxBot:
                     print(f"  [Shutdown] Browser close note: {close_error}")
 
 
+def _queue_profile_names(queue):
+    """Return stable display names for every entry in a queue config list."""
+    names = []
+    for index, entry in enumerate(queue if isinstance(queue, list) else [], 1):
+        if isinstance(entry, dict):
+            names.append(str(entry.get("profile_name") or f"Profile {index}"))
+        else:
+            names.append(f"Profile {index}")
+    return names
+
+
+async def _run_queue(queue, *, total=None, start_index=0):
+    """Run queued profiles sequentially, persisting resume progress after each one."""
+    if not isinstance(queue, list) or not queue:
+        return True
+    names_all = _queue_profile_names(queue)
+    try:
+        total = int(total or len(queue))
+    except (TypeError, ValueError):
+        total = len(queue)
+    total = max(total, len(queue))
+    try:
+        start_index = max(0, int(start_index or 0))
+    except (TypeError, ValueError):
+        start_index = 0
+    for index in range(start_index, len(queue)):
+        entry = queue[index]
+        if not isinstance(entry, dict):
+            continue
+        run_cfg = dict(entry)
+        run_cfg["queue_mode"] = True
+        run_cfg["logout_after"] = index < len(queue) - 1
+        name = names_all[index] if index < len(names_all) else f"Profile {index + 1}"
+        save_queue_progress(names_all, index, index, total=total)
+        if total > 1:
+            print(f"\n[Queue] Profile {index + 1}/{total}: {name}")
+            add_live_log(f"Queue {index + 1}/{total} · {name}", "info")
+        bot = SparxBot(run_cfg)
+        try:
+            await bot.run()
+        finally:
+            if keyboard:
+                try:
+                    keyboard.unhook_all()
+                except Exception:
+                    pass
+        if bot.terminate_requested:
+            save_queue_progress(names_all, index, index, total=total)
+            if index < total - 1:
+                print(f"[Queue] Stopped at profile {index + 1}/{total}; remaining profiles were not started.")
+            return False
+        save_queue_progress(names_all, index + 1, index + 1, total=total)
+    clear_queue_progress()
+    return True
+
+
+def _build_scheduled_cfg(store, profile_name, ai_config, model_order, api_key,
+                         browser_id, browser_path, usage_store):
+    profiles = store.get("profiles") if isinstance(store.get("profiles"), dict) else {}
+    saved = profiles.get(profile_name) or {}
+    saved_resume = bool(saved.get("resume", False))
+    session_store = load_session_store()
+    profile_session = get_profile_session(session_store, profile_name)
+    first_model = (model_order[0]["provider"] + ":" + model_order[0]["model"]) if model_order else ""
+    return {
+        "api_key": api_key,
+        "ai_config": ai_config,
+        "model_order": model_order,
+        "smart_save": ai_config.get("smart_save", True),
+        "layout": ai_config.get("layout", "corner"),
+        "profile_name": profile_name,
+        "username": str(saved.get("username", "")).strip(),
+        "password": str(saved.get("password", "")),
+        "school": str(saved.get("school", "")).strip(),
+        "delay_sec": int(saved.get("delay_sec", 2) or 2),
+        "model": first_model,
+        "resume": saved_resume,
+        "track_bookwork": bool(saved.get("track_bookwork", True)),
+        "saved_data": profile_session if saved_resume else {},
+        "brave_path": find_brave(),
+        "browser_id": browser_id,
+        "browser_path": browser_path,
+        "theme": SINGLE_THEME,
+        "usage_cfg": usage_store,
+        "hotkeys": normalise_hotkeys(store.get("hotkeys")),
+    }
+
+
+async def async_scheduled_main():
+    """Run the saved queue from a scheduled task without opening the dashboard."""
+    try:
+        STARTUP_STATUS_FILE.parent.mkdir(parents=True, exist_ok=True)
+        STARTUP_STATUS_FILE.write_text("READY", encoding="utf-8")
+    except Exception:
+        pass
+    try:
+        clear_update_pending_marker()
+    except Exception:
+        pass
+    store = load_profiles_store()
+    profiles = store.get("profiles") if isinstance(store.get("profiles"), dict) else {}
+    queue_names = []
+    if isinstance(store.get("queue"), list):
+        for item in store["queue"]:
+            qname = str(item or "").strip()
+            if qname and qname in profiles and qname not in queue_names:
+                queue_names.append(qname)
+    if not queue_names:
+        print("[Scheduled] No saved queue is configured; skipping this run.")
+        notify_scheduled_done("Scheduled TurboSparx run skipped: no saved queue is configured.")
+        return
+    ai_config = load_ai_config()
+    model_order = ai_config.get("model_order", [])
+    if not any(v.get("key") for v in ai_config.get("providers", {}).values()) or not model_order:
+        print("[Scheduled] AI provider key or models are missing; skipping this run.")
+        notify_scheduled_done("Scheduled TurboSparx run skipped: add an AI provider key and load models.")
+        return
+    api_key = ai_config["providers"].get("gemini", {}).get("key", "")
+    browser_id, browser_path = resolve_browser(store.get("preferred_browser", "auto"))
+    usage_store = load_usage_store()
+    queue_cfgs = []
+    runnable_names = []
+    for qname in queue_names:
+        profile = profiles.get(qname) or {}
+        if (not str(profile.get("school", "")).strip()
+                or not str(profile.get("username", "")).strip()
+                or not str(profile.get("password", ""))):
+            continue
+        queue_cfgs.append(_build_scheduled_cfg(
+            store, qname, ai_config, model_order, api_key,
+            browser_id, browser_path, usage_store,
+        ))
+        runnable_names.append(qname)
+    if not queue_cfgs:
+        print("[Scheduled] Saved queue profiles are incomplete; skipping this run.")
+        notify_scheduled_done("Scheduled TurboSparx run skipped: complete the saved queue profiles first.")
+        return
+    progress = normalise_queue_progress(store.get("queue_progress"))
+    start_index = 0
+    if progress["queue"] == runnable_names and 0 <= progress["next_index"] < len(queue_cfgs):
+        start_index = progress["next_index"]
+    total = len(queue_cfgs)
+    for qcfg in queue_cfgs:
+        qcfg["queue_mode"] = True
+        qcfg["queue_total"] = total
+        qcfg["queue_start_index"] = start_index
+    completed_all = await _run_queue(queue_cfgs, total=total, start_index=start_index)
+    after = normalise_queue_progress(load_profiles_store().get("queue_progress"))
+    if completed_all:
+        notify_scheduled_done(f"Scheduled queue finished: all {total} profile(s) completed.")
+    else:
+        done = after.get("completed", start_index)
+        notify_scheduled_done(f"Scheduled queue stopped after {done}/{total} profile(s).")
+
+
 async def async_main():
+    if is_scheduled_run():
+        await async_scheduled_main()
+        return
     cfg = await launch_app_screen()
     if not cfg:
         print("  Launcher closed.")
         return
     queue = cfg.get("queue") if cfg.get("queue_mode") else None
     if isinstance(queue, list) and queue:
-        total = len(queue)
-        for index, entry in enumerate(queue, 1):
-            if not isinstance(entry, dict):
-                continue
-            run_cfg = dict(entry)
-            run_cfg["queue_mode"] = True
-            run_cfg["logout_after"] = index < total
-            name = run_cfg.get("profile_name") or f"Profile {index}"
-            if total > 1:
-                print(f"\n[Queue] Profile {index}/{total}: {name}")
-                add_live_log(f"Queue {index}/{total} · {name}", "info")
-            bot = SparxBot(run_cfg)
-            try:
-                await bot.run()
-            finally:
-                if keyboard:
-                    try:
-                        keyboard.unhook_all()
-                    except Exception:
-                        pass
-            if bot.terminate_requested:
-                if index < total:
-                    print(f"[Queue] Stopped at profile {index}/{total}; remaining profiles were not started.")
-                break
+        await _run_queue(
+            queue,
+            total=cfg.get("queue_total", len(queue)),
+            start_index=cfg.get("queue_start_index", 0),
+        )
         return
     run_cfg = dict(cfg)
     run_cfg["queue_mode"] = False
@@ -10179,6 +11229,13 @@ async def async_main():
 
 def main():
     try:
+        # Apply the cached pricing manifest offline, then refresh it in the
+        # background so cost estimates stay accurate without a full release.
+        try:
+            ensure_pricing_loaded(cache_path=PRICING_CACHE_FILE)
+            sync_pricing_async(cache_path=PRICING_CACHE_FILE)
+        except Exception:
+            pass
         asyncio.run(async_main())
     finally:
         # Do not leave keyboard's global listener/hotkeys running after the
@@ -10201,3 +11258,4 @@ if __name__ == "__main__":
             STARTUP_STATUS_FILE.write_text("FAILED|TurboSparx could not start. Check runtime\\startup.log for details.", encoding="utf-8")
         except Exception:
             pass
+        sys.exit(1)

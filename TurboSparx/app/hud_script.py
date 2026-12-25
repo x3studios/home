@@ -152,6 +152,7 @@ HUD_SCRIPT = r"""
       }
       #turbosparx-hud #ts-status-dot { width:7px !important; height:7px !important; border-radius:0 !important; }
       #turbosparx-hud #ts-btn-interrupt,
+      #turbosparx-hud #ts-btn-recapture, #turbosparx-hud #ts-btn-skip,
       #turbosparx-hud #ts-btn-pause, #turbosparx-hud #ts-btn-terminate {
         border-radius:0 !important; font-family:"Cascadia Mono","SF Mono","Consolas",ui-monospace,monospace !important;
         font-size:9.5px !important; font-weight:500 !important; letter-spacing:.08em !important; text-transform:uppercase !important;
@@ -176,8 +177,8 @@ HUD_SCRIPT = r"""
         font-size:16px !important; font-weight:500 !important; letter-spacing:-.03em;
       }
       #turbosparx-hud #ts-credits { font-size:14px !important; }
-      #turbosparx-hud #ts-footer { gap:10px !important; }
-      #turbosparx-hud #ts-hint { font-family:"Cascadia Mono","SF Mono","Consolas",ui-monospace,monospace !important; font-size:9px !important; letter-spacing:.02em; }
+      #turbosparx-hud #ts-footer { gap:8px !important; flex-wrap:wrap !important; }
+      #turbosparx-hud #ts-hint { flex:1 1 100%; font-family:"Cascadia Mono","SF Mono","Consolas",ui-monospace,monospace !important; font-size:9px !important; letter-spacing:.02em; }
       #turbosparx-hud #ts-cap-row > div:first-child { font-family:"Cascadia Mono","SF Mono","Consolas",ui-monospace,monospace !important; letter-spacing:.04em; }
       #turbosparx-hud #ts-cap-row > div:last-child { border-radius:0 !important; background:#2a2a2a !important; }
       #turbosparx-hud #ts-cap-fill { border-radius:0 !important; background:linear-gradient(90deg,#d0d0d0,#ffffff) !important; }
@@ -361,7 +362,7 @@ HUD_SCRIPT = r"""
 
   function normalActionLabel() {
     if (window.__turbosparx_terminated || tsNormalAction === 'Stopped') return 'Stopped';
-    if (window.__turbosparx_paused) return 'Paused (Alt+H to resume)';
+    if (window.__turbosparx_paused) return 'Paused (' + ((window.__turbosparx_hotkeys && window.__turbosparx_hotkeys.pause) || 'Alt+H') + ' to resume)';
     return tsNormalAction || 'Ready';
   }
 
@@ -581,14 +582,20 @@ HUD_SCRIPT = r"""
         <div class="ts-info-row"><span class="ts-info-k">Session cost</span><span class="ts-info-v" id="ts-info-cost">$0.0000</span></div>
       </div>
 
-      <div id="ts-footer" style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
-        <span id="ts-hint" style="font-size:10px;">Alt+H pause &bull; Ctrl+O stop</span>
-        <div style="display:flex; gap:6px;">
+      <div id="ts-footer" style="display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:8px;">
+        <span id="ts-hint" style="font-size:10px; flex:1 1 100%;">Alt+H pause &bull; Alt+S skip &bull; Ctrl+O stop</span>
+        <div style="display:flex; flex-wrap:wrap; gap:6px;">
+          <button id="ts-btn-recapture" title="Recapture the question screenshot" style="padding:5px 10px; border-radius:0; font-size:10.5px; font-weight:600; cursor:pointer;">
+            Recapture Screenshot
+          </button>
+          <button id="ts-btn-skip" title="Skip this question permanently" style="padding:5px 10px; border-radius:0; font-size:10.5px; font-weight:600; cursor:pointer;">
+            Skip Question
+          </button>
           <button id="ts-btn-pause" style="padding:5px 10px; border-radius:0; font-size:10.5px; font-weight:600; cursor:pointer;">
             Pause
           </button>
           <button id="ts-btn-terminate" style="padding:5px 11px; border-radius:0; font-size:10.5px; font-weight:600; cursor:pointer;">
-            Stop
+            Stop after current
           </button>
         </div>
       </div>
@@ -657,6 +664,32 @@ HUD_SCRIPT = r"""
       setActionText('Stopping...', { normal: 'Stopped' });
     }
 
+    function hotkeyLabel(name, fallback) {
+      const hk = window.__turbosparx_hotkeys || {};
+      return hk[name] || fallback;
+    }
+    function comboMatches(e, combo) {
+      const parts = String(combo || '').toLowerCase().split('+').map(p => p.trim()).filter(Boolean);
+      if (!parts.length) return false;
+      const key = parts[parts.length - 1];
+      const mods = parts.slice(0, -1);
+      if (mods.includes('ctrl') !== Boolean(e.ctrlKey)) return false;
+      if (mods.includes('alt') !== Boolean(e.altKey)) return false;
+      if (mods.includes('shift') !== Boolean(e.shiftKey)) return false;
+      if (mods.includes('windows') !== Boolean(e.metaKey)) return false;
+      return String(e.key || '').toLowerCase() === key;
+    }
+    function triggerSkipQuestion() {
+      window.__turbosparx_skip_question_req = (window.__turbosparx_skip_question_req || 0) + 1;
+      cancelAiAnimation();
+      setActionText('Skipping question...', { normal: 'Ready' });
+    }
+    function triggerRecapture() {
+      window.__turbosparx_recapture_req = (window.__turbosparx_recapture_req || 0) + 1;
+      cancelAiAnimation();
+      setActionText('Recapturing screenshot...', { normal: 'Ready' });
+    }
+
     function togglePauseFromUi(source) {
       if (source === 'key' && (Date.now() - (window.__ts_last_py_pause_ts || 0) < 450)) {
         return;
@@ -664,7 +697,7 @@ HUD_SCRIPT = r"""
       window.__turbosparx_pause_toggle_req = (window.__turbosparx_pause_toggle_req || 0) + 1;
       window.__turbosparx_paused = !window.__turbosparx_paused;
       if (window.__turbosparx_paused) {
-        setAiState('paused', 'Paused (Alt+H to resume)');
+        setAiState('paused', 'Paused (' + hotkeyLabel('pause', 'Alt+H') + ' to resume)');
       } else {
         setAiState('idle', 'Resuming...');
       }
@@ -680,6 +713,16 @@ HUD_SCRIPT = r"""
       togglePauseFromUi('btn');
     });
 
+    document.getElementById('ts-btn-skip').addEventListener('click', (e) => {
+      e.stopPropagation();
+      triggerSkipQuestion();
+    });
+
+    document.getElementById('ts-btn-recapture').addEventListener('click', (e) => {
+      e.stopPropagation();
+      triggerRecapture();
+    });
+
     document.getElementById('ts-btn-terminate').addEventListener('click', (e) => {
       e.stopPropagation();
       triggerTerminate();
@@ -688,12 +731,19 @@ HUD_SCRIPT = r"""
     if (!window.__turbosparx_key_bound) {
       window.__turbosparx_key_bound = true;
       window.addEventListener('keydown', function(e) {
-        if (e.ctrlKey && (e.key === 'o' || e.key === 'O')) {
+        const hk = window.__turbosparx_hotkeys || {};
+        if (comboMatches(e, hk.stop || 'ctrl+o')) {
           e.preventDefault();
           triggerTerminate();
-        } else if (e.altKey && (e.key === 'h' || e.key === 'H')) {
+        } else if (comboMatches(e, hk.pause || 'alt+h')) {
           e.preventDefault();
           togglePauseFromUi('key');
+        } else if (comboMatches(e, hk.skip || 'alt+s')) {
+          e.preventDefault();
+          triggerSkipQuestion();
+        } else if (comboMatches(e, hk.screenshot || 'alt+r')) {
+          e.preventDefault();
+          triggerRecapture();
         } else if (e.ctrlKey && (e.key === 'y' || e.key === 'Y')) {
           e.preventDefault(); if (window.__tsToggleLiveConsole) window.__tsToggleLiveConsole();
         } else if (e.key === 'Escape' && window.__turbosparx_ai_anim_active) {

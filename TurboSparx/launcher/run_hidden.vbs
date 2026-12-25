@@ -18,8 +18,14 @@ End If
 tempFolder = shell.ExpandEnvironmentStrings("%TEMP%")
 If fso.FolderExists(tempFolder) Then shell.CurrentDirectory = tempFolder
 
+Dim extraArgs, argIndex
+extraArgs = ""
+For argIndex = 1 To WScript.Arguments.Count - 1
+    If LCase(CStr(WScript.Arguments(argIndex))) = "--scheduled" Then extraArgs = extraArgs & " --scheduled"
+Next
+
 commandProcessor = shell.ExpandEnvironmentStrings("%ComSpec%")
 If commandProcessor = "%ComSpec%" Or Len(commandProcessor) = 0 Then commandProcessor = "cmd.exe"
 ' Explicitly quote both executable and batch path; avoid cmd /s's nested empty quotes.
-commandLine = Chr(34) & commandProcessor & Chr(34) & " /d /c call " & Chr(34) & batchPath & Chr(34) & " --worker"
+commandLine = Chr(34) & commandProcessor & Chr(34) & " /d /c call " & Chr(34) & batchPath & Chr(34) & " --worker" & extraArgs
 shell.Run commandLine, 0, False

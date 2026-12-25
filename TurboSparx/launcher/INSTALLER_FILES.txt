@@ -1,4 +1,4 @@
-TurboSparx [v0.9.7.3] installer package
+TurboSparx [v0.9.7.4] installer package
 =======================================
 
 RELEASE ZIP TOP LEVEL (exactly these five entries)
@@ -13,7 +13,8 @@ Application (app/):
 - app/launcher_ui.py (self-contained launcher dashboard HTML/CSS/JS)
 - app/hud_script.py (in-page question HUD overlay script)
 - app/maintenance_script.py (detached post-exit cleanup/uninstall helper script)
-- app/pricing.py (model pricing table and cost/credit helper)
+- app/pricing.py (model pricing table, cached manifest sync and cost/credit helper)
+- app/pricing.json (pricing manifest fetched into runtime/pricing_cache.json)
 - app/theme_data.py (single theme constants and modal palette)
 
 Launcher helpers (launcher/):
@@ -27,7 +28,9 @@ Launcher helpers (launcher/):
 - launcher/check_python.ps1
 - launcher/get_browser_support.ps1
 - launcher/run_hidden.vbs
-- launcher/ensure_folder_name.ps1 (launch-time catch-up rename for stale version-named install folders)
+- launcher/ensure_folder_name.ps1 (launch-time catch-up rename, shortcut updates and Settings shortcut creation)
+- launcher/restore_update_backup.ps1 (restores the pre-update runtime/backup snapshot when an update fails to start)
+- launcher/notify_done.ps1 (Windows notification shown after a scheduled queue run finishes)
 - launcher/INSTALLER_FILES.txt
 - launcher/README.txt
 
@@ -45,8 +48,19 @@ SETUP / RUNTIME
 - One launcher/browser_state.ps1 probe reports the preference and installed/usable browser state for run.bat, so the "Checking browser downloads..." stage always advances and does not stall on repeated probes.
 - Python installer SHA-256 and Authenticode signer checks, get-pip.py SHA-256 pinning (commit-pinned raw GitHub URL) and Brave's Authenticode check are performed by download_file.ps1.
 
-v0.9.7.3 APP BEHAVIOUR
-- The app name, window title and brand read TurboSparx [v0.9.7.3].
+v0.9.7.4 APP BEHAVIOUR
+- The app name, window title and brand read TurboSparx [v0.9.7.4].
+- Staged updates snapshot the payload to runtime/backup and runtime/update_pending.json before replacing files; if the updated app fails to start, run.bat restores the snapshot. A failed bot start exits nonzero, and a READY startup clears the pending marker.
+- Settings offers Create Desktop / Start Menu shortcut buttons through ensure_folder_name.ps1, reusing the folder-rename shortcut update path.
+- Queue mode is shown only when more than one saved profile exists and lives on its own Queue page. Profiles can be added, removed, reordered by drag-and-drop or Up/Down, saved, and resumed after stopping midway. Queue progress is persisted in profiles.json.
+- The dashboard remembers its window position and size across launches (runtime/window_state.json, clamped to the current work area).
+- Recent sessions, usage history and daily usage can be searched and filtered by date/range in the dashboard.
+- The live-run HUD adds clearer Pause, Skip Question, Recapture Screenshot and Stop after current controls plus a configurable-hotkey hint. Skip and recapture hotkeys/buttons interrupt the question safely.
+- Bookwork codes can be exported as a printable HTML sheet or Markdown table with one click from the dashboard.
+- Global hotkeys for Pause/Resume, Skip Question, Stop after current and Recapture Screenshot are configurable in Settings.
+- Scheduled runs use Windows Task Scheduler: pick days and a time, launch hidden, run the queue and show a Windows notification when finished.
+- Pricing can refresh from app/pricing.json into runtime/pricing_cache.json so cost caps stay accurate without a new release; the hardcoded table remains the offline fallback.
+- Login and question controls prefer accessible Playwright role/label/text locators where available, keeping the existing CSS selectors as fallback.
 - The launcher dashboard opens as a centered, resizable 16:9 window. The Sparx Maths browser opens maximized as a normal OS window at 75% page zoom with its title bar and taskbar visible (never borderless fullscreen), and stays resizable/restorable. Chromium-family browsers get the zoom through --force-device-scale-factor; Firefox gets the same 75% scale through its layout.css.devPixelsPerPx pref.
 - Sparx login works in Edge, Chrome, Firefox, Brave and bundled Chromium: it accepts the login cookie banner (#cookiescript_accept first), picks the real SchoolResult_ option (not the SelectSchoolResults wrapper), waits for Continue to enable, requires both the username and a visible password field, types with real key events and submits via the Log in button (falling back to Enter in the password field). Invalid-credential errors are reported once instead of being retried forever.
 - Interruption recovery: login steps and homework clicks are checkpointed in runtime/flow_checkpoint.json. A pending action is logged at the next start, and the state-driven login loop plus click helpers redo only the unfinished button/action (school choice, Continue, username/password, Log in, latest-homework header, task buttons, My Homework, end-of-homework popups). Click retries verify the DOM/navigation changed before retrying, so a completed click is never fired twice.

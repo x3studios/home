@@ -1,7 +1,11 @@
 param(
     [Parameter(Mandatory=$true)][string]$Root,
     [int]$WaitPid = 0,
-    [string[]]$ShortcutRoot = @()
+    [string[]]$ShortcutRoot = @(),
+    [switch]$CreateShortcut,
+    [string]$ShortcutKind = 'desktop',
+    [string]$ShortcutDir = '',
+    [string]$ShortcutName = ''
 )
 $ErrorActionPreference = 'SilentlyContinue'
 $logFile = Join-Path $env:TEMP 'turbosparx_folder_rename.log'
@@ -124,7 +128,52 @@ function Update-VenvConfig([string]$newRoot, [string]$oldRoot) {
     }
 }
 
+function Get-ShortcutDestination([string]$kind, [string]$customDir) {
+    if ($customDir) { return [System.IO.Path]::GetFullPath($customDir) }
+    $key = ([string]$kind).Trim().ToLowerInvariant()
+    if ($key -in @('startmenu', 'start-menu', 'programs')) {
+        $base = [Environment]::GetFolderPath('Programs')
+        if ($base) { return (Join-Path $base 'TurboSparx') }
+        return (Join-Path $env:APPDATA 'Microsoft\Windows\Start Menu\Programs\TurboSparx')
+    }
+    $desktop = [Environment]::GetFolderPath('Desktop')
+    if ($desktop) { return $desktop }
+    return (Join-Path $env:USERPROFILE 'Desktop')
+}
+function New-TurboSparxShortcut([string]$rootPath, [string]$kind, [string]$customDir, [string]$name) {
+    try {
+        $target = Join-Path $rootPath 'run.bat'
+        if (-not (Test-Path -LiteralPath $target -PathType Leaf)) { return $false }
+        $dir = Get-ShortcutDestination $kind $customDir
+        if (-not (Test-Path -LiteralPath $dir -PathType Container)) {
+            New-Item -ItemType Directory -Path $dir -Force -ErrorAction Stop | Out-Null
+        }
+        $leaf = if ($name) { $name } else { 'TurboSparx' }
+        if (-not $leaf.ToLowerInvariant().EndsWith('.lnk')) { $leaf += '.lnk' }
+        $linkPath = Join-Path $dir $leaf
+        $shell = New-Object -ComObject WScript.Shell
+        $shortcut = $shell.CreateShortcut($linkPath)
+        $shortcut.TargetPath = $target
+        $shortcut.Arguments = '--root "' + $rootPath + '"'
+        $shortcut.WorkingDirectory = $rootPath
+        $icon = Join-Path $rootPath 'image.png'
+        if (Test-Path -LiteralPath $icon -PathType Leaf) { $shortcut.IconLocation = $icon + ',0' }
+        $shortcut.Description = 'TurboSparx Study Assistant'
+        $shortcut.Save()
+        Write-FolderLog ("created shortcut " + $linkPath)
+        return $true
+    } catch {
+        Write-FolderLog ("shortcut creation failed: " + $_.Exception.Message)
+        return $false
+    }
+}
+
 $Root = [System.IO.Path]::GetFullPath($Root).TrimEnd('\')
+
+if ($CreateShortcut) {
+    if (New-TurboSparxShortcut $Root $ShortcutKind $ShortcutDir $ShortcutName) { exit 0 }
+    exit 1
+}
 
 if ($WaitPid -le 0) {
     $target = Get-RenameTarget $Root (Get-InstallVersion $Root)
@@ -193,7 +242,9 @@ $launcher = Join-Path $finalRoot 'run.bat'
 if (Test-Path -LiteralPath $launcher -PathType Leaf) {
     try {
         Start-Sleep -Milliseconds 400
-        $command = 'set "TURBOSPARX_FOLDER_SKIP=1" && call "' + $launcher + '"'
+        $extra = ''
+        if ($env:TURBOSPARX_SCHEDULED -eq '1') { $extra = ' --scheduled' }
+        $command = 'set "TURBOSPARX_FOLDER_SKIP=1" && call "' + $launcher + '"' + $extra
         Start-Process -FilePath $env:ComSpec -ArgumentList ('/d /c ' + $command) -WorkingDirectory $env:TEMP -WindowStyle Hidden
         Write-FolderLog ("relaunched run.bat from " + $finalRoot)
     } catch {

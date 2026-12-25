@@ -85,6 +85,17 @@
       display: block;
     }
 
+    /* Full-page release confetti overlay (unlocked at the release timestamp) */
+    #confetti-field {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 60;
+      pointer-events: none;
+      display: none;
+    }
+
     /* Page container with uniform edge padding */
     .page {
       position: relative;
@@ -942,6 +953,7 @@
 </head>
 <body>
   <canvas id="ascii-field" aria-hidden="true"></canvas>
+  <canvas id="confetti-field" aria-hidden="true"></canvas>
 
   <div class="page">
     <header class="header">
@@ -1449,6 +1461,293 @@
       requestAnimationFrame(loop);
 
       /* =========================================================
+         1b. RELEASE CONFETTI: MIDDLE-BOTTOM BURST, THEN ACROSS THE PAGE
+         Seeded from fresh entropy every page load, so each refresh differs.
+         ========================================================= */
+      const confettiCanvas = document.getElementById("confetti-field");
+      const confettiCtx = confettiCanvas ? confettiCanvas.getContext("2d") : null;
+      const CONFETTI_COLORS = ["#f43f5e", "#fb923c", "#facc15", "#4ade80", "#22d3ee", "#60a5fa", "#a78bfa", "#f472b6", "#f8fafc"];
+      const CONFETTI_SHAPES = ["rect", "ribbon", "circle", "triangle"];
+      let confettiW = 0;
+      let confettiH = 0;
+      let confettiPieces = [];
+      let confettiPending = [];
+      let confettiRainUntil = 0;
+      let confettiNextRain = 0;
+      let confettiStarted = 0;
+      let confettiLastFrame = 0;
+      let confettiRaf = 0;
+      let confettiRunning = false;
+      let confettiSeed = 1;
+
+      function confettiReseed() {
+        try {
+          const buf = new Uint32Array(2);
+          window.crypto.getRandomValues(buf);
+          confettiSeed = ((buf[0] ^ buf[1]) >>> 0) || 1;
+        } catch (e) {
+          confettiSeed = ((Date.now() ^ Math.floor(Math.random() * 4294967296)) >>> 0) || 1;
+        }
+      }
+
+      function confettiRand() {
+        confettiSeed = (confettiSeed + 0x6D2B79F5) >>> 0;
+        let t = confettiSeed;
+        t = Math.imul(t ^ (t >>> 15), t | 1);
+        t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+        return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+      }
+
+      function confettiRange(min, max) {
+        return min + (max - min) * confettiRand();
+      }
+
+      function confettiPick(list) {
+        return list[Math.floor(confettiRand() * list.length) % list.length];
+      }
+
+      function sizeConfettiCanvas() {
+        if (!confettiCanvas || !confettiCtx) return;
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        confettiW = Math.max(1, window.innerWidth || document.documentElement.clientWidth || 1);
+        confettiH = Math.max(1, window.innerHeight || document.documentElement.clientHeight || 1);
+        confettiCanvas.width = Math.max(1, Math.floor(confettiW * dpr));
+        confettiCanvas.height = Math.max(1, Math.floor(confettiH * dpr));
+        confettiCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      }
+
+      function confettiPiece(x, y, vx, vy) {
+        const size = confettiRange(5, 11);
+        const shape = confettiPick(CONFETTI_SHAPES);
+        const ribbon = shape === "ribbon";
+        return {
+          x: x,
+          y: y,
+          vx: vx,
+          vy: vy,
+          w: ribbon ? size * 0.55 : size,
+          h: ribbon ? size * (1.8 + confettiRand() * 1.3) : size * confettiRange(0.55, 1.05),
+          color: confettiPick(CONFETTI_COLORS),
+          shape: ribbon ? "ribbon" : shape,
+          rot: confettiRange(0, Math.PI * 2),
+          vr: confettiRange(-9, 9),
+          tilt: confettiRange(0.35, 1),
+          wobble: confettiRange(0, Math.PI * 2),
+          wobbleSpeed: confettiRange(3, 8),
+          gravity: confettiRange(620, 880),
+          drag: confettiRange(0.982, 0.992),
+          age: 0,
+          life: confettiRange(4.2, 7.2)
+        };
+      }
+
+      function spawnConfettiFan(cx, cy, count, minSpeed, maxSpeed, angleDeg, spreadDeg) {
+        const scale = Math.max(0.7, Math.min(1.6, confettiH / 820));
+        for (let i = 0; i < count; i++) {
+          const angle = (angleDeg + confettiRange(-spreadDeg, spreadDeg)) * Math.PI / 180;
+          const speed = confettiRange(minSpeed, maxSpeed) * scale;
+          confettiPieces.push(confettiPiece(
+            cx + confettiRange(-14, 14),
+            cy + confettiRange(-8, 8),
+            Math.cos(angle) * speed + confettiRange(-40, 40),
+            Math.sin(angle) * speed
+          ));
+        }
+      }
+
+      function spawnConfettiBurst(cx, cy, count, minSpeed, maxSpeed) {
+        const scale = Math.max(0.7, Math.min(1.6, Math.sqrt((confettiW * confettiH) / (1280 * 800))));
+        for (let i = 0; i < count; i++) {
+          const angle = confettiRand() * Math.PI * 2;
+          const speed = confettiRange(minSpeed, maxSpeed) * scale;
+          confettiPieces.push(confettiPiece(
+            cx, cy,
+            Math.cos(angle) * speed,
+            Math.sin(angle) * speed - confettiRange(40, 160)
+          ));
+        }
+      }
+
+      function spawnConfettiRain(count) {
+        for (let i = 0; i < count; i++) {
+          const piece = confettiPiece(
+            confettiRange(-10, confettiW + 10),
+            confettiRange(-30, -6),
+            confettiRange(-70, 70),
+            confettiRange(110, 260)
+          );
+          piece.gravity = confettiRange(120, 260);
+          piece.drag = confettiRange(0.992, 0.997);
+          piece.life = confettiRange(6, 9);
+          confettiPieces.push(piece);
+        }
+      }
+
+      function planConfettiShow() {
+        confettiReseed();
+        confettiPieces = [];
+        confettiPending = [];
+        confettiStarted = performance.now();
+        confettiLastFrame = confettiStarted;
+        confettiRainUntil = confettiStarted + confettiRange(3400, 4800);
+        confettiNextRain = confettiStarted + 520;
+        const bottomX = confettiW * confettiRange(0.42, 0.58);
+        // First burst from the middle-bottom of the screen, followed by wider fans.
+        confettiPending.push({ at: confettiStarted, x: bottomX, y: confettiH - 6, kind: "fan", count: 130, min: 680, max: 1280, angle: -90, spread: 30 });
+        confettiPending.push({ at: confettiStarted + confettiRange(180, 320), x: bottomX + confettiRange(-70, 70), y: confettiH - 6, kind: "fan", count: 90, min: 600, max: 1150, angle: -90, spread: 40 });
+        confettiPending.push({ at: confettiStarted + confettiRange(420, 640), x: bottomX + confettiRange(-120, 120), y: confettiH - 6, kind: "fan", count: 80, min: 520, max: 1050, angle: -90, spread: 48 });
+        // Side cannons sweep inward across the whole page.
+        confettiPending.push({ at: confettiStarted + confettiRange(240, 420), x: -10, y: confettiH * confettiRange(0.48, 0.72), kind: "fan", count: 70, min: 760, max: 1280, angle: -28, spread: 22 });
+        confettiPending.push({ at: confettiStarted + confettiRange(240, 420), x: confettiW + 10, y: confettiH * confettiRange(0.48, 0.72), kind: "fan", count: 70, min: 760, max: 1280, angle: 208, spread: 22 });
+        // Random bursts scattered across the entire page (different every refresh).
+        const pageBursts = 16 + Math.floor(confettiRand() * 8);
+        for (let i = 0; i < pageBursts; i++) {
+          confettiPending.push({
+            at: confettiStarted + confettiRange(700, 4300),
+            x: confettiW * confettiRange(0.05, 0.95),
+            y: confettiH * confettiRange(0.06, 0.88),
+            kind: "burst",
+            count: 24 + Math.floor(confettiRand() * 22),
+            min: 180,
+            max: 520
+          });
+        }
+        confettiPending.sort(function (a, b) { return a.at - b.at; });
+      }
+
+      function drawConfettiPiece(target, p) {
+        const fade = p.life - p.age;
+        const alpha = fade < 0.8 ? Math.max(0, fade / 0.8) : Math.min(1, p.age / 0.05);
+        if (alpha <= 0) return;
+        const flutter = Math.cos(p.wobble + p.age * p.wobbleSpeed);
+        target.save();
+        target.translate(p.x, p.y);
+        target.rotate(p.rot);
+        target.scale(1, Math.max(0.22, Math.abs(flutter) * p.tilt + 0.18));
+        target.globalAlpha = alpha;
+        target.fillStyle = p.color;
+        if (p.shape === "circle") {
+          target.beginPath();
+          target.arc(0, 0, p.w * 0.5, 0, Math.PI * 2);
+          target.fill();
+        } else if (p.shape === "triangle") {
+          target.beginPath();
+          target.moveTo(0, -p.h * 0.55);
+          target.lineTo(p.w * 0.6, p.h * 0.5);
+          target.lineTo(-p.w * 0.6, p.h * 0.5);
+          target.closePath();
+          target.fill();
+        } else if (p.shape === "ribbon") {
+          target.fillRect(-p.w * 0.5, -p.h * 0.5, p.w, p.h);
+          target.fillStyle = "rgba(255,255,255,0.28)";
+          target.fillRect(-p.w * 0.5, -p.h * 0.5, p.w, p.h * 0.22);
+        } else {
+          target.fillRect(-p.w * 0.5, -p.h * 0.5, p.w, p.h);
+        }
+        target.restore();
+      }
+
+      function drawConfetti() {
+        if (!confettiCtx) return;
+        confettiCtx.clearRect(0, 0, confettiW, confettiH);
+        for (let i = 0; i < confettiPieces.length; i++) {
+          drawConfettiPiece(confettiCtx, confettiPieces[i]);
+        }
+      }
+
+      function confettiFinish() {
+        if (confettiRaf) {
+          window.cancelAnimationFrame(confettiRaf);
+          confettiRaf = 0;
+        }
+        confettiRunning = false;
+        confettiPieces = [];
+        confettiPending = [];
+        if (confettiCtx) confettiCtx.clearRect(0, 0, confettiW, confettiH);
+        if (confettiCanvas) confettiCanvas.style.display = "none";
+      }
+
+      function confettiFrame(now) {
+        if (!confettiRunning || !confettiCtx) return;
+        const dt = Math.min(0.05, Math.max(0.001, (now - confettiLastFrame) / 1000));
+        confettiLastFrame = now;
+        while (confettiPending.length && confettiPending[0].at <= now) {
+          const ev = confettiPending.shift();
+          if (ev.kind === "fan") {
+            spawnConfettiFan(ev.x, ev.y, ev.count, ev.min, ev.max, ev.angle, ev.spread);
+          } else {
+            spawnConfettiBurst(ev.x, ev.y, ev.count, ev.min, ev.max);
+          }
+        }
+        if (now < confettiRainUntil && now >= confettiNextRain) {
+          spawnConfettiRain(3 + Math.floor(confettiRand() * 4));
+          confettiNextRain = now + confettiRange(55, 120);
+        }
+        const dragStep = dt * 60;
+        const alive = [];
+        for (let i = 0; i < confettiPieces.length; i++) {
+          const p = confettiPieces[i];
+          p.age += dt;
+          p.vx *= Math.pow(p.drag, dragStep);
+          p.vy = p.vy * Math.pow(p.drag, dragStep) + p.gravity * dt;
+          p.x += (p.vx + Math.cos(p.wobble + p.age * p.wobbleSpeed) * 26) * dt;
+          p.y += p.vy * dt;
+          p.rot += p.vr * dt;
+          if (p.age < p.life && p.y < confettiH + 70 && p.y > -220 && p.x > -140 && p.x < confettiW + 140) {
+            alive.push(p);
+          }
+        }
+        confettiPieces = alive;
+        drawConfetti();
+        if (confettiPending.length || confettiPieces.length || now < confettiRainUntil) {
+          confettiRaf = window.requestAnimationFrame(confettiFrame);
+        } else {
+          confettiFinish();
+        }
+      }
+
+      function startConfetti() {
+        if (!confettiCanvas || !confettiCtx || confettiRunning) return;
+        confettiRunning = true;
+        sizeConfettiCanvas();
+        confettiCanvas.style.display = "block";
+        planConfettiShow();
+        if (prefersReducedMotion) {
+          // Respect reduced motion: one calm, still frame of the celebration.
+          for (let i = 0; i < confettiPending.length; i++) {
+            const ev = confettiPending[i];
+            if (ev.kind === "fan") {
+              spawnConfettiFan(ev.x, Math.min(ev.y, confettiH - 6), Math.max(8, Math.round(ev.count / 5)), ev.min * 0.35, ev.max * 0.4, ev.angle, ev.spread);
+            } else {
+              spawnConfettiBurst(ev.x, ev.y, Math.max(6, Math.round(ev.count / 5)), ev.min * 0.3, ev.max * 0.35);
+            }
+          }
+          for (let i = 0; i < confettiPieces.length; i++) {
+            const p = confettiPieces[i];
+            for (let step = 0; step < 12; step++) {
+              p.x += p.vx * 0.03;
+              p.y += p.vy * 0.03;
+              p.vy += p.gravity * 0.03 * 0.6;
+              p.vx *= 0.97;
+            }
+            p.age = 0.1;
+          }
+          confettiPending = [];
+          drawConfetti();
+          window.setTimeout(function () {
+            confettiFinish();
+          }, 3200);
+          return;
+        }
+        confettiRaf = window.requestAnimationFrame(confettiFrame);
+      }
+
+      window.addEventListener("resize", function () {
+        if (!confettiRunning || prefersReducedMotion) return;
+        sizeConfettiCanvas();
+      });
+
+      /* =========================================================
          2. COUNTDOWN TO SATURDAY 9TH JANUARY 2027 15:00:00 GMT
          ========================================================= */
       const RELEASE_TIMESTAMP_MS = Date.UTC(2027, 0, 9, 15, 0, 0);
@@ -1536,6 +1835,11 @@
               githubBtn.title = "Open x3studios/home on GitHub";
             }
             if (countdownLive) countdownLive.textContent = "Turbo Sparx is available now.";
+            if (exactUnlockTimer) {
+              clearTimeout(exactUnlockTimer);
+              exactUnlockTimer = 0;
+            }
+            startConfetti();
           }
           return;
         }
@@ -1562,8 +1866,43 @@
           : "Jan 9, 2027 15:00 GMT";
       });
 
+      const COUNTDOWN_TICK_MS = 100;
+      const MAX_TIMEOUT_MS = 2147483647;
+      let exactUnlockTimer = 0;
+
+      function armExactUnlockTimer() {
+        const diff = RELEASE_TIMESTAMP_MS - Date.now();
+        if (diff <= 0) {
+          tick();
+          return;
+        }
+        if (exactUnlockTimer) return;
+        if (diff > MAX_TIMEOUT_MS) {
+          exactUnlockTimer = setTimeout(function () {
+            exactUnlockTimer = 0;
+            armExactUnlockTimer();
+          }, MAX_TIMEOUT_MS);
+          return;
+        }
+        exactUnlockTimer = setTimeout(function () {
+          exactUnlockTimer = 0;
+          tick();
+        }, diff + 5);
+      }
+
       tick();
-      setInterval(tick, 250);
+      armExactUnlockTimer();
+      setInterval(function () {
+        tick();
+        if (!unlocked) armExactUnlockTimer();
+      }, COUNTDOWN_TICK_MS);
+      // Catch up immediately if the tab was throttled, hidden, asleep or offline at release time.
+      document.addEventListener("visibilitychange", function () {
+        if (!document.hidden) tick();
+      });
+      window.addEventListener("focus", tick);
+      window.addEventListener("pageshow", tick);
+      window.addEventListener("online", tick);
 
       function setDownloadBusy(busy) {
         if (!unlocked) return;
@@ -1597,6 +1936,7 @@
 
       if (githubBtn) {
         githubBtn.addEventListener("click", function (e) {
+          tick();
           if (!unlocked) {
             e.preventDefault();
             e.stopPropagation();
@@ -1605,6 +1945,7 @@
       }
 
       dlBtn.addEventListener("click", async function () {
+        tick();
         if (!unlocked || dlBtn.disabled) return;
         setDownloadBusy(true);
         const url = await resolveLatestStableZipUrl();

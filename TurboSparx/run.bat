@@ -3,6 +3,9 @@ setlocal EnableExtensions
 set "ROOT=%~dp0"
 for %%I in ("%ROOT%.") do set "ROOT_NOSLASH=%%~fI"
 cd /d "%TEMP%"
+set "TURBOSPARX_SCHEDULED="
+if /i "%~1"=="--scheduled" set "TURBOSPARX_SCHEDULED=1"
+if /i "%~2"=="--scheduled" set "TURBOSPARX_SCHEDULED=1"
 
 rem Rename a version-named install folder (TurboSparx-vX.Y.Z) to match this
 rem release before starting. ensure_folder_name.ps1 hands off to a detached
@@ -23,6 +26,13 @@ powershell.exe -NoLogo -NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -F
 if errorlevel 42 exit /b 0
 :folder_name_ready
 
+rem Scheduled tasks start the hidden worker directly, so validate the package
+rem here before running without a visible bootstrap window.
+if defined TURBOSPARX_SCHEDULED if /i "%~1"=="--worker" (
+    call :check_required_files
+    if errorlevel 1 exit /b 1
+)
+
 if /i not "%~1"=="--worker" (
     rem Validate the package once in the visible bootstrap process. The hidden
     rem worker does not repeat this preflight, which previously left the splash
@@ -34,7 +44,11 @@ if /i not "%~1"=="--worker" (
         pause
         exit /b 1
     )
-    wscript.exe "%ROOT%launcher\run_hidden.vbs" "%ROOT%run.bat"
+    if defined TURBOSPARX_SCHEDULED (
+        wscript.exe "%ROOT%launcher\run_hidden.vbs" "%ROOT%run.bat" --scheduled
+    ) else (
+        wscript.exe "%ROOT%launcher\run_hidden.vbs" "%ROOT%run.bat"
+    )
     if errorlevel 1 (
         echo Could not start the hidden TurboSparx launcher.
         pause
@@ -330,6 +344,14 @@ call :progress 98 "Launching your TurboSparx workspace..."
 set "SPARX_ROOT=%ROOT%"
 "%PYTHON%" -W ignore::SyntaxWarning "%ROOT%app\turbosparx_bot.py" >> "%STARTUP_LOG%" 2>&1
 if errorlevel 1 (
+    if exist "%ROOT%runtime\update_pending.json" if exist "%ROOT%launcher\restore_update_backup.ps1" (
+        >>"%STARTUP_LOG%" echo [TurboSparx setup] Updated payload failed to start; restoring previous snapshot.
+        powershell.exe -NoLogo -NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File "%ROOT%launcher\restore_update_backup.ps1" -Root "%ROOT_NOSLASH%"
+        if not errorlevel 1 (
+            >>"%STARTUP_LOG%" echo [TurboSparx setup] Previous snapshot restored and relaunched.
+            exit /b 0
+        )
+    )
     call :failed "TurboSparx stopped unexpectedly. Check runtime\startup.log."
     exit /b 1
 )
@@ -569,7 +591,7 @@ exit /b 0
 
 :check_required_files
 set "MISSING_INSTALLER_FILE="
-for %%F in (app\turbosparx_bot.py app\launcher_ui.py app\hud_script.py app\maintenance_script.py app\pricing.py app\theme_data.py launcher\startup.ps1 launcher\startup_splash.ps1 launcher\run_task.ps1 launcher\download_file.ps1 launcher\download_icons.ps1 launcher\browser_state.ps1 launcher\check_engine.ps1 launcher\get_browser_support.ps1 launcher\run_hidden.vbs launcher\check_python.ps1 launcher\ensure_folder_name.ps1 launcher\INSTALLER_FILES.txt) do (
+for %%F in (app\turbosparx_bot.py app\launcher_ui.py app\hud_script.py app\maintenance_script.py app\pricing.py app\pricing.json app\theme_data.py launcher\startup.ps1 launcher\startup_splash.ps1 launcher\run_task.ps1 launcher\download_file.ps1 launcher\download_icons.ps1 launcher\browser_state.ps1 launcher\check_engine.ps1 launcher\get_browser_support.ps1 launcher\run_hidden.vbs launcher\check_python.ps1 launcher\ensure_folder_name.ps1 launcher\restore_update_backup.ps1 launcher\notify_done.ps1 launcher\INSTALLER_FILES.txt) do (
     if not exist "%ROOT%%%F" (
         echo [MISSING] %%F
         set "MISSING_INSTALLER_FILE=1"

@@ -97,6 +97,11 @@ def app_env(tmp_path, monkeypatch):
         "AI_CONFIG_FILE": tmp_path / "ai_config.json",
         "RESPONSE_CACHE_FILE": tmp_path / "response_cache.json",
         "RECENT_ACTIVITY_FILE": tmp_path / "recent_activity.json",
+        "UPDATE_PENDING_FILE": runtime / "update_pending.json",
+        "UPDATE_BACKUP_DIR": runtime / "backup",
+        "WINDOW_STATE_FILE": runtime / "window_state.json",
+        "PRICING_CACHE_FILE": runtime / "pricing_cache.json",
+        "FLOW_CHECKPOINT_FILE": runtime / "flow_checkpoint.json",
     }
     for name, value in paths.items():
         monkeypatch.setattr(bot, name, value)
@@ -116,7 +121,16 @@ def app_env(tmp_path, monkeypatch):
 
 @pytest.fixture
 def server(app_env):
-    calls = {"scheduled": [], "maintenance": 0, "launched": [], "schedule_result": (True, "")}
+    calls = {
+        "scheduled": [],
+        "maintenance": 0,
+        "launched": [],
+        "schedule_result": (True, ""),
+        "task_sync": [],
+        "task_result": {"ok": True, "message": "Scheduled tasks updated."},
+        "shortcuts": [],
+        "shortcut_result": (True, "Shortcut created."),
+    }
 
     def fake_schedule(action):
         calls["scheduled"].append(action)
@@ -128,6 +142,14 @@ def server(app_env):
     def fake_launched(cfg):
         calls["launched"].append(cfg)
 
+    def fake_registrar(schedules, old_schedules):
+        calls["task_sync"].append((schedules, old_schedules))
+        return calls["task_result"]
+
+    def fake_shortcut(kind, name=""):
+        calls["shortcuts"].append((kind, name))
+        return calls["shortcut_result"]
+
     handler = bot.make_app_handler(
         store=app_env,
         session_store=bot.load_session_store(),
@@ -136,6 +158,8 @@ def server(app_env):
         on_launched=fake_launched,
         on_maintenance_started=fake_maintenance,
         schedule_action=fake_schedule,
+        schedule_registrar=fake_registrar,
+        shortcut_creator=fake_shortcut,
     )
     httpd = ThreadingHTTPServer(("127.0.0.1", 0), handler)
     port = httpd.server_address[1]
@@ -1986,3 +2010,259 @@ def test_launch_browser_uses_start_maximized_flag(monkeypatch):
     assert launched["args"] == ["--start-maximized", "--force-device-scale-factor=1.25"]
     assert launched["headless"] is False
     assert not any("window-size" in arg or "window-position" in arg for arg in launched["args"])
+
+
+def test_export_bookwork_endpoint_serves_printable_html_and_markdown(server):
+    bot.BOOKWORK_FILE.write_text(
+        "# saved bookwork\n\nQ1 = 42\nQ2 = <x> & | y\n",
+        encoding="utf-8",
+    )
+    status, headers, raw = _request(
+        server["port"], "GET", "/api/export_bookwork?format=html",
+        headers={"X-App-Token": TOKEN},
+    )
+    assert status == 200
+    assert headers["content-type"].startswith("text/html")
+    assert "attachment" in headers["content-disposition"]
+    assert "turbosparx-bookwork-sheet.html" in headers["content-disposition"]
+    assert headers["cache-control"] == "no-store"
+    html = raw.decode("utf-8")
+    assert "<!doctype html>" in html and "@media print" in html
+    assert "Q1" in html and "42" in html
+    assert "&lt;x&gt;" in html and "&amp;" in html
+    assert "<x>" not in html
+
+    status, headers, raw = _request(
+        server["port"], "GET", "/api/export_bookwork?format=md",
+        headers={"X-App-Token": TOKEN},
+    )
+    assert status == 200
+    assert headers["content-type"].startswith("text/markdown")
+    assert "turbosparx-bookwork-sheet.md" in headers["content-disposition"]
+    markdown = raw.decode("utf-8")
+    assert "| Q1 | 42 |" in markdown
+    assert "| Q2 | <x> & \\| y |" in markdown
+
+    status, _, raw = _request(
+        server["port"], "GET", "/api/export_bookwork?format=pdf",
+        headers={"X-App-Token": TOKEN},
+    )
+    assert status == 400
+    assert _json(raw)["ok"] is False
+
+
+def test_save_settings_hotkeys_are_normalised_and_returned(server):
+    status, _, raw = _post_json(server, "/api/save_settings", {
+        "hotkeys": {
+            "pause": " Alt+P ",
+            "skip": "not valid!",
+            "stop": "CTRL+SHIFT+O",
+            "screenshot": "alt+r",
+        },
+    })
+    assert status == 200
+    expected = {
+        "pause": "alt+p",
+        "skip": "alt+s",
+        "stop": "ctrl+shift+o",
+        "screenshot": "alt+r",
+    }
+    assert _json(raw)["hotkeys"] == expected
+    assert bot.load_profiles_store()["hotkeys"] == expected
+
+    status, _, raw = _request(
+        server["port"], "GET", "/api/state", headers={"X-App-Token": TOKEN}
+    )
+    assert status == 200
+    assert _json(raw)["hotkeys"] == expected
+
+
+def test_queue_save_clears_progress_only_when_queue_changes_and_clear_endpoint(server):
+    for name in ("Alice", "Bob"):
+        server["store"]["profiles"][name] = {
+            "school": "Test School", "username": name.lower(), "password": "secret",
+        }
+
+    def seed_progress():
+        server["store"]["queue"] = ["Alice", "Bob"]
+        server["store"]["queue_progress"] = bot.normalise_queue_progress({
+            "queue": ["Alice", "Bob"], "next_index": 1, "completed": 1,
+        })
+        bot.save_profiles_store(server["store"])
+
+    seed_progress()
+    status, _, raw = _post_json(server, "/api/save_queue", {"queue": ["Alice", "Bob"], "queue_enabled": True})
+    assert status == 200
+    body = _json(raw)
+    assert body["queue"] == ["Alice", "Bob"]
+    assert body["queue_progress"]["next_index"] == 1
+    assert body["queue_progress"]["queue"] == ["Alice", "Bob"]
+
+    seed_progress()
+    status, _, raw = _post_json(server, "/api/save_queue", {"queue": ["Bob", "Alice"], "queue_enabled": True})
+    assert status == 200
+    body = _json(raw)
+    assert body["queue"] == ["Bob", "Alice"]
+    assert body["queue_progress"] == bot._empty_queue_progress()
+    assert bot.load_profiles_store()["queue_progress"] == bot._empty_queue_progress()
+
+    seed_progress()
+    status, _, raw = _post_json(server, "/api/clear_queue_progress", {})
+    assert status == 200
+    assert _json(raw)["queue_progress"] == bot._empty_queue_progress()
+    assert bot.load_profiles_store()["queue_progress"] == bot._empty_queue_progress()
+
+
+def test_window_state_endpoint_persists_clamped_geometry(server, monkeypatch):
+    monkeypatch.setattr(bot, "get_windows_work_area", lambda: (0, 0, 1920, 1040))
+    monkeypatch.setattr(bot, "get_windows_dpi_scale", lambda: 1.0)
+
+    status, _, raw = _post_json(server, "/api/window_state", {
+        "x": -50, "y": 900, "width": 300, "height": 150,
+    })
+    assert status == 200
+    body = _json(raw)
+    assert body["ok"] is True
+    expected = {"x": 0, "y": 680, "width": 480, "height": 360}
+    assert body["window_state"] == expected
+    assert json.loads(bot.WINDOW_STATE_FILE.read_text(encoding="utf-8")) == expected
+
+    status, _, raw = _post_json(server, "/api/window_state", {"x": "bad"})
+    assert status == 400
+    assert _json(raw)["ok"] is False
+    assert json.loads(bot.WINDOW_STATE_FILE.read_text(encoding="utf-8")) == expected
+
+
+def test_save_schedules_endpoint_normalises_stores_and_reports_task_sync(server):
+    calls = server["calls"]
+    status, _, raw = _post_json(server, "/api/save_schedules", {
+        "schedules": [
+            {"id": "morning", "days": [3, 1, 1, 9], "time": "7:05", "queue": True, "enabled": True},
+            {"id": "bad id", "days": [1], "time": "10:00"},
+            {"id": "off", "days": [2], "time": "18:00", "enabled": False},
+        ],
+    })
+    assert status == 200
+    body = _json(raw)
+    expected = [
+        {"id": "morning", "days": [1, 3], "time": "07:05", "queue": True, "enabled": True},
+        {"id": "off", "days": [2], "time": "18:00", "queue": True, "enabled": False},
+    ]
+    assert body["ok"] is True
+    assert body["schedules"] == expected
+    assert body["task_sync"] == {"ok": True, "message": "Scheduled tasks updated."}
+    assert calls["task_sync"] == [(expected, [])]
+    assert server["store"]["schedules"] == expected
+    assert bot.load_profiles_store()["schedules"] == expected
+
+    calls["task_result"] = {"ok": False, "message": "schtasks failed"}
+    status, _, raw = _post_json(server, "/api/save_schedules", {"schedules": []})
+    assert status == 200
+    body = _json(raw)
+    assert body["schedules"] == []
+    assert body["task_sync"] == {"ok": False, "message": "schtasks failed"}
+    assert calls["task_sync"][-1] == ([], expected)
+    assert bot.load_profiles_store()["schedules"] == []
+
+
+def test_create_shortcut_endpoint_validates_kind_and_reports_result(server):
+    calls = server["calls"]
+    status, _, raw = _post_json(server, "/api/create_shortcut", {"kind": "desktop", "name": "  Study App  "})
+    assert status == 200
+    assert _json(raw) == {"ok": True, "kind": "desktop", "message": "Shortcut created."}
+    assert calls["shortcuts"] == [("desktop", "Study App")]
+
+    status, _, raw = _post_json(server, "/api/create_shortcut", {"kind": "startmenu", "name": ""})
+    assert status == 200
+    assert _json(raw)["ok"] is True and _json(raw)["kind"] == "startmenu"
+    assert calls["shortcuts"][-1] == ("startmenu", "")
+
+    status, _, raw = _post_json(server, "/api/create_shortcut", {"kind": "taskbar"})
+    assert status == 400
+    assert _json(raw)["ok"] is False
+    assert len(calls["shortcuts"]) == 2
+
+    calls["shortcut_result"] = (False, "PowerShell helper failed")
+    status, _, raw = _post_json(server, "/api/create_shortcut", {"kind": "desktop"})
+    assert status == 400
+    assert _json(raw) == {"ok": False, "error": "PowerShell helper failed"}
+
+
+def test_launch_resume_queue_uses_saved_progress_only_for_matching_queue(server, monkeypatch):
+    port = server["port"]
+    monkeypatch.setattr(bot, "resolve_browser", lambda pref: ("edge", "C:/Edge/msedge.exe"))
+    monkeypatch.setattr(bot, "find_brave", lambda: "")
+
+    for name, username in (("Alice", "alice123"), ("Bob", "bob456")):
+        server["store"]["profiles"][name] = {
+            "school": "Test School", "username": username, "password": "secret-" + name,
+        }
+    server["store"]["queue"] = ["Alice", "Bob"]
+    server["store"]["queue_enabled"] = True
+    server["store"]["queue_progress"] = bot.normalise_queue_progress({
+        "queue": ["Alice", "Bob"], "next_index": 1, "completed": 1,
+    })
+    bot.save_profiles_store(server["store"])
+    bot.save_ai_config({
+        "providers": {"gemini": {"key": "AIzaSyTESTKEY_0123456789abcdef", "models": [{"id": "gemini-test", "name": "Test Model"}]}},
+        "model_order": [{"provider": "gemini", "model": "gemini-test", "name": "Test Model"}],
+    })
+
+    def launch_payload(queue, resume):
+        return {
+            "profile_name": "Alice",
+            "school": "Test School",
+            "username": "alice123",
+            "password": "secret-Alice",
+            "delay_sec": 2,
+            "model": "gemini:gemini-test",
+            "model_order": [{"provider": "gemini", "model": "gemini-test", "name": "Test Model", "vision": False, "tier": "free"}],
+            "smart_save": True,
+            "layout": "corner",
+            "resume": False,
+            "track_bookwork": True,
+            "queue_mode": True,
+            "queue": queue,
+            "resume_queue": resume,
+        }
+
+    status, _, raw = _request(
+        port, "POST", "/api/launch", headers=_auth(server),
+        body=json.dumps(launch_payload(["Alice", "Bob"], True)).encode("utf-8"),
+    )
+    assert status == 200
+    body = _json(raw)
+    assert body["ok"] is True
+    assert body["queue_count"] == 1 and body["queue_start_index"] == 1
+    cfg = server["calls"]["launched"][-1]
+    assert cfg["queue_mode"] is True and cfg["queue_start_index"] == 1
+    assert [item["profile_name"] for item in cfg["queue"]] == ["Alice", "Bob"]
+    assert server["store"]["active_profile"] == "Bob"
+
+    # Progress for a different queue is ignored.
+    server["store"]["queue_progress"] = bot.normalise_queue_progress({
+        "queue": ["Bob", "Alice"], "next_index": 1, "completed": 1,
+    })
+    bot.save_profiles_store(server["store"])
+    status, _, raw = _request(
+        port, "POST", "/api/launch", headers=_auth(server),
+        body=json.dumps(launch_payload(["Alice", "Bob"], True)).encode("utf-8"),
+    )
+    assert status == 200
+    body = _json(raw)
+    assert body["queue_count"] == 2 and body["queue_start_index"] == 0
+    assert server["store"]["active_profile"] == "Alice"
+
+    # Without resume_queue the queue always starts from the first profile.
+    server["store"]["queue_progress"] = bot.normalise_queue_progress({
+        "queue": ["Alice", "Bob"], "next_index": 1, "completed": 1,
+    })
+    bot.save_profiles_store(server["store"])
+    status, _, raw = _request(
+        port, "POST", "/api/launch", headers=_auth(server),
+        body=json.dumps(launch_payload(["Alice", "Bob"], False)).encode("utf-8"),
+    )
+    assert status == 200
+    body = _json(raw)
+    assert body["queue_count"] == 2 and body["queue_start_index"] == 0
+    assert server["calls"]["launched"][-1]["queue_start_index"] == 0

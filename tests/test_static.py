@@ -90,13 +90,13 @@ def test_readme_matches_repository_layout():
 
 def test_version_and_dependencies_agree_across_sources():
     pyproject = tomllib.loads(_read("pyproject.toml"))
-    assert pyproject["project"]["version"] == "0.9.7.3"
+    assert pyproject["project"]["version"] == "0.9.7.4"
     assert pyproject["project"]["dependencies"] == ["google-genai==3.12.0", "playwright==1.66.1"]
     assert pyproject["tool"]["pytest"]["ini_options"]["testpaths"] == ["tests"]
     assert "TurboSparx" in pyproject["tool"]["ruff"]["extend-exclude"]
 
     bot = _read("TurboSparx/app/turbosparx_bot.py")
-    assert bot.count('APP_VERSION = "0.9.7.3"') == 1
+    assert bot.count('APP_VERSION = "0.9.7.4"') == 1
     assert 'APP_NAME = f"TurboSparx [v{APP_VERSION}]"' in bot
     assert "latest published stable release" in bot.lower() or "latest GitHub release is not a stable release" in bot
 
@@ -187,7 +187,7 @@ def test_package_readme_is_short_plain_text_and_separate_from_github_readme():
 
     assert package_readme != github_readme
     assert package_readme.strip() != github_readme.strip()
-    assert "TurboSparx [v0.9.7.3] - Quick Start" in package_readme
+    assert "TurboSparx [v0.9.7.4] - Quick Start" in package_readme
     assert "HOW TO RUN" in package_readme
     assert "run.bat" in package_readme
     assert "Extract the whole ZIP" in package_readme
@@ -242,7 +242,7 @@ def test_installer_manifest_lists_payload():
             assert f"app/{entry.name}" in manifest, entry.name
 
     readme = _read("TurboSparx/launcher/README.txt")
-    assert "TurboSparx [v0.9.7.3]" in readme
+    assert "TurboSparx [v0.9.7.4]" in readme
     assert "download_icons.ps1" in readme
     assert "ensure_folder_name.ps1" in readme
     assert "Queue mode" in readme
@@ -769,3 +769,235 @@ def test_title_session_switches_and_queue_ui_polish():
     assert "document.getElementById('queue-mode-row').addEventListener('keydown'" not in ui
     assert "f-queue-enabled-page" not in ui
     assert "queue-mode-row-disabled" not in ui
+
+
+def test_v0974_landing_confetti_and_exact_time_unlock():
+    html = _read("index.html")
+    assert '<canvas id="confetti-field" aria-hidden="true"></canvas>' in html
+    css_block = html[html.index("#confetti-field {"):]
+    css_block = css_block[:css_block.index("}")]
+    for rule in ("position: fixed;", "inset: 0;", "z-index: 60;", "pointer-events: none;", "display: none;"):
+        assert rule in css_block, rule
+    for needle in (
+        'const confettiCanvas = document.getElementById("confetti-field");',
+        "window.crypto.getRandomValues(buf)",
+        "function planConfettiShow()",
+        'confettiPending.push({ at: confettiStarted, x: bottomX, y: confettiH - 6, kind: "fan"',
+        "x: confettiW * confettiRange(0.05, 0.95)",
+        "y: confettiH * confettiRange(0.06, 0.88)",
+        "function startConfetti()",
+        "function confettiFinish()",
+        "if (prefersReducedMotion)",
+        "const COUNTDOWN_TICK_MS = 100;",
+        "const MAX_TIMEOUT_MS = 2147483647;",
+        "function armExactUnlockTimer()",
+        "}, diff + 5);",
+        'document.addEventListener("visibilitychange", function () {',
+        'window.addEventListener("focus", tick);',
+        'window.addEventListener("pageshow", tick);',
+        'window.addEventListener("online", tick);',
+        "tick();\n      armExactUnlockTimer();",
+        "startConfetti();",
+        "if (!unlocked) {\n            e.preventDefault();",
+    ):
+        assert needle in html, needle
+    # Unlock inside tick triggers the confetti; GitHub and download clicks catch up first.
+    tick_start = html.index("function tick()")
+    tick_body = html[tick_start:html.index("function resolveLatestStableZipUrl", tick_start)]
+    assert "startConfetti();" in tick_body
+    assert "if (exactUnlockTimer)" in tick_body
+    github_click = html[html.index('githubBtn.addEventListener("click"'):]
+    assert github_click[:220].index("tick();") < github_click[:220].index("if (!unlocked)")
+    dl_click = html[html.index("dlBtn.addEventListener(\"click\""):]
+    assert "tick();" in dl_click[:180]
+    assert dl_click[:220].index("tick();") < dl_click[:220].index("if (!unlocked || dlBtn.disabled) return;")
+
+
+def test_v0974_launcher_ui_queue_search_hotkeys_schedules_and_shortcuts():
+    ui = _read("TurboSparx/app/launcher_ui.py")
+    for required in (
+        'id="btn-queue-page" class="nav-btn nav-queue" type="button" hidden',
+        'id="queue-page"',
+        'id="queue-list-page"',
+        'id="queue-resume-banner"',
+        'id="btn-queue-resume"',
+        'id="btn-queue-start-over"',
+        "function queueFeatureAvailable()",
+        "function normaliseQueueProgress(raw)",
+        "function renderQueueResumeBanner()",
+        "function renderQueuePage()",
+        "state.queueDragName = name;",
+        "startSessionLaunch({ resumeQueue: true })",
+        "if (opts && opts.resumeQueue)",
+        "/api/clear_queue_progress",
+        "function matchesDateRange(value, from, to)",
+        "function matchesSearchQuery(query, parts)",
+        "function filteredUsageHistory()",
+        'id="recent-search"',
+        'id="recent-from"',
+        'id="recent-to"',
+        'id="usage-search"',
+        'id="usage-from"',
+        'id="usage-to"',
+        'id="usage-history-list"',
+        'id="btn-export-bookwork-dashboard"',
+        'id="btn-export-bookwork-html"',
+        'id="btn-export-bookwork-md"',
+        "async function exportBookwork(format)",
+        "/api/export_bookwork?format=",
+        'id="f-hotkey-pause"',
+        'id="f-hotkey-skip"',
+        'id="f-hotkey-stop"',
+        'id="f-hotkey-screenshot"',
+        "function hydrateHotkeyInputs()",
+        "function collectHotkeyInputs()",
+        "hotkeys:collectHotkeyInputs()",
+        'id="btn-create-desktop-shortcut"',
+        'id="btn-create-startmenu-shortcut"',
+        "function bindShortcutButton(id, kind)",
+        "/api/create_shortcut",
+        'id="schedule-list"',
+        'id="schedule-time"',
+        'class="schedule-day" data-day="1"',
+        'class="schedule-day" data-day="0"',
+        'id="schedule-queue"',
+        'id="btn-add-schedule"',
+        'id="btn-save-schedules"',
+        'id="schedule-status"',
+        "function renderSchedules()",
+        "/api/save_schedules",
+        "async function startSessionLaunch(opts = {})",
+        "async function reportWindowState()",
+        "function scheduleWindowStateReport()",
+        "/api/window_state",
+        "window.addEventListener('resize', scheduleWindowStateReport);",
+        "window.addEventListener('focus', scheduleWindowStateReport);",
+        "window.addEventListener('pagehide', () => { reportWindowState(); });",
+    ):
+        assert required in ui, required
+    assert ui.index('id="btn-queue-page"') < ui.index('<div class="sidebar-spacer"></div>')
+    assert "fetch('/api/window_state'" in ui
+    assert "lastWindowStateSent" in ui
+    assert "draggable" in ui and "dragstart" in ui and "dragover" in ui
+
+
+def test_v0974_hud_controls_and_bot_feature_surface():
+    hud = _read("TurboSparx/app/hud_script.py")
+    for required in (
+        'id="ts-btn-recapture"',
+        'id="ts-btn-skip"',
+        'id="ts-btn-pause"',
+        'id="ts-btn-terminate"',
+        "Recapture Screenshot",
+        "Skip Question",
+        "Stop after current",
+        "function hotkeyLabel(name, fallback)",
+        "function comboMatches(e, combo)",
+        "function triggerSkipQuestion()",
+        "function triggerRecapture()",
+        "window.__turbosparx_skip_question_req = (window.__turbosparx_skip_question_req || 0) + 1;",
+        "window.__turbosparx_recapture_req = (window.__turbosparx_recapture_req || 0) + 1;",
+        "window.__turbosparx_hotkeys",
+        "window.addEventListener('keydown', function(e) {",
+    ):
+        assert required in hud, required
+
+    bot_src = _read("TurboSparx/app/turbosparx_bot.py")
+    for required in (
+        "def normalise_hotkeys(raw):",
+        "def normalise_schedules(raw):",
+        "def sync_scheduled_tasks(schedules, old_schedules, root, runner=None):",
+        'def create_shortcut(kind="desktop", name="", root=None):',
+        "def clamp_window_bounds(data, work_area=None, scale=None):",
+        "def load_window_state(path=None, work_area=None, scale=None):",
+        "def save_window_state(data, path=None, work_area=None, scale=None):",
+        "async def apply_saved_window_bounds(ctx, page, rect):",
+        "def normalise_queue_progress(raw):",
+        "def save_queue_progress(",
+        "def clear_queue_progress():",
+        "async def _run_queue(queue, *, total=None, start_index=0):",
+        "def notify_scheduled_done(",
+        "async def async_scheduled_main():",
+        "def is_scheduled_run():",
+        "def clear_update_pending_marker(path=None):",
+        "def _bookwork_export_entries():",
+        "def _bookwork_export_html(entries):",
+        "def _bookwork_export_markdown(entries):",
+        "async def _role_control(self, page, roles, name, timeout=None, exact=False, last=False):",
+        "async def _label_control(self, page, label, timeout=180):",
+        "async def _text_control(self, page, text, timeout=180, exact=False):",
+        "async def _sync_hud_controls(self, page):",
+        "keyboard.add_hotkey(",
+        'elif self.path.startswith("/api/export_bookwork"):',
+        'elif self.path == "/api/window_state":',
+        'elif self.path == "/api/save_schedules":',
+        'elif self.path == "/api/create_shortcut":',
+        'elif self.path == "/api/clear_queue_progress":',
+        'resume_queue = bool(data.get("resume_queue"))',
+        "ensure_pricing_loaded(cache_path=PRICING_CACHE_FILE)",
+        "sync_pricing_async(cache_path=PRICING_CACHE_FILE)",
+        "TURBOSPARX_DISABLE_NOTIFY",
+        "TURBOSPARX_SCHEDULED",
+    ):
+        assert required in bot_src, required
+    # The dashboard launch path clears the pending update marker once READY.
+    launch_fn = bot_src[bot_src.index("async def launch_app_screen():"):]
+    ready_block = launch_fn[launch_fn.index('STARTUP_STATUS_FILE.write_text("READY"'):]
+    assert "clear_update_pending_marker()" in ready_block[:260]
+
+
+def test_v0974_payload_scripts_and_manifest_cover_new_features():
+    manifest = _read("TurboSparx/launcher/INSTALLER_FILES.txt")
+    assert "TurboSparx [v0.9.7.4]" in manifest
+    for entry in (
+        "app/pricing.py",
+        "app/pricing.json",
+        "launcher/restore_update_backup.ps1",
+        "launcher/notify_done.ps1",
+    ):
+        assert entry in manifest, entry
+
+    pricing_json = _read("TurboSparx/app/pricing.json")
+    for needle in ('"version": 1', '"gemini-3.6-flash"', '"gemini-2.5-flash-lite"', '"input": 0.75', '"output": 3.75'):
+        assert needle in pricing_json, needle
+
+    run_bat = _read("TurboSparx/run.bat")
+    for required in (
+        'if /i "%~1"=="--scheduled" set "TURBOSPARX_SCHEDULED=1"',
+        'if exist "%ROOT%runtime\\update_pending.json" if exist "%ROOT%launcher\\restore_update_backup.ps1" (',
+        'restore_update_backup.ps1" -Root "%ROOT_NOSLASH%"',
+        "app\\pricing.json",
+        "app\\pricing.py",
+        "launcher\\notify_done.ps1",
+        "launcher\\restore_update_backup.ps1",
+    ):
+        assert required in run_bat, required
+
+    vbs = _read("TurboSparx/launcher/run_hidden.vbs")
+    assert '"--scheduled"' in vbs and " --scheduled" in vbs
+
+    folder_script = _read("TurboSparx/launcher/ensure_folder_name.ps1")
+    for required in (
+        "[switch]$CreateShortcut",
+        "[string]$ShortcutKind = 'desktop'",
+        "[string]$ShortcutDir = ''",
+        "[string]$ShortcutName = ''",
+        "ShortcutKind",
+        "TURBOSPARX_FOLDER_SKIP=1",
+    ):
+        assert required in folder_script, required
+
+    restore_script = _read("TurboSparx/launcher/restore_update_backup.ps1")
+    for required in (
+        "update_pending.json",
+        "runtime",
+        "backup",
+        "Copy-Tree",
+        "Restored previous payload",
+        "TURBOSPARX_FOLDER_SKIP=1",
+    ):
+        assert required in restore_script, required
+
+    notify_script = _read("TurboSparx/launcher/notify_done.ps1")
+    for required in ("NotifyIcon", "ShowBalloonTip(8000)", "BalloonTipText"):
+        assert required in notify_script, required
