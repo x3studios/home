@@ -2332,8 +2332,10 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
     html[data-theme] .sidebar-nav .nav-btn { justify-content:center !important; padding:0 6px !important; gap:6px !important; }
   }
 
-  /* Staged update reminder: yellow text in the top-right header, directly
-     to the left of the Settings button. Hidden until an update is ready. */
+  /* Update status in the top-right header, directly to the left of Settings.
+     Always visible: yellow and clickable when a staged update can be
+     installed; a plain greyed-out label showing the current version when
+     the app is already up to date. */
   .update-header-notice {
     appearance:none; -webkit-appearance:none;
     display:inline-flex; align-items:center; flex:0 0 auto;
@@ -2342,9 +2344,11 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
     color:#f5c542; font-family:var(--sans),sans-serif; font-size:12.5px; font-weight:600;
     line-height:1.2; white-space:nowrap; cursor:pointer;
   }
-  .update-header-notice:hover { color:#ffe27a; text-decoration:underline; }
+  .update-header-notice:not([disabled]):hover { color:#ffe27a; text-decoration:underline; }
   .update-header-notice:focus-visible { outline:2px solid #f5c542; outline-offset:2px; }
   .update-header-notice[disabled] { cursor:default; opacity:.72; }
+  .update-header-notice.is-up-to-date,
+  .update-header-notice.is-up-to-date[disabled] { color:#808080; opacity:1; cursor:default; }
   .update-header-notice[hidden] { display:none !important; }
   html[data-theme] .update-header-notice {
     display:inline-flex !important; align-items:center !important; flex:0 0 auto !important;
@@ -2354,9 +2358,11 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
     font-weight:600 !important; line-height:1.2 !important; white-space:nowrap !important;
     text-align:right !important; cursor:pointer !important; box-shadow:none !important;
   }
-  html[data-theme] .update-header-notice:hover { color:#ffe27a !important; text-decoration:underline !important; }
+  html[data-theme] .update-header-notice:not([disabled]):hover { color:#ffe27a !important; text-decoration:underline !important; }
   html[data-theme] .update-header-notice:focus-visible { outline:2px solid #f5c542 !important; outline-offset:2px !important; }
   html[data-theme] .update-header-notice[disabled] { cursor:default !important; opacity:.72 !important; }
+  html[data-theme] .update-header-notice.is-up-to-date,
+  html[data-theme] .update-header-notice.is-up-to-date[disabled] { color:#808080 !important; opacity:1 !important; cursor:default !important; }
   html[data-theme] .update-header-notice[hidden] { display:none !important; }
 </style>
 </head>
@@ -2389,7 +2395,7 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
       </nav>
 
       <div class="sidebar-spacer"></div>
-      <button id="update-header-notice" class="update-header-notice" type="button" hidden aria-live="polite"></button>
+      <button id="update-header-notice" class="update-header-notice is-up-to-date" type="button" disabled title="TurboSparx is up to date on v__APP_VERSION__" aria-live="polite">Up to date &middot; v__APP_VERSION__</button>
       <button id="btn-settings" class="nav-btn nav-settings sidebar-settings" type="button">
         <span class="icon-mask nav-icon icon-settings" aria-hidden="true"></span>
         <span>Settings</span>
@@ -3762,11 +3768,38 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
     const ready = Boolean(u.ready && latest);
     const restarting = Boolean(u.restarting);
     if (notice) {
-      notice.hidden = !ready;
-      notice.disabled = restarting;
-      notice.textContent = ready ? ('New update (v' + latest + '). Restart to install') : '';
-      notice.title = ready ? 'Restart TurboSparx to install the staged update' : '';
-      notice.setAttribute('aria-label', notice.textContent || 'Update ready');
+      // Always visible, directly left of Settings: a greyed-out "Up to date"
+      // label with the running version normally, or a yellow notice for any
+      // update/restart state. Only a staged update is clickable.
+      const current = String(state.version || '').replace(/^v/i, '');
+      let noticeText = 'Up to date · v' + (current || '?');
+      let noticeTitle = 'TurboSparx is up to date on v' + (current || '?');
+      let noticeClass = 'update-header-notice is-up-to-date';
+      let noticeDisabled = true;
+      if (restarting) {
+        noticeText = latest ? ('Restarting to install v' + latest + '...') : 'Restarting to install the update...';
+        noticeTitle = 'Restarting TurboSparx to install the staged update';
+        noticeClass = 'update-header-notice';
+      } else if (u.applying) {
+        noticeText = latest ? ('Preparing update v' + latest + '...') : 'Preparing the update...';
+        noticeTitle = 'Preparing the staged update';
+        noticeClass = 'update-header-notice';
+      } else if (ready) {
+        noticeText = 'New update (v' + latest + '). Restart to install';
+        noticeTitle = 'Restart TurboSparx to install the staged update';
+        noticeClass = 'update-header-notice';
+        noticeDisabled = false;
+      } else if (u.available && latest) {
+        noticeText = 'Update available (v' + latest + ')';
+        noticeTitle = 'Update v' + latest + ' is available. Stage it from Settings to install.';
+        noticeClass = 'update-header-notice';
+      }
+      notice.hidden = false;
+      notice.disabled = noticeDisabled;
+      notice.className = noticeClass;
+      notice.textContent = noticeText;
+      notice.title = noticeTitle;
+      notice.setAttribute('aria-label', noticeText);
     }
     const busy = Boolean(u.checking || u.applying || u.restarting);
     let statusText = 'Not checked yet.';

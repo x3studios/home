@@ -59,7 +59,7 @@ from pricing import MODEL_PRICING_PER_1M, compute_call_cost_and_credits
 from theme_data import SINGLE_THEME, THEME_MODAL_PALETTES, VALID_THEMES
 
 
-APP_VERSION = "0.9.7"
+APP_VERSION = "0.9.7.1"
 APP_NAME = f"TurboSparx [v{APP_VERSION}]"
 GITHUB_REPO = "x3studios/home"
 GITHUB_LATEST_RELEASE_API = f"https://api.github.com/repos/{GITHUB_REPO}/releases/latest"
@@ -2071,13 +2071,15 @@ def schedule_post_exit_action(action):
 
 
 def parse_stable_version(raw_version):
-    """Parse a stable ``X.Y`` or ``X.Y.Z`` version into a 3-tuple.
+    """Parse a stable ``X.Y``, ``X.Y.Z`` or ``X.Y.Z.W`` version.
 
-    Tags may carry a leading ``v``. Prerelease and build suffixes (``-beta``,
-    ``+build``) and versions with more than three parts are rejected.
+    Returns a tuple of ints padded to at least three parts (so ``1.2`` becomes
+    ``(1, 2, 0)``). Tags may carry a leading ``v``. Prerelease and build
+    suffixes (``-beta``, ``+build``) and versions with more than four parts
+    are rejected.
     """
     text = str(raw_version or "").strip()
-    match = re.fullmatch(r"[vV]?(\d+(?:\.\d+){1,2})", text)
+    match = re.fullmatch(r"[vV]?(\d+(?:\.\d+){1,3})", text)
     if not match:
         return None
     parts = [int(part) for part in match.group(1).split(".")]
@@ -2086,12 +2088,23 @@ def parse_stable_version(raw_version):
     return tuple(parts)
 
 
+def _version_sort_key(parsed):
+    """Pad a parsed version to four parts so 0.9.7 == 0.9.7.0 < 0.9.7.1."""
+    return tuple(parsed) + (0,) * (4 - len(parsed))
+
+
+def _same_version(left, right):
+    if left is None or right is None:
+        return False
+    return _version_sort_key(left) == _version_sort_key(right)
+
+
 def _version_newer(latest, current):
     latest_tuple = parse_stable_version(latest)
     current_tuple = parse_stable_version(current)
     if latest_tuple is None or current_tuple is None:
         return False
-    return latest_tuple > current_tuple
+    return _version_sort_key(latest_tuple) > _version_sort_key(current_tuple)
 
 
 def _stable_release_info(payload):
@@ -2173,7 +2186,7 @@ class _NoRedirectHandler(HTTPRedirectHandler):
 
 
 def _stable_version_from_release_location(location):
-    """Extract the stable ``X.Y.Z`` version from a GitHub release redirect."""
+    """Extract the stable ``X.Y[.Z[.W]]`` version from a GitHub release redirect."""
     text = str(location or "").strip()
     if not text:
         return None
@@ -2201,8 +2214,9 @@ def fetch_latest_stable_version(timeout=10, opener=None):
     """Resolve the latest published stable version with one HEAD redirect probe.
 
     GitHub answers ``/releases/latest`` with a lightweight 302 to
-    ``/releases/tag/vX.Y.Z``. Reading only that Location header avoids the REST
-    API (and its hourly unauthenticated quota) while 1-second polling runs.
+    ``/releases/tag/vX.Y.Z`` (or a four-part ``vX.Y.Z.W``). Reading only that
+    Location header avoids the REST API (and its hourly unauthenticated
+    quota) while 1-second polling runs.
     """
     opener = opener or build_opener(_NoRedirectHandler())
     request = Request(GITHUB_RELEASES_LATEST_URL, method="HEAD", headers={
@@ -2388,7 +2402,7 @@ def validate_update_zip(zip_path, expected_version=None):
         found_raw = match.group(1).decode("utf-8", "replace") if match else ""
         found_tuple = parse_stable_version(found_raw)
         if expected is not None:
-            if found_tuple != expected:
+            if not _same_version(found_tuple, expected):
                 raise ValueError("Update archive version does not match the latest release.")
         found_version = ".".join(str(part) for part in found_tuple) if found_tuple else ""
         version = found_version or (".".join(str(part) for part in expected) if expected else "")

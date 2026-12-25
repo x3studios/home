@@ -1,5 +1,5 @@
-TurboSparx [v0.9.7] - Quick Start
-=================================
+TurboSparx [v0.9.7.1] - Quick Start
+===================================
 
 HOW TO RUN
 1. Extract the whole ZIP into a normal, writable folder such as
@@ -18,9 +18,11 @@ WHAT YOU GET
 - Saved profiles and queue mode: run several logins in order, with a fresh
   sign-in for each profile.
 - Built-in stable updates from GitHub Releases: the latest stable ZIP is
-  staged in the background, then a yellow header notice or Settings >
-  Restart to install applies it when you choose. Local-only storage for
-  profiles, keys, usage and bookwork codes.
+  staged in the background. The header notice left of Settings is always
+  visible: a greyed-out "Up to date" label with your version when there is
+  nothing to install, or yellow when an update is ready. Click it (or use
+  Settings > Restart to install) to apply the staged update when you choose.
+  Profiles, keys, usage and bookwork codes stay only on this PC.
 - A Sound on/off toggle with quiet, soft synthesized feedback tones, red
   validation shakes, and warnings/guidance that fade out and return to normal.
   The Sparx browser opens maximized as a normal window at 75% zoom (title bar

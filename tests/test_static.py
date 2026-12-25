@@ -89,13 +89,13 @@ def test_readme_matches_repository_layout():
 
 def test_version_and_dependencies_agree_across_sources():
     pyproject = tomllib.loads(_read("pyproject.toml"))
-    assert pyproject["project"]["version"] == "0.9.7"
+    assert pyproject["project"]["version"] == "0.9.7.1"
     assert pyproject["project"]["dependencies"] == ["google-genai==3.12.0", "playwright==1.66.1"]
     assert pyproject["tool"]["pytest"]["ini_options"]["testpaths"] == ["tests"]
     assert "TurboSparx" in pyproject["tool"]["ruff"]["extend-exclude"]
 
     bot = _read("TurboSparx/app/turbosparx_bot.py")
-    assert bot.count('APP_VERSION = "0.9.7"') == 1
+    assert bot.count('APP_VERSION = "0.9.7.1"') == 1
     assert 'APP_NAME = f"TurboSparx [v{APP_VERSION}]"' in bot
     assert "latest published stable release" in bot.lower() or "latest GitHub release is not a stable release" in bot
 
@@ -169,7 +169,7 @@ def test_package_readme_is_short_plain_text_and_separate_from_github_readme():
 
     assert package_readme != github_readme
     assert package_readme.strip() != github_readme.strip()
-    assert "TurboSparx [v0.9.7] - Quick Start" in package_readme
+    assert "TurboSparx [v0.9.7.1] - Quick Start" in package_readme
     assert "HOW TO RUN" in package_readme
     assert "run.bat" in package_readme
     assert "Extract the whole ZIP" in package_readme
@@ -222,7 +222,7 @@ def test_installer_manifest_lists_payload():
             assert f"app/{entry.name}" in manifest, entry.name
 
     readme = _read("TurboSparx/launcher/README.txt")
-    assert "TurboSparx [v0.9.7]" in readme
+    assert "TurboSparx [v0.9.7.1]" in readme
     assert "download_icons.ps1" in readme
     assert "Queue mode" in readme
     assert "latest published stable release" in readme
@@ -402,7 +402,7 @@ def test_launcher_fills_window_width_without_saved_status_chip():
     assert "Saved on this PC" not in ui
     assert (
         '<div class="sidebar-spacer"></div>\n'
-        '      <button id="update-header-notice" class="update-header-notice" type="button" hidden aria-live="polite"></button>\n'
+        '      <button id="update-header-notice" class="update-header-notice is-up-to-date" type="button" disabled title="TurboSparx is up to date on v__APP_VERSION__" aria-live="polite">Up to date &middot; v__APP_VERSION__</button>\n'
         '      <button id="btn-settings"'
     ) in ui
     for required in (
@@ -582,17 +582,27 @@ def test_launcher_feedback_validation_sounds_and_queue_updates_ui():
         assert placeholder in bot
 
 
-def test_update_ui_stages_without_auto_restart_and_shows_yellow_header_notice():
+def test_update_ui_stages_without_auto_restart_and_always_shows_header_notice():
     ui = _read("TurboSparx/app/launcher_ui.py")
     for required in (
         'id="update-header-notice"',
-        'class="update-header-notice"',
-        'id="update-header-notice" class="update-header-notice" type="button" hidden aria-live="polite"',
+        'class="update-header-notice is-up-to-date"',
+        'id="update-header-notice" class="update-header-notice is-up-to-date" type="button" disabled title="TurboSparx is up to date on v__APP_VERSION__" aria-live="polite">Up to date &middot; v__APP_VERSION__</button>',
         "html[data-theme] .update-header-notice",
         "color:#f5c542 !important",
-        "html[data-theme] .update-header-notice:hover { color:#ffe27a !important;",
+        "html[data-theme] .update-header-notice:not([disabled]):hover { color:#ffe27a !important; text-decoration:underline !important; }",
+        "html[data-theme] .update-header-notice[disabled] { cursor:default !important; opacity:.72 !important; }",
+        "html[data-theme] .update-header-notice.is-up-to-date[disabled] { color:#808080 !important; opacity:1 !important; cursor:default !important; }",
         "html[data-theme] .update-header-notice[hidden] { display:none !important; }",
         "'New update (v' + latest + '). Restart to install'",
+        "'Up to date · v' + (current || '?')",
+        "'Update available (v' + latest + ')'",
+        "let noticeClass = 'update-header-notice is-up-to-date';",
+        "let noticeDisabled = true;",
+        "noticeDisabled = false;",
+        "notice.hidden = false;",
+        "notice.disabled = noticeDisabled;",
+        "notice.className = noticeClass;",
         "function renderUpdateUI()",
         "function refreshUpdateState()",
         "async function restartToInstallUpdate()",
@@ -605,6 +615,18 @@ def test_update_ui_stages_without_auto_restart_and_shows_yellow_header_notice():
     ):
         assert required in ui, required
     assert "Restarting to finish" not in ui
+    # The notice is never hidden from markup or from renderUpdateUI; only the
+    # staged-update state makes it yellow and clickable.
+    markup = ui[ui.index('<button id="update-header-notice"'):]
+    markup = markup[:markup.index('</button>') + len('</button>')]
+    assert " hidden" not in markup
+    render_fn = ui[ui.index("function renderUpdateUI()"):ui.index("async function refreshUpdateState()")]
+    assert "notice.hidden = !ready" not in render_fn
+    assert "notice.hidden = true" not in render_fn
+    assert "notice.hidden = false;" in render_fn
+    assert "notice.disabled = false" not in render_fn
+    assert "notice.disabled = restarting" not in render_fn
+    assert "is-up-to-date" in render_fn and "notice.className = noticeClass;" in render_fn
     # The notice sits directly to the left of the Settings button.
     assert ui.index('id="update-header-notice"') < ui.index('id="btn-settings"')
     assert ui.index('class="sidebar-spacer"') < ui.index('id="update-header-notice"')

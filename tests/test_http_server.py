@@ -600,10 +600,13 @@ def _post_json(server, path, payload):
 def test_stable_version_and_release_helpers(monkeypatch):
     assert bot.parse_stable_version("v0.9.0") == (0, 9, 0)
     assert bot.parse_stable_version("1.2") == (1, 2, 0)
+    assert bot.parse_stable_version("0.9.7.1") == (0, 9, 7, 1)
+    assert bot.parse_stable_version("v0.9.7.1") == (0, 9, 7, 1)
     assert bot.parse_stable_version("1") is None
     assert bot.parse_stable_version("v0.9.0-beta") is None
     assert bot.parse_stable_version("0.9.0+build") is None
-    assert bot.parse_stable_version("0.9.0.1") is None
+    assert bot.parse_stable_version("0.9.0.1.2") is None
+    assert bot.parse_stable_version("0.9.7.1-beta") is None
     assert bot.parse_stable_version("not-a-version") is None
 
     payload = {
@@ -624,10 +627,29 @@ def test_stable_version_and_release_helpers(monkeypatch):
     assert info["asset_name"] == "TurboSparx-v0.9.0.zip"
     assert info["asset_size"] == 1234
 
+    patch_payload = {
+        "tag_name": "v0.9.7.1",
+        "name": "TurboSparx v0.9.7.1",
+        "draft": False,
+        "prerelease": False,
+        "html_url": "https://github.com/x3studios/home/releases/tag/v0.9.7.1",
+        "published_at": "2027-02-01T15:00:00Z",
+        "assets": [
+            {"name": "TurboSparx-v0.9.7.zip", "browser_download_url": "https://github.com/x3studios/home/releases/download/v0.9.7.1/TurboSparx-v0.9.7.zip", "size": 1234},
+            {"name": "TurboSparx-v0.9.7.1.zip", "browser_download_url": "https://github.com/x3studios/home/releases/download/v0.9.7.1/TurboSparx-v0.9.7.1.zip", "size": 2345},
+        ],
+    }
+    patch_info = bot._stable_release_info(patch_payload)
+    assert patch_info["version"] == "0.9.7.1"
+    assert patch_info["tag"] == "v0.9.7.1"
+    assert patch_info["asset_name"] == "TurboSparx-v0.9.7.1.zip"
+    assert patch_info["asset_size"] == 2345
+
     for bad in (
         {**payload, "draft": True},
         {**payload, "prerelease": True},
         {**payload, "tag_name": "v0.10.0-rc1"},
+        {**payload, "tag_name": "v0.9.0.1.2"},
         {**payload, "assets": []},
     ):
         with pytest.raises(ValueError):
@@ -641,11 +663,29 @@ def test_stable_version_and_release_helpers(monkeypatch):
     invalid = bot.check_for_update("0.9.0", release={"version": "1.0.0-beta"})
     assert invalid["ok"] is False and invalid["available"] is False
 
+    # Four-part patch releases compare as expected against three-part versions.
+    patch_release = {"version": "0.9.7.1"}
+    upgrade = bot.check_for_update("0.9.7", release=patch_release)
+    assert upgrade["ok"] is True and upgrade["available"] is True and upgrade["status"] == "available"
+    assert upgrade["latest_version"] == "0.9.7.1"
+    same_patch = bot.check_for_update("0.9.7.1", release=patch_release)
+    assert same_patch["ok"] is True and same_patch["available"] is False and same_patch["status"] == "up_to_date"
+    older = bot.check_for_update("0.9.7.2", release=patch_release)
+    assert older["ok"] is True and older["available"] is False and older["status"] == "up_to_date"
+    assert bot.check_for_update("0.9.7.0", release={"version": "0.9.7"})["status"] == "up_to_date"
+    assert bot._version_newer("0.9.7.1", "0.9.7") is True
+    assert bot._version_newer("0.9.7", "0.9.7.1") is False
+    assert bot._version_newer("0.9.7.0", "0.9.7") is False
+    assert bot._version_newer("0.9.8", "0.9.7.1") is True
+
 
 def test_release_redirect_probe_helpers_do_not_touch_api(monkeypatch):
     assert bot._stable_version_from_release_location(
         "https://github.com/x3studios/home/releases/tag/v0.9.3"
     ) == "0.9.3"
+    assert bot._stable_version_from_release_location(
+        "https://github.com/x3studios/home/releases/tag/v0.9.7.1"
+    ) == "0.9.7.1"
     assert bot._stable_version_from_release_location(
         "https://www.github.com/x3studios/home/releases/tag/1.2.0"
     ) == "1.2.0"
@@ -655,6 +695,7 @@ def test_release_redirect_probe_helpers_do_not_touch_api(monkeypatch):
     for invalid in (
         "",
         "https://github.com/x3studios/home/releases/tag/v0.10.0-beta",
+        "https://github.com/x3studios/home/releases/tag/v0.10.0.1.2",
         "https://github.com/x3studios/home/releases/tag/not-a-version",
         "https://github.com/x3studios/other/releases/tag/v0.10.0",
         "https://github.com/x3studios/home/releases/latest",
@@ -919,8 +960,23 @@ def test_validate_update_zip_requires_stable_payload(tmp_path):
         archive.writestr("app/turbosparx_bot.py", 'APP_VERSION = "0.9.0"\n')
     info = bot.validate_update_zip(good, expected_version="0.9.0")
     assert info == {"ok": True, "version": "0.9.0", "files": 5, "size": info["size"]}
+    # Trailing zeros are padded, so 0.9.0 and 0.9.0.0 are the same version.
+    assert bot.validate_update_zip(good, expected_version="0.9.0.0")["version"] == "0.9.0"
     with pytest.raises(ValueError, match="does not match"):
         bot.validate_update_zip(good, expected_version="0.10.0")
+
+    patch_zip = tmp_path / "TurboSparx-v0.9.7.1.zip"
+    with zipfile.ZipFile(patch_zip, "w") as archive:
+        archive.writestr("run.bat", "@echo off\n")
+        archive.writestr("image.png", b"\x89PNG\r\n\x1a\n")
+        archive.writestr("README.md", "# TurboSparx\n")
+        archive.writestr("launcher/run_task.ps1", "Write-Output 'ok'\n")
+        archive.writestr("app/turbosparx_bot.py", 'APP_VERSION = "0.9.7.1"\n')
+    patch_info = bot.validate_update_zip(patch_zip, expected_version="0.9.7.1")
+    assert patch_info["ok"] is True and patch_info["version"] == "0.9.7.1"
+    assert bot.validate_update_zip(patch_zip, expected_version="v0.9.7.1")["version"] == "0.9.7.1"
+    with pytest.raises(ValueError, match="does not match"):
+        bot.validate_update_zip(patch_zip, expected_version="0.9.7")
 
     state_zip = tmp_path / "state.zip"
     with zipfile.ZipFile(state_zip, "w") as archive:
