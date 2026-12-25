@@ -1,4 +1,4 @@
-TurboSparx [v0.9.5] installer package
+TurboSparx [v0.9.6] installer package
 =====================================
 
 RELEASE ZIP TOP LEVEL (exactly these five entries)
@@ -44,14 +44,16 @@ SETUP / RUNTIME
 - One launcher/browser_state.ps1 probe reports the preference and installed/usable browser state for run.bat, so the "Checking browser downloads..." stage always advances and does not stall on repeated probes.
 - Python installer SHA-256 and Authenticode signer checks, get-pip.py SHA-256 pinning (commit-pinned raw GitHub URL) and Brave's Authenticode check are performed by download_file.ps1.
 
-v0.9.5 APP BEHAVIOUR
-- The app name, window title and brand read TurboSparx [v0.9.5]. The window title and header name are just TurboSparx without the old "Study Workspace" suffix, and the session-option subtexts share the same styling with no black row backgrounds behind their text.
-- The launcher dashboard opens as a centered, resizable 16:9 window. The Sparx Maths browser opens fullscreen as a normal OS-maximized window with its title bar and taskbar visible (never borderless fullscreen), and stays resizable/restorable.
+v0.9.6 APP BEHAVIOUR
+- The app name, window title and brand read TurboSparx [v0.9.6].
+- The launcher dashboard opens as a centered, resizable 16:9 window. The Sparx Maths browser opens maximized as a normal OS window at 75% page zoom with its title bar and taskbar visible (never borderless fullscreen), and stays resizable/restorable. Chromium-family browsers get the zoom through --force-device-scale-factor; Firefox gets the same 75% scale through its layout.css.devPixelsPerPx pref.
+- Sparx login works in Edge, Chrome, Firefox, Brave and bundled Chromium: it accepts the login cookie banner (#cookiescript_accept first), picks the real SchoolResult_ option (not the SelectSchoolResults wrapper), waits for Continue to enable, requires both the username and a visible password field, types with real key events and submits via the Log in button (falling back to Enter in the password field). Invalid-credential errors are reported once instead of being retried forever.
+- Interruption recovery: login steps and homework clicks are checkpointed in runtime/flow_checkpoint.json. A pending action is logged at the next start, and the state-driven login loop plus click helpers redo only the unfinished button/action (school choice, Continue, username/password, Log in, latest-homework header, task buttons, My Homework, end-of-homework popups). Click retries verify the DOM/navigation changed before retrying, so a completed click is never fired twice.
+- Interface sounds are subtle and low-volume: 0.12 master gain, soft sine/triangle tones only (no noise bursts or sawtooth buzz), slower hover throttling, and the Sound toggle no longer stacks a generic click cue on top of its own toggle tone. The preference still persists locally.
 - Transient warnings and guiding text (toasts, validation hints, setup key/profile status, update messages and the HUD action line) fade out after a few seconds and return to their normal state; inline field errors still stay until fixed.
-- Interface sounds use layered synthesized WebAudio tones with light noise transients and compression for fuller hover, click, toggle and validation feedback (no audio assets). A Sound on/off toggle persists locally.
 - Queue mode lets you order saved profiles on the Profiles page and enable queue mode from the dashboard or Profiles page. Both queue switches are centered switch buttons with the whole row as their click target, stay in sync, save immediately, and lock while a save is in progress so rapid clicks cannot leave the UI and saved state out of step. Queued profiles run sequentially; TurboSparx explicitly signs out between runs and signs in fresh with the next profile, without per-session download popups blocking the queue.
 - The built-in updater checks GitHub Releases every second with a lightweight release-redirect HEAD probe (no GitHub API quota while already up to date) and only offers the latest published stable release (never prereleases or drafts). When the redirect names a newer version it runs the full lookup once per version, downloads, validates and stages the release ZIP without restarting the app; once staged, yellow text in the top-right header directly left of Settings reads "New update (vX.Y.Z). Restart to install". Clicking that notice, or Restart to install in Settings, runs the post-exit helper, which replaces and removes payload files to match the new release, keeps saved user state, and reopens run.bat. Auto-update, Check for updates, Update now and Restart to install controls live in Settings.
-- Invalid form/input fields get a small red outline and a short shake; quiet synthesized WebAudio tones play for hover, click and validation feedback with no audio assets. A Sound on/off toggle in the header persists the preference locally.
+- Invalid form/input fields get a small red outline and a short shake with quiet synthesized tones. A Sound on/off toggle in the header persists the preference locally.
 - The single Dynamic ASCII Inverted theme is unchanged.
 
 See launcher/README.txt for full setup, theme, queue and maintenance notes.

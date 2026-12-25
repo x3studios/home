@@ -59,7 +59,7 @@ from pricing import MODEL_PRICING_PER_1M, compute_call_cost_and_credits
 from theme_data import SINGLE_THEME, THEME_MODAL_PALETTES, VALID_THEMES
 
 
-APP_VERSION = "0.9.5"
+APP_VERSION = "0.9.6"
 APP_NAME = f"TurboSparx [v{APP_VERSION}]"
 GITHUB_REPO = "x3studios/home"
 GITHUB_LATEST_RELEASE_API = f"https://api.github.com/repos/{GITHUB_REPO}/releases/latest"
@@ -509,6 +509,7 @@ AI_CONFIG_FILE   = ROOT_DIR / "ai_config.json"
 RESPONSE_CACHE_FILE = ROOT_DIR / "response_cache.json"
 RECENT_ACTIVITY_FILE = ROOT_DIR / "recent_activity.json"
 STARTUP_STATUS_FILE = RUNTIME_DIR / "startup_status.txt"
+FLOW_CHECKPOINT_FILE = RUNTIME_DIR / "flow_checkpoint.json"
 LIVE_LOG_LOCK = threading.Lock()
 LIVE_SESSION_LOGS = []
 LIVE_LOG_SEQUENCE = 0
@@ -550,7 +551,60 @@ def save_recent_activity_entry(entry):
 
 SPARX_URL     = "https://maths.sparx-learning.com/"
 DAILY_LIMIT   = 1500
-PAGE_ZOOM     = 0.8
+PAGE_ZOOM     = 0.75
+# How long to wait for Sparx's Log in button to enable after both fields were
+# typed before falling back to Enter inside the password field.
+LOGIN_BUTTON_ENABLE_TIMEOUT_S = 5.0
+
+# Sparx login DOM contract (verified against the live site: React school picker,
+# auth.sparx-learning.com password form and the CookieScript consent banner).
+COOKIE_ACCEPT_SELECTORS = (
+    "#cookiescript_accept",
+    "#CybotCookiebotDialogBodyLevelButtonLevelOptinAllowAll",
+    "#CybotCookiebotDialogBodyButtonAccept",
+    "#onetrust-accept-btn-handler",
+    "button:has-text('Allow all cookies')",
+    "button:has-text('Accept all cookies')",
+    "button:has-text('Allow all')",
+    "button:has-text('Accept all')",
+    "a:has-text('Allow all')",
+    "a:has-text('Accept all')",
+    "[role='dialog'] button:has-text('Accept')",
+    "[role='dialog'] button:has-text('Allow')",
+)
+SCHOOL_INPUT_SELECTORS = (
+    "input[placeholder*='school' i]:visible",
+    "input[aria-label*='school' i]:visible",
+    "input[name*='school' i]:visible",
+    "input[type='search']:visible",
+    "input[type='text']:visible",
+)
+# Underscore matters: `_SchoolResult_<hash>` is the real option, while
+# `_SelectSchoolResults_<hash>` is the wrapper that used to swallow the click.
+SCHOOL_OPTION_SELECTORS = (
+    "[class*='SchoolResult_']:visible",
+    "[role='listbox'] [role='option']:visible",
+    "[role='option']:visible",
+    "[class*='MenuList'] > div:visible",
+    "ul[role='listbox'] li:visible",
+)
+USERNAME_INPUT_SELECTORS = (
+    "#username",
+    "input[name='username']",
+    "input[autocomplete='username']",
+    "input[placeholder*='sparxuser' i]",
+    "input[aria-label*='username' i]",
+)
+PASSWORD_INPUT_SELECTORS = (
+    "#password",
+    "input[name='password']",
+    "input[autocomplete='current-password']",
+    "input[type='password']",
+)
+LOGIN_BUTTON_SELECTORS = (
+    "button.login-button[type='submit']",
+    "button.login-button",
+)
 
 HIGHEST_FREE_MODELS = ("gemini-3.8-flash", "gemini-3.6-flash", "gemini-2.5-flash-lite")
 FREE_GEMINI_MODEL_IDS = frozenset(x.lower() for x in HIGHEST_FREE_MODELS)
@@ -813,8 +867,9 @@ def apply_window_icon_by_title(title_substr, icon_path):
 
 def get_target_device_scale_factor():
     """
-    Compute Chromium --force-device-scale-factor so the browser always starts at
-    true 80% zoom relative to the user's screen, letting the entire Sparx page fit.
+    Compute the browser device scale factor so the Sparx page renders at a true
+    75% zoom relative to the user's screen, letting the entire question fit while
+    the browser stays a normal OS-maximized window (title bar + taskbar visible).
     """
     os_scale = get_windows_dpi_scale()
     return round(max(0.5, min(2.0, os_scale * PAGE_ZOOM)), 2)
@@ -3767,6 +3822,14 @@ class SparxBot:
         self.target_hwk_bounds   = None
         self.latest_hwk_done     = False
 
+        # Login + interruption-recovery checkpoints ("knows where it is")
+        self.login_complete        = False
+        self._login_blocked_error  = ""
+        self._login_submit_at      = 0.0
+        self._login_submit_sig     = None
+        self._pending_action       = None
+        self._flow_checkpoint      = {}
+
         # Wrong-question & anti-infinite-loop tracking
         self.failed_first_pass   = set()
         self.permanently_skipped = set()
@@ -4209,23 +4272,56 @@ class SparxBot:
             return False
 
     async def _safe_click(self, locator, allow_force=True):
-        """Reliably click an element once using Playwright (moves real mouse cursor)."""
+        """Reliably click an element ONCE using Playwright (moves the real mouse cursor).
+
+        If the click succeeded but its navigation/re-render detached the element,
+        Playwright may raise even though the click took effect. In that case the
+        element is no longer actionable: treat the click as done instead of
+        firing a duplicate click. Only a still-visible, still-enabled target is
+        retried (force click, then a DOM click as the last resort).
+        """
         try:
-            await locator.scroll_into_view_if_needed(timeout=2000)
-            await locator.click(timeout=4000)
+            await locator.scroll_into_view_if_needed(timeout=1500)
+        except Exception:
+            pass
+        try:
+            await locator.click(timeout=3500)
             return True
         except Exception:
-            if allow_force:
-                try:
-                    await locator.click(force=True, timeout=3000)
+            pass
+
+        async def _still_clickable():
+            try:
+                return await self._is_button_enabled(locator)
+            except Exception:
+                return False
+
+        # Click already navigated / re-rendered the target away: do NOT click again.
+        if not await _still_clickable():
+            try:
+                if await locator.count() == 0:
                     return True
-                except Exception:
-                    try:
-                        await locator.evaluate("el => el.click()")
-                        return True
-                    except Exception:
-                        return False
+            except Exception:
+                return True
             return False
+
+        if allow_force:
+            try:
+                await locator.click(force=True, timeout=2500)
+                return True
+            except Exception:
+                if not await _still_clickable():
+                    try:
+                        return await locator.count() == 0
+                    except Exception:
+                        return True
+        try:
+            if await self._is_button_enabled(locator):
+                await locator.evaluate("el => el.click()")
+                return True
+        except Exception:
+            pass
+        return False
 
     async def _click_continue_if_present(self, page):
         """Click an enabled 'Continue' button on post-answer (right or wrong) or transition screens."""
@@ -4246,24 +4342,115 @@ class SparxBot:
             pass
         return False
 
-    async def _click_marked_target(self, page, position=None):
-        """Click the element marked with data-ts-click='1' via Playwright locator."""
+    async def _marked_target_state(self, page, locator):
+        """Snapshot the marked target so we can tell whether a click took effect."""
+        try:
+            return await locator.evaluate("""
+            (el) => {
+              if (!el || !el.isConnected) return null;
+              const s = window.getComputedStyle(el);
+              const r = el.getBoundingClientRect();
+              return {
+                visible: s.display !== 'none' && s.visibility !== 'hidden' && parseFloat(s.opacity) !== 0 && r.width > 0 && r.height > 0,
+                expanded: el.getAttribute('aria-expanded'),
+                text: (el.innerText || '').replace(/\\s+/g, ' ').trim().slice(0, 90),
+                url: location.href
+              };
+            }
+            """)
+        except Exception:
+            return None
+
+    @staticmethod
+    def _action_took_effect(before, after):
+        if before is None:
+            return True
+        if after is None:
+            return True
+        if not after.get("visible"):
+            return True
+        if after.get("url") != before.get("url"):
+            return True
+        if after.get("expanded") != before.get("expanded"):
+            return True
+        if after.get("text") != before.get("text"):
+            return True
+        return False
+
+    async def _click_marked_target(self, page, position=None, action_name="Click target", detail="", wait_ms=1500, attempts=3):
+        """Click the element marked with data-ts-click='1', redoing the SAME click if it had no effect.
+
+        The pending action is checkpointed before the first attempt. If the page
+        navigates, the target disappears or its state changes, the click counts as
+        done and is never repeated. Only an unchanged target is retried.
+        """
         loc = page.locator("[data-ts-click='1']").first
-        ok = False
         try:
-            await loc.scroll_into_view_if_needed(timeout=1500)
-            if position:
-                await loc.click(position=position, timeout=3000)
-            else:
-                await loc.click(timeout=3000)
-            ok = True
+            if await loc.count() == 0:
+                return False
+            try:
+                label = re.sub(r"\s+", " ", (await loc.inner_text() or "")).strip()[:90]
+            except Exception:
+                label = ""
+            self._begin_action(action_name, detail or label or action_name, page)
+            before = await self._marked_target_state(page, loc)
+            loop = asyncio.get_running_loop()
+            for attempt in range(1, max(1, int(attempts)) + 1):
+                if self.terminate_requested or page.is_closed():
+                    return False
+                await self._wait_if_paused(page)
+                if attempt > 1:
+                    await self._handle_cookies(page)
+                loc = page.locator("[data-ts-click='1']").first
+                if await loc.count() == 0:
+                    if attempt > 1:
+                        self._finish_action(action_name, detail or label or "target changed")
+                        return True
+                    return False
+                clicked = False
+                try:
+                    if position:
+                        await loc.scroll_into_view_if_needed(timeout=1200)
+                        await loc.click(position=position, timeout=3000)
+                    else:
+                        await loc.click(timeout=3000)
+                    clicked = True
+                except Exception:
+                    clicked = await self._safe_click(loc)
+                if not clicked:
+                    # A click that detached the target mid-flight still counts as done.
+                    try:
+                        if await loc.count() == 0:
+                            clicked = True
+                    except Exception:
+                        clicked = True
+
+                # Poll for the effect (navigation, detach, aria-expanded/text change).
+                deadline = loop.time() + max(0.15, float(wait_ms) / 1000.0)
+                took_effect = False
+                while True:
+                    after = await self._marked_target_state(page, loc)
+                    if self._action_took_effect(before, after):
+                        took_effect = True
+                        break
+                    if loop.time() >= deadline or self.terminate_requested:
+                        break
+                    await page.wait_for_timeout(150)
+                if took_effect:
+                    self._finish_action(action_name, detail or label or "clicked")
+                    return True
+                if attempt < attempts:
+                    add_live_log(f"Action had no effect — retrying ({attempt + 1}/{attempts}): {action_name}", "info")
+                    await page.wait_for_timeout(300)
+            self._finish_action(action_name, f"no effect after {attempts} attempts: {detail or label}")
+            return False
         except Exception:
-            ok = await self._safe_click(loc)
-        try:
-            await page.evaluate("document.querySelectorAll('[data-ts-click]').forEach(el => el.removeAttribute('data-ts-click'));")
-        except Exception:
-            pass
-        return ok
+            return False
+        finally:
+            try:
+                await page.evaluate("document.querySelectorAll('[data-ts-click]').forEach(el => el.removeAttribute('data-ts-click'));")
+            except Exception:
+                pass
 
     # ── REAL MOUSE MOVEMENT HELPERS (0..1000 NORMALIZED COORDS) ──────
     async def _norm_to_vp(self, page, nx, ny, clip=None):
@@ -4549,8 +4736,8 @@ class SparxBot:
             """)
 
             if marked:
-                await self._click_marked_target(page)
-                await page.wait_for_timeout(500)
+                await self._click_marked_target(page, action_name="Close Video Support popup", wait_ms=900, attempts=2)
+                await page.wait_for_timeout(400)
                 if "this support video may help" in (await page.inner_text("body")).lower():
                     await page.keyboard.press("Escape")
                     await page.wait_for_timeout(400)
@@ -4561,47 +4748,107 @@ class SparxBot:
         except Exception:
             return False
 
-    async def _handle_cookies(self, page, wait_ms=0):
-        """Dismiss Cookiebot / OneTrust / consent banners across main page and iframes."""
-        if wait_ms > 0:
+    # ── FLOW CHECKPOINT (interruption recovery) ─────────────────────
+
+    def _save_flow_checkpoint(self, step, action="", pending=True, page=None, attempts=1):
+        """Persist exactly which step/action is in progress so an interruption can be recovered."""
+        data = {
+            "version": APP_VERSION,
+            "profile": self.profile_name,
+            "step": str(step or ""),
+            "action": str(action or "")[:240],
+            "pending": bool(pending),
+            "attempts": int(attempts or 1),
+            "url": str(getattr(page, "url", "") or "") if page is not None else "",
+            "updated_at": time.time(),
+        }
+        self._flow_checkpoint = data
+        try:
+            RUNTIME_DIR.mkdir(parents=True, exist_ok=True)
+            tmp = FLOW_CHECKPOINT_FILE.with_suffix(".json.tmp")
+            tmp.write_text(json.dumps(data, indent=2), encoding="utf-8")
+            os.replace(tmp, FLOW_CHECKPOINT_FILE)
+        except Exception:
+            pass
+        return data
+
+    def _load_flow_checkpoint(self):
+        try:
+            data = json.loads(FLOW_CHECKPOINT_FILE.read_text(encoding="utf-8"))
+            return data if isinstance(data, dict) else {}
+        except Exception:
+            return {}
+
+    def _begin_action(self, name, detail="", page=None):
+        """Record the button/action about to be attempted, BEFORE touching the page."""
+        self._pending_action = {"name": str(name), "detail": str(detail)[:240]}
+        return self._save_flow_checkpoint(name, detail, pending=True, page=page)
+
+    def _finish_action(self, name="", detail=""):
+        self._pending_action = None
+        return self._save_flow_checkpoint(name or "session:ready", detail or "done", pending=False)
+
+    async def _recover_previous_checkpoint(self, page):
+        """If the previous run stopped mid-action, report it; the state machine redoes it."""
+        data = self._load_flow_checkpoint()
+        self._flow_checkpoint = data
+        if not data or not data.get("pending"):
+            return
+        step = data.get("step") or "previous action"
+        action = data.get("action") or ""
+        msg = f"Recovering interrupted step: {step}" + (f" — {action}" if action else "")
+        print(f"  [Recover] {msg}")
+        add_live_log(msg, "info")
+        try:
+            await self._update_hud(page, "Recovering interrupted action...")
+        except Exception:
+            pass
+
+    async def _first_visible_locator(self, page, selectors, timeout=180):
+        for sel in selectors:
             try:
-                await page.locator(
-                    "#CybotCookiebotDialogBodyLevelButtonLevelOptinAllowAll, "
-                    "#CybotCookiebotDialogBodyButtonAccept, "
-                    "#onetrust-accept-btn-handler, "
-                    "button:has-text('Allow all'), "
-                    "button:has-text('Accept all')"
-                ).first.wait_for(state="visible", timeout=wait_ms)
+                loc = page.locator(sel).first
+                if await loc.is_visible(timeout=timeout):
+                    return loc
             except Exception:
-                pass
+                continue
+        return None
 
-        cookie_selectors = [
-            "#CybotCookiebotDialogBodyLevelButtonLevelOptinAllowAll",
-            "#CybotCookiebotDialogBodyButtonAccept",
-            "#onetrust-accept-btn-handler",
-            "button:has-text('Allow all cookies')",
-            "button:has-text('Accept all cookies')",
-            "button:has-text('Allow all')",
-            "button:has-text('Accept all')",
-            "a:has-text('Allow all')",
-            "a:has-text('Accept all')",
-            "[role='dialog'] button:has-text('Accept')",
-            "[role='dialog'] button:has-text('Allow')",
-        ]
+    # ── COOKIES / CONSENT ───────────────────────────────────────────
 
+    async def _accept_cookie_banner_once(self, page):
+        """Click one visible consent control (CookieScript first). True when a click was issued."""
+        frames = []
+        seen = set()
         for frame in [page] + list(page.frames):
-            for sel in cookie_selectors:
+            try:
+                fid = id(frame)
+                if fid in seen:
+                    continue
+                seen.add(fid)
+                frames.append(frame)
+            except Exception:
+                continue
+
+        for frame in frames:
+            for sel in COOKIE_ACCEPT_SELECTORS:
                 try:
                     loc = frame.locator(sel).first
-                    if await loc.is_visible(timeout=150):
-                        await self._safe_click(loc)
-                        await self._update_hud(page, "Accepted cookies banner.")
-                        await page.wait_for_timeout(500)
+                    if not await loc.is_visible(timeout=60):
+                        continue
+                    clicked = await self._safe_click(loc)
+                    if not clicked:
+                        try:
+                            await loc.evaluate("el => el.click()")
+                            clicked = True
+                        except Exception:
+                            clicked = False
+                    if clicked:
                         return True
                 except Exception:
-                    pass
+                    continue
 
-        for frame in [page] + list(page.frames):
+        for frame in frames:
             try:
                 clicked = await frame.evaluate("""
                 (() => {
@@ -4613,6 +4860,8 @@ class SparxBot:
                     return r.width > 0 && r.height > 0;
                   }
                   const ids = [
+                    'cookiescript_accept',
+                    'cookiescript_accept_all',
                     'CybotCookiebotDialogBodyLevelButtonLevelOptinAllowAll',
                     'CybotCookiebotDialogBodyButtonAccept',
                     'onetrust-accept-btn-handler'
@@ -4621,13 +4870,14 @@ class SparxBot:
                     const el = document.getElementById(id);
                     if (el && isVis(el)) { el.click(); return true; }
                   }
-                  const btns = Array.from(document.querySelectorAll('button, a, [role="button"]'));
+                  const btns = Array.from(document.querySelectorAll('button, a, [role="button"], div[id*="cookie" i]'));
                   for (const b of btns) {
                     if (b.closest('#turbosparx-hud') || !isVis(b)) continue;
                     const t = (b.innerText || b.textContent || '').replace(/\\s+/g, ' ').trim().toUpperCase();
                     if (
                       t === 'ALLOW ALL' ||
                       t === 'ACCEPT ALL' ||
+                      t === 'ACCEPT' ||
                       t === 'ALLOW ALL COOKIES' ||
                       t === 'ACCEPT ALL COOKIES' ||
                       t === 'ACCEPT & CONTINUE'
@@ -4644,168 +4894,582 @@ class SparxBot:
                 })();
                 """)
                 if clicked:
+                    return True
+            except Exception:
+                continue
+        return False
+
+    async def _handle_cookies(self, page, wait_ms=0):
+        """Accept CookieScript / Cookiebot / OneTrust consent banners in main page and iframes."""
+        loop = asyncio.get_running_loop()
+        deadline = loop.time() + max(0.0, float(wait_ms or 0)) / 1000.0
+        first = True
+        while True:
+            if not first:
+                await asyncio.sleep(0.18)
+            first = False
+            try:
+                if await self._accept_cookie_banner_once(page):
                     await self._update_hud(page, "Accepted cookies banner.")
-                    await page.wait_for_timeout(500)
+                    await page.wait_for_timeout(350)
                     return True
             except Exception:
                 pass
+            if loop.time() >= deadline:
+                return False
+
+    # ── SPARX LOGIN STATE MACHINE ───────────────────────────────────
+
+    async def _login_page_state(self, page):
+        """Detect where we are from the live DOM: homework | app | select_school | auth | landing | other."""
+        try:
+            url = page.url or ""
+            url_low = url.lower()
+            host = (urlparse(url).hostname or "").lower()
+            try:
+                body_low = (await page.inner_text("body", timeout=2000)).lower()
+            except Exception:
+                body_low = ""
+            if (
+                "homework due" in body_low
+                or "compulsory" in body_low
+                or "/student/homework" in url_low
+            ):
+                return "homework", {"url": url}
+            if (
+                "selectschool.sparx-learning.com" in host
+                or "select your school" in body_low
+                or ("find your school" in body_low and "log in as a student" not in body_low and "use your sparx login" not in body_low)
+            ):
+                return "select_school", {"url": url}
+            has_password = False
+            if not host.startswith("auth."):
+                try:
+                    has_password = await page.locator("input[type='password']:visible").count() > 0
+                except Exception:
+                    has_password = False
+            if (
+                host.startswith("auth.")
+                or "log in as a student" in body_low
+                or "use your sparx login" in body_low
+                or has_password
+            ):
+                return "auth", {"url": url}
+            if "sparx-learning.com" in host and ("/student/" in url_low or "my homework" in body_low):
+                return "app", {"url": url}
+            if "sparx-learning.com" in host and ("log in" in body_low or "/login" in url_low):
+                return "landing", {"url": url}
+            return "other", {"url": url}
+        except Exception as exc:
+            return "other", {"url": "", "error": str(exc)}
+
+    async def _wait_for_login_state(self, page, wanted=None, timeout_ms=4000, exclude=None):
+        """Poll the login state until it is in ``wanted`` (or different from ``exclude``)."""
+        loop = asyncio.get_running_loop()
+        deadline = loop.time() + max(0.0, float(timeout_ms or 0)) / 1000.0
+        state = "other"
+        while True:
+            state, _info = await self._login_page_state(page)
+            if wanted is None:
+                if state != exclude:
+                    return state
+            elif state in wanted:
+                return state
+            if loop.time() >= deadline or self.terminate_requested:
+                return state
+            await page.wait_for_timeout(200)
+
+    async def _login_error_text(self, page):
+        """Return visible Sparx login error text (e.g. invalid credentials), else ''."""
+        try:
+            url_low = (page.url or "").lower()
+            is_auth_page = "auth.sparx-learning.com" in url_low
+            if not is_auth_page:
+                try:
+                    is_auth_page = await page.locator("input[type='password']:visible").count() > 0
+                except Exception:
+                    is_auth_page = False
+            if not is_auth_page:
+                return ""
+        except Exception:
+            return ""
+        for sel in (
+            "div.error:visible",
+            ".error:visible",
+            "[role='alert']:visible",
+            "[class*='login-error' i]:visible",
+            "[class*='error-message' i]:visible",
+        ):
+            try:
+                loc = page.locator(sel).first
+                if await loc.is_visible(timeout=120):
+                    txt = re.sub(r"\s+", " ", (await loc.inner_text() or "")).strip()
+                    if txt:
+                        return txt[:300]
+            except Exception:
+                continue
+        return ""
+
+    async def _find_login_button(self, page):
+        loc = await self._first_visible_locator(page, LOGIN_BUTTON_SELECTORS)
+        if loc is not None:
+            return loc
+        try:
+            candidates = page.locator("button:visible, [role='button']:visible, input[type='submit']:visible")
+            count = await candidates.count()
+        except Exception:
+            return None
+        for idx in range(min(count, 25)):
+            cand = candidates.nth(idx)
+            try:
+                txt = await cand.inner_text() or ""
+                if not txt.strip():
+                    txt = await cand.get_attribute("value") or ""
+                # Sparx renders the button as "↵ Log in↵" — strip the return/keyboard glyphs.
+                txt = re.sub(r"[\s\u21b5\u23ce\u2039\u203a\u2190\u2192]+", " ", txt).strip().lower()
+                if txt == "log in":
+                    return cand
+            except Exception:
+                continue
+        return None
+
+    async def _click_landing_login(self, page):
+        """Click the Log in link/button on the Sparx landing page."""
+        await self._handle_cookies(page)
+        btn = await self._find_login_button(page)
+        if btn is None:
+            try:
+                btn = page.locator("a:visible, button:visible, [role='button']:visible").filter(
+                    has_text=re.compile(r"(?:^|\s)log\s*in(?:\s|$)", re.I)
+                ).first
+                if not await btn.is_visible(timeout=500):
+                    btn = None
+            except Exception:
+                btn = None
+        if btn is None:
+            return False
+        await self._update_hud(page, "Opening the Sparx login page...")
+        self._begin_action("login:open_form", "Click Log in on the Sparx landing page", page)
+        clicked = await self._safe_click(btn)
+        await page.wait_for_timeout(1000)
+        return clicked
+
+    async def _fill_and_verify(self, locator, value):
+        """Type a value with real key events (React ignores programmatic fill) and verify it stuck."""
+        value = str(value)
+        try:
+            if await locator.input_value() == value:
+                return True
+        except Exception:
+            pass
+        for _attempt in range(2):
+            try:
+                await locator.scroll_into_view_if_needed(timeout=1200)
+            except Exception:
+                pass
+            try:
+                await locator.click(timeout=2000)
+            except Exception:
+                await self._safe_click(locator)
+            try:
+                await locator.press("Control+A")
+                await locator.press("Backspace")
+            except Exception:
+                try:
+                    await locator.fill("")
+                except Exception:
+                    pass
+            try:
+                await locator.press_sequentially(value, delay=25)
+            except Exception:
+                try:
+                    await locator.fill(value)
+                except Exception:
+                    return False
+            try:
+                if await locator.input_value() == value:
+                    return True
+            except Exception:
+                pass
+            await asyncio.sleep(0.15)
         return False
 
     async def _select_school(self, page):
-        if not self.cfg["school"]:
-            return
+        """Pick the configured school from Sparx's React school picker, then press Continue.
 
-        school_name = self.cfg["school"].strip()
-        await self._update_hud(page, f"Entering school: '{school_name}'...")
-        await page.wait_for_timeout(800)
-        await self._handle_cookies(page)
+        Safe to call repeatedly: reads the current DOM and repeats only the unfinished
+        part (type school -> choose the real SchoolResult option -> Continue).
+        """
+        if not self.cfg.get("school"):
+            return False
+        school_name = str(self.cfg["school"]).strip()
+        loop = asyncio.get_running_loop()
 
-        school_input = None
-        for sel in [
-            "input[placeholder*='school' i]:visible",
-            "input[aria-label*='school' i]:visible",
-            "input[name*='school' i]:visible",
-            "input[type='search']:visible",
-            "input[type='text']:visible",
-        ]:
-            loc = page.locator(sel).first
-            try:
-                if await loc.is_visible(timeout=800):
-                    school_input = loc
-                    break
-            except Exception:
-                pass
-
-        if not school_input:
-            return
-
-        await self._safe_click(school_input)
-        await school_input.fill("")
-        await school_input.press_sequentially(school_name, delay=35)
-
-        # Sparx suggestions are plain divs with CSS-module classes such as
-        # _SchoolResult_1h7n6_1 (no ARIA option roles). Always pick the first
-        # visible result; use a DOM click so cookie overlays cannot intercept it.
-        clicked_school = False
-        try:
-            await page.locator("[class*='SchoolResult' i]:visible").first.wait_for(state="visible", timeout=5000)
-        except Exception:
-            pass
-        for selector in (
-            "[class*='SchoolResult' i]:visible",
-            "[role='listbox'] [role='option']:visible",
-            "[role='option']:visible",
-            "[class*='MenuList'] > div:visible",
-            "ul[role='listbox'] li:visible",
-        ):
-            try:
-                options = page.locator(selector)
-                if await options.count() <= 0:
-                    continue
-                await options.first.evaluate("el => el.click()")
-                clicked_school = True
-                break
-            except Exception:
-                continue
-        if clicked_school:
-            await self._update_hud(page, "Selected school.")
-        else:
-            await page.keyboard.press("Enter")
-
-        await page.wait_for_timeout(700)
-
-        continue_btn = page.locator(
-            "button:has-text('Continue'):visible, "
-            "button:has-text('Confirm'):visible, "
-            "button:has-text('Next'):visible, "
-            "button[type='submit']:visible"
-        ).first
-        try:
-            if await continue_btn.is_visible(timeout=1200):
-                await self._safe_click(continue_btn)
-                await page.wait_for_timeout(1500)
-        except Exception:
-            pass
-
-    async def _fill_and_verify(self, locator, value):
-        """Fill an input reliably for React forms and verify the value stuck."""
-        await self._safe_click(locator)
-        await locator.fill("")
-        await locator.press_sequentially(value, delay=25)
-        try:
-            if await locator.input_value() != value:
-                await locator.fill(value)
-        except Exception:
-            pass
-
-    async def _login(self, page):
-        await self._update_hud(page, "Opening Sparx Maths...")
-        await page.goto(SPARX_URL, wait_until="domcontentloaded", timeout=35000)
-        await page.wait_for_timeout(1200)
-        await self._handle_cookies(page, wait_ms=2500)
-
-        body_now = (await page.inner_text("body")).lower()
-        if "homework due" in body_now or "compulsory" in body_now:
-            await self._update_hud(page, "Already logged in.")
-            return
-
-        login_btn = page.locator("a, button").filter(has_text=re.compile(r"^\s*log\s*in\s*$", re.I)).first
-        try:
-            if await login_btn.is_visible(timeout=1500):
-                await self._safe_click(login_btn)
-                await page.wait_for_timeout(1500)
-        except Exception:
-            pass
-
-        await self._handle_cookies(page, wait_ms=1000)
-        await self._select_school(page)
-        await self._handle_cookies(page)
-
-        user_input = page.locator(
-            "input[placeholder*='sparxuser' i]:visible, "
-            "input[name*='user' i]:visible, "
-            "input[autocomplete='username']:visible, "
-            "input[type='text']:visible"
-        ).first
-        pass_input = page.locator("input[type='password']:visible").first
-
-        try:
-            await user_input.wait_for(state="visible", timeout=5000)
-        except Exception:
-            pass
-
-        if self.cfg["username"]:
-            await self._update_hud(page, "Entering username...")
-            try:
-                if await user_input.is_visible(timeout=2000):
-                    await self._fill_and_verify(user_input, self.cfg["username"])
-            except Exception:
-                pass
-
-        if self.cfg["password"]:
-            await self._update_hud(page, "Entering password...")
-            try:
-                if await pass_input.is_visible(timeout=3000):
-                    await self._fill_and_verify(pass_input, self.cfg["password"])
-            except Exception:
-                pass
-
-        await self._handle_cookies(page)
-        await page.wait_for_timeout(300)
-
-        if self.cfg["username"] and self.cfg["password"]:
-            exact_login_btn = page.locator("button:visible").filter(
-                has_text=re.compile(r"^\s*log\s*in\s*$", re.I)
+        async def _continue_btn():
+            btn = page.locator(
+                "button:visible:has-text('Continue'), [role='button']:visible:has-text('Continue'), "
+                "button:visible:has-text('Confirm'), button:visible:has-text('Next')"
             ).first
             try:
-                if await exact_login_btn.is_visible(timeout=2000) and await exact_login_btn.is_enabled():
-                    await self._update_hud(page, "Signing in with Sparx login...")
-                    await self._safe_click(exact_login_btn)
-                    await page.wait_for_timeout(3000)
-                else:
-                    await self._update_hud(page, "Waiting for login details / manual sign-in...")
+                if await btn.is_visible(timeout=250):
+                    return btn
             except Exception:
                 pass
+            return None
+
+        async def _left_school_page(timeout_ms):
+            deadline = loop.time() + timeout_ms / 1000.0
+            state = "select_school"
+            while loop.time() < deadline and not self.terminate_requested:
+                state, _ = await self._login_page_state(page)
+                if state != "select_school":
+                    return state
+                await page.wait_for_timeout(200)
+            state, _ = await self._login_page_state(page)
+            return state if state != "select_school" else ""
+
+        await self._handle_cookies(page)
+        state, _ = await self._login_page_state(page)
+        if state != "select_school":
+            return state in ("auth", "homework", "app")
+
+        school_input = await self._first_visible_locator(page, SCHOOL_INPUT_SELECTORS)
+        if school_input is not None:
+            await self._update_hud(page, f"Entering school: '{school_name}'...")
+            chosen = False
+            for _attempt in range(1, 3):
+                if self.terminate_requested:
+                    return False
+                await self._wait_if_paused(page)
+                self._begin_action("login:select_school", f"Search school '{school_name}'", page)
+                await self._handle_cookies(page)
+                if not await self._fill_and_verify(school_input, school_name):
+                    await page.wait_for_timeout(300)
+                    continue
+
+                option = None
+                nudge_at = loop.time() + 2.0
+                nudged = False
+                deadline = loop.time() + 6.0
+                while loop.time() < deadline and not self.terminate_requested:
+                    option = await self._first_visible_locator(page, SCHOOL_OPTION_SELECTORS, timeout=120)
+                    if option is not None:
+                        break
+                    if not nudged and loop.time() >= nudge_at:
+                        nudged = True
+                        # One extra real key event helps React re-run the search if it missed the burst.
+                        try:
+                            await school_input.focus()
+                            await school_input.press("Backspace")
+                            await school_input.press_sequentially(school_name[-1], delay=20)
+                        except Exception:
+                            pass
+                    await page.wait_for_timeout(250)
+
+                if option is not None:
+                    try:
+                        option_text = re.sub(r"\s+", " ", (await option.inner_text() or "")).strip()[:80]
+                    except Exception:
+                        option_text = ""
+                    self._begin_action("login:select_school", f"Click school result: {option_text or school_name}", page)
+                    # Real mouse click on the actual `_SchoolResult_` option — never the wrapper.
+                    for click_try in range(2):
+                        try:
+                            await option.scroll_into_view_if_needed(timeout=1000)
+                        except Exception:
+                            pass
+                        try:
+                            await option.click(timeout=3000)
+                            break
+                        except Exception:
+                            await self._handle_cookies(page)
+                            option = await self._first_visible_locator(page, SCHOOL_OPTION_SELECTORS, timeout=250)
+                            if option is None:
+                                # First click may already have selected it and closed the list.
+                                break
+                            if click_try == 1:
+                                await self._safe_click(option)
+
+                    # Verify the choice took effect before pressing anything else.
+                    verify_deadline = loop.time() + 2.5
+                    while loop.time() < verify_deadline and not self.terminate_requested:
+                        state, _ = await self._login_page_state(page)
+                        if state != "select_school":
+                            chosen = True
+                            break
+                        try:
+                            input_still_visible = await school_input.is_visible(timeout=100)
+                        except Exception:
+                            input_still_visible = False
+                        if not input_still_visible:
+                            chosen = True
+                            break
+                        cont = await _continue_btn()
+                        if cont is not None and await self._is_button_enabled(cont):
+                            chosen = True
+                            break
+                        await page.wait_for_timeout(150)
+                    if chosen:
+                        await self._update_hud(page, "Selected school.")
+                        break
+                    continue
+
+                # No suggestion showed up: Enter may submit the search, otherwise retry.
+                try:
+                    await school_input.press("Enter")
+                except Exception:
+                    pass
+                await page.wait_for_timeout(500)
+                if await _left_school_page(1200):
+                    self._finish_action("login:select_school", "School submitted with Enter")
+                    return True
+
+            if not chosen:
+                state, _ = await self._login_page_state(page)
+                cont = await _continue_btn() if state == "select_school" else None
+                if cont is None or not await self._is_button_enabled(cont):
+                    msg = f"School '{school_name}' was not found in Sparx's school list."
+                    await self._update_hud(page, msg)
+                    add_live_log(msg, "error")
+                    self._finish_action("login:select_school", "School not found")
+                    return False
+
+        # School is selected (or was already selected before an interruption): press Continue.
+        self._begin_action("login:continue_school", "Continue from school selection", page)
+        state = await _left_school_page(1200)
+        if state:
+            self._finish_action("login:continue_school", f"Left school page -> {state}")
+            return state in ("auth", "homework", "app", "other")
+
+        continue_btn = await _continue_btn()
+        if continue_btn is not None:
+            enable_deadline = loop.time() + 3.0
+            enabled = False
+            while loop.time() < enable_deadline and not self.terminate_requested:
+                if await self._is_button_enabled(continue_btn):
+                    enabled = True
+                    break
+                await page.wait_for_timeout(150)
+            if enabled:
+                await self._handle_cookies(page)
+                await self._safe_click(continue_btn)
+                state = await _left_school_page(9000)
+                if state:
+                    self._finish_action("login:continue_school", f"School confirmed -> {state}")
+                    return state in ("auth", "homework", "app", "other")
+
+        msg = "Could not continue past Sparx school selection."
+        await self._update_hud(page, msg)
+        add_live_log(msg, "error")
+        return False
+
+    def _mark_login_submit(self, username, password):
+        self._login_submit_at = asyncio.get_running_loop().time()
+        self._login_submit_sig = (str(username), str(password))
+
+    async def _wait_for_login_result(self, page, timeout_ms=9000):
+        """Wait for Sparx to accept/reject a submitted login: 'success' | 'invalid' | 'pending'."""
+        loop = asyncio.get_running_loop()
+        deadline = loop.time() + timeout_ms / 1000.0
+        while loop.time() < deadline and not self.terminate_requested:
+            err = await self._login_error_text(page)
+            if err:
+                return "invalid"
+            state, info = await self._login_page_state(page)
+            url_low = str(info.get("url", "")).lower()
+            if state != "auth" and "auth.sparx-learning.com" not in url_low:
+                # OAuth redirect chain started or the app/homework page is already showing.
+                return "success"
+            await page.wait_for_timeout(250)
+        return "pending"
+
+    async def _submit_login_form(self, page):
+        """Fill the Sparx auth form (username + password) and submit it.
+
+        Returns "success" (left auth page), "invalid" (credentials rejected),
+        "pending" (still processing / retry later) or "incomplete" (form not ready
+        or credentials missing).
+        """
+        username = str(self.cfg.get("username") or "")
+        password = str(self.cfg.get("password") or "")
+        if not username or not password:
+            await self._update_hud(page, "Sparx login needs both a username and password.")
+            self._finish_action("login:form", "Missing saved username/password")
+            return "incomplete"
+
+        loop = asyncio.get_running_loop()
+        await self._handle_cookies(page)
+        err = await self._login_error_text(page)
+        if err:
+            return "invalid"
+
+        # Require BOTH a username field and a visible password field before typing anything.
+        # This prevents the username leaking into the school-search or another text input.
+        user_input = None
+        pass_input = None
+        deadline = loop.time() + 7.0
+        while loop.time() < deadline and not self.terminate_requested:
+            state, _ = await self._login_page_state(page)
+            if state == "select_school":
+                return "pending"
+            if state in ("homework", "app"):
+                return "success"
+            if state == "auth":
+                user_input = await self._first_visible_locator(page, USERNAME_INPUT_SELECTORS, timeout=150)
+                pass_input = await self._first_visible_locator(page, PASSWORD_INPUT_SELECTORS, timeout=150)
+                if user_input is not None and pass_input is not None:
+                    break
+            await page.wait_for_timeout(250)
+        if user_input is None or pass_input is None:
+            return "incomplete"
+
+        # If a click was sent moments ago, wait for its outcome instead of double-submitting.
+        now = loop.time()
+        sig = (username, password)
+        if self._login_submit_sig == sig and 0.0 <= now - self._login_submit_at < 12.0:
+            remaining_ms = max(600, int((12.0 - (now - self._login_submit_at)) * 1000))
+            return await self._wait_for_login_result(page, timeout_ms=min(3500, remaining_ms))
+
+        await self._update_hud(page, "Entering username...")
+        self._begin_action("login:fill_username", "Type saved Sparx username", page)
+        if not await self._fill_and_verify(user_input, username):
+            await self._update_hud(page, "Could not enter the username yet — retrying...")
+            return "pending"
+
+        await self._update_hud(page, "Entering password...")
+        self._begin_action("login:fill_password", "Type saved Sparx password", page)
+        if not await self._fill_and_verify(pass_input, password):
+            await self._update_hud(page, "Could not enter the password yet — retrying...")
+            return "pending"
+
+        await self._handle_cookies(page)
+        await page.wait_for_timeout(250)
+        err = await self._login_error_text(page)
+        if err:
+            return "invalid"
+
+        # The real Sparx login button only enables after both fields received key input.
+        login_btn = await self._find_login_button(page)
+        enabled = False
+        if login_btn is not None:
+            enable_deadline = loop.time() + LOGIN_BUTTON_ENABLE_TIMEOUT_S
+            while loop.time() < enable_deadline and not self.terminate_requested:
+                if await self._is_button_enabled(login_btn):
+                    enabled = True
+                    break
+                await page.wait_for_timeout(150)
+                newer = await self._find_login_button(page)
+                if newer is not None:
+                    login_btn = newer
+
+        if not enabled:
+            # Enter inside the password field submits the same React form.
+            await self._update_hud(page, "Submitting login with Enter...")
+            self._begin_action("login:submit_enter", "Press Enter in the password field", page)
+            self._mark_login_submit(username, password)
+            try:
+                await pass_input.press("Enter")
+            except Exception:
+                pass
+            result = await self._wait_for_login_result(page, timeout_ms=6000)
+            if result == "success":
+                self._finish_action("login:submit_enter", "Login submitted with Enter")
+            elif result == "invalid":
+                self._finish_action("login:submit_enter", "Sparx rejected the saved credentials")
+            return result
+
+        await self._update_hud(page, "Signing in with Sparx login...")
+        self._begin_action("login:submit", "Click the Log in button", page)
+        self._mark_login_submit(username, password)
+        clicked = await self._safe_click(login_btn)
+        if not clicked:
+            try:
+                await pass_input.press("Enter")
+                clicked = True
+            except Exception:
+                clicked = False
+        if not clicked:
+            return "pending"
+        result = await self._wait_for_login_result(page, timeout_ms=10000)
+        if result == "success":
+            self._finish_action("login:submit", "Login accepted")
+        elif result == "invalid":
+            self._finish_action("login:submit", "Sparx rejected the saved credentials")
+        return result
+
+    async def _mark_logged_in(self, page):
+        self.login_complete = True
+        self._login_blocked_error = ""
+        self._login_submit_sig = None
+        self._pending_action = None
+        self._save_flow_checkpoint("session:ready", "Logged in to Sparx", pending=False, page=page)
+        await self._update_hud(page, "Signed in to Sparx.")
+
+    async def _login(self, page, initial_nav=True):
+        """Open Sparx and sign in, driven by the live page state.
+
+        Every stage (landing -> school picker -> auth form -> homework/app) is
+        detected from the DOM and checkpointed. Calling this again after an
+        interruption redoes only the unfinished step, so it is safe to re-enter.
+        """
+        await self._update_hud(page, "Opening Sparx Maths...")
+        self.login_complete = False
+        self._login_blocked_error = ""
+        loop = asyncio.get_running_loop()
+        if initial_nav:
+            self._begin_action("login:open_sparx", "Open Sparx Maths", page)
+            try:
+                await page.goto(SPARX_URL, wait_until="domcontentloaded", timeout=35000)
+            except Exception as exc:
+                add_live_log(f"Sparx page load was interrupted: {exc}", "error")
+            await page.wait_for_timeout(1000)
+
+        state, _ = await self._login_page_state(page)
+        if state == "other":
+            state = await self._wait_for_login_state(page, None, timeout_ms=2500, exclude="other")
+        if state in ("homework", "app"):
+            await self._mark_logged_in(page)
+            return True
+
+        deadline = loop.time() + 75.0
+        while not self.terminate_requested and not page.is_closed() and loop.time() < deadline:
+            await self._wait_if_paused(page)
+            if self.terminate_requested or page.is_closed():
+                break
+            try:
+                await self._handle_cookies(page)
+            except Exception:
+                pass
+            state, _info = await self._login_page_state(page)
+            if state in ("homework", "app"):
+                await self._mark_logged_in(page)
+                return True
+            if state == "select_school":
+                await self._select_school(page)
+                await page.wait_for_timeout(700)
+                continue
+            if state == "auth":
+                result = await self._submit_login_form(page)
+                if result == "invalid":
+                    err = await self._login_error_text(page) or "Sparx rejected the saved username or password."
+                    self._login_blocked_error = err
+                    self._save_flow_checkpoint("login:manual_sign_in", err, pending=False, page=page)
+                    await self._update_hud(page, f"Login failed: {err}")
+                    add_live_log(f"Login failed: {err}", "error")
+                    return False
+                if result == "success":
+                    await self._update_hud(page, "Login accepted — opening Sparx...")
+                await page.wait_for_timeout(900)
+                continue
+            if state == "landing":
+                await self._click_landing_login(page)
+                await page.wait_for_timeout(900)
+                continue
+            await page.wait_for_timeout(700)
+
+        if not self.terminate_requested:
+            await self._update_hud(page, "Login is taking longer than expected — still retrying...")
+        return False
 
     async def _ensure_latest_homework_expanded(self, page):
         """
@@ -4954,13 +5618,18 @@ class SparxBot:
                 loc = page.locator("[data-ts-click='1']").first
                 try:
                     box = await loc.bounding_box()
-                    if box:
-                        await loc.click(position={"x": min(28, box["width"] * 0.2), "y": box["height"] / 2}, timeout=3000)
-                    else:
-                        await self._safe_click(loc)
+                    position = {"x": min(28, box["width"] * 0.2), "y": box["height"] / 2} if box else None
                 except Exception:
-                    await self._safe_click(loc)
-                await page.wait_for_timeout(1100)
+                    position = None
+                await self._click_marked_target(
+                    page,
+                    position=position,
+                    action_name="Open latest homework",
+                    detail=str(info.get("text", ""))[:90],
+                    wait_ms=1300,
+                    attempts=2,
+                )
+                await page.wait_for_timeout(700)
 
                 vis_count = await page.locator(
                     "button:has-text('Continue'):visible, button:has-text('Start'):visible, "
@@ -4968,13 +5637,9 @@ class SparxBot:
                     "button:has-text('Task'):visible, a:has-text('Task'):visible"
                 ).count()
                 if vis_count == 0:
-                    await self._safe_click(loc)
-                    await page.wait_for_timeout(1100)
-
-                try:
-                    await page.evaluate("document.querySelectorAll('[data-ts-click]').forEach(el => el.removeAttribute('data-ts-click'));")
-                except Exception:
-                    pass
+                    # No visible task buttons yet; the click helper already retried the same
+                    # header when the first click had no effect. Give React a last moment.
+                    await page.wait_for_timeout(700)
                 return "open"
 
             return "open"
@@ -5094,8 +5759,14 @@ class SparxBot:
             self.current_task_key = tid
             self.task_visits[tid] = self.task_visits.get(tid, 0) + 1
             await self._update_hud(page, f"Opening ({picked['pct']}%): {picked['label']}...")
-            await self._click_marked_target(page)
-            await page.wait_for_timeout(1500)
+            await self._click_marked_target(
+                page,
+                action_name="Open next task",
+                detail=f"{picked['taskId']} · {picked['label']}"[:110],
+                wait_ms=1800,
+                attempts=3,
+            )
+            await page.wait_for_timeout(900)
             await self._dismiss_video_support(page)
             return True
         except Exception:
@@ -8165,8 +8836,8 @@ class SparxBot:
 
             if marked:
                 await self._update_hud(page, f"Clicking '{marked}'...")
-                await self._click_marked_target(page)
-                await page.wait_for_timeout(1500)
+                await self._click_marked_target(page, action_name="Open My Homework", detail=marked, wait_ms=1800, attempts=3)
+                await page.wait_for_timeout(1000)
                 return True
         except Exception:
             pass
@@ -8219,8 +8890,14 @@ class SparxBot:
 
             if clicked_label:
                 await self._update_hud(page, f"End of homework -> clicking '{clicked_label}'...")
-                await self._click_marked_target(page)
-                await page.wait_for_timeout(1100)
+                await self._click_marked_target(
+                    page,
+                    action_name="End-of-homework popup",
+                    detail=clicked_label,
+                    wait_ms=1300,
+                    attempts=3,
+                )
+                await page.wait_for_timeout(700)
                 return True
         except Exception:
             pass
@@ -8432,7 +9109,14 @@ class SparxBot:
         print(f"  [i] Browser: {browser_id} · scale {target_dsf} · work area {work_w}x{work_h}.")
         add_live_log(f"Browser selected · {browser_id}", "success")
         if browser_id == "firefox":
-            firefox_options = {"headless": False, "slow_mo": 50, "args": ["--new-window"]}
+            # Stock Firefox ignores Chromium's --force-device-scale-factor; its own
+            # device-pixels-per-CSS-pixel pref applies the same 75% page zoom.
+            firefox_options = {
+                "headless": False,
+                "slow_mo": 50,
+                "args": ["--new-window"],
+                "firefox_user_prefs": {"layout.css.devPixelsPerPx": f"{target_dsf:.2f}"},
+            }
             if browser_path:
                 firefox_options["executable_path"] = browser_path
             return await pw.firefox.launch(**firefox_options)
@@ -8514,6 +9198,7 @@ class SparxBot:
                     pass
                 await apply_page_window_bounds(ctx, page, maximized=True, launch_handles=launch_handles)
                 apply_window_icon_by_title("Sparx", ICON_FILE)
+                await self._recover_previous_checkpoint(page)
 
                 await self._login(page)
                 idle_cycles = 0
@@ -8544,18 +9229,26 @@ class SparxBot:
                             pass
                         url = page.url.lower()
 
-                        # 0. Wait politely if still on login/SSO screen
-                        if (
-                            "select your school" in body
-                            or "log in to sparx" in body
-                            or "log in as a student" in body
-                            or "use your sparx login" in body
-                            or "login.microsoftonline.com" in url
-                        ) and "homework" not in body:
+                        # 0. Login / school picker / SSO screen: resume from the exact live state.
+                        # _login() is idempotent: it redoes only the unfinished step, so an
+                        # interrupted school choice, typing or Log in click is retried here.
+                        login_state, _login_info = await self._login_page_state(page)
+                        if login_state in ("select_school", "auth", "landing") or (
+                            "login.microsoftonline.com" in url and "homework" not in body
+                        ):
                             idle_cycles = 0
                             done_checks = 0
-                            await self._update_hud(page, "Waiting for login to complete...")
-                            await page.wait_for_timeout(1500)
+                            if login_state == "auth" and await self._login_error_text(page):
+                                # Sparx already rejected the saved credentials. Do not hammer the
+                                # account: wait for a manual sign-in (or an edited profile).
+                                await self._update_hud(page, "Waiting for login details / manual sign-in...")
+                                await page.wait_for_timeout(1000)
+                                continue
+                            if "login.microsoftonline.com" in url:
+                                await self._update_hud(page, "Waiting for Microsoft sign-in to complete...")
+                                await page.wait_for_timeout(1200)
+                                continue
+                            await self._login(page, initial_nav=False)
                             continue
 
                         # 1. Bookwork Check

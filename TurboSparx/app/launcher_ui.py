@@ -3155,13 +3155,16 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
     let ctx = null;
     let master = null;
     let comp = null;
-    let noiseBuffer = null;
     let enabled = true;
     try { enabled = localStorage.getItem('turbosparx.sound') !== 'off'; } catch (e) {}
     let lastHover = 0;
     let lastInvalid = 0;
     let lastValid = 0;
     let lastClick = 0;
+
+    // Gentle master level: all cues stay well below the UI sounds of typical
+    // desktop apps, and a soft limiter only catches stacked notes.
+    const MASTER_GAIN = 0.12;
 
     function ensure() {
       if (!enabled) return null;
@@ -3171,27 +3174,21 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
         try {
           ctx = new AC();
           master = ctx.createGain();
-          master.gain.value = 0.34;
+          master.gain.value = MASTER_GAIN;
           try {
             if (typeof ctx.createDynamicsCompressor === 'function') {
               comp = ctx.createDynamicsCompressor();
-              comp.threshold.value = -18;
-              comp.knee.value = 22;
-              comp.ratio.value = 5;
-              comp.attack.value = 0.003;
-              comp.release.value = 0.18;
+              comp.threshold.value = -12;
+              comp.knee.value = 18;
+              comp.ratio.value = 3.5;
+              comp.attack.value = 0.006;
+              comp.release.value = 0.22;
               master.connect(comp);
               comp.connect(ctx.destination);
             }
           } catch (e) { comp = null; }
           if (!comp) master.connect(ctx.destination);
-          try {
-            const len = Math.max(1, Math.floor(ctx.sampleRate * 0.35));
-            noiseBuffer = ctx.createBuffer(1, len, ctx.sampleRate);
-            const data = noiseBuffer.getChannelData(0);
-            for (let i = 0; i < len; i++) data[i] = (Math.random() * 2 - 1) * (1 - i / len);
-          } catch (e) { noiseBuffer = null; }
-        } catch (e) { ctx = null; master = null; comp = null; noiseBuffer = null; return null; }
+        } catch (e) { ctx = null; master = null; comp = null; return null; }
       }
       if (ctx.state === 'suspended') { try { Promise.resolve(ctx.resume()).catch(() => {}); } catch (e) {} }
       return ctx;
@@ -3206,7 +3203,7 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
         osc.type = type || 'sine';
         osc.frequency.setValueAtTime(freq, t0);
         if (slideTo) osc.frequency.exponentialRampToValueAtTime(Math.max(1, slideTo), t0 + duration);
-        const atk = Math.max(0.004, Math.min(attack || 0.012, duration * 0.5));
+        const atk = Math.max(0.004, Math.min(attack || 0.016, duration * 0.5));
         g.gain.setValueAtTime(0.0001, t0);
         g.gain.exponentialRampToValueAtTime(Math.max(0.0002, gain), t0 + atk);
         g.gain.exponentialRampToValueAtTime(0.0001, t0 + duration);
@@ -3214,28 +3211,6 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
         g.connect(master);
         osc.start(t0);
         osc.stop(t0 + duration + 0.04);
-      } catch (e) {}
-    }
-    function noise(offset, duration, gain, freq, q) {
-      const c = ensure();
-      if (!c || !master || !noiseBuffer) return;
-      try {
-        const t0 = c.currentTime + Math.max(0, offset || 0);
-        const src = c.createBufferSource();
-        src.buffer = noiseBuffer;
-        const filt = c.createBiquadFilter();
-        filt.type = 'bandpass';
-        filt.frequency.setValueAtTime(freq || 1800, t0);
-        filt.Q.value = q || 0.9;
-        const g = c.createGain();
-        g.gain.setValueAtTime(0.0001, t0);
-        g.gain.exponentialRampToValueAtTime(Math.max(0.0002, gain), t0 + 0.006);
-        g.gain.exponentialRampToValueAtTime(0.0001, t0 + duration);
-        src.connect(filt);
-        filt.connect(g);
-        g.connect(master);
-        src.start(t0);
-        src.stop(t0 + duration + 0.03);
       } catch (e) {}
     }
     return {
@@ -3247,47 +3222,41 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
         if (enabled && tsUserActive) ensure();
       },
       unlock() { if (enabled) ensure(); },
+      // Soft, short, low-volume cues: single sine/triangle tones, no buzzy sawtooth
+      // or noise bursts, and generous throttles so moving the mouse stays quiet.
       hover() {
         if (!enabled || !tsUserActive) return;
         const now = performance.now();
-        if (now - lastHover < 85) return;
+        if (now - lastHover < 140) return;
         lastHover = now;
-        tone(1180, 0, 0.045, 0.10, 'triangle');
-        tone(1760, 0.006, 0.032, 0.045, 'sine');
+        tone(760, 0, 0.026, 0.035, 'sine');
       },
       click() {
         if (!enabled) return;
         const now = performance.now();
-        if (now - lastClick < 55) return;
+        if (now - lastClick < 70) return;
         lastClick = now;
-        tone(300, 0, 0.075, 0.20, 'triangle', 180);
-        tone(620, 0, 0.045, 0.12, 'sine', 430);
-        noise(0, 0.035, 0.085, 1700, 0.8);
+        tone(330, 0, 0.06, 0.08, 'sine', 262);
+        tone(660, 0, 0.032, 0.022, 'sine');
       },
       invalid() {
         if (!enabled) return;
         const now = performance.now();
-        if (now - lastInvalid < 240) return;
+        if (now - lastInvalid < 280) return;
         lastInvalid = now;
-        tone(196, 0, 0.16, 0.20, 'triangle', 138);
-        tone(147, 0.055, 0.18, 0.16, 'triangle', 110);
-        tone(392, 0, 0.10, 0.055, 'sawtooth', 294);
-        noise(0.01, 0.08, 0.04, 420, 0.7);
+        tone(196, 0, 0.11, 0.06, 'sine', 174.61);
+        tone(174.61, 0.085, 0.13, 0.05, 'sine', 146.83);
       },
       valid() {
         if (!enabled) return;
         const now = performance.now();
-        if (now - lastValid < 160) return;
+        if (now - lastValid < 200) return;
         lastValid = now;
-        tone(660, 0, 0.10, 0.17, 'sine');
-        tone(880, 0.075, 0.12, 0.15, 'sine');
-        tone(1320, 0.14, 0.16, 0.10, 'triangle');
-        noise(0, 0.05, 0.035, 3200, 1.2);
+        tone(523.25, 0, 0.09, 0.055, 'sine');
+        tone(659.25, 0.075, 0.13, 0.05, 'sine');
       },
       toggle() {
-        tone(560, 0, 0.07, 0.16, 'triangle', 740);
-        tone(840, 0.055, 0.09, 0.12, 'sine', 1040);
-        noise(0, 0.03, 0.045, 2400, 1.0);
+        tone(587.33, 0, 0.055, 0.05, 'sine', 659.25);
       }
     };
   })();
@@ -3352,6 +3321,8 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
       : null;
     if (!target) return;
     if (target.disabled || target.getAttribute('aria-disabled') === 'true') return;
+    // The Sound toggle plays its own single toggle cue; never stack a click cue on it.
+    if (target.closest('#btn-sound-toggle')) return;
     Sound.click();
   }, true);
 

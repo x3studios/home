@@ -70,7 +70,7 @@ foreach ($name in $files) {
             $uri = "$BaseUrl/$name"
             $request = [System.Net.HttpWebRequest]::Create($uri)
             $request.Method = 'GET'
-            $request.UserAgent = 'TurboSparx-Setup/0.9.5'
+            $request.UserAgent = 'TurboSparx-Setup/0.9.6'
             $request.Timeout = 15000
             $request.ReadWriteTimeout = 15000
             $response = [System.Net.HttpWebResponse]$request.GetResponse()

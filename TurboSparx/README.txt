@@ -1,4 +1,4 @@
-TurboSparx [v0.9.5] - Quick Start
+TurboSparx [v0.9.6] - Quick Start
 =================================
 
 HOW TO RUN
@@ -21,9 +21,12 @@ WHAT YOU GET
   staged in the background, then a yellow header notice or Settings >
   Restart to install applies it when you choose. Local-only storage for
   profiles, keys, usage and bookwork codes.
-- A Sound on/off toggle with fuller synthesized feedback tones, red validation
-  shakes, and warnings/guidance that fade out and return to normal. The Sparx
-  browser opens fullscreen as a normal maximized window (not borderless).
+- A Sound on/off toggle with quiet, soft synthesized feedback tones, red
+  validation shakes, and warnings/guidance that fade out and return to normal.
+  The Sparx browser opens maximized as a normal window at 75% zoom (title bar
+  and taskbar visible, never borderless fullscreen). It accepts the login
+  cookie banner, picks your school, signs in, and redoes the last step if a
+  login or homework click is interrupted.
 
 GOOD TO KNOW
 - Windows 10/11 only for now. macOS, Android and iOS are planned later.
