@@ -2,6 +2,7 @@ name: Release
 
 on:
   push:
+    branches: ["main"]
     tags: ["v*"]
   workflow_dispatch:
     inputs:
@@ -20,9 +21,8 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
-          # This repository uses SHA-256 object IDs; checkout v7+ initialises
-          # the runner repository with --object-format=sha256. Fetch by ref.
-          ref: ${{ github.ref }}
+          # Pin this build to the exact commit that triggered the release.
+          ref: ${{ github.sha }}
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
@@ -39,6 +39,7 @@ jobs:
         run: |
           $tag = "${{ github.ref_name }}"
           if ("${{ github.event_name }}" -eq "workflow_dispatch") { $tag = "${{ inputs.tag }}" }
+          elseif ("${{ github.ref_type }}" -eq "branch" -and "${{ github.ref_name }}" -eq "main") { $tag = "v1.2.5" }
           $stage = Join-Path $env:RUNNER_TEMP "TurboSparx"
           if (Test-Path $stage) { Remove-Item -LiteralPath $stage -Recurse -Force }
           New-Item -ItemType Directory -Path $stage | Out-Null
