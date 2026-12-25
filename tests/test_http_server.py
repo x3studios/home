@@ -150,9 +150,10 @@ def server(app_env):
         calls["shortcuts"].append((kind, name))
         return calls["shortcut_result"]
 
+    session_store = bot.load_session_store()
     handler = bot.make_app_handler(
         store=app_env,
-        session_store=bot.load_session_store(),
+        session_store=session_store,
         usage_store=bot.load_usage_store(),
         app_token=TOKEN,
         on_launched=fake_launched,
@@ -172,6 +173,7 @@ def server(app_env):
             "localhost_origin": f"http://localhost:{port}",
             "calls": calls,
             "store": app_env,
+            "session_store": session_store,
         }
     finally:
         httpd.shutdown()
@@ -1228,11 +1230,11 @@ def test_update_restart_requires_ready_staged_update_and_surfaces_failure(app_en
 
 def test_apply_update_stages_and_persists_until_manual_restart(app_env, tmp_path, monkeypatch):
     release = {
-        "version": "0.10.0",
-        "asset_name": "TurboSparx-v0.10.0.zip",
-        "asset_url": "https://github.com/x3studios/home/releases/download/v0.10.0/TurboSparx-v0.10.0.zip",
+        "version": "1.0.1",
+        "asset_name": "TurboSparx-v1.0.1.zip",
+        "asset_url": "https://github.com/x3studios/home/releases/download/v1.0.1/TurboSparx-v1.0.1.zip",
     }
-    source_zip = _write_update_zip(tmp_path / "downloaded.zip", "0.10.0")
+    source_zip = _write_update_zip(tmp_path / "downloaded.zip", "1.0.1")
     downloads = []
 
     def fake_download(item, dest_dir=None, **kwargs):
@@ -1249,14 +1251,14 @@ def test_apply_update_stages_and_persists_until_manual_restart(app_env, tmp_path
     zip_path, meta_path = bot._staged_update_paths()
     assert zip_path.is_file() and meta_path.is_file()
     staged = bot.load_staged_update()
-    assert staged["version"] == "0.10.0" and staged["files"] == 5
+    assert staged["version"] == "1.0.1" and staged["files"] == 5
     assert staged["zip_path"] == zip_path
 
     state = bot._empty_update_state()
-    assert bot.restore_staged_update_state(state)["version"] == "0.10.0"
+    assert bot.restore_staged_update_state(state)["version"] == "1.0.1"
     assert state["ready"] is True and state["available"] is False and state["status"] == "ready"
-    assert state["latest_version"] == "0.10.0"
-    assert state["message"] == "TurboSparx v0.10.0 is ready. Restart to install."
+    assert state["latest_version"] == "1.0.1"
+    assert state["message"] == "TurboSparx v1.0.1 is ready. Restart to install."
 
     calls = []
 
@@ -2443,3 +2445,284 @@ def test_launch_resume_queue_uses_saved_progress_only_for_matching_queue(server,
     body = _json(raw)
     assert body["queue_count"] == 2 and body["queue_start_index"] == 0
     assert server["calls"]["launched"][-1]["queue_start_index"] == 0
+
+
+def test_save_profile_edit_preserves_hidden_fields_and_validates_input(server):
+    port = server["port"]
+
+    def post(payload):
+        return _request(
+            port, "POST", "/api/save_profile", headers=_auth(server),
+            body=json.dumps(payload).encode("utf-8"),
+        )
+
+    status, _, raw = post({
+        "profile_name": "Alice",
+        "school": "Original School",
+        "username": "alice1",
+        "password": "secret1",
+        "delay_sec": 7,
+        "model": "gemini:custom",
+        "resume": True,
+        "track_bookwork": False,
+    })
+    assert status == 200
+    body = _json(raw)
+    assert body["ok"] is True
+    assert body["active_profile"] == "Alice"
+    assert body["queue"] == [] and body["queue_enabled"] is False
+    assert body["queue_progress"]["queue"] == []
+    assert server["store"]["profiles"]["Alice"]["model"] == "gemini:custom"
+    assert server["store"]["track_bookwork"] is False
+
+    # Editing without model/resume/track_bookwork/delay preserves them.
+    status, _, raw = post({
+        "original_name": "Alice",
+        "profile_name": "Alice",
+        "school": "Updated School",
+        "username": "alice2",
+        "password": "secret2",
+    })
+    assert status == 200
+    saved = _json(raw)["profiles"]["Alice"]
+    assert saved == {
+        "school": "Updated School",
+        "username": "alice2",
+        "password": "secret2",
+        "delay_sec": 7,
+        "model": "gemini:custom",
+        "track_bookwork": False,
+        "resume": True,
+    }
+    assert server["store"]["track_bookwork"] is False
+    persisted = bot.load_profiles_store()
+    assert persisted["profiles"]["Alice"] == saved
+    assert persisted["active_profile"] == "Alice"
+
+    # Explicit delay updates it; omitting delay again preserves it.
+    status, _, raw = post({
+        "original_name": "Alice",
+        "profile_name": "Alice",
+        "school": "Updated School",
+        "username": "alice2",
+        "password": "secret2",
+        "delay_sec": "12",
+    })
+    assert status == 200
+    assert _json(raw)["profiles"]["Alice"]["delay_sec"] == 12
+    status, _, raw = post({
+        "original_name": "Alice",
+        "profile_name": "Alice",
+        "school": "Updated School",
+        "username": "alice2",
+        "password": "secret2",
+    })
+    assert status == 200
+    assert _json(raw)["profiles"]["Alice"]["delay_sec"] == 12
+
+    # Unknown original profile is rejected.
+    status, _, raw = post({
+        "original_name": "Missing",
+        "profile_name": "Missing",
+        "school": "School",
+        "username": "user",
+        "password": "pw",
+    })
+    assert status == 400 and "does not exist" in _json(raw)["error"]
+
+    # Invalid delays are rejected and leave the saved profile untouched.
+    for bad_delay in (-1, 61, "abc", 2.5, True, None):
+        status, _, raw = post({
+            "original_name": "Alice",
+            "profile_name": "Alice",
+            "school": "Updated School",
+            "username": "alice2",
+            "password": "secret2",
+            "delay_sec": bad_delay,
+        })
+        assert status == 400, bad_delay
+        assert "Answer delay" in _json(raw)["error"]
+        assert server["store"]["profiles"]["Alice"]["delay_sec"] == 12
+
+    # Case-insensitive duplicates are rejected for create and rename.
+    status, _, raw = post({
+        "profile_name": "Bob",
+        "school": "Bob School",
+        "username": "bob1",
+        "password": "bobpass",
+    })
+    assert status == 200
+    assert _json(raw)["profiles"]["Bob"]["delay_sec"] == 2
+    for payload in (
+        {
+            "profile_name": "alice",
+            "school": "Dup School",
+            "username": "dup",
+            "password": "dup",
+        },
+        {
+            "original_name": "Bob",
+            "profile_name": "ALICE",
+            "school": "Dup School",
+            "username": "dup",
+            "password": "dup",
+        },
+    ):
+        status, _, raw = post(payload)
+        assert status == 400
+        assert "already exists" in _json(raw)["error"]
+    assert sorted(server["store"]["profiles"]) == ["Alice", "Bob"]
+
+    # Renaming only the profile's own letter case is allowed.
+    status, _, raw = post({
+        "original_name": "Bob",
+        "profile_name": "bob",
+        "school": "Bob School",
+        "username": "bob1",
+        "password": "bobpass",
+    })
+    assert status == 200
+    assert sorted(_json(raw)["profiles"]) == ["Alice", "bob"]
+
+
+def test_save_profile_rename_updates_active_queue_progress_and_sessions(server):
+    port = server["port"]
+
+    def post(path, payload):
+        return _request(
+            port, "POST", path, headers=_auth(server),
+            body=json.dumps(payload).encode("utf-8"),
+        )
+
+    for name in ("Alice", "Bob"):
+        status, _, raw = post("/api/save_profile", {
+            "profile_name": name,
+            "school": "Test School",
+            "username": name.lower(),
+            "password": "secret-" + name,
+            "delay_sec": 3,
+            "model": "gemini:custom",
+        })
+        assert status == 200
+    status, _, raw = post("/api/save_queue", {"queue": ["Alice", "Bob"], "queue_enabled": True})
+    assert status == 200
+    server["store"]["active_profile"] = "Alice"
+    server["store"]["queue_progress"] = bot.normalise_queue_progress({
+        "queue": ["Alice", "Bob"], "next_index": 1, "completed": 1,
+        "updated_at": "2026-01-01T00:00:00",
+    })
+    server["session_store"]["profiles"]["Alice"] = {
+        "questions_solved": 5, "last_updated": "2026-01-01T00:00:00",
+    }
+    bot.save_profiles_store(server["store"])
+    bot.save_session_store(server["session_store"])
+
+    status, _, raw = post("/api/save_profile", {
+        "original_name": "Alice",
+        "profile_name": "Alicia",
+        "school": "Renamed School",
+        "username": "alicia",
+        "password": "secret-Alicia",
+        "delay_sec": 8,
+    })
+    assert status == 200
+    body = _json(raw)
+    assert list(body["profiles"]) == ["Alicia", "Bob"]
+    assert body["active_profile"] == "Alicia"
+    assert body["queue"] == ["Alicia", "Bob"]
+    assert body["queue_enabled"] is True
+    assert body["queue_progress"]["queue"] == ["Alicia", "Bob"]
+    assert body["queue_progress"]["next_index"] == 1
+    assert "Alice" not in body["sessions"]["profiles"]
+    assert body["sessions"]["profiles"]["Alicia"]["questions_solved"] == 5
+    assert body["profiles"]["Alicia"]["model"] == "gemini:custom"
+    assert body["profiles"]["Alicia"]["delay_sec"] == 8
+    persisted = bot.load_profiles_store()
+    assert persisted["active_profile"] == "Alicia"
+    assert persisted["queue"] == ["Alicia", "Bob"]
+    assert persisted["queue_enabled"] is True
+    assert persisted["queue_progress"]["queue"] == ["Alicia", "Bob"]
+    assert bot.load_session_store()["profiles"]["Alicia"]["questions_solved"] == 5
+
+    # Renaming the inactive queued profile keeps the active profile and order.
+    status, _, raw = post("/api/save_profile", {
+        "original_name": "Bob",
+        "profile_name": "Bobby",
+        "school": "Test School",
+        "username": "bob",
+        "password": "secret-Bob",
+    })
+    assert status == 200
+    body = _json(raw)
+    assert list(body["profiles"]) == ["Alicia", "Bobby"]
+    assert body["active_profile"] == "Alicia"
+    assert body["queue"] == ["Alicia", "Bobby"]
+    assert body["queue_enabled"] is True
+    assert body["queue_progress"]["queue"] == ["Alicia", "Bobby"]
+
+
+def test_launch_uses_saved_profile_and_rejects_incomplete_saved_profile(server, monkeypatch):
+    port = server["port"]
+    monkeypatch.setattr(bot, "resolve_browser", lambda pref: ("edge", "C:/Edge/msedge.exe"))
+    monkeypatch.setattr(bot, "find_brave", lambda: "")
+    bot.save_ai_config({
+        "providers": {"gemini": {"key": "AIzaSyTESTKEY_0123456789abcdef", "models": [{"id": "gemini-test", "name": "Test Model"}]}},
+        "model_order": [{"provider": "gemini", "model": "gemini-test", "name": "Test Model"}],
+    })
+
+    def post(path, payload):
+        return _request(
+            port, "POST", path, headers=_auth(server),
+            body=json.dumps(payload).encode("utf-8"),
+        )
+
+    status, _, raw = post("/api/save_profile", {
+        "profile_name": "Alice", "school": "Saved School", "username": "saveduser",
+        "password": "savedpass", "delay_sec": 9, "model": "gemini:saved-model",
+        "resume": False, "track_bookwork": True,
+    })
+    assert status == 200
+
+    status, _, raw = post("/api/launch", {
+        "profile_name": "Alice",
+        "school": "Payload School", "username": "payloaduser", "password": "payloadpass",
+        "delay_sec": 42, "model": "gemini:payload-model",
+        "resume": True, "track_bookwork": False,
+        "queue_mode": False, "queue": [],
+    })
+    assert status == 200
+    assert _json(raw)["ok"] is True
+    cfg = server["calls"]["launched"][-1]
+    assert cfg["school"] == "Saved School"
+    assert cfg["username"] == "saveduser"
+    assert cfg["password"] == "savedpass"
+    assert cfg["delay_sec"] == 9
+    assert cfg["model"] == "gemini:gemini-test"
+    saved = server["store"]["profiles"]["Alice"]
+    assert saved["school"] == "Saved School"
+    assert saved["username"] == "saveduser"
+    assert saved["password"] == "savedpass"
+    assert saved["delay_sec"] == 9
+    assert saved["model"] == "gemini:saved-model"
+    assert saved["resume"] is True and saved["track_bookwork"] is False
+    assert server["store"]["track_bookwork"] is False
+
+    # Omitting the session switches leaves the saved values unchanged.
+    status, _, raw = post("/api/launch", {
+        "profile_name": "Alice", "queue_mode": False, "queue": [],
+    })
+    assert status == 200
+    saved = server["store"]["profiles"]["Alice"]
+    assert saved["resume"] is True and saved["track_bookwork"] is False
+
+    # Even a complete launch payload cannot rescue an incomplete saved profile.
+    launches_before = len(server["calls"]["launched"])
+    server["store"]["profiles"]["Alice"]["school"] = ""
+    bot.save_profiles_store(server["store"])
+    status, _, raw = post("/api/launch", {
+        "profile_name": "Alice", "school": "Payload School", "username": "payloaduser",
+        "password": "payloadpass", "delay_sec": 2, "model": "gemini:gemini-test",
+    })
+    assert status == 400
+    assert "Complete the profile before launching" in _json(raw)["error"]
+    assert len(server["calls"]["launched"]) == launches_before

@@ -255,14 +255,14 @@ def test_v0975_docs_cover_auto_update_choice_exports_and_package_limits():
     readme = raw.decode("utf-8")
     assert readme.isascii()
     assert len(readme.splitlines()) <= 60
-    assert "TurboSparx [v0.9.7.5] - Quick Start" in readme
+    assert "TurboSparx [v1.0.0] - Quick Start" in readme
     assert "with Automatic updates on" in readme
     assert "installed automatically when TurboSparx opens" in readme
     assert "per-profile bookwork downloads" in readme
     assert "click-to-record hotkeys" in readme
 
     launcher = _read("TurboSparx/launcher/README.txt")
-    assert "TurboSparx [v0.9.7.5] - Windows package" in launcher
+    assert "TurboSparx [v1.0.0] - Windows package" in launcher
     assert "whether Automatic updates is on" in launcher
     assert "never stages, restarts or installs anything on its own" in launcher
     assert "saved bookwork and HTML or Markdown download buttons" in launcher
@@ -270,8 +270,8 @@ def test_v0975_docs_cover_auto_update_choice_exports_and_package_limits():
     assert "sharp corners" in launcher
 
     manifest = _read("TurboSparx/launcher/INSTALLER_FILES.txt")
-    assert "TurboSparx [v0.9.7.5] installer package" in manifest
-    assert "v0.9.7.5 APP BEHAVIOUR" in manifest
+    assert "TurboSparx [v1.0.0] installer package" in manifest
+    assert "v1.0.0 APP BEHAVIOUR" in manifest
     assert "With Automatic updates on" in manifest
     assert "With Automatic updates off" in manifest
     assert "per-profile HTML/Markdown downloads" in manifest

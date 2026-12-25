@@ -1006,6 +1006,7 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
   .profile-current-field { display:flex; align-items:center; gap:7px; min-width:0; }
   .profile-current-field .input { min-width:0; flex:1; }
   .profile-current-field #btn-dashboard-manage-profiles { flex:none; }
+  .profile-current-meta { margin-top:7px; font-family:var(--sans); font-size:12px; line-height:1.4; color:var(--muted); word-break:break-word; }
   #f-profile-name[readonly] { cursor:default; opacity:.88; }
   .profile-list { display:flex !important; flex-direction:column !important; gap:7px !important; max-height:none !important; overflow:visible !important; padding:0 !important; }
   .profile-item {
@@ -1173,11 +1174,10 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
     content:""; width:12px; height:12px; margin-right:5px; background:#83d6b0;
     -webkit-mask:url('/icons/circle-check.svg') center/contain no-repeat; mask:url('/icons/circle-check.svg') center/contain no-repeat;
   }
-  #btn-new-profile-page, #btn-open-dashboard-profile, .btn-launch { display:inline-flex !important; align-items:center; justify-content:center; }
+  #btn-new-profile-page, #btn-edit-profile-page, #btn-open-dashboard-profile, .btn-launch { display:inline-flex !important; align-items:center; justify-content:center; }
   .launch-arrow { margin-left:2px; }
 
   .input-wrap.has-actions > .input { padding-right:118px !important; }
-  .input-wrap.has-actions > #f-password { padding-right:70px !important; }
   .input-wrap.has-actions { position:relative; display:flex; align-items:center; width:100%; }
   .input-actions {
     position:absolute; right:6px; top:50%; transform:translateY(-50%);
@@ -1525,6 +1525,7 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
   html[data-theme] .profile-current-field { display:flex !important; align-items:center !important; gap:8px !important; min-width:0; }
   html[data-theme] .profile-current-field .input { flex:1 1 auto !important; min-width:0 !important; }
   html[data-theme] .profile-current-field .btn-pill { flex:0 0 auto !important; min-height:42px !important; }
+  html[data-theme] .profile-current-meta { margin-top:7px !important; font-family:var(--sans) !important; font-size:12px !important; line-height:1.4 !important; color:#9a9a9a !important; word-break:break-word !important; }
   html[data-theme] .profile-selected-avatar, html[data-theme] .profile-current-avatar {
     width:38px !important; height:38px !important; flex:0 0 38px !important; border-radius:0 !important; display:inline-flex !important;
     align-items:center !important; justify-content:center !important; gap:0 !important; overflow:hidden;
@@ -2555,7 +2556,7 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
             <div class="card-head">
               <div>
                 <div class="card-title">Session setup</div>
-                <div class="card-sub">Choose a profile and check your Sparx details before you start.</div>
+                <div class="card-sub">Your active profile and session options. Edit profile details on the Profiles page.</div>
               </div>
             </div>
 
@@ -2567,30 +2568,7 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
                   <input id="f-profile-name" class="input" type="text" placeholder="No active profile" readonly aria-readonly="true" />
                   <button id="btn-dashboard-manage-profiles" class="btn-pill btn-soft" type="button">Manage profiles</button>
                 </div>
-              </div>
-
-              <div class="field">
-                <label class="label" for="f-school">School</label>
-                <input id="f-school" class="input" type="text" placeholder="e.g. Tauheedul Islam Boys" autocomplete="organization" />
-                <div class="field-error" id="err-school"></div>
-              </div>
-
-              <div class="field">
-                <label class="label" for="f-username">Sparx username</label>
-                <input id="f-username" class="input" type="text" placeholder="Username" autocomplete="username" />
-                <div class="field-error" id="err-username"></div>
-              </div>
-
-              <div class="field">
-                <label class="label" for="f-password">Sparx password</label>
-                <input id="f-password" class="input" type="password" placeholder="Password" autocomplete="current-password" />
-                <div class="field-error" id="err-password"></div>
-              </div>
-
-              <div class="field">
-                <label class="label" for="f-delay">Answer delay (seconds)</label>
-                <input id="f-delay" class="input" type="number" min="0" max="60" step="1" value="2" />
-                <div class="field-error" id="err-delay"></div>
+                <div id="f-profile-meta" class="profile-current-meta" aria-live="polite">No saved profile selected</div>
               </div>
 
               <div class="field span-2">
@@ -2658,7 +2636,6 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
 
             <div class="footer-bar">
               <div class="footer-actions">
-                <button id="btn-save-profile" class="btn-pill btn-soft" type="button" disabled>Save changes</button>
                 <span id="toast" class="toast"></span>
               </div>
               <span id="dashboard-validation-hint" class="validation-hint" role="status"></span>
@@ -2690,6 +2667,7 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
                 <div class="field"><label class="label" for="new-profile-school">School name</label><input id="new-profile-school" class="input" type="text" placeholder="School or organisation" autocomplete="organization" required /><div class="field-error" id="err-new-profile-school"></div></div>
                 <div class="field"><label class="label" for="new-profile-username">Sparx username</label><input id="new-profile-username" class="input" type="text" placeholder="Username" autocomplete="username" required /><div class="field-error" id="err-new-profile-username"></div></div>
                 <div class="field"><label class="label" for="new-profile-password">Sparx password</label><input id="new-profile-password" class="input" type="password" placeholder="Password" autocomplete="new-password" required /><div class="field-error" id="err-new-profile-password"></div></div>
+                <div class="field"><label class="label" for="new-profile-delay">Answer delay (seconds)</label><input id="new-profile-delay" class="input" type="number" min="0" max="60" step="1" value="2" autocomplete="off" required /><div class="field-error" id="err-new-profile-delay"></div></div>
               </div>
               <div class="profile-create-footer"><span id="profile-create-message" class="toast"></span><button id="btn-create-profile" class="btn-pill btn-dark" type="button" disabled>Create profile</button></div>
             </div>
@@ -2707,6 +2685,7 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
                   </div>
                 </div>
                 <div class="profile-selected-actions">
+                  <button id="btn-edit-profile-page" class="btn-pill btn-soft" type="button" disabled>Edit</button>
                   <button id="btn-delete-profile-page" class="btn-pill btn-danger" type="button" disabled>Delete</button>
                   <button id="btn-open-dashboard-profile" class="btn-pill btn-soft" type="button" disabled>Open on dashboard</button>
                 </div>
@@ -3381,6 +3360,7 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
     queueProgress: { queue: [], next_index: 0, total: 0, completed: 0, updated_at: '' },
     queueResumeHidden: false,
     queueDragName: '',
+    editingProfile: '',
     hotkeys: { pause: 'alt+h', skip: 'alt+s', stop: 'ctrl+o', screenshot: 'alt+r' },
     schedules: [],
     autoUpdate: true,
@@ -3790,9 +3770,36 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
     return state.queue;
   }
 
+  function profileDetailsComplete(profile) {
+    return Boolean(profile)
+      && Boolean(String(profile.school || '').trim())
+      && Boolean(String(profile.username || '').trim())
+      && Boolean(String(profile.password || ''));
+  }
+
   function queuedProfileIncomplete(name) {
-    const p = (state.profiles || {})[name] || {};
-    return !String(p.school || '').trim() || !String(p.username || '').trim() || !String(p.password || '');
+    return !profileDetailsComplete((state.profiles || {})[name]);
+  }
+
+  function profileDelaySeconds(profile) {
+    const raw = profile && profile.delay_sec !== undefined && profile.delay_sec !== null && profile.delay_sec !== ''
+      ? profile.delay_sec
+      : 2;
+    const value = Number(raw);
+    return Number.isInteger(value) && value >= 0 && value <= 60 ? value : 2;
+  }
+
+  function updateDashboardProfileMeta(name) {
+    const meta = document.getElementById('f-profile-meta');
+    if (!meta) return;
+    const profile = name && state.profiles ? state.profiles[name] : null;
+    if (!profile) {
+      meta.textContent = 'No saved profile selected';
+      return;
+    }
+    const school = String(profile.school || '').trim() || 'No school saved';
+    const username = String(profile.username || '').trim() || 'No username saved';
+    meta.textContent = school + ' · ' + username + ' · ' + profileDelaySeconds(profile) + 's delay';
   }
 
   function setQueueMessage(msg, isErr) {
@@ -4782,41 +4789,11 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
       : 'Off: solve checks from the live question';
   }
 
-  function refreshDashboardValidation(force = false) {
+  function refreshDashboardValidation() {
     const name = state.active_profile;
     const profile = name && state.profiles ? state.profiles[name] : null;
-    const fieldDefs = [
-      { id:'f-school', err:'err-school', msg:'School name is required.' },
-      { id:'f-username', err:'err-username', msg:'Sparx username is required.' },
-      { id:'f-password', err:'err-password', msg:'Sparx password is required.' }
-    ];
-    let formValid = Boolean(profile);
-    fieldDefs.forEach(field => {
-      const input = document.getElementById(field.id);
-      const errEl = document.getElementById(field.err);
-      if (!input || !errEl) return;
-      let msg = '';
-      if (profile && !input.value.trim()) msg = field.msg;
-      if (msg) formValid = false;
-      errEl.textContent = msg;
-      setFieldInvalid(input, Boolean(msg), { force });
-    });
-    const delayInput = document.getElementById('f-delay');
-    const delayErr = document.getElementById('err-delay');
-    let delayMsg = '';
-    if (profile && delayInput) {
-      const raw = delayInput.value.trim();
-      const val = Number(raw);
-      if (raw === '' || !Number.isInteger(val) || val < 0 || val > 60) {
-        delayMsg = 'Enter a whole number from 0 to 60.';
-        formValid = false;
-      }
-      if (delayErr) delayErr.textContent = delayMsg;
-      setFieldInvalid(delayInput, Boolean(delayMsg), { force });
-    } else if (delayErr) {
-      delayErr.textContent = '';
-      if (delayInput) resetFieldInvalid(delayInput);
-    }
+    const formValid = profileDetailsComplete(profile);
+    updateDashboardProfileMeta(name);
     const providers = (state.aiConfig && state.aiConfig.providers) || {};
     const hasProviderKey = Object.values(providers).some(p => p && p.has_key);
     const order = (state.aiConfig && state.aiConfig.model_order) || [];
@@ -4829,10 +4806,8 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
     const queueReady = !queueEnabled || (queue.length > 0 && queueIncomplete.length === 0);
     const launchLabel = document.getElementById('btn-launch-label');
     if (launchLabel) launchLabel.textContent = queueEnabled ? ('Start queue (' + queue.length + ')') : 'Start session';
-    const saveBtn = document.getElementById('btn-save-profile');
     const launchBtn = document.getElementById('btn-launch');
     const hint = document.getElementById('dashboard-validation-hint');
-    if (saveBtn) saveBtn.disabled = !formValid;
     if (launchBtn) launchBtn.disabled = queueSaving || !(formValid && aiReady && queueReady);
     if (hint) {
       let hintText = '';
@@ -4843,7 +4818,7 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
         hintText = 'Create or select a profile on the Profiles page to continue.';
         hintClass = 'validation-hint is-error';
       } else if (!formValid) {
-        hintText = 'Complete the highlighted fields to enable Save and Start Session.';
+        hintText = 'Profile details are incomplete. Edit the profile on the Profiles page to enable Start Session.';
         hintClass = 'validation-hint is-error';
       } else if (!aiReady) {
         hintText = 'Add a provider API key and load a model in Settings to start a session.';
@@ -4852,7 +4827,7 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
         hintText = 'Add at least one profile to the queue on the Profiles page to run queue mode.';
         hintClass = 'validation-hint is-error';
       } else if (queueEnabled && queueIncomplete.length) {
-        hintText = 'Complete these queued profiles before starting: ' + queueIncomplete.join(', ') + '.';
+        hintText = 'Complete these queued profiles on the Profiles page before starting: ' + queueIncomplete.join(', ') + '.';
         hintClass = 'validation-hint is-error';
       } else if (queueEnabled) {
         hintText = 'Ready to run ' + queue.length + ' queued profile' + (queue.length === 1 ? '' : 's') + ' in order.';
@@ -4873,10 +4848,8 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
     if (!p) return;
     state.active_profile = name;
     document.getElementById('f-profile-name').value = name;
-    document.getElementById('f-school').value = p.school || '';
-    document.getElementById('f-username').value = p.username || '';
-    document.getElementById('f-password').value = p.password || '';
-    document.getElementById('f-delay').value = (p.delay_sec !== undefined ? p.delay_sec : 2);
+    updateDashboardProfileAvatar(name);
+    updateDashboardProfileMeta(name);
     selectModel(p.model || ((state.aiConfig.model_order[0] && state.aiConfig.model_order[0].provider + ':' + state.aiConfig.model_order[0].model) || ''));
     renderModelOrder();
     setResumeToggle(Boolean(p.resume));
@@ -4889,10 +4862,8 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
   function clearForm() {
     state.active_profile = '';
     document.getElementById('f-profile-name').value = '';
-    document.getElementById('f-school').value = '';
-    document.getElementById('f-username').value = '';
-    document.getElementById('f-password').value = '';
-    document.getElementById('f-delay').value = 2;
+    updateDashboardProfileAvatar('');
+    updateDashboardProfileMeta('');
     selectModel((state.aiConfig.model_order[0] && state.aiConfig.model_order[0].provider + ':' + state.aiConfig.model_order[0].model) || '');
     renderModelOrder();
     setResumeToggle(false);
@@ -5016,8 +4987,10 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
     });
     renderSelectedProfileSummary();
     const activeExists = Boolean(activeName);
+    const editButton = document.getElementById('btn-edit-profile-page');
     const deleteButton = document.getElementById('btn-delete-profile-page');
     const configureButton = document.getElementById('btn-open-dashboard-profile');
+    if (editButton) editButton.disabled = !activeExists;
     if (deleteButton) deleteButton.disabled = !activeExists;
     if (configureButton) configureButton.disabled = !activeExists;
     renderQueuePage();
@@ -5028,7 +5001,8 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
     { id:'new-profile-name', err:'err-new-profile-name', msg:'Enter a profile name.' },
     { id:'new-profile-school', err:'err-new-profile-school', msg:'Enter your school name.' },
     { id:'new-profile-username', err:'err-new-profile-username', msg:'Enter your Sparx username.' },
-    { id:'new-profile-password', err:'err-new-profile-password', msg:'Enter your Sparx password.' }
+    { id:'new-profile-password', err:'err-new-profile-password', msg:'Enter your Sparx password.' },
+    { id:'new-profile-delay', err:'err-new-profile-delay', msg:'Enter a whole number from 0 to 60.' }
   ];
 
   function getCreateProfileErrors() {
@@ -5038,9 +5012,18 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
       const value = input ? input.value.trim() : '';
       if (!value) errors[field.id] = field.msg;
     });
+    const delayInput = document.getElementById('new-profile-delay');
+    if (delayInput) {
+      const raw = delayInput.value.trim();
+      const delay = Number(raw);
+      if (raw !== '' && (!Number.isInteger(delay) || delay < 0 || delay > 60)) {
+        errors['new-profile-delay'] = 'Enter a whole number from 0 to 60.';
+      }
+    }
     const nameInput = document.getElementById('new-profile-name');
     const name = nameInput ? nameInput.value.trim() : '';
-    if (name && Object.keys(state.profiles || {}).some(item => item.toLowerCase() === name.toLowerCase())) {
+    const editing = String(state.editingProfile || '').toLowerCase();
+    if (name && Object.keys(state.profiles || {}).some(item => item.toLowerCase() === name.toLowerCase() && item.toLowerCase() !== editing)) {
       errors['new-profile-name'] = 'A profile with that name already exists.';
     }
     return errors;
@@ -5062,37 +5045,84 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
     return errors;
   }
 
-  function openProfileCreate(firstRun = false) {
+  function openProfileCreate(firstRun = false, editName = '') {
     const panel = document.getElementById('profile-create-panel');
     if (!panel) return;
-    state.firstRunProfileRequired = Boolean(firstRun || !Object.keys(state.profiles || {}).length);
+    const editing = Boolean(editName && state.profiles && state.profiles[editName]);
+    state.editingProfile = editing ? editName : '';
+    state.firstRunProfileRequired = editing ? false : Boolean(firstRun || !Object.keys(state.profiles || {}).length);
     state.createTouched = {};
     state.createProfileBusy = false;
     panel.hidden = false;
-    document.getElementById('profile-create-title').innerHTML = state.firstRunProfileRequired
-      ? '<span class="icon-mask section-icon icon-new-profile" aria-hidden="true"></span>Create your first profile'
-      : '<span class="icon-mask section-icon icon-new-profile" aria-hidden="true"></span>Create a profile';
-    document.getElementById('profile-create-hint').textContent = state.firstRunProfileRequired
-      ? 'All fields are required. Create a profile, then configure the rest of your study session on the dashboard.'
-      : 'All fields are required. Create a separate saved study profile; session options can be changed on the dashboard.';
+    document.getElementById('profile-create-title').innerHTML = editing
+      ? '<span class="icon-mask section-icon icon-profile-title" aria-hidden="true"></span>Edit profile'
+      : (state.firstRunProfileRequired
+        ? '<span class="icon-mask section-icon icon-new-profile" aria-hidden="true"></span>Create your first profile'
+        : '<span class="icon-mask section-icon icon-new-profile" aria-hidden="true"></span>Create a profile');
+    document.getElementById('profile-create-hint').textContent = editing
+      ? 'Update this saved profile. Changes are saved only on this PC and apply to future sessions.'
+      : (state.firstRunProfileRequired
+        ? 'All fields are required. Create a profile, then configure the rest of your study session on the dashboard.'
+        : 'All fields are required. Create a separate saved study profile; session options can be changed on the dashboard.');
     document.getElementById('btn-cancel-profile-create').hidden = state.firstRunProfileRequired;
-    document.getElementById('btn-create-profile').innerHTML = '<span class="icon-mask button-icon icon-new-profile" aria-hidden="true"></span>' + (state.firstRunProfileRequired ? 'Create profile &amp; continue' : 'Create profile');
+    document.getElementById('btn-create-profile').innerHTML = editing
+      ? '<span class="icon-mask button-icon icon-profile-title" aria-hidden="true"></span>Save changes'
+      : '<span class="icon-mask button-icon icon-new-profile" aria-hidden="true"></span>' + (state.firstRunProfileRequired ? 'Create profile &amp; continue' : 'Create profile');
     setFeedbackMessage(document.getElementById('profile-create-message'), '', 'toast', { resetClass: 'toast' });
+    const profile = editing ? state.profiles[editName] : null;
     CREATE_PROFILE_FIELDS.forEach(field => {
       const input = document.getElementById(field.id);
-      if (input) { input.value = ''; resetFieldInvalid(input); }
+      if (input) {
+        if (profile) {
+          if (field.id === 'new-profile-name') input.value = editName;
+          else if (field.id === 'new-profile-school') input.value = profile.school || '';
+          else if (field.id === 'new-profile-username') input.value = profile.username || '';
+          else if (field.id === 'new-profile-password') input.value = profile.password || '';
+          else if (field.id === 'new-profile-delay') input.value = profileDelaySeconds(profile);
+        } else {
+          input.value = field.id === 'new-profile-delay' ? '2' : '';
+        }
+        resetFieldInvalid(input);
+      }
       const errEl = document.getElementById(field.err);
       if (errEl) errEl.textContent = '';
     });
-    document.getElementById('new-profile-password').type = 'password';
+    document.getElementById('new-profile-password').type = editing ? 'text' : 'password';
     document.getElementById('btn-create-profile').disabled = true;
+    refreshCreateValidation();
     document.getElementById('new-profile-name').focus();
+  }
+
+  function openProfileEdit(name) {
+    if (!name || !state.profiles || !state.profiles[name]) return;
+    openProfileCreate(false, name);
+  }
+
+  function resetProfileCreatePanel() {
+    state.editingProfile = '';
+    state.createTouched = {};
+    state.createProfileBusy = false;
+    const panel = document.getElementById('profile-create-panel');
+    if (panel) panel.hidden = true;
+    CREATE_PROFILE_FIELDS.forEach(field => {
+      const input = document.getElementById(field.id);
+      if (input) {
+        input.value = field.id === 'new-profile-delay' ? '2' : '';
+        resetFieldInvalid(input);
+      }
+      const errEl = document.getElementById(field.err);
+      if (errEl) errEl.textContent = '';
+    });
+    const password = document.getElementById('new-profile-password');
+    if (password) password.type = 'password';
+    const button = document.getElementById('btn-create-profile');
+    if (button) button.disabled = true;
+    setFeedbackMessage(document.getElementById('profile-create-message'), '', 'toast', { resetClass: 'toast' });
   }
 
   function closeProfileCreate() {
     if (state.firstRunProfileRequired && !Object.keys(state.profiles || {}).length) return;
-    document.getElementById('profile-create-panel').hidden = true;
-    setFeedbackMessage(document.getElementById('profile-create-message'), '', 'toast', { resetClass: 'toast' });
+    resetProfileCreatePanel();
   }
 
   async function createProfileFromPage() {
@@ -5102,48 +5132,74 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
     const errors = refreshCreateValidation(true, true);
     const firstInvalidId = Object.keys(errors)[0];
     if (firstInvalidId) {
-      setFeedbackMessage(message, 'Complete all required fields to create the profile.', 'toast err', { resetText: '', resetClass: 'toast' });
+      setFeedbackMessage(message, 'Complete all required fields to save the profile.', 'toast err', { resetText: '', resetClass: 'toast' });
       const input = document.getElementById(firstInvalidId);
       if (input) input.focus();
       return;
     }
+    const editingName = state.editingProfile || '';
     const name = document.getElementById('new-profile-name').value.trim();
+    const delayRaw = document.getElementById('new-profile-delay').value.trim();
+    const delaySec = Number(delayRaw);
     const firstRun = state.firstRunProfileRequired;
     const firstModel = (state.aiConfig.model_order[0] && state.aiConfig.model_order[0].provider + ':' + state.aiConfig.model_order[0].model) || '';
-    const payload = {
-      profile_name:name,
-      school:document.getElementById('new-profile-school').value.trim(),
-      username:document.getElementById('new-profile-username').value.trim(),
-      password:document.getElementById('new-profile-password').value,
-      delay_sec:2,
-      model:state.selectedModel || firstModel,
-      resume:false,
-      track_bookwork:state.trackBookwork
+    const payload = editingName ? {
+      original_name: editingName,
+      profile_name: name,
+      school: document.getElementById('new-profile-school').value.trim(),
+      username: document.getElementById('new-profile-username').value.trim(),
+      password: document.getElementById('new-profile-password').value,
+      delay_sec: delaySec
+    } : {
+      profile_name: name,
+      school: document.getElementById('new-profile-school').value.trim(),
+      username: document.getElementById('new-profile-username').value.trim(),
+      password: document.getElementById('new-profile-password').value,
+      delay_sec: delaySec,
+      model: state.selectedModel || firstModel,
+      resume: false,
+      track_bookwork: state.trackBookwork
     };
     state.createProfileBusy = true;
     refreshCreateValidation(true);
-    setFeedbackMessage(message, 'Saving profile locally...', 'toast', { resetText: '', resetClass: 'toast' });
+    setFeedbackMessage(message, editingName ? 'Saving profile changes...' : 'Saving profile locally...', 'toast', { resetText: '', resetClass: 'toast' });
+    let saved = false;
     try {
       const res = await fetch('/api/save_profile', {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
       const data = await res.json();
-      if (!data.ok) throw new Error(data.error || 'Could not create profile.');
+      if (!data.ok) throw new Error(data.error || (editingName ? 'Could not save profile changes.' : 'Could not create profile.'));
+      const previousActive = state.active_profile || '';
       state.profiles = data.profiles || state.profiles;
       if (data.sessions) state.sessions = data.sessions;
-      state.active_profile = name;
+      if (Array.isArray(data.queue)) state.queue = data.queue.slice();
+      if (data.queue_enabled !== undefined) state.queueEnabled = Boolean(data.queue_enabled);
+      sanitiseQueue();
+      if (data.queue_progress) state.queueProgress = normaliseQueueProgress(data.queue_progress);
+      const nextActive = data.active_profile !== undefined
+        ? String(data.active_profile || '')
+        : (editingName ? previousActive : name);
+      const shouldLoadForm = !editingName || nextActive !== previousActive || editingName === previousActive;
       state.firstRunProfileRequired = false;
       state.createProfileBusy = false;
       state.createTouched = {};
-      loadFormFromProfile(name);
-      document.getElementById('profile-create-panel').hidden = true;
-      document.getElementById('new-profile-password').value = '';
-      setToast('Created profile "' + name + '"');
-      if (firstRun) showPage('dashboard');
-      else { showPage('profiles'); renderProfilesPage(); }
+      resetProfileCreatePanel();
+      if (shouldLoadForm && nextActive && state.profiles[nextActive]) {
+        loadFormFromProfile(nextActive);
+      } else {
+        state.active_profile = nextActive || state.active_profile || '';
+        renderProfilesPage();
+        refreshResumeSub(state.active_profile);
+        refreshDashboardValidation();
+      }
+      saved = true;
+      setToast(editingName ? 'Saved changes to "' + name + '"' : 'Created profile "' + name + '"');
+      if (!editingName && firstRun) showPage('dashboard');
+      else showPage('profiles');
     } catch (error) {
-      setFeedbackMessage(message, error.message || 'Could not create profile.', 'toast err', { resetText: '', resetClass: 'toast' });
+      setFeedbackMessage(message, error.message || (editingName ? 'Could not save profile changes.' : 'Could not create profile.'), 'toast err', { resetText: '', resetClass: 'toast' });
     } finally {
       state.createProfileBusy = false;
-      refreshCreateValidation(true);
+      if (!saved) refreshCreateValidation(true);
     }
   }
 
@@ -5478,11 +5534,7 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
     const keyVal = (state.savedApiKey || '').trim();
     return {
       profile_name: state.active_profile || '',
-      school: document.getElementById('f-school').value.trim(),
-      username: document.getElementById('f-username').value.trim(),
-      password: document.getElementById('f-password').value,
       api_key: keyVal,
-      delay_sec: Math.max(0, parseInt(document.getElementById('f-delay').value || '2', 10) || 0),
       model: state.selectedModel,
       model_order: state.aiConfig.model_order,
       smart_save: state.aiConfig.smart_save,
@@ -5953,10 +6005,6 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
       }
     });
   });
-  ['f-school', 'f-username', 'f-password', 'f-delay'].forEach(id => {
-    const input = document.getElementById(id);
-    if (input) input.addEventListener('input', () => refreshDashboardValidation());
-  });
   document.getElementById('f-layout').addEventListener('change', async () => {
     const layout = normalizeHudLayout(document.getElementById('f-layout').value || 'corner');
     if (state.aiConfig) state.aiConfig.layout = layout;
@@ -5976,6 +6024,7 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
     }
   });
   document.getElementById('btn-cancel-profile-create').addEventListener('click', closeProfileCreate);
+  document.getElementById('btn-edit-profile-page').addEventListener('click', () => openProfileEdit(state.active_profile));
   document.getElementById('btn-open-dashboard-profile').addEventListener('click', () => showPage('dashboard'));
   document.getElementById('btn-delete-profile-page').addEventListener('click', async () => {
     const name = state.active_profile;
@@ -6057,42 +6106,6 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
       setSettingsToast(err.message || 'Could not save update preference.', true);
     }
     renderUpdateUI();
-  });
-
-  document.getElementById('btn-save-profile').addEventListener('click', async () => {
-    const name = state.active_profile;
-    if (!name || !state.profiles[name]) {
-      setToast('Create or select a profile on the Profiles page first.', true);
-      showPage('profiles');
-      if (!Object.keys(state.profiles || {}).length) openProfileCreate(true);
-      return;
-    }
-    if (!refreshDashboardValidation(true)) {
-      setToast('Complete all required fields before saving.', true);
-      return;
-    }
-    const payload = gatherPayload();
-    payload.profile_name = name;
-    const button = document.getElementById('btn-save-profile');
-    button.disabled = true;
-    try {
-      const res = await fetch('/api/save_profile', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload)
-      });
-      const data = await res.json();
-      if (!data.ok) throw new Error(data.error || 'Could not save profile changes.');
-      state.profiles = data.profiles || state.profiles;
-      if (data.sessions) state.sessions = data.sessions;
-      refreshResumeSub(name);
-      renderProfilesPage();
-      setToast('Saved changes to "' + name + '"');
-    } catch (error) {
-      setToast(error.message || 'Could not save profile changes.', true);
-    } finally {
-      refreshDashboardValidation();
-    }
   });
 
   function cancelLaunchAnimation() {

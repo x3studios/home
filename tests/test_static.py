@@ -90,18 +90,18 @@ def test_readme_matches_repository_layout():
 
 def test_version_and_dependencies_agree_across_sources():
     pyproject = tomllib.loads(_read("pyproject.toml"))
-    assert pyproject["project"]["version"] == "0.9.7.5"
+    assert pyproject["project"]["version"] == "1.0.0"
     assert pyproject["project"]["dependencies"] == ["google-genai==3.12.0", "playwright==1.66.1"]
     assert pyproject["tool"]["pytest"]["ini_options"]["testpaths"] == ["tests"]
     assert "TurboSparx" in pyproject["tool"]["ruff"]["extend-exclude"]
 
     bot = _read("TurboSparx/app/turbosparx_bot.py")
-    assert bot.count('APP_VERSION = "0.9.7.5"') == 1
+    assert bot.count('APP_VERSION = "1.0.0"') == 1
     assert 'APP_NAME = f"TurboSparx [v{APP_VERSION}]"' in bot
     assert "latest published stable release" in bot.lower() or "latest GitHub release is not a stable release" in bot
 
     downloader = _read("TurboSparx/launcher/download_icons.ps1")
-    assert "TurboSparx-Setup/0.9.7.5" in downloader
+    assert "TurboSparx-Setup/1.0.0" in downloader
 
     task = _read("TurboSparx/launcher/run_task.ps1")
     assert "google-genai==3.12.0" in task
@@ -190,7 +190,7 @@ def test_package_readme_is_short_plain_text_and_separate_from_github_readme():
 
     assert package_readme != github_readme
     assert package_readme.strip() != github_readme.strip()
-    assert "TurboSparx [v0.9.7.5] - Quick Start" in package_readme
+    assert "TurboSparx [v1.0.0] - Quick Start" in package_readme
     assert "HOW TO RUN" in package_readme
     assert "run.bat" in package_readme
     assert "Extract the whole ZIP" in package_readme
@@ -245,7 +245,7 @@ def test_installer_manifest_lists_payload():
             assert f"app/{entry.name}" in manifest, entry.name
 
     readme = _read("TurboSparx/launcher/README.txt")
-    assert "TurboSparx [v0.9.7.5]" in readme
+    assert "TurboSparx [v1.0.0]" in readme
     assert "download_icons.ps1" in readme
     assert "ensure_folder_name.ps1" in readme
     assert "Queue mode" in readme
@@ -988,7 +988,7 @@ def test_v0974_hud_controls_and_bot_feature_surface():
 
 def test_v0974_payload_scripts_and_manifest_cover_new_features():
     manifest = _read("TurboSparx/launcher/INSTALLER_FILES.txt")
-    assert "TurboSparx [v0.9.7.5]" in manifest
+    assert "TurboSparx [v1.0.0]" in manifest
     for entry in (
         "app/pricing.py",
         "app/pricing.json",
@@ -1041,3 +1041,63 @@ def test_v0974_payload_scripts_and_manifest_cover_new_features():
     notify_script = _read("TurboSparx/launcher/notify_done.ps1")
     for required in ("NotifyIcon", "ShowBalloonTip(8000)", "BalloonTipText"):
         assert required in notify_script, required
+
+
+def test_dashboard_profile_display_is_read_only_and_profiles_page_owns_editing():
+    ui = _read("TurboSparx/app/launcher_ui.py")
+    for forbidden in (
+        'id="f-school"',
+        'id="f-username"',
+        'id="f-password"',
+        'id="f-delay"',
+        'id="err-school"',
+        'id="err-username"',
+        'id="err-password"',
+        'id="err-delay"',
+        'id="btn-save-profile"',
+    ):
+        assert forbidden not in ui, forbidden
+    assert '<input id="f-profile-name" class="input" type="text" placeholder="No active profile" readonly aria-readonly="true" />' in ui
+    assert 'id="f-profile-meta" class="profile-current-meta"' in ui
+    assert "Edit profile details on the Profiles page." in ui
+    assert 'id="btn-dashboard-manage-profiles"' in ui
+    assert 'id="btn-edit-profile-page"' in ui
+    assert 'id="new-profile-delay"' in ui
+    assert 'id="err-new-profile-delay"' in ui
+    assert "editingProfile: ''" in ui
+    assert "function profileDetailsComplete(profile)" in ui
+    assert "function profileDelaySeconds(profile)" in ui
+    assert "const formValid = profileDetailsComplete(profile);" in ui
+    assert "if (launchBtn) launchBtn.disabled = queueSaving || !(formValid && aiReady && queueReady);" in ui
+    assert "original_name: editingName," in ui
+    assert "const editing = Boolean(editName && state.profiles && state.profiles[editName]);" in ui
+    assert "function openProfileEdit(name)" in ui
+    assert "function resetProfileCreatePanel()" in ui
+    assert "document.getElementById('new-profile-password').type = editing ? 'text' : 'password';" in ui
+    assert "document.getElementById('btn-edit-profile-page').addEventListener('click', () => openProfileEdit(state.active_profile));" in ui
+    gather = ui[ui.index("  function gatherPayload() {"):]
+    gather = gather[:gather.index("\n  }\n")]
+    for field in ("f-school", "f-username", "f-password", "f-delay"):
+        assert field not in gather, field
+
+
+def test_v100_docs_describe_profiles_page_editing():
+    readme = _read("README.md")
+    assert "Create, edit (rename, school, username, password, answer delay) and delete profiles on the Profiles page" in readme
+    assert "the dashboard shows the active profile read-only" in readme
+    assert "latest published **stable** release only" in readme
+
+    package = _read("TurboSparx/README.txt")
+    assert "TurboSparx [v1.0.0] - Quick Start" in package
+    assert "create, edit and queue them on the Profiles" in package
+    assert "dashboard shows the active profile read-only" in package
+
+    launcher = _read("TurboSparx/launcher/README.txt")
+    assert "TurboSparx [v1.0.0] - Windows package" in launcher
+    assert "profiles are created, edited (including rename, school, username, password and answer delay) and deleted on the Profiles page" in launcher
+    assert "shows the active profile read-only" in launcher
+
+    manifest = _read("TurboSparx/launcher/INSTALLER_FILES.txt")
+    assert "TurboSparx [v1.0.0] installer package" in manifest
+    assert "v1.0.0 APP BEHAVIOUR" in manifest
+    assert "Saved profiles are created, edited (including rename, school, username, password and answer delay) and deleted on the Profiles page." in manifest

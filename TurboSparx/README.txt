@@ -1,4 +1,4 @@
-TurboSparx [v0.9.7.5] - Quick Start
+TurboSparx [v1.0.0] - Quick Start
 ===================================
 
 HOW TO RUN
@@ -15,13 +15,13 @@ HOW TO RUN
 WHAT YOU GET
 - Automatic Sparx Maths answering with Gemini, OpenAI or DeepSeek using your
   own API key.
-- Saved profiles and queue mode: run several logins in order, with a fresh
-  sign-in for each profile.
+- Saved profiles and queue mode: create, edit and queue them on the Profiles
+  page; the dashboard shows the active profile read-only.
 - Built-in stable updates from GitHub Releases: with Automatic updates on
   (chosen in the setup wizard or Settings) the latest stable ZIP is staged
   and installed automatically when TurboSparx opens. Turn it off to only
   see the yellow update notice and restart manually. A version-named install
-  folder (for example TurboSparx-v0.9.7.5) is renamed to match, shortcuts
+  folder (for example TurboSparx-v1.0.0) is renamed to match, shortcuts
   are updated, and older version-named folders catch up on launch. Profiles,
   keys, usage and bookwork codes stay only on this PC.
 - A Sound on/off toggle with quiet, soft synthesized feedback tones, red

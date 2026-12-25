@@ -67,7 +67,7 @@ from pricing import (
 from theme_data import SINGLE_THEME, THEME_MODAL_PALETTES, VALID_THEMES
 
 
-APP_VERSION = "0.9.7.5"
+APP_VERSION = "1.0.0"
 APP_NAME = f"TurboSparx [v{APP_VERSION}]"
 GITHUB_REPO = "x3studios/home"
 GITHUB_LATEST_RELEASE_API = f"https://api.github.com/repos/{GITHUB_REPO}/releases/latest"
@@ -1926,6 +1926,33 @@ def _empty_queue_progress():
         "completed": 0,
         "updated_at": "",
     }
+
+
+def normalise_delay_seconds(value, default=None):
+    """Return a whole-number answer delay from 0 to 60 seconds."""
+    message = "Answer delay must be a whole number from 0 to 60 seconds."
+    if value is None:
+        if default is not None:
+            return default
+        raise ValueError(message)
+    if isinstance(value, bool):
+        raise ValueError(message)
+    if isinstance(value, float):
+        if not value.is_integer():
+            raise ValueError(message)
+        seconds = int(value)
+    elif isinstance(value, str):
+        text = value.strip()
+        if not re.fullmatch(r"[0-9]+", text):
+            raise ValueError(message)
+        seconds = int(text)
+    elif isinstance(value, int):
+        seconds = value
+    else:
+        raise ValueError(message)
+    if seconds < 0 or seconds > 60:
+        raise ValueError(message)
+    return seconds
 
 
 def normalise_queue_progress(raw):
@@ -4540,7 +4567,21 @@ def make_app_handler(store, session_store, usage_store, app_token, on_launched=N
                         on_maintenance_started()
 
             elif self.path == "/api/save_profile":
+                profiles = store.get("profiles")
+                if not isinstance(profiles, dict):
+                    profiles = {}
+                    store["profiles"] = profiles
                 name = str(data.get("profile_name", "")).strip()
+                original_name = str(data.get("original_name", "") or "").strip()
+                existing = None
+                if original_name:
+                    if original_name not in profiles:
+                        self._send_json({
+                            "ok": False,
+                            "error": f"Profile '{original_name}' does not exist.",
+                        }, 400)
+                        return
+                    existing = profiles[original_name] if isinstance(profiles[original_name], dict) else {}
                 missing_fields = []
                 if not name: missing_fields.append("profile name")
                 if not str(data.get("school", "")).strip(): missing_fields.append("school name")
@@ -4549,20 +4590,105 @@ def make_app_handler(store, session_store, usage_store, app_token, on_launched=N
                 if missing_fields:
                     self._send_json({"ok": False, "error": "Required: " + ", ".join(missing_fields) + "."}, 400)
                     return
-                if name:
+                for other_name in profiles:
+                    if original_name and other_name == original_name:
+                        continue
+                    if other_name.casefold() == name.casefold():
+                        self._send_json({
+                            "ok": False,
+                            "error": f"A profile named '{name}' already exists.",
+                        }, 400)
+                        return
+                try:
+                    if "delay_sec" in data:
+                        delay_sec = normalise_delay_seconds(data.get("delay_sec"))
+                    elif existing is not None:
+                        delay_sec = normalise_delay_seconds(existing.get("delay_sec"), 2)
+                    else:
+                        delay_sec = 2
+                except ValueError as exc:
+                    self._send_json({"ok": False, "error": str(exc)}, 400)
+                    return
+                if existing is not None:
+                    profile = dict(existing)
+                    profile.setdefault("model", "gemini-3.5-flash-lite")
+                    profile.setdefault("resume", False)
+                    profile.setdefault("track_bookwork", True)
+                    profile["school"] = str(data.get("school", "")).strip()
+                    profile["username"] = str(data.get("username", "")).strip()
+                    profile["password"] = str(data.get("password", ""))
+                    profile["delay_sec"] = delay_sec
+                    if "model" in data and str(data.get("model", "") or "").strip():
+                        profile["model"] = str(data.get("model")).strip()
+                    if "resume" in data:
+                        profile["resume"] = bool(data.get("resume"))
+                    if "track_bookwork" in data:
+                        profile["track_bookwork"] = bool(data.get("track_bookwork"))
+                        store["track_bookwork"] = profile["track_bookwork"]
+                    if original_name != name:
+                        reordered = {}
+                        for key, value in profiles.items():
+                            if key == original_name:
+                                reordered[name] = profile
+                            else:
+                                reordered[key] = value
+                        store["profiles"] = reordered
+                        profiles = reordered
+                        if store.get("active_profile") == original_name:
+                            store["active_profile"] = name
+                        raw_queue = store.get("queue")
+                        if isinstance(raw_queue, list):
+                            store["queue"] = [
+                                name if str(entry or "").strip() == original_name else entry
+                                for entry in raw_queue
+                            ]
+                        progress = normalise_queue_progress(store.get("queue_progress"))
+                        if original_name in progress["queue"]:
+                            progress = normalise_queue_progress({
+                                **progress,
+                                "queue": [name if item == original_name else item for item in progress["queue"]],
+                            })
+                        store["queue_progress"] = progress
+                        session_profiles = session_store.get("profiles")
+                        if isinstance(session_profiles, dict) and original_name in session_profiles:
+                            session_entry = session_profiles[original_name]
+                            reordered_sessions = {}
+                            for key, value in session_profiles.items():
+                                if key == original_name:
+                                    reordered_sessions[name] = session_entry
+                                else:
+                                    reordered_sessions[key] = value
+                            session_store["profiles"] = reordered_sessions
+                            save_session_store(session_store)
+                    else:
+                        profiles[name] = profile
+                else:
                     store["profiles"][name] = {
                         "school": str(data.get("school", "")).strip(),
                         "username": str(data.get("username", "")).strip(),
                         "password": str(data.get("password", "")),
-                        "delay_sec": int(data.get("delay_sec", 2)),
+                        "delay_sec": delay_sec,
                         "model": str(data.get("model", "gemini-3.5-flash-lite")),
                         "track_bookwork": bool(data.get("track_bookwork", True)),
                         "resume": bool(data.get("resume", False)),
                     }
                     store["track_bookwork"] = bool(data.get("track_bookwork", True))
                     store["active_profile"] = name
-                    save_profiles_store(store)
-                self._send_json({"ok": True, "profiles": store["profiles"], "sessions": session_store})
+                queue_names = _normalised_queue()
+                store["queue"] = queue_names
+                if not queue_names:
+                    store["queue_enabled"] = False
+                store["queue_progress"] = normalise_queue_progress(store.get("queue_progress"))
+                save_profiles_store(store)
+                self._send_json({
+                    "ok": True,
+                    "profiles": store["profiles"],
+                    "sessions": session_store,
+                    "active_profile": store.get("active_profile", ""),
+                    "queue": queue_names,
+                    "queue_enabled": _queue_enabled(queue_names),
+                    "queue_progress": store["queue_progress"],
+                })
 
             elif self.path == "/api/delete_profile":
                 name = str(data.get("name", "")).strip()
@@ -4598,30 +4724,32 @@ def make_app_handler(store, session_store, usage_store, app_token, on_launched=N
                 selected_browser_id, selected_browser_path = resolve_browser(
                     store.get("preferred_browser", "auto"))
                 pname = str(data.get("profile_name", "")).strip()
-                if not pname or pname not in store.get("profiles", {}):
+                profiles = store.get("profiles")
+                if not isinstance(profiles, dict):
+                    profiles = {}
+                    store["profiles"] = profiles
+                if not pname or pname not in profiles:
                     self._send_json({"ok": False, "error": "Create or select a saved profile before starting a session."}, 400)
                     return
+                saved_profile = profiles.get(pname)
+                if not isinstance(saved_profile, dict):
+                    saved_profile = {}
+                    profiles[pname] = saved_profile
                 launch_missing = []
-                if not str(data.get("school", "")).strip(): launch_missing.append("school name")
-                if not str(data.get("username", "")).strip(): launch_missing.append("Sparx username")
-                if not str(data.get("password", "")): launch_missing.append("Sparx password")
+                if not str(saved_profile.get("school", "")).strip(): launch_missing.append("school name")
+                if not str(saved_profile.get("username", "")).strip(): launch_missing.append("Sparx username")
+                if not str(saved_profile.get("password", "")): launch_missing.append("Sparx password")
                 if launch_missing:
                     self._send_json({"ok": False, "error": "Complete the profile before launching: " + ", ".join(launch_missing) + "."}, 400)
                     return
-                resume = bool(data.get("resume"))
                 resume_queue = bool(data.get("resume_queue"))
-                # Session settings may update an existing profile, but launching can
-                # never create a new profile implicitly from the dashboard payload.
-                store["profiles"][pname] = {
-                    "school": str(data.get("school", "")).strip(),
-                    "username": str(data.get("username", "")).strip(),
-                    "password": str(data.get("password", "")),
-                    "delay_sec": int(data.get("delay_sec", 2)),
-                    "model": str(data.get("model", "gemini-3.5-flash-lite")),
-                    "track_bookwork": bool(data.get("track_bookwork", True)),
-                    "resume": resume,
-                }
-                profiles = store.get("profiles", {})
+                # Launching never rewrites saved profile credentials, model, name
+                # or answer delay; only the two session switches can be updated.
+                if "resume" in data:
+                    saved_profile["resume"] = bool(data.get("resume"))
+                if "track_bookwork" in data:
+                    saved_profile["track_bookwork"] = bool(data.get("track_bookwork"))
+                    store["track_bookwork"] = saved_profile["track_bookwork"]
                 queue_mode = bool(data.get("queue_mode", False))
                 incoming_queue = data.get("queue", None)
                 if incoming_queue is not None:
@@ -4646,7 +4774,9 @@ def make_app_handler(store, session_store, usage_store, app_token, on_launched=N
                         return
                     incomplete = []
                     for qname in queue_names:
-                        qp = profiles.get(qname) or {}
+                        qp = profiles.get(qname)
+                        if not isinstance(qp, dict):
+                            qp = {}
                         if (not str(qp.get("school", "")).strip()
                                 or not str(qp.get("username", "")).strip()
                                 or not str(qp.get("password", ""))):
@@ -4671,8 +4801,6 @@ def make_app_handler(store, session_store, usage_store, app_token, on_launched=N
                     if queue_mode and queue_start_index < len(queue_names) else pname
                 )
                 theme = SINGLE_THEME
-                track_bw = bool(data.get("track_bookwork", True))
-                store["track_bookwork"] = track_bw
                 store["theme"] = theme
                 save_profiles_store(store)
 
@@ -4680,8 +4808,14 @@ def make_app_handler(store, session_store, usage_store, app_token, on_launched=N
                 first_model = (model_order[0]["provider"] + ":" + model_order[0]["model"])
 
                 def _build_cfg(profile_name):
-                    saved = profiles.get(profile_name) or {}
+                    saved = profiles.get(profile_name)
+                    if not isinstance(saved, dict):
+                        saved = {}
                     saved_resume = bool(saved.get("resume", False))
+                    try:
+                        saved_delay = normalise_delay_seconds(saved.get("delay_sec"), 2)
+                    except ValueError:
+                        saved_delay = 2
                     profile_session = get_profile_session(session_store, profile_name)
                     return {
                         "api_key":        api_key,
@@ -4693,7 +4827,7 @@ def make_app_handler(store, session_store, usage_store, app_token, on_launched=N
                         "username":       str(saved.get("username", "")).strip(),
                         "password":       str(saved.get("password", "")),
                         "school":         str(saved.get("school", "")).strip(),
-                        "delay_sec":      int(saved.get("delay_sec", 2)),
+                        "delay_sec":      saved_delay,
                         "model":          first_model,
                         "resume":         saved_resume,
                         "track_bookwork": bool(saved.get("track_bookwork", True)),
