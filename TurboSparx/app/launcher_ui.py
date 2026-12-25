@@ -6038,7 +6038,7 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
   document.querySelectorAll('[data-tip]').forEach(el => { el.setAttribute('aria-label', el.getAttribute('data-tip')); el.setAttribute('title', el.getAttribute('data-tip')); });
   // The startup auto-update worker stages in the background, so keep the
   // header reminder in sync while the dashboard stays open.
-  setInterval(() => { refreshUpdateState(); }, 4000);
+  setInterval(() => { refreshUpdateState(); }, 1000);
   window.addEventListener('focus', () => { refreshUpdateState(); });
   document.addEventListener('visibilitychange', () => { if (!document.hidden) refreshUpdateState(); });
   init();

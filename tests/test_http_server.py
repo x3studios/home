@@ -12,7 +12,9 @@ import json
 import os
 import shutil
 import subprocess
+import sys
 import threading
+import time
 import zipfile
 from http.server import ThreadingHTTPServer
 from pathlib import Path
@@ -719,7 +721,7 @@ class _FakeStopEvent:
         return self.set_flag
 
 
-def test_auto_update_worker_polls_redirect_every_30_seconds_and_stays_quiet_when_current():
+def test_auto_update_worker_polls_redirect_every_second_and_stays_quiet_when_current():
     state = bot._empty_update_state()
     stop = _FakeStopEvent(waits_until_stop=1)
     calls = {"probe": 0, "check": 0, "apply": 0}
@@ -741,9 +743,9 @@ def test_auto_update_worker_polls_redirect_every_30_seconds_and_stays_quiet_when
         probe=probe, update_checker=checker, update_applier=applier,
         current_version="0.9.3",
     )
-    assert bot.AUTO_UPDATE_INTERVAL_SECONDS == 30
+    assert bot.AUTO_UPDATE_INTERVAL_SECONDS == 1
     assert calls == {"probe": 1, "check": 0, "apply": 0}
-    assert stop.wait_calls == [30.0]
+    assert stop.wait_calls == [1.0]
     assert state["checked"] is True
     assert state["available"] is False
     assert state["status"] == "up_to_date"
@@ -816,7 +818,7 @@ def test_auto_update_worker_does_not_retry_a_failed_version_every_tick():
         current_version="0.9.3",
     )
     assert calls == {"probe": 3, "check": 1, "apply": 1}
-    assert stop.wait_calls == [30.0, 30.0, 30.0]
+    assert stop.wait_calls == [1.0, 1.0, 1.0]
     assert state["ready"] is False
     assert state["applying"] is False
     assert state["available"] is True
@@ -835,7 +837,7 @@ def test_auto_update_worker_respects_toggle_stop_and_probe_errors():
         current_version="0.9.3",
     )
     assert probes == []
-    assert stop.wait_calls == [30.0, 30.0]
+    assert stop.wait_calls == [1.0, 1.0]
     assert state["checked"] is False
 
     # Already stopped: exits before any work or wait.
@@ -865,7 +867,7 @@ def test_auto_update_worker_respects_toggle_stop_and_probe_errors():
         probe=failing_probe, current_version="0.9.3",
     )
     assert probe_errors == ["offline", "offline"]
-    assert stop.wait_calls == [30.0, 30.0]
+    assert stop.wait_calls == [1.0, 1.0]
     assert state["checked"] is True
     assert state["available"] is False
     assert state["status"] == "error"
@@ -1187,6 +1189,62 @@ def test_update_helper_replaces_all_files_removes_renames_and_keeps_user_state(t
     for entry in ("README.md", "app/new_module.py", "app/sub/nested.py", "launcher/new_helper.ps1", "run.bat"):
         assert entry in manifest
     assert "app/old_module.py" not in manifest and "launcher/old_helper.ps1" not in manifest
+
+
+@pytest.mark.skipif(os.name != "nt", reason="Windows PowerShell update helper")
+def test_schedule_update_install_runs_hidden_helper_and_applies_after_exit(app_env, tmp_path, monkeypatch):
+    root = tmp_path
+    monkeypatch.setenv("TURBOSPARX_TEST_RELAUNCH_MARKER", str(tmp_path / "relaunched.txt"))
+    (root / "app").mkdir(exist_ok=True)
+    (root / "launcher").mkdir(exist_ok=True)
+    (root / "runtime" / "update_staging").mkdir(parents=True, exist_ok=True)
+    relaunch_marker = tmp_path / "relaunched.txt"
+    run_bat = ('@echo off\r\necho relaunched>"%TURBOSPARX_TEST_RELAUNCH_MARKER%"\r\nexit /b 0\r\n')
+    (root / "run.bat").write_text(run_bat, encoding="ascii")
+    (root / "README.md").write_text("old readme\n", encoding="utf-8")
+    (root / "image.png").write_bytes(b"old image")
+    (root / "app" / "turbosparx_bot.py").write_text("old bot\n", encoding="utf-8")
+    (root / "launcher" / "README.txt").write_text("old launcher\n", encoding="utf-8")
+
+    stage = tmp_path / "stage"
+    (stage / "app").mkdir(parents=True)
+    (stage / "launcher").mkdir()
+    (stage / "README.md").write_text("new readme\n", encoding="utf-8")
+    (stage / "image.png").write_bytes(b"new image")
+    (stage / "run.bat").write_text(run_bat, encoding="ascii")
+    (stage / "app" / "turbosparx_bot.py").write_text("new bot\n", encoding="utf-8")
+    (stage / "launcher" / "README.txt").write_text("new launcher\n", encoding="utf-8")
+
+    zip_path = root / "runtime" / "update_staging" / "pending-update.zip"
+    with zipfile.ZipFile(zip_path, "w") as archive:
+        for file in sorted(stage.rglob("*")):
+            if file.is_file():
+                archive.write(file, file.relative_to(stage).as_posix())
+
+    running_app = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(1.2)"])
+    try:
+        ok, err = bot.schedule_update_install(zip_path, wait_pid=running_app.pid)
+        assert (ok, err) == (True, "")
+        running_app.wait(timeout=10)
+    finally:
+        if running_app.poll() is None:
+            running_app.kill()
+            running_app.wait(timeout=10)
+
+    deadline = time.monotonic() + 30
+    while time.monotonic() < deadline:
+        if ((root / "app" / "turbosparx_bot.py").read_text(encoding="utf-8") == "new bot\n"
+                and not zip_path.exists() and relaunch_marker.is_file()):
+            break
+        time.sleep(0.2)
+    else:
+        pytest.fail("The hidden post-exit update helper did not apply and relaunch the staged update.")
+
+    assert relaunch_marker.read_text(encoding="utf-8").strip() == "relaunched"
+    assert (root / "README.md").read_text(encoding="utf-8") == "new readme\n"
+    assert (root / "image.png").read_bytes() == b"new image"
+    assert (root / "launcher" / "README.txt").read_text(encoding="utf-8") == "new launcher\n"
+    assert not (root / "runtime" / "update_staging" / "pending-update.json").exists()
 
 
 def test_update_api_surfaces_apply_failure(app_env):

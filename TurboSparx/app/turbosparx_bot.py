@@ -59,7 +59,7 @@ from pricing import MODEL_PRICING_PER_1M, compute_call_cost_and_credits
 from theme_data import SINGLE_THEME, THEME_MODAL_PALETTES, VALID_THEMES
 
 
-APP_VERSION = "0.9.4"
+APP_VERSION = "0.9.5"
 APP_NAME = f"TurboSparx [v{APP_VERSION}]"
 GITHUB_REPO = "x3studios/home"
 GITHUB_LATEST_RELEASE_API = f"https://api.github.com/repos/{GITHUB_REPO}/releases/latest"
@@ -67,7 +67,7 @@ GITHUB_RELEASES_LATEST_URL = f"https://github.com/{GITHUB_REPO}/releases/latest"
 GITHUB_DOWNLOAD_PREFIX = f"https://github.com/{GITHUB_REPO}/releases/download/"
 MAX_UPDATE_ZIP_BYTES = 256 * 1024 * 1024
 MAX_UPDATE_UNCOMPRESSED_BYTES = 300 * 1024 * 1024
-AUTO_UPDATE_INTERVAL_SECONDS = 30
+AUTO_UPDATE_INTERVAL_SECONDS = 1
 UPDATE_STAGING_DIRNAME = "update_staging"
 UPDATE_STAGED_ZIP_NAME = "pending-update.zip"
 UPDATE_STAGED_META_NAME = "pending-update.json"
@@ -1865,7 +1865,9 @@ def schedule_post_exit_action(action):
         temp_dir = Path(os.environ.get("TEMP") or tempfile.gettempdir())
         helper = temp_dir / f"turbosparx_maintenance_{action}_{os.getpid()}.ps1"
         helper.write_text(_POST_EXIT_MAINTENANCE_SCRIPT, encoding="utf-8-sig")
-        flags = getattr(subprocess, "DETACHED_PROCESS", 0) | getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0)
+        # Do not use DETACHED_PROCESS: Windows PowerShell exits immediately
+        # without running the script when it has no console.
+        flags = getattr(subprocess, "CREATE_NO_WINDOW", 0) | getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0)
         # Run from TEMP, never from the install folder: otherwise the helper's
         # own working directory can keep the folder locked during uninstall.
         subprocess.Popen(
@@ -2011,7 +2013,7 @@ def fetch_latest_stable_version(timeout=10, opener=None):
 
     GitHub answers ``/releases/latest`` with a lightweight 302 to
     ``/releases/tag/vX.Y.Z``. Reading only that Location header avoids the REST
-    API (and its hourly unauthenticated quota) while 30-second polling runs.
+    API (and its hourly unauthenticated quota) while 1-second polling runs.
     """
     opener = opener or build_opener(_NoRedirectHandler())
     request = Request(GITHUB_RELEASES_LATEST_URL, method="HEAD", headers={
@@ -2402,7 +2404,10 @@ def schedule_update_install(zip_path, wait_pid=None):
         temp_dir = Path(os.environ.get("TEMP") or tempfile.gettempdir())
         helper = temp_dir / f"turbosparx_update_{os.getpid()}.ps1"
         helper.write_text(_POST_EXIT_UPDATE_SCRIPT, encoding="utf-8-sig")
-        flags = getattr(subprocess, "DETACHED_PROCESS", 0) | getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0)
+        # CREATE_NO_WINDOW keeps the helper hidden without starting it in a
+        # detached console; Windows PowerShell exits immediately and silently
+        # when launched with DETACHED_PROCESS, which skipped every staged update.
+        flags = getattr(subprocess, "CREATE_NO_WINDOW", 0) | getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0)
         subprocess.Popen(
             ["powershell.exe", "-NoLogo", "-NoProfile", "-ExecutionPolicy", "Bypass", "-WindowStyle", "Hidden",
              "-File", str(helper), "-WaitPid", str(wait_pid if wait_pid is not None else os.getpid()),
@@ -2595,7 +2600,7 @@ def _run_auto_update_worker(store, update_state, stop_event, probe=None,
                 update_state["checked"] = True
                 update_state["error"] = str(err or "The update could not be prepared.")
             # Keep this version in attempted_versions so a broken asset is not
-            # downloaded again every 30 seconds.
+            # downloaded again on every poll.
             if _wait():
                 return
             continue
@@ -2795,6 +2800,7 @@ function Start-TurboSparx {
         Write-UpdateLog 'Reloaded run.bat'
     } catch { Write-UpdateLog ("Failed to reload run.bat: " + $_.Exception.Message) }
 }
+Write-UpdateLog ("helper started pid={0} wait_pid={1} root={2}" -f $PID, $WaitPid, $Root)
 Wait-TurboSparxExit
 Start-Sleep -Milliseconds 900
 Stop-RootProcesses
