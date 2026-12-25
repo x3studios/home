@@ -1570,8 +1570,8 @@
       function sizeConfettiCanvas() {
         if (!confettiCanvas || !confettiCtx) return;
         const dpr = Math.min(window.devicePixelRatio || 1, 2);
-        confettiW = Math.max(1, Math.round(window.innerWidth || document.documentElement.clientWidth || 1));
-        confettiH = Math.max(1, Math.round(window.innerHeight || document.documentElement.clientHeight || 1));
+        confettiW = Math.max(1, document.documentElement.clientWidth || window.innerWidth || 1);
+        confettiH = Math.max(1, document.documentElement.clientHeight || window.innerHeight || 1);
         confettiCanvas.style.width = confettiW + "px";
         confettiCanvas.style.height = confettiH + "px";
         confettiCanvas.width = Math.max(1, Math.floor(confettiW * dpr));
@@ -1796,6 +1796,7 @@
           confettiPending.push({
             at: nextFirework,
             kind: "firework",
+            random: true,
             x: confettiW * confettiRange(0.07, 0.93),
             y: confettiH * confettiRange(0.14, 0.82)
           });
