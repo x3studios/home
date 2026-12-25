@@ -1791,7 +1791,7 @@
         // Additional shells continue at unpredictable intervals across the
         // celebration, with burst points spread over the full viewport.
         let nextFirework = confettiStarted + confettiRange(1450, 2050);
-        const fireworksUntil = confettiStarted + (compact ? 5400 : 6400);
+        const fireworksUntil = confettiStarted + (compact ? 4500 : 5000);
         while (nextFirework < fireworksUntil) {
           confettiPending.push({
             at: nextFirework,
