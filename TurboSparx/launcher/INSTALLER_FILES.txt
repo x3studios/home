@@ -55,11 +55,11 @@ v1.0.0 APP BEHAVIOUR
 - Queue mode is shown only when more than one saved profile exists and lives on its own Queue page. Profiles can be added, removed, reordered by drag-and-drop or Up/Down, saved, and resumed after stopping midway. Queue progress is persisted in profiles.json.
 - Saved profiles are created, edited (including rename, school, username, password and answer delay) and deleted on the Profiles page. The dashboard shows the active profile read-only with its school, username and delay, and points profile changes to the Profiles page.
 - The dashboard remembers its window position and size across launches (runtime/window_state.json, clamped to the current work area).
-- Recent sessions, usage history and daily usage can be searched and filtered by date/range in the dashboard.
+- Session history, usage history and daily usage can be searched and filtered by date/range on the History and Usage pages.
 - The live-run HUD adds clearer Pause, Skip Question, Recapture Screenshot and Stop after current controls plus a configurable-hotkey hint. Skip and recapture hotkeys/buttons interrupt the question safely.
-- Bookwork codes can be exported as a printable HTML sheet or Markdown table from Settings. The dashboard groups queued runs and also offers per-profile HTML/Markdown downloads with queue position, solved count, time taken, saved bookwork preview, and a detail view with session events.
+- Bookwork for each completed session is downloaded as a .txt file from the History page or exported at the end of the session; there is no standalone bookwork sheet. The History page groups queued runs and offers per-session .txt downloads with queue position, solved count, time taken, saved bookwork preview, and a detail view with session events.
 - Global hotkeys for Pause/Resume, Skip Question, Stop after current and Recapture Screenshot are configured in Settings by clicking a hotkey button and pressing the full key combination (including Shift/modifiers, for example Shift+S); Escape cancels.
-- The API-key badge shows a green "Encrypted locally" indicator when a key is saved; schedule rows, the schedule editor and day chips use the theme's sharp corners; recent activity keeps the last 100 completed sessions.
+- The API-key badge shows a green "Encrypted locally" indicator when a key is saved; schedule rows, the schedule editor and day chips use the theme's sharp corners; session history keeps every completed session.
 - Scheduled runs use Windows Task Scheduler: pick days and a time, launch hidden, run the queue and show a Windows notification when finished.
 - Pricing can refresh from app/pricing.json into runtime/pricing_cache.json so cost caps stay accurate without a new release; the hardcoded table remains the offline fallback.
 - Login and question controls prefer accessible Playwright role/label/text locators where available, keeping the existing CSS selectors as fallback.

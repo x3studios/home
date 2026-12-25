@@ -486,32 +486,31 @@ def test_window_state_clamp_save_load_and_cdp_apply(tmp_path):
     assert asyncio.run(bot.apply_saved_window_bounds(FakeCtx(cdp), object(), {"x": 0})) is False
 
 
-def test_bookwork_export_entries_html_and_markdown(tmp_path, monkeypatch):
-    bookwork = tmp_path / "bookwork_codes.txt"
-    bookwork.write_text(
-        "# saved codes\n\nABC123 = 42\nQ2 = <3 & 4>\nbroken line\n",
-        encoding="utf-8",
-    )
-    monkeypatch.setattr(bot, "BOOKWORK_FILE", bookwork)
-    entries = bot._bookwork_export_entries()
-    assert entries == [("ABC123", "42"), ("Q2", "<3 & 4>")]
+def test_bookwork_export_txt_formats_entries_and_session_summary():
+    out = bot._bookwork_export_txt([("ABC123", "42"), ("Q2", "<3 & 4>")])
+    assert out.startswith("# TurboSparx Bookwork\n")
+    assert "# 2 saved codes - generated " in out
+    assert "\nABC123 = 42\n" in out
+    assert "\nQ2 = <3 & 4>\n" in out
+    assert "No saved bookwork codes yet." not in out
 
-    html_out = bot._bookwork_export_html(entries)
-    assert "<!doctype html>" in html_out and "@media print" in html_out
-    assert "ABC123" in html_out and "42" in html_out
-    assert "&lt;3 &amp; 4&gt;" in html_out
-    assert "<3 & 4>" not in html_out
+    one = bot._bookwork_export_txt([("A", "1")], title="One", subtitle="Sub")
+    single_lines = one.splitlines()
+    assert single_lines[0] == "# One"
+    assert single_lines[1] == "# Sub"
+    assert single_lines[2].startswith("# 1 saved code - generated ")
+    assert single_lines[3] == ""
+    assert single_lines[4] == "A = 1"
 
-    markdown = bot._bookwork_export_markdown([("A|B", "line1\nline2")])
-    assert "| Code | Answer |" in markdown
-    assert "| A\\|B | line1<br>line2 |" in markdown
-    assert "2 saved codes" in bot._bookwork_export_html([("A", "1"), ("B", "2")])
-    assert "1 saved code" in bot._bookwork_export_markdown([("A", "1")])
-    assert "No saved bookwork codes yet." in bot._bookwork_export_html([])
-    assert "No saved bookwork codes yet." in bot._bookwork_export_markdown([])
+    empty = bot._bookwork_export_txt([])
+    assert empty.endswith("\nNo saved bookwork codes yet.\n")
 
-    monkeypatch.setattr(bot, "BOOKWORK_FILE", tmp_path / "missing.txt")
-    assert bot._bookwork_export_entries() == []
+    for removed in (
+        "_bookwork_export_entries",
+        "_bookwork_export_html",
+        "_bookwork_export_markdown",
+    ):
+        assert not hasattr(bot, removed)
 
 
 def test_notify_scheduled_done_respects_env_and_uses_helper(tmp_path, monkeypatch):

@@ -202,10 +202,14 @@ def test_update_settings_copy_and_setup_wizard_auto_update_choice():
         assert removed not in ui, removed
 
 
-def test_dashboard_groups_queue_runs_and_exports_per_profile_bookwork():
+def test_history_page_groups_queue_runs_and_exports_per_session_txt():
     ui = _ui()
     for required in (
         '<div id="activity-modal-detail" class="activity-detail-list"></div>',
+        'id="btn-history-page" class="nav-btn nav-history" type="button"',
+        '<section id="history-page" class="history-page">',
+        ".history-page .activity-row { flex-direction:column; align-items:stretch;",
+        ".history-page .activity-card { flex:none; width:100%; min-width:0;",
         ".activity-queue-card {",
         ".activity-profile-row {",
         ".activity-download-btn {",
@@ -222,10 +226,10 @@ def test_dashboard_groups_queue_runs_and_exports_per_profile_bookwork():
         "const runId = String(item.queue_run_id || '').trim();",
         "group = { type: 'queue', items: [] };",
         "group.type === 'queue' ? renderQueueActivityCard(group.items) : renderSingleActivityCard(group.items[0])",
-        "[['html', 'HTML'], ['md', 'Markdown']].forEach(([format, label]) => {",
-        "btn.setAttribute('data-export-format', format);",
+        "btn.textContent = 'Export .txt';",
+        "btn.setAttribute('data-export-format', 'txt');",
         "btn.setAttribute('data-export-session', String((item && item.id) || ''));",
-        "exportBookwork(format, item && item.id);",
+        "exportBookwork(item && item.id);",
         "const sorted = items.slice().sort((a, b) => activityQueuePosition(a).idx - activityQueuePosition(b).idx);",
         "title.textContent = `Queue run  ·  ${sorted.length} of ${totalProfiles} profile${totalProfiles === 1 ? '' : 's'}`;",
         "sub.textContent = `${totalSolved} solved  ·  ${formatDuration(totalDuration)} total  ·  ${relativeAge(newest && newest.created_at)}`;",
@@ -235,16 +239,35 @@ def test_dashboard_groups_queue_runs_and_exports_per_profile_bookwork():
         "timeLine.textContent = `Time taken to complete: ${formatDuration(item.duration_sec)}`;",
         "intro.textContent = `Queue run  ·  ${profiles.length} profiles  ·  ${totalSolved} solved  ·  ${formatDuration(totalDuration)} total`;",
         "String(profileItem.id || '') === String(item.id || '') || profiles.length === 1",
-        "async function exportBookwork(format, sessionId) {",
-        "const perSession = Boolean(sessionId);",
-        "if (perSession) exportUrl += '&session=' + encodeURIComponent(String(sessionId));",
-        "const fallback = perSession",
-        "? ('turbosparx-bookwork-profile.' + (format === 'md' ? 'md' : 'html'))",
+        "async function exportBookwork(sessionId) {",
+        "const sid = String(sessionId || '').trim();",
+        "const exportUrl = '/api/export_bookwork?format=txt&session=' + encodeURIComponent(sid);",
+        "const filename = match ? match[1] : 'turbosparx-bookwork-session.txt';",
+        "setToast('Bookwork .txt exported');",
         "if (err && err.error) message = err.error;",
-        "const okMessage = perSession ? 'Profile bookwork exported' : 'Bookwork sheet exported';",
+        "history ? 'Session history'",
+        "if (history) renderRecentActivity();",
+        "document.getElementById('btn-history-page').addEventListener('click', () => showPage('history'));",
     ):
         assert required in ui, required
     assert '<pre id="activity-modal-detail"' not in ui
+    assert ui.index('id="history-page"') < ui.index('id="recent-activity-wrap"')
+    assert ui.index('id="recent-activity-wrap"') < ui.index('id="queue-page"')
+    for removed in (
+        'id="btn-export-bookwork-dashboard"',
+        'id="btn-export-bookwork-html"',
+        'id="btn-export-bookwork-md"',
+        'id="bookwork-export-section"',
+        'id="bookwork-export-status"',
+        "Export Bookwork Sheet",
+        "Export Markdown",
+        "[['html', 'HTML'], ['md', 'Markdown']]",
+        "bookwork-export-row",
+    ):
+        assert removed not in ui, removed
+    dashboard_start = ui.index('<section id="dashboard-page"')
+    dashboard_end = ui.index('</section>', dashboard_start)
+    assert 'id="recent-activity-wrap"' not in ui[dashboard_start:dashboard_end]
 
 
 def test_v0975_docs_cover_auto_update_choice_exports_and_package_limits():
@@ -258,14 +281,17 @@ def test_v0975_docs_cover_auto_update_choice_exports_and_package_limits():
     assert "TurboSparx [v1.0.0] - Quick Start" in readme
     assert "with Automatic updates on" in readme
     assert "installed automatically when TurboSparx opens" in readme
-    assert "per-profile bookwork downloads" in readme
+    assert "session history with per-session bookwork .txt downloads" in readme
+    assert "HTML or Markdown" not in readme
     assert "click-to-record hotkeys" in readme
 
     launcher = _read("TurboSparx/launcher/README.txt")
     assert "TurboSparx [v1.0.0] - Windows package" in launcher
     assert "whether Automatic updates is on" in launcher
     assert "never stages, restarts or installs anything on its own" in launcher
-    assert "saved bookwork and HTML or Markdown download buttons" in launcher
+    assert "Each completed session, including every profile in a queued run, can be reviewed on the History page" in launcher
+    assert "saved bookwork and an Export .txt button" in launcher
+    assert "HTML or Markdown" not in launcher
     assert "green \"Encrypted locally\"" in launcher
     assert "sharp corners" in launcher
 
@@ -274,23 +300,26 @@ def test_v0975_docs_cover_auto_update_choice_exports_and_package_limits():
     assert "v1.0.0 APP BEHAVIOUR" in manifest
     assert "With Automatic updates on" in manifest
     assert "With Automatic updates off" in manifest
-    assert "per-profile HTML/Markdown downloads" in manifest
+    assert "per-session .txt downloads" in manifest
+    assert "HTML or Markdown" not in manifest
     assert "pressing the full key combination" in manifest
     assert "green \"Encrypted locally\"" in manifest
 
     github = _read("README.md")
     assert "chosen in the setup wizard" in github
     assert "With Automatic updates off" in github
-    assert "each profile's saved bookwork" in github
+    assert "Download each session's saved bookwork as a `.txt` file from the History page" in github
+    assert "Export .txt" in github
+    assert "HTML or Markdown" not in github
 
 
 # ── Recent activity retention and metadata ───────────────────────────────────
 
 
-def test_recent_activity_retains_last_100_dict_entries(tmp_path, monkeypatch):
+def test_recent_activity_keeps_every_dict_entry_for_history(tmp_path, monkeypatch):
     path = tmp_path / "recent_activity.json"
     monkeypatch.setattr(bot, "RECENT_ACTIVITY_FILE", path)
-    assert bot.RECENT_ACTIVITY_LIMIT == 100
+    assert not hasattr(bot, "RECENT_ACTIVITY_LIMIT")
 
     assert bot.load_recent_activity() == []
     path.write_text("not json", encoding="utf-8")
@@ -302,7 +331,7 @@ def test_recent_activity_retains_last_100_dict_entries(tmp_path, monkeypatch):
     for index in range(130):
         bot.save_recent_activity_entry({"id": str(index)})
     saved = json.loads(path.read_text(encoding="utf-8"))
-    expected_ids = [str(i) for i in range(30, 130)]
+    expected_ids = [str(i) for i in range(130)]
     assert [item["id"] for item in saved] == expected_ids
     assert [item["id"] for item in bot.load_recent_activity()] == expected_ids
 
@@ -313,8 +342,8 @@ def test_recent_activity_retains_last_100_dict_entries(tmp_path, monkeypatch):
     mixed = [{"id": f"x{i}"} for i in range(105)] + ["junk", 7, None, []]
     path.write_text(json.dumps(mixed), encoding="utf-8")
     loaded = bot.load_recent_activity()
-    assert len(loaded) == 100
-    assert loaded[0] == {"id": "x5"}
+    assert len(loaded) == 105
+    assert loaded[0] == {"id": "x0"}
     assert loaded[-1] == {"id": "x104"}
     assert all(isinstance(item, dict) for item in loaded)
 
@@ -593,34 +622,41 @@ def test_bookwork_session_export_builds_title_subtitle_slug_and_entries():
     assert slug == "Bob"
 
 
-def test_bookwork_exports_include_escaped_session_title_and_metadata():
-    entries = [("A<1>", "x & y | z")]
-    html_out = bot._bookwork_export_html(
-        entries, title="Sheet <Alice & Co>", subtitle="Queue 1/2 · <b>safe</b>"
+def test_bookwork_export_txt_formats_title_metadata_and_entries():
+    out = bot._bookwork_export_txt(
+        [("A<1>", "x & y | z"), ("Q2", "line1\nline2")],
+        title="Sheet <Alice & Co>",
+        subtitle="Queue 1/2 · <b>safe</b>",
     )
-    assert "<title>Sheet &lt;Alice &amp; Co&gt;</title>" in html_out
-    assert "<h1>Sheet &lt;Alice &amp; Co&gt;</h1>" in html_out
-    assert "Queue 1/2 · &lt;b&gt;safe&lt;/b&gt; &middot; 1 saved code &middot; generated" in html_out
-    assert "A&lt;1&gt;" in html_out and "x &amp; y | z" in html_out
-    assert "<Alice & Co>" not in html_out
-    assert "<b>safe</b>" not in html_out
+    lines = out.splitlines()
+    assert lines[0] == "# Sheet <Alice & Co>"
+    assert lines[1] == "# Queue 1/2 · <b>safe</b>"
+    assert lines[2].startswith("# 2 saved codes - generated ")
+    assert lines[3] == ""
+    assert lines[4] == "A<1> = x & y | z"
+    assert lines[5] == "Q2 = line1 line2"
+    assert out.endswith("\n")
+    assert "<html" not in out and "@media print" not in out
+    assert "| Code | Answer |" not in out
 
-    default_html = bot._bookwork_export_html([])
-    assert "<h1>TurboSparx Bookwork Sheet</h1>" in default_html
-    assert "0 saved codes" in default_html
-    assert "No saved bookwork codes yet." in default_html
+    default_out = bot._bookwork_export_txt([])
+    default_lines = default_out.splitlines()
+    assert default_lines[0] == "# TurboSparx Bookwork"
+    assert default_lines[1].startswith("# 0 saved codes - generated ")
+    assert default_lines[2] == ""
+    assert default_lines[3] == "No saved bookwork codes yet."
 
-    markdown = bot._bookwork_export_markdown(
-        entries, title="Sheet Alice", subtitle="Queue 1/2 | <b>\nsecond line"
-    )
-    lines = markdown.splitlines()
-    assert lines[0] == "# Sheet Alice"
-    assert "Queue 1/2 \\| <b> second line - 1 saved code - generated" in markdown
-    assert "| A<1> | x & y \\| z |" in markdown
+    single = bot._bookwork_export_txt([("A", "1")], title="  \n ", subtitle="  ")
+    assert single.splitlines()[0] == "# TurboSparx Bookwork"
+    assert "# 1 saved code - generated " in single
+    assert "\nA = 1\n" in single
 
-    default_md = bot._bookwork_export_markdown([])
-    assert default_md.startswith("# TurboSparx Bookwork Sheet\n")
-    assert "No saved bookwork codes yet." in default_md
+    for removed in (
+        "_bookwork_export_entries",
+        "_bookwork_export_html",
+        "_bookwork_export_markdown",
+    ):
+        assert not hasattr(bot, removed)
 
 
 # ── Automatic update worker edge behaviour ──────────────────────────────────

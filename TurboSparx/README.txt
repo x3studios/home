@@ -34,7 +34,7 @@ WHAT YOU GET
   observed connection speed, page loads retry with backoff, and a page that is
   still loading is never mistaken for a failed click or a rejected login.
 - Profiles can be queued and reordered (2+ profiles) with resume-after-stop,
-  searchable history, per-profile bookwork downloads (HTML or Markdown),
+  session history with per-session bookwork .txt downloads,
   click-to-record hotkeys and Task Scheduler runs with a Windows notification
   when finished.
 

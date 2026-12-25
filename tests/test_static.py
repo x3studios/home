@@ -434,7 +434,7 @@ def test_launcher_fills_window_width_without_saved_status_chip():
         ".page-header {\n    max-width:none;",
         "html[data-theme] .page-content, html[data-theme] .page-header { width:100% !important; max-width:none !important; }",
         "html[data-theme] .settings-page { max-width:none !important; gap:0 !important; }",
-        ".page-content,.page-header,.dashboard-page,.usage-page,.settings-page,.profiles-page { width:100% !important; max-width:none !important; }",
+        ".page-content,.page-header,.dashboard-page,.usage-page,.settings-page,.profiles-page,.history-page { width:100% !important; max-width:none !important; }",
     ):
         assert required in ui, required
 
@@ -880,11 +880,11 @@ def test_v0974_launcher_ui_queue_search_hotkeys_schedules_and_shortcuts():
         'id="usage-from"',
         'id="usage-to"',
         'id="usage-history-list"',
-        'id="btn-export-bookwork-dashboard"',
-        'id="btn-export-bookwork-html"',
-        'id="btn-export-bookwork-md"',
-        "async function exportBookwork(format, sessionId)",
-        "/api/export_bookwork?format=",
+        'id="btn-history-page" class="nav-btn nav-history" type="button"',
+        '<section id="history-page" class="history-page">',
+        "async function exportBookwork(sessionId)",
+        "/api/export_bookwork?format=txt&session=",
+        "btn.textContent = 'Export .txt';",
         'id="f-hotkey-pause"',
         'id="f-hotkey-skip"',
         'id="f-hotkey-stop"',
@@ -960,9 +960,9 @@ def test_v0974_hud_controls_and_bot_feature_surface():
         "async def async_scheduled_main():",
         "def is_scheduled_run():",
         "def clear_update_pending_marker(path=None):",
-        "def _bookwork_export_entries():",
-        "def _bookwork_export_html(entries, title=None, subtitle=None):",
-        "def _bookwork_export_markdown(entries, title=None, subtitle=None):",
+        "def _bookwork_export_txt(entries, title=None, subtitle=None):",
+        "def _bookwork_entries_from_activity(item):",
+        "def _bookwork_session_export(item):",
         "async def _role_control(self, page, roles, name, timeout=None, exact=False, last=False):",
         "async def _label_control(self, page, label, timeout=180):",
         "async def _text_control(self, page, text, timeout=180, exact=False):",
@@ -980,6 +980,14 @@ def test_v0974_hud_controls_and_bot_feature_surface():
         "TURBOSPARX_SCHEDULED",
     ):
         assert required in bot_src, required
+    for removed in (
+        "def _bookwork_export_entries(",
+        "def _bookwork_export_html(",
+        "def _bookwork_export_markdown(",
+        "turbosparx-bookwork-sheet",
+        "turbosparx-bookwork-profile",
+    ):
+        assert removed not in bot_src, removed
     # The dashboard launch path clears the pending update marker once READY.
     launch_fn = bot_src[bot_src.index("async def launch_app_screen():"):]
     ready_block = launch_fn[launch_fn.index('STARTUP_STATUS_FILE.write_text("READY"'):]
@@ -1057,8 +1065,18 @@ def test_dashboard_profile_display_is_read_only_and_profiles_page_owns_editing()
         'id="btn-save-profile"',
     ):
         assert forbidden not in ui, forbidden
-    assert '<input id="f-profile-name" class="input" type="text" placeholder="No active profile" readonly aria-readonly="true" />' in ui
+    assert '<div id="f-profile-name" class="profile-current-name is-empty" role="status" aria-live="polite" aria-label="Active profile">No active profile</div>' in ui
+    assert '<input id="f-profile-name"' not in ui
+    assert "nameEl.textContent = name; nameEl.classList.remove('is-empty');" in ui
+    assert "nameEl.textContent = 'No active profile'; nameEl.classList.add('is-empty');" in ui
+    assert '<span class="label">Active profile <span class="optional-mark">Read-only</span></span>' in ui
     assert 'id="f-profile-meta" class="profile-current-meta"' in ui
+    for removed in (
+        'for="f-profile-name"',
+        "#f-profile-name[readonly]",
+        ".profile-current-field .input",
+    ):
+        assert removed not in ui, removed
     assert "Edit profile details on the Profiles page." in ui
     assert 'id="btn-dashboard-manage-profiles"' in ui
     assert 'id="btn-edit-profile-page"' in ui

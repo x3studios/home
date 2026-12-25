@@ -669,7 +669,7 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
     border-right:1px solid color-mix(in srgb,var(--card-border) 72%,transparent) !important; }
   .main-content { width:100%; min-width:0; max-width:none !important; padding:clamp(22px,3vw,42px) clamp(20px,3.2vw,52px) 36px !important;
     background:transparent !important; }
-  .page-content,.page-header,.dashboard-page,.usage-page,.settings-page,.profiles-page { width:100% !important; max-width:none !important; }
+  .page-content,.page-header,.dashboard-page,.usage-page,.settings-page,.profiles-page,.history-page { width:100% !important; max-width:none !important; }
   .card,.settings-card,.styles-box,.session-box,.usage-panel,.usage-stat,.toggle-row,.toggle-input-row,.key-status-box,.header-metric {
     background:color-mix(in srgb,var(--card) 58%,transparent) !important;
     backdrop-filter:blur(24px) saturate(142%) !important; -webkit-backdrop-filter:blur(24px) saturate(142%) !important;
@@ -702,6 +702,8 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
     background:color-mix(in srgb,var(--surface-hover) 82%,transparent); font-size:9px !important; }
   .profiles-page { display:none; flex-direction:column; gap:15px; }
   .profiles-page.active { display:flex; }
+  .history-page { display:none; flex-direction:column; gap:15px; }
+  .history-page.active { display:flex; }
   #recent-activity-wrap { margin:0 0 14px; min-width:0; }
   .activity-row { display:flex; gap:8px; overflow-x:auto; padding:2px 1px 8px; scrollbar-width:thin; align-items:flex-start; }
   .activity-card { flex:0 0 auto; min-width:max-content; max-width:none; text-align:left; padding:9px 12px; border-radius:11px;
@@ -1003,11 +1005,12 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
   .profile-create-footer { padding-top:11px; border-top:1px solid var(--ts-line); }
   .profile-create-message { min-height:16px; }
   .profile-selected-actions { display:flex; align-items:center; gap:8px; }
-  .profile-current-field { display:flex; align-items:center; gap:7px; min-width:0; }
-  .profile-current-field .input { min-width:0; flex:1; }
-  .profile-current-field #btn-dashboard-manage-profiles { flex:none; }
-  .profile-current-meta { margin-top:7px; font-family:var(--sans); font-size:12px; line-height:1.4; color:var(--muted); word-break:break-word; }
-  #f-profile-name[readonly] { cursor:default; opacity:.88; }
+  .profile-current-field { display:flex; align-items:center; gap:11px; min-width:0; }
+  .profile-current-copy { display:flex; flex-direction:column; gap:3px; min-width:0; flex:1 1 auto; }
+  .profile-current-name { font-family:var(--sans); font-size:14px; font-weight:650; line-height:1.3; color:var(--text); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .profile-current-name.is-empty { color:var(--muted); font-weight:600; }
+  .profile-current-field #btn-dashboard-manage-profiles { flex:none; margin-left:auto; }
+  .profile-current-meta { margin-top:0; font-family:var(--sans); font-size:12px; line-height:1.4; color:var(--muted); word-break:break-word; }
   .profile-list { display:flex !important; flex-direction:column !important; gap:7px !important; max-height:none !important; overflow:visible !important; padding:0 !important; }
   .profile-item {
     --pa-bg:#c9d4f8; --pa-fg:#28345f;
@@ -1101,7 +1104,8 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
     .profile-create-head,.profile-create-footer { align-items:flex-start; }
     .profile-selected-actions { width:100%; justify-content:flex-end; }
     .profile-selected-strip { align-items:flex-start; }
-    .profile-current-field { align-items:stretch; }
+    .profile-current-field { flex-wrap:wrap; align-items:center; }
+    .profile-current-copy { flex:1 1 150px; }
     .profile-current-field #btn-dashboard-manage-profiles { padding-left:9px !important; padding-right:9px !important; }
     .model-selected-badge { display:none !important; }
   }
@@ -1137,6 +1141,7 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
   .icon-signin { --icon-mask:url('/icons/shield-check.svg'); --icon-color:#86c9ed; }
   .icon-ai { --icon-mask:url('/icons/wand-sparkles.svg'); --icon-color:#d4a0ff; }
   .icon-session { --icon-mask:url('/icons/timer.svg'); --icon-color:#8ec9ff; }
+  .icon-history { --icon-mask:url('/icons/timer.svg'); --icon-color:#8ec9ff; }
   .icon-profile-title { --icon-mask:url('/icons/users-round.svg'); --icon-color:#d6a8ff; }
   .icon-new-profile { --icon-mask:url('/icons/folder-plus.svg'); --icon-color:#87d9bc; }
   .icon-edit-profile { --icon-mask:url('/icons/external-link.svg'); --icon-color:#83c9e8; }
@@ -1151,6 +1156,7 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
   .nav-btn { --nav-accent:#a6b4ff; }
   .nav-dashboard { --nav-accent:#a6b4ff; }
   .nav-profiles { --nav-accent:#d6a8ff; }
+  .nav-history { --nav-accent:#8ec9ff; }
   .nav-usage { --nav-accent:#83d6b0; }
   .nav-settings { --nav-accent:#f0c77b; }
   .nav-btn.active { background:color-mix(in srgb,var(--nav-accent) 15%,var(--surface)) !important; color:var(--text) !important; }
@@ -1261,7 +1267,7 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
   .profile-current-avatar .icon-mask { width:17px; height:17px; --icon-color:var(--muted); }
   .profile-current-avatar.has-initials { background:var(--pa-bg); color:var(--pa-fg); border-color:transparent; }
   .profile-current-avatar.has-initials .icon-mask { display:none; }
-  .dashboard-page .profile-current-field .input { min-width:0; }
+  .dashboard-page .profile-current-copy { min-width:0; }
   .profile-list .profile-item .profile-active-badge { display:inline-flex; background:var(--pill-soft-bg,var(--surface)); color:var(--muted); }
 
     /* =====================================================================
@@ -1522,10 +1528,12 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
   html[data-theme] .dashboard-page .form-grid, html[data-theme] .settings-card .form-grid { grid-template-columns:repeat(2,minmax(0,1fr)) !important; gap:18px 20px !important; }
   html[data-theme] .dashboard-page .form-grid .field:nth-child(n) { grid-column:auto !important; }
   html[data-theme] .dashboard-page .form-grid .field.span-2 { grid-column:1 / -1 !important; }
-  html[data-theme] .profile-current-field { display:flex !important; align-items:center !important; gap:8px !important; min-width:0; }
-  html[data-theme] .profile-current-field .input { flex:1 1 auto !important; min-width:0 !important; }
-  html[data-theme] .profile-current-field .btn-pill { flex:0 0 auto !important; min-height:42px !important; }
-  html[data-theme] .profile-current-meta { margin-top:7px !important; font-family:var(--sans) !important; font-size:12px !important; line-height:1.4 !important; color:#9a9a9a !important; word-break:break-word !important; }
+  html[data-theme] .profile-current-field { display:flex !important; align-items:center !important; gap:11px !important; min-width:0; }
+  html[data-theme] .profile-current-copy { flex:1 1 auto !important; min-width:0 !important; }
+  html[data-theme] .profile-current-name { font-family:var(--sans) !important; font-size:14px !important; font-weight:600 !important; line-height:1.3 !important; color:#f5f5f5 !important; }
+  html[data-theme] .profile-current-name.is-empty { color:#808080 !important; }
+  html[data-theme] .profile-current-field .btn-pill { flex:0 0 auto !important; margin-left:auto !important; min-height:42px !important; }
+  html[data-theme] .profile-current-meta { margin-top:0 !important; font-family:var(--sans) !important; font-size:12px !important; line-height:1.4 !important; color:#9a9a9a !important; word-break:break-word !important; }
   html[data-theme] .profile-selected-avatar, html[data-theme] .profile-current-avatar {
     width:38px !important; height:38px !important; flex:0 0 38px !important; border-radius:0 !important; display:inline-flex !important;
     align-items:center !important; justify-content:center !important; gap:0 !important; overflow:hidden;
@@ -2313,7 +2321,7 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
     html[data-theme] .validation-hint { text-align:left !important; flex-basis:auto !important; }
     html[data-theme] .btn-launch { width:100%; }
     html[data-theme] .profile-current-field { flex-wrap:wrap !important; }
-    html[data-theme] .profile-current-field .input { flex-basis:calc(100% - 100px) !important; }
+    html[data-theme] .profile-current-copy { flex:1 1 150px !important; }
     html[data-theme] .tab-bar { gap:18px !important; overflow-x:auto; }
     html[data-theme] .tab-btn { white-space:nowrap; font-size:12.5px !important; }
     html[data-theme] .setup-cols { grid-template-columns:1fr !important; }
@@ -2457,7 +2465,7 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
   html[data-theme] .hotkey-record { background:#0f0f0f !important; color:#f5f5f5 !important; border-color:#363636 !important; font-family:var(--mono) !important; }
   html[data-theme] .hotkey-record:hover { border-color:#484848 !important; }
   html[data-theme] .hotkey-record.is-recording { border-color:#f5f5f5 !important; box-shadow:0 0 0 3px rgba(255,255,255,.16) !important; color:#ffffff !important; background:#141414 !important; }
-  .shortcut-row, .bookwork-export-row { display:flex; align-items:center; gap:8px; flex-wrap:wrap; margin-top:10px; }
+  .shortcut-row { display:flex; align-items:center; gap:8px; flex-wrap:wrap; margin-top:10px; }
   .schedule-list { display:flex; flex-direction:column; gap:8px; margin:12px 0; }
   .schedule-row { display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap; padding:10px 12px; border:1px solid var(--card-border); border-radius:0; background:color-mix(in srgb,var(--surface) 55%,transparent); }
   .schedule-row-copy { display:flex; align-items:center; gap:8px; flex-wrap:wrap; font-size:11.5px; color:var(--text); }
@@ -2472,6 +2480,22 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
   html[data-theme] .schedule-row, html[data-theme] .schedule-editor { background:#101010 !important; border-color:#2a2a2a !important; }
   html[data-theme] .schedule-day-chip { border-color:#2a2a2a !important; color:#e8e8e8 !important; }
   @media (max-width:640px) { .hotkey-grid { grid-template-columns:1fr !important; } }
+  /* History page: full vertical list of every completed session with per-session .txt export. */
+  .history-page { width:100%; max-width:none; }
+  .history-page #recent-activity-wrap { margin:0 !important; padding:20px 21px; min-width:0; border:1px solid var(--ts-line); border-radius:var(--ts-radius-xl); background:var(--ts-panel); box-shadow:var(--ts-shadow); }
+  .history-page #recent-activity-wrap .card-head { margin:0 0 12px !important; padding:0 !important; border-bottom:0 !important; align-items:flex-start !important; }
+  .history-page .activity-filters { margin-bottom:16px; }
+  .history-page .activity-row { flex-direction:column; align-items:stretch; gap:10px; overflow:visible; padding:0; }
+  .history-page .activity-card { flex:none; width:100%; min-width:0; max-width:none; white-space:normal; text-align:left; }
+  .history-page .activity-queue-card { flex:none; width:100%; max-width:none; }
+  .history-page .activity-card-open span { white-space:normal; }
+  .history-page .activity-card-open .activity-bookwork-preview { max-width:none; white-space:normal; }
+  .history-page .activity-profile-meta, .history-page .activity-profile-bookwork { white-space:normal; overflow:visible; text-overflow:clip; }
+  .history-page .activity-profile-row { flex-wrap:wrap; }
+  html[data-theme] .history-page #recent-activity-wrap { margin:0 !important; padding:24px !important; border:1px solid #2a2a2a !important; border-radius:0 !important; background:#0a0a0a !important; box-shadow:none !important; }
+  html[data-theme] .history-page .activity-row { display:flex !important; flex-direction:column !important; align-items:stretch !important; gap:10px !important; overflow:visible !important; padding:0 !important; }
+  html[data-theme] .history-page .activity-card { flex:none !important; width:100% !important; min-width:0 !important; max-width:none !important; white-space:normal !important; padding:12px 14px !important; }
+  html[data-theme] .history-page .activity-card span { white-space:normal !important; }
 </style>
 </head>
 <body>
@@ -2499,6 +2523,10 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
         <button id="btn-queue-page" class="nav-btn nav-queue" type="button" hidden>
           <span class="icon-mask nav-icon icon-queue" aria-hidden="true"></span>
           <span>Queue</span>
+        </button>
+        <button id="btn-history-page" class="nav-btn nav-history" type="button">
+          <span class="icon-mask nav-icon icon-history" aria-hidden="true"></span>
+          <span>History</span>
         </button>
         <button id="btn-usage-page" class="nav-btn nav-usage" type="button">
           <span class="icon-mask nav-icon icon-usage" aria-hidden="true"></span>
@@ -2536,22 +2564,6 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
 
       <div class="page-content">
         <section id="dashboard-page" class="dashboard-page active">
-          <div id="recent-activity-wrap">
-            <div class="card-head">
-              <div>
-                <div class="card-title">Recent sessions</div>
-                <div class="card-sub">Search and filter by date, then click a session to review its log.</div>
-              </div>
-              <button id="btn-export-bookwork-dashboard" class="btn-pill btn-soft" type="button">Export Bookwork Sheet</button>
-            </div>
-            <div class="filter-row activity-filters">
-              <input id="recent-search" class="search-input filter-search" type="search" placeholder="Search sessions by profile, model or bookwork..." aria-label="Search recent sessions" />
-              <label class="filter-date"><span>From</span><input id="recent-from" class="input" type="date" aria-label="Filter recent sessions from date" /></label>
-              <label class="filter-date"><span>To</span><input id="recent-to" class="input" type="date" aria-label="Filter recent sessions to date" /></label>
-            </div>
-            <div id="recent-activity-row" class="activity-row"><div class="activity-empty">Your recent sessions will appear here.</div></div>
-          </div>
-
           <div class="card session-card">
             <div class="card-head">
               <div>
@@ -2562,13 +2574,15 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
 
             <div class="form-grid">
               <div class="field span-2">
-                <label class="label" for="f-profile-name">Active profile</label>
+                <span class="label">Active profile <span class="optional-mark">Read-only</span></span>
                 <div class="profile-current-field">
                   <span id="f-profile-avatar" class="profile-current-avatar" aria-hidden="true"><span class="icon-mask icon-profile-title"></span><span id="f-profile-avatar-text"></span></span>
-                  <input id="f-profile-name" class="input" type="text" placeholder="No active profile" readonly aria-readonly="true" />
+                  <div class="profile-current-copy">
+                    <div id="f-profile-name" class="profile-current-name is-empty" role="status" aria-live="polite" aria-label="Active profile">No active profile</div>
+                    <div id="f-profile-meta" class="profile-current-meta" aria-live="polite">No saved profile selected</div>
+                  </div>
                   <button id="btn-dashboard-manage-profiles" class="btn-pill btn-soft" type="button">Manage profiles</button>
                 </div>
-                <div id="f-profile-meta" class="profile-current-meta" aria-live="polite">No saved profile selected</div>
               </div>
 
               <div class="field span-2">
@@ -2697,6 +2711,23 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
               <div id="profile-search-wrap" class="search-wrap"><input id="profile-search-page" class="search-input" type="text" placeholder="Search profiles..." /></div>
               <div id="profile-list-page" class="profile-list"></div>
             </div>
+          </div>
+        </section>
+
+        <section id="history-page" class="history-page">
+          <div id="recent-activity-wrap">
+            <div class="card-head">
+              <div>
+                <div class="card-title">Session history</div>
+                <div class="card-sub">Every completed session is listed here. Search or filter by date, open a session to review its log, or export its bookwork as a .txt file.</div>
+              </div>
+            </div>
+            <div class="filter-row activity-filters">
+              <input id="recent-search" class="search-input filter-search" type="search" placeholder="Search sessions by profile, model or bookwork..." aria-label="Search sessions" />
+              <label class="filter-date"><span>From</span><input id="recent-from" class="input" type="date" aria-label="Filter sessions from date" /></label>
+              <label class="filter-date"><span>To</span><input id="recent-to" class="input" type="date" aria-label="Filter sessions to date" /></label>
+            </div>
+            <div id="recent-activity-row" class="activity-row"><div class="activity-empty">No completed sessions yet.</div></div>
           </div>
         </section>
 
@@ -2972,18 +3003,6 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
                     <label class="label" for="f-hotkey-screenshot">Recapture Screenshot</label>
                     <button id="f-hotkey-screenshot" class="input hotkey-record" type="button" aria-label="Record Recapture Screenshot hotkey">alt+r</button>
                   </div>
-                </div>
-              </section>
-
-              <section class="settings-section" id="bookwork-export-section">
-                <div class="section-heading">
-                  <div class="section-title">Bookwork sheet</div>
-                  <div class="section-desc">Export every bookwork code and answer saved in bookwork_codes.txt as a clean printable sheet or a Markdown table.</div>
-                </div>
-                <div class="bookwork-export-row">
-                  <button id="btn-export-bookwork-html" class="btn-pill btn-dark" type="button">Export Bookwork Sheet</button>
-                  <button id="btn-export-bookwork-md" class="btn-pill btn-soft" type="button">Export Markdown</button>
-                  <span id="bookwork-export-status" class="hint-small" role="status"></span>
                 </div>
               </section>
 
@@ -4736,28 +4755,34 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
     const settings = page === 'settings';
     const profiles = page === 'profiles';
     const queue = page === 'queue';
-    const dashboard = !usage && !settings && !profiles && !queue;
+    const history = page === 'history';
+    const dashboard = !usage && !settings && !profiles && !queue && !history;
     document.getElementById('dashboard-page').classList.toggle('active', dashboard);
     document.getElementById('profiles-page').classList.toggle('active', profiles);
     const queuePageEl = document.getElementById('queue-page');
     if (queuePageEl) queuePageEl.classList.toggle('active', queue);
+    const historyPageEl = document.getElementById('history-page');
+    if (historyPageEl) historyPageEl.classList.toggle('active', history);
     document.getElementById('usage-page').classList.toggle('active', usage);
     document.getElementById('settings-page').classList.toggle('active', settings);
     document.getElementById('btn-dashboard').classList.toggle('active', dashboard);
     document.getElementById('btn-profiles-page').classList.toggle('active', profiles);
     const btnQueue = document.getElementById('btn-queue-page');
     if (btnQueue) btnQueue.classList.toggle('active', queue);
+    const btnHistory = document.getElementById('btn-history-page');
+    if (btnHistory) btnHistory.classList.toggle('active', history);
     document.getElementById('btn-usage-page').classList.toggle('active', usage);
     document.getElementById('btn-settings').classList.toggle('active', settings);
     const heading = document.getElementById('page-heading');
     const description = document.getElementById('page-description');
-    if (heading) heading.textContent = settings ? 'Settings' : usage ? 'Usage' : queue ? 'Queue' : profiles ? 'Profiles' : 'Dashboard';
-    if (description) description.textContent = settings ? 'Manage providers, usage limits, browser preference and HUD position.' : usage ? 'A clear view of API activity, cache savings and provider status.' : queue ? 'Choose the order saved profiles run in. Drag rows or use the arrows, then save and enable queue mode.' : profiles ? (state.firstRunProfileRequired ? 'Create your first profile to unlock your study dashboard.' : 'Create, select and manage your saved study profiles.') : 'Your study workspace and session controls.';
+    if (heading) heading.textContent = settings ? 'Settings' : usage ? 'Usage' : queue ? 'Queue' : history ? 'Session history' : profiles ? 'Profiles' : 'Dashboard';
+    if (description) description.textContent = settings ? 'Manage providers, usage limits, browser preference and HUD position.' : usage ? 'A clear view of API activity, cache savings and provider status.' : queue ? 'Choose the order saved profiles run in. Drag rows or use the arrows, then save and enable queue mode.' : history ? 'Every completed session, with logs and bookwork as a .txt download.' : profiles ? (state.firstRunProfileRequired ? 'Create your first profile to unlock your study dashboard.' : 'Create, select and manage your saved study profiles.') : 'Your study workspace and session controls.';
     const eyebrow = document.querySelector('.page-eyebrow');
-    if (eyebrow) eyebrow.textContent = settings ? 'PREFERENCES' : usage ? 'ACTIVITY' : queue ? 'PROFILE QUEUE' : profiles ? 'SAVED PROFILES' : 'YOUR WORKSPACE';
+    if (eyebrow) eyebrow.textContent = settings ? 'PREFERENCES' : usage ? 'ACTIVITY' : queue ? 'PROFILE QUEUE' : history ? 'SESSION HISTORY' : profiles ? 'SAVED PROFILES' : 'YOUR WORKSPACE';
     if (usage) renderUsagePage();
     if (profiles) renderProfilesPage();
     if (queue) { renderQueuePage(); renderQueueResumeBanner(); }
+    if (history) renderRecentActivity();
   }
 
   function setResumeToggle(enabled) {
@@ -4847,7 +4872,8 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
     const p = state.profiles[name];
     if (!p) return;
     state.active_profile = name;
-    document.getElementById('f-profile-name').value = name;
+    const nameEl = document.getElementById('f-profile-name');
+    if (nameEl) { nameEl.textContent = name; nameEl.classList.remove('is-empty'); }
     updateDashboardProfileAvatar(name);
     updateDashboardProfileMeta(name);
     selectModel(p.model || ((state.aiConfig.model_order[0] && state.aiConfig.model_order[0].provider + ':' + state.aiConfig.model_order[0].model) || ''));
@@ -4861,7 +4887,8 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
 
   function clearForm() {
     state.active_profile = '';
-    document.getElementById('f-profile-name').value = '';
+    const nameEl = document.getElementById('f-profile-name');
+    if (nameEl) { nameEl.textContent = 'No active profile'; nameEl.classList.add('is-empty'); }
     updateDashboardProfileAvatar('');
     updateDashboardProfileMeta('');
     selectModel((state.aiConfig.model_order[0] && state.aiConfig.model_order[0].provider + ':' + state.aiConfig.model_order[0].model) || '');
@@ -5266,21 +5293,19 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
   function activityDownloadButtons(item) {
     const wrap = document.createElement('div');
     wrap.className = 'activity-downloads';
-    [['html', 'HTML'], ['md', 'Markdown']].forEach(([format, label]) => {
-      const btn = document.createElement('button');
-      btn.type = 'button';
-      btn.className = 'activity-download-btn';
-      btn.textContent = label;
-      btn.setAttribute('data-export-format', format);
-      btn.setAttribute('data-export-session', String((item && item.id) || ''));
-      btn.title = `Download ${(item && item.profile) || 'this profile'}'s bookwork as ${label}`;
-      btn.addEventListener('click', (event) => {
-        event.preventDefault();
-        event.stopPropagation();
-        exportBookwork(format, item && item.id);
-      });
-      wrap.appendChild(btn);
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'activity-download-btn';
+    btn.textContent = 'Export .txt';
+    btn.setAttribute('data-export-format', 'txt');
+    btn.setAttribute('data-export-session', String((item && item.id) || ''));
+    btn.title = `Download ${(item && item.profile) || 'this profile'}'s bookwork as a .txt file`;
+    btn.addEventListener('click', (event) => {
+      event.preventDefault();
+      event.stopPropagation();
+      exportBookwork(item && item.id);
     });
+    wrap.appendChild(btn);
     return wrap;
   }
 
@@ -5880,16 +5905,17 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
   bindShortcutButton('btn-create-desktop-shortcut', 'desktop');
   bindShortcutButton('btn-create-startmenu-shortcut', 'startmenu');
 
-  async function exportBookwork(format, sessionId) {
-    const status = document.getElementById('bookwork-export-status');
-    const perSession = Boolean(sessionId);
-    if (status) status.textContent = perSession ? 'Preparing profile bookwork...' : 'Preparing bookwork sheet...';
+  async function exportBookwork(sessionId) {
+    const sid = String(sessionId || '').trim();
+    if (!sid) {
+      setToast('Could not export that session\'s bookwork.', true);
+      return;
+    }
     try {
-      let exportUrl = '/api/export_bookwork?format=' + encodeURIComponent(format);
-      if (perSession) exportUrl += '&session=' + encodeURIComponent(String(sessionId));
+      const exportUrl = '/api/export_bookwork?format=txt&session=' + encodeURIComponent(sid);
       const res = await fetch(exportUrl);
       if (!res.ok) {
-        let message = perSession ? 'Could not export that profile\'s bookwork.' : 'Could not export the bookwork sheet.';
+        let message = 'Could not export that session\'s bookwork.';
         try {
           const err = await res.json();
           if (err && err.error) message = err.error;
@@ -5899,10 +5925,7 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
       const blob = await res.blob();
       const disposition = res.headers.get('Content-Disposition') || '';
       const match = /filename="([^"]+)"/.exec(disposition);
-      const fallback = perSession
-        ? ('turbosparx-bookwork-profile.' + (format === 'md' ? 'md' : 'html'))
-        : ('turbosparx-bookwork-sheet.' + (format === 'md' ? 'md' : 'html'));
-      const filename = match ? match[1] : fallback;
+      const filename = match ? match[1] : 'turbosparx-bookwork-session.txt';
       const url = URL.createObjectURL(blob);
       const link = document.createElement('a');
       link.href = url;
@@ -5912,23 +5935,11 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
       link.click();
       link.remove();
       setTimeout(() => { try { URL.revokeObjectURL(url); } catch (err) {} }, 4000);
-      if (status) status.textContent = 'Exported ' + filename + '.';
-      const okMessage = perSession ? 'Profile bookwork exported' : 'Bookwork sheet exported';
-      setToast(okMessage);
-      setSettingsToast(okMessage);
+      setToast('Bookwork .txt exported');
     } catch (err) {
-      const message = err.message || 'Could not export the bookwork sheet.';
-      if (status) status.textContent = message;
-      setToast(message, true);
-      setSettingsToast(message, true);
+      setToast(err.message || 'Could not export that session\'s bookwork.', true);
     }
   }
-  const btnExportHtml = document.getElementById('btn-export-bookwork-html');
-  if (btnExportHtml) btnExportHtml.addEventListener('click', () => exportBookwork('html'));
-  const btnExportMd = document.getElementById('btn-export-bookwork-md');
-  if (btnExportMd) btnExportMd.addEventListener('click', () => exportBookwork('md'));
-  const btnExportDash = document.getElementById('btn-export-bookwork-dashboard');
-  if (btnExportDash) btnExportDash.addEventListener('click', () => exportBookwork('html'));
 
   document.getElementById('btn-discover-models').addEventListener('click', async () => {
     const provider = document.getElementById('f-provider').value || 'gemini';
@@ -5969,6 +5980,7 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
   document.getElementById('btn-dashboard').addEventListener('click', () => showPage('dashboard'));
   document.getElementById('btn-profiles-page').addEventListener('click', () => showPage('profiles'));
   document.getElementById('btn-queue-page').addEventListener('click', () => showPage('queue'));
+  document.getElementById('btn-history-page').addEventListener('click', () => showPage('history'));
   document.getElementById('btn-usage-page').addEventListener('click', () => showPage('usage'));
   ['recent-search', 'recent-from', 'recent-to'].forEach(id => {
     const el = document.getElementById(id);

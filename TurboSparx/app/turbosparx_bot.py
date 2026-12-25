@@ -14,7 +14,6 @@ Local runtime and cache files remain inside the TurboSparx folder.
 import os
 import re
 import sys
-import html as html_lib
 import math
 import hmac
 import time
@@ -517,7 +516,6 @@ ICON_ASSET_DIR   = ROOT_DIR / "icons"
 AI_CONFIG_FILE   = ROOT_DIR / "ai_config.json"
 RESPONSE_CACHE_FILE = ROOT_DIR / "response_cache.json"
 RECENT_ACTIVITY_FILE = ROOT_DIR / "recent_activity.json"
-RECENT_ACTIVITY_LIMIT = 100
 STARTUP_STATUS_FILE = RUNTIME_DIR / "startup_status.txt"
 UPDATE_PENDING_FILE = RUNTIME_DIR / "update_pending.json"
 UPDATE_BACKUP_DIR = RUNTIME_DIR / "backup"
@@ -555,8 +553,7 @@ def load_recent_activity():
         data = json.loads(RECENT_ACTIVITY_FILE.read_text(encoding="utf-8"))
         if not isinstance(data, list):
             return []
-        cleaned = [item for item in data if isinstance(item, dict)]
-        return cleaned[-RECENT_ACTIVITY_LIMIT:]
+        return [item for item in data if isinstance(item, dict)]
     except Exception:
         return []
 
@@ -566,7 +563,7 @@ def save_recent_activity_entry(entry):
     if isinstance(entry, dict):
         items.append(entry)
     RECENT_ACTIVITY_FILE.write_text(
-        json.dumps(items[-RECENT_ACTIVITY_LIMIT:], indent=2), encoding="utf-8"
+        json.dumps(items, indent=2), encoding="utf-8"
     )
 
 SPARX_URL     = "https://maths.sparx-learning.com/"
@@ -2021,24 +2018,6 @@ def clear_queue_progress():
     return payload
 
 
-def _bookwork_export_entries():
-    entries = []
-    try:
-        if BOOKWORK_FILE.exists():
-            for raw_line in BOOKWORK_FILE.read_text(encoding="utf-8").splitlines():
-                line = raw_line.strip()
-                if not line or line.startswith("#") or " = " not in line:
-                    continue
-                code, answer = line.split(" = ", 1)
-                code = code.strip()
-                answer = answer.strip()
-                if code and answer:
-                    entries.append((code, answer))
-    except Exception:
-        return []
-    return entries
-
-
 def _bookwork_entries_from_activity(item):
     """Return ``(code, answer)`` pairs saved on one recent-activity entry."""
     if not isinstance(item, dict):
@@ -2106,62 +2085,28 @@ def _bookwork_session_export(item):
     return entries, title, subtitle, slug
 
 
-def _bookwork_export_html(entries, title=None, subtitle=None):
-    heading = str(title or "").strip() or "TurboSparx Bookwork Sheet"
-    rows = []
-    for code, answer in entries:
-        rows.append(
-            "<tr><td class=\"code\">" + html_lib.escape(code) + "</td><td>"
-            + html_lib.escape(answer) + "</td></tr>"
-        )
-    table_body = "\n".join(rows) if rows else '<tr><td colspan="2">No saved bookwork codes yet.</td></tr>'
-    summary = (
-        f"{len(entries)} saved code{'s' if len(entries) != 1 else ''} &middot; generated "
-        + datetime.datetime.now().strftime("%Y-%m-%d %H:%M")
-    )
-    if str(subtitle or "").strip():
-        summary = html_lib.escape(str(subtitle).strip()) + " &middot; " + summary
-    return (
-        "<!doctype html>\n<html lang=\"en\"><head><meta charset=\"utf-8\">\n"
-        "<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n"
-        "<title>" + html_lib.escape(heading) + "</title>\n"
-        "<style>body{font-family:Segoe UI,Arial,sans-serif;margin:24px;color:#111}"
-        "h1{font-size:20px;margin:0 0 4px}p{margin:0 0 16px;color:#555;font-size:12px}"
-        "table{border-collapse:collapse;width:100%;font-size:13px}"
-        "th,td{border:1px solid #bbb;padding:7px 9px;text-align:left;vertical-align:top}"
-        "th{background:#eee}.code{font-family:Consolas,monospace;font-weight:700;white-space:nowrap}"
-        "@media print{body{margin:10mm}h1{font-size:16px}th{background:#eee !important}}"
-        "</style></head><body>\n"
-        "<h1>" + html_lib.escape(heading) + "</h1>\n"
-        f"<p>{summary}</p>\n"
-        "<table><thead><tr><th>Code</th><th>Answer</th></tr></thead><tbody>\n"
-        + table_body + "\n</tbody></table>\n</body></html>\n"
-    )
+def _bookwork_txt_line(value):
+    return str(value or "").replace("\r", " ").replace("\n", " ").strip()
 
 
-def _bookwork_export_markdown(entries, title=None, subtitle=None):
-    heading = str(title or "").strip() or "TurboSparx Bookwork Sheet"
-    meta = (
-        f"{len(entries)} saved code{'s' if len(entries) != 1 else ''} - generated "
+def _bookwork_export_txt(entries, title=None, subtitle=None):
+    """Render one completed session's bookwork as a plain-text (``.txt``) file."""
+    heading = _bookwork_txt_line(title) or "TurboSparx Bookwork"
+    lines = [f"# {heading}"]
+    subtitle_text = _bookwork_txt_line(subtitle)
+    if subtitle_text:
+        lines.append(f"# {subtitle_text}")
+    count = len(entries)
+    lines.append(
+        f"# {count} saved code{'s' if count != 1 else ''} - generated "
         + datetime.datetime.now().strftime("%Y-%m-%d %H:%M")
     )
-    subtitle = str(subtitle or "").strip()
-    if subtitle:
-        meta = subtitle.replace("|", "\\|").replace("\n", " ") + " - " + meta
-    lines = [
-        f"# {heading}",
-        "",
-        f"_{meta}_",
-        "",
-        "| Code | Answer |",
-        "| --- | --- |",
-    ]
-    for code, answer in entries:
-        safe_code = code.replace("|", "\\|").replace("\n", " ")
-        safe_answer = answer.replace("|", "\\|").replace("\r", " ").replace("\n", "<br>")
-        lines.append(f"| {safe_code} | {safe_answer} |")
-    if not entries:
-        lines.append("| - | No saved bookwork codes yet. |")
+    lines.append("")
+    if entries:
+        for code, answer in entries:
+            lines.append(f"{_bookwork_txt_line(code)} = {_bookwork_txt_line(answer)}")
+    else:
+        lines.append("No saved bookwork codes yet.")
     return "\n".join(lines) + "\n"
 
 
@@ -4188,38 +4133,24 @@ def make_app_handler(store, session_store, usage_store, app_token, on_launched=N
                 self._send_json(get_storage_report())
             elif self.path.startswith("/api/export_bookwork"):
                 query = parse_qs(urlparse(self.path).query)
-                fmt = str((query.get("format") or ["html"])[0] or "html").strip().lower()
-                if fmt not in ("html", "md", "markdown"):
+                fmt = str((query.get("format") or ["txt"])[0] or "txt").strip().lower()
+                if fmt not in ("txt", "text"):
                     self._send_json({"ok": False, "error": "Unsupported export format."}, 400)
                     return
                 session_id = str((query.get("session") or [""])[0] or "").strip()
-                if session_id:
-                    item = find_recent_activity_entry(session_id)
-                    if not item:
-                        self._send_json({"ok": False, "error": "Session not found."}, 404)
-                        return
-                    entries, title, subtitle, slug = _bookwork_session_export(item)
-                    sid_slug = re.sub(r"[^A-Za-z0-9_-]+", "-", session_id).strip("-") or "session"
-                    if fmt == "html":
-                        body = _bookwork_export_html(entries, title=title, subtitle=subtitle).encode("utf-8")
-                        content_type = "text/html; charset=utf-8"
-                        filename = f"turbosparx-bookwork-{slug}-{sid_slug}.html"
-                    else:
-                        body = _bookwork_export_markdown(entries, title=title, subtitle=subtitle).encode("utf-8")
-                        content_type = "text/markdown; charset=utf-8"
-                        filename = f"turbosparx-bookwork-{slug}-{sid_slug}.md"
-                else:
-                    entries = _bookwork_export_entries()
-                    if fmt == "html":
-                        body = _bookwork_export_html(entries).encode("utf-8")
-                        content_type = "text/html; charset=utf-8"
-                        filename = "turbosparx-bookwork-sheet.html"
-                    else:
-                        body = _bookwork_export_markdown(entries).encode("utf-8")
-                        content_type = "text/markdown; charset=utf-8"
-                        filename = "turbosparx-bookwork-sheet.md"
+                if not session_id:
+                    self._send_json({"ok": False, "error": "A session is required."}, 400)
+                    return
+                item = find_recent_activity_entry(session_id)
+                if not item:
+                    self._send_json({"ok": False, "error": "Session not found."}, 404)
+                    return
+                entries, title, subtitle, slug = _bookwork_session_export(item)
+                sid_slug = re.sub(r"[^A-Za-z0-9_-]+", "-", session_id).strip("-") or "session"
+                body = _bookwork_export_txt(entries, title=title, subtitle=subtitle).encode("utf-8")
+                filename = f"turbosparx-bookwork-{slug}-{sid_slug}.txt"
                 self.send_response(200)
-                self.send_header("Content-Type", content_type)
+                self.send_header("Content-Type", "text/plain; charset=utf-8")
                 self.send_header("Content-Disposition", f'attachment; filename="{filename}"')
                 self.send_header("Content-Length", str(len(body)))
                 self.send_header("Cache-Control", "no-store")

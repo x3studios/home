@@ -2052,46 +2052,42 @@ def test_launch_browser_uses_start_maximized_flag(monkeypatch):
     assert not any("window-size" in arg or "window-position" in arg for arg in launched["args"])
 
 
-def test_export_bookwork_endpoint_serves_printable_html_and_markdown(server):
+def test_export_bookwork_endpoint_requires_a_session_and_only_serves_txt(server):
     bot.BOOKWORK_FILE.write_text(
-        "# saved bookwork\n\nQ1 = 42\nQ2 = <x> & | y\n",
+        "# saved bookwork\n\nGLOBAL1 = 7\n",
         encoding="utf-8",
     )
     status, headers, raw = _request(
-        server["port"], "GET", "/api/export_bookwork?format=html",
-        headers={"X-App-Token": TOKEN},
-    )
-    assert status == 200
-    assert headers["content-type"].startswith("text/html")
-    assert "attachment" in headers["content-disposition"]
-    assert "turbosparx-bookwork-sheet.html" in headers["content-disposition"]
-    assert headers["cache-control"] == "no-store"
-    html = raw.decode("utf-8")
-    assert "<!doctype html>" in html and "@media print" in html
-    assert "Q1" in html and "42" in html
-    assert "&lt;x&gt;" in html and "&amp;" in html
-    assert "<x>" not in html
-
-    status, headers, raw = _request(
-        server["port"], "GET", "/api/export_bookwork?format=md",
-        headers={"X-App-Token": TOKEN},
-    )
-    assert status == 200
-    assert headers["content-type"].startswith("text/markdown")
-    assert "turbosparx-bookwork-sheet.md" in headers["content-disposition"]
-    markdown = raw.decode("utf-8")
-    assert "| Q1 | 42 |" in markdown
-    assert "| Q2 | <x> & \\| y |" in markdown
-
-    status, _, raw = _request(
-        server["port"], "GET", "/api/export_bookwork?format=pdf",
+        server["port"], "GET", "/api/export_bookwork?format=txt",
         headers={"X-App-Token": TOKEN},
     )
     assert status == 400
-    assert _json(raw)["ok"] is False
+    assert headers["content-type"].startswith("application/json")
+    assert _json(raw) == {"ok": False, "error": "A session is required."}
+
+    status, _, raw = _request(
+        server["port"], "GET", "/api/export_bookwork?format=txt&session=",
+        headers={"X-App-Token": TOKEN},
+    )
+    assert status == 400
+    assert _json(raw) == {"ok": False, "error": "A session is required."}
+
+    for fmt in ("html", "md", "markdown", "pdf"):
+        status, _, raw = _request(
+            server["port"], "GET", f"/api/export_bookwork?format={fmt}&session=any",
+            headers={"X-App-Token": TOKEN},
+        )
+        assert status == 400, fmt
+        assert _json(raw) == {"ok": False, "error": "Unsupported export format."}
+
+    # The standalone/global bookwork sheet export is gone.
+    assert not hasattr(bot, "_bookwork_export_entries")
+    assert not hasattr(bot, "_bookwork_export_html")
+    assert not hasattr(bot, "_bookwork_export_markdown")
+    assert bot.BOOKWORK_FILE.read_text(encoding="utf-8") == "# saved bookwork\n\nGLOBAL1 = 7\n"
 
 
-def test_export_bookwork_endpoint_supports_per_session_profile_downloads(server):
+def test_export_bookwork_endpoint_supports_per_session_txt_downloads(server):
     other = {
         "id": "session-other",
         "profile": "Other Profile",
@@ -2126,86 +2122,84 @@ def test_export_bookwork_endpoint_supports_per_session_profile_downloads(server)
     }
     bot.save_recent_activity_entry(other)
     bot.save_recent_activity_entry(target)
+    bot.BOOKWORK_FILE.write_text("GLOBAL1 = 7\n", encoding="utf-8")
 
     status, headers, raw = _request(
         server["port"],
         "GET",
-        "/api/export_bookwork?format=html&session=session-1700",
+        "/api/export_bookwork?format=txt&session=session-1700",
         headers={"X-App-Token": TOKEN},
     )
     assert status == 200
-    assert headers["content-type"].startswith("text/html")
+    assert headers["content-type"].startswith("text/plain")
     assert headers["cache-control"] == "no-store"
     assert "attachment" in headers["content-disposition"]
     assert (
-        'filename="turbosparx-bookwork-Alice-Math-session-1700.html"'
+        'filename="turbosparx-bookwork-Alice-Math-session-1700.txt"'
         in headers["content-disposition"]
     )
-    html = raw.decode("utf-8")
-    assert "<h1>TurboSparx Bookwork - Alice / Math</h1>" in html
-    assert "Queue 2/3" in html and "Queue run queue-123-abcdef" in html
-    assert "Time taken 2m 05s" in html and "7 solved" in html
-    assert "2 saved codes" in html
-    assert "Q1" in html and "42" in html
-    assert "&lt;x&gt;" in html and "&amp;" in html
-    assert "<x>" not in html
-    assert "Z9" not in html and "999" not in html
+    text = raw.decode("utf-8")
+    lines = text.splitlines()
+    assert lines[0] == "# TurboSparx Bookwork - Alice / Math"
+    assert lines[1] == (
+        "# Alice / Math · Queue 2/3 · Queue run queue-123-abcdef · "
+        "Time taken 2m 05s · 7 solved"
+    )
+    assert lines[2].startswith("# 2 saved codes - generated ")
+    assert lines[3] == ""
+    assert "Q1 = 42" in lines
+    assert "Q2 = <x> & | y" in lines
+    assert text.endswith("\n")
+    assert "GLOBAL1" not in text and "Z9" not in text and "999" not in text
+    assert "<html" not in text and "| ---" not in text
 
+    # Omitting format defaults to txt as well.
     status, headers, raw = _request(
         server["port"],
         "GET",
-        "/api/export_bookwork?format=md&session=session-1700",
+        "/api/export_bookwork?session=session-1700",
         headers={"X-App-Token": TOKEN},
     )
     assert status == 200
-    assert headers["content-type"].startswith("text/markdown")
+    assert headers["content-type"].startswith("text/plain")
+    assert "turbosparx-bookwork-Alice-Math-session-1700.txt" in headers["content-disposition"]
+    default_text = raw.decode("utf-8")
+    assert "# TurboSparx Bookwork - Alice / Math" in default_text
+    assert "Q1 = 42" in default_text
+
+    # A session without saved bookwork still exports a valid .txt file.
+    bot.save_recent_activity_entry({
+        "id": "session-empty",
+        "profile": "Empty Profile",
+        "solved": 1,
+        "duration_sec": 0,
+        "bookwork": [],
+        "logs": [],
+    })
+    status, headers, raw = _request(
+        server["port"],
+        "GET",
+        "/api/export_bookwork?format=text&session=session-empty",
+        headers={"X-App-Token": TOKEN},
+    )
+    assert status == 200
     assert (
-        'filename="turbosparx-bookwork-Alice-Math-session-1700.md"'
+        'filename="turbosparx-bookwork-Empty-Profile-session-empty.txt"'
         in headers["content-disposition"]
     )
-    markdown = raw.decode("utf-8")
-    assert markdown.startswith("# TurboSparx Bookwork - Alice / Math\n")
-    assert (
-        "Queue 2/3 · Queue run queue-123-abcdef · Time taken 2m 05s · "
-        "7 solved - 2 saved codes - generated"
-    ) in markdown
-    assert "| Q1 | 42 |" in markdown
-    assert "| Q2 | <x> & \\| y |" in markdown
-    assert "Z9" not in markdown and "999" not in markdown
+    empty_text = raw.decode("utf-8")
+    assert "# 0 saved codes - generated " in empty_text
+    assert "No saved bookwork codes yet." in empty_text
 
     status, headers, raw = _request(
         server["port"],
         "GET",
-        "/api/export_bookwork?format=html&session=missing-session",
+        "/api/export_bookwork?format=txt&session=missing-session",
         headers={"X-App-Token": TOKEN},
     )
     assert status == 404
     assert headers["content-type"].startswith("application/json")
     assert _json(raw) == {"ok": False, "error": "Session not found."}
-
-    # Without a session parameter the merged saved-codes sheet is unchanged,
-    # and an empty session parameter also falls back to the merged sheet.
-    bot.BOOKWORK_FILE.write_text("GLOBAL1 = 7\n", encoding="utf-8")
-    status, headers, raw = _request(
-        server["port"], "GET", "/api/export_bookwork?format=html",
-        headers={"X-App-Token": TOKEN},
-    )
-    assert status == 200
-    assert 'filename="turbosparx-bookwork-sheet.html"' in headers["content-disposition"]
-    merged_html = raw.decode("utf-8")
-    assert "GLOBAL1" in merged_html and "7" in merged_html
-    assert "Q1" not in merged_html and "Alice / Math" not in merged_html
-
-    status, headers, raw = _request(
-        server["port"], "GET", "/api/export_bookwork?format=md&session=",
-        headers={"X-App-Token": TOKEN},
-    )
-    assert status == 200
-    assert 'filename="turbosparx-bookwork-sheet.md"' in headers["content-disposition"]
-    merged_markdown = raw.decode("utf-8")
-    assert merged_markdown.startswith("# TurboSparx Bookwork Sheet\n")
-    assert "| GLOBAL1 | 7 |" in merged_markdown
-    assert "Q1" not in merged_markdown and "Alice / Math" not in merged_markdown
 
 
 def test_save_settings_hotkeys_are_normalised_and_returned(server):
