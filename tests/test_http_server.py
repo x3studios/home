@@ -236,6 +236,27 @@ def test_post_requires_same_origin_and_token(server):
     assert bot.load_profiles_store()["theme"] == "bw-ascii-inverted"
 
 
+def test_rejected_post_drains_large_body_before_replying(server):
+    """403 rejections must still reach the client when the request body is large.
+
+    Closing the socket with unread body bytes sends a TCP reset on Windows, so
+    the client used to see ConnectionAbortedError instead of the JSON error.
+    """
+    port = server["port"]
+    body = json.dumps({"theme": "pitch", "pad": "a" * 200_000}).encode("utf-8")
+
+    status, _, raw = _request(port, "POST", "/api/save_theme", headers=_auth(server, origin=False), body=body)
+    assert status == 403
+    assert _json(raw) == {"ok": False, "error": "Cross-origin request rejected."}
+
+    no_token = {"Origin": server["origin"], "Content-Type": "application/json"}
+    status, _, raw = _request(port, "POST", "/api/save_theme", headers=no_token, body=body)
+    assert status == 403
+    assert _json(raw) == {"ok": False, "error": "Missing or invalid app token."}
+
+    assert server["store"]["theme"] == "bw-ascii-inverted"
+
+
 def test_post_accepts_localhost_origin(server):
     headers = _auth(server)
     headers["Origin"] = server["localhost_origin"]

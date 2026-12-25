@@ -3128,14 +3128,39 @@ def make_app_handler(store, session_store, usage_store, app_token, on_launched=N
         def _deny(self, code, message):
             self._send_json({"ok": False, "error": message}, code)
 
+        def _drain_request_body(self, limit=APP_MAX_POST_BYTES):
+            """Consume the request body before an error reply.
+
+            Closing the socket with unread request bytes makes Windows send a
+            TCP reset, which can hide the JSON error from the client. Draining
+            (bounded by ``limit``) lets the response arrive intact.
+            """
+            try:
+                length = int(self.headers.get("Content-Length", 0) or 0)
+            except (TypeError, ValueError):
+                return
+            if length <= 0 or length > limit:
+                return
+            remaining = length
+            try:
+                while remaining > 0:
+                    chunk = self.rfile.read(min(remaining, 65536))
+                    if not chunk:
+                        break
+                    remaining -= len(chunk)
+            except Exception:
+                pass
+
         def _check_api_access(self, require_origin=False):
             """Reject cross-origin, token-less or oversized API requests."""
             if require_origin:
                 origin = (self.headers.get("Origin") or "").strip()
                 if origin not in self._allowed_origins():
+                    self._drain_request_body()
                     self._deny(403, "Cross-origin request rejected.")
                     return False
             if not self._has_valid_token():
+                self._drain_request_body()
                 self._deny(403, "Missing or invalid app token.")
                 return False
             return True
