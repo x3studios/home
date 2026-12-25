@@ -1,4 +1,4 @@
-TurboSparx [v1.2.1] - Windows package
+TurboSparx [v1.2.5] - Windows package
 =======================================
 
 INSTALL / START

@@ -35,20 +35,20 @@ def _flat(text: str) -> str:
 
 
 def test_v120_version_pins_and_docs():
-    assert 'version = "1.2.1"' in _read("pyproject.toml")
+    assert 'version = "1.2.5"' in _read("pyproject.toml")
     bot = _read("TurboSparx/app/turbosparx_bot.py")
-    assert bot.count('APP_VERSION = "1.2.1"') == 1
-    assert "TurboSparx-Setup/1.2.1" in _read("TurboSparx/launcher/download_icons.ps1")
+    assert bot.count('APP_VERSION = "1.2.5"') == 1
+    assert "TurboSparx-Setup/1.2.5" in _read("TurboSparx/launcher/download_icons.ps1")
 
     for path in (
         "TurboSparx/README.txt",
         "TurboSparx/launcher/README.txt",
         "TurboSparx/launcher/INSTALLER_FILES.txt",
     ):
-        assert "TurboSparx [v1.2.1]" in _read(path), path
+        assert "TurboSparx [v1.2.5]" in _read(path), path
 
     github = _read("README.md")
-    assert "v1.2.1" in github
+    assert "v1.2.5" in github
     for phrase in (
         "provider's logo",
         "Discord",
@@ -74,7 +74,7 @@ def test_package_readme_stays_short_ascii_and_mentions_v120_behaviour():
     assert len(raw.splitlines()) <= 60
     assert raw.count(b"\r\n") == raw.count(b"\n")
     text = raw.decode("ascii")
-    assert "TurboSparx [v1.2.1] - Quick Start" in text
+    assert "TurboSparx [v1.2.5] - Quick Start" in text
     for phrase in (
         "provider logos",
         "installed automatically when TurboSparx opens",
@@ -235,13 +235,15 @@ def test_provider_logos_exist_and_are_wired_into_setup_settings_dashboard_and_st
     ui = _ui()
     for required in (
         ".provider-logo {",
-        "width:16px; height:16px;",
-        "background-color:#f5f5f5;",
-        ".provider-logo-gemini { --icon-mask:url('/icons/provider-gemini.svg'); }",
-        ".provider-logo-openai { --icon-mask:url('/icons/provider-openai.svg'); }",
-        ".provider-logo-deepseek { --icon-mask:url('/icons/provider-deepseek.svg'); }",
-        ".provider-select-wrap #f-provider-logo { position:absolute; left:12px; top:50%;",
-        "html[data-theme] .provider-select-wrap #f-provider { padding-left:36px !important; }",
+        "width:18px; height:18px;",
+        "background-image:var(--provider-image);",
+        ".provider-logo-gemini { --provider-image:url('/icons/provider-gemini.svg'); }",
+        ".provider-logo-openai { --provider-image:url('/icons/provider-openai.svg'); }",
+        ".provider-logo-deepseek { --provider-image:url('/icons/provider-deepseek.svg'); }",
+        ".provider-select-trigger {",
+        "html[data-theme] .provider-select-wrap #f-provider { padding-left:10px !important; }",
+        "id=\"provider-select-menu\"",
+        "data-provider=\"gemini\"",
         "url('/icons/provider-gemini.svg')",
         '<span id="key-provider-logo" class="provider-logo provider-logo-gemini" aria-hidden="true"></span>',
         '<span id="f-provider-logo" class="provider-logo provider-logo-gemini" aria-hidden="true"></span>',
@@ -250,17 +252,21 @@ def test_provider_logos_exist_and_are_wired_into_setup_settings_dashboard_and_st
         '<button class="setup-provider-btn" type="button" data-setup-provider="deepseek"><span class="provider-logo provider-logo-deepseek" aria-hidden="true"></span>DeepSeek</button>',
         "const logoKey = (provider === 'openai' || provider === 'deepseek') ? provider : 'gemini';",
         "if (keyLogo) keyLogo.className = 'provider-logo provider-logo-' + logoKey;",
-        "if (selectLogo) selectLogo.className = 'provider-logo provider-logo-' + logoKey;",
+        "syncProviderDropdown();",
         "providerEl.className = 'dashboard-ai-provider provider-logo-' + logoKey;",
         "logo.className = 'provider-status-logo provider-logo provider-logo-' + key;",
         "if (key === 'gemini' || key === 'openai' || key === 'deepseek') {",
     ):
         assert required in ui, required
 
+    assert 'id="key-dot"' not in ui
+    assert "getElementById('key-dot')" not in ui
+    assert ".sec-badge { font-size:9px !important; line-height:13px !important; }" in ui
+
     downloader = _read("TurboSparx/launcher/download_icons.ps1")
     for name in expected:
         assert f"'{name}'," in downloader, name
-    assert "TurboSparx-Setup/1.2.1" in downloader
+    assert "TurboSparx-Setup/1.2.5" in downloader
     assert "Simple Icons" in _read("TurboSparx/icons/README.txt")
 
 
@@ -340,6 +346,7 @@ def test_error_screen_catalog_covers_all_codes_and_fixability():
         'x:Name="CloseButton"',
         'x:Name="DiscordButton" Grid.Column="0" Width="44" Height="44" Padding="0"',
         "Data=\"M20.317 4.3698",
+        'Fill="#5865F2"',
         "Start-Process -FilePath 'https://discord.gg/zY4wkTTwsG'",
         "[System.Windows.Clipboard]::SetText($script:detailsText)",
         "if ($e.Key -eq [System.Windows.Input.Key]::Escape) { $window.Close() }",
