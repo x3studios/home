@@ -1456,10 +1456,11 @@ def test_update_helper_renames_versioned_install_folder_and_updates_shortcuts(tm
     ).read_text(encoding="utf-8")
 
     deadline = time.monotonic() + 20
-    while time.monotonic() < deadline and not marker.is_file():
+    while time.monotonic() < deadline and not (marker.is_file() and cwd_file.is_file()):
         time.sleep(0.2)
     assert marker.is_file()
     assert marker.read_text(encoding="utf-8").strip() == "relaunched"
+    assert cwd_file.is_file()
     assert Path(cwd_file.read_text(encoding="utf-8").strip().rstrip("\\")) == new_root
 
     shortcut_out = _read_shortcut(shortcut_path)
