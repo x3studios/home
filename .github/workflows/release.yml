@@ -3,7 +3,6 @@ name: Release
 on:
   push:
     tags: ["v*"]
-    branches: ["release/v1.2.5"]
   workflow_dispatch:
     inputs:
       tag:
@@ -40,7 +39,6 @@ jobs:
         run: |
           $tag = "${{ github.ref_name }}"
           if ("${{ github.event_name }}" -eq "workflow_dispatch") { $tag = "${{ inputs.tag }}" }
-          if ("${{ github.ref }}" -eq "refs/heads/release/v1.2.5") { $tag = "v1.2.5" }
           $stage = Join-Path $env:RUNNER_TEMP "TurboSparx"
           if (Test-Path $stage) { Remove-Item -LiteralPath $stage -Recurse -Force }
           New-Item -ItemType Directory -Path $stage | Out-Null
