@@ -203,6 +203,19 @@ def _auth(server, *, origin=True):
     return headers
 
 
+def _wait_for_launches(server, count, timeout=2.0):
+    """Wait until the server thread has run ``on_launched`` ``count`` times.
+
+    The handler replies before invoking ``on_launched`` so the dashboard gets
+    its acknowledgement before it closes; tests therefore cannot assume the
+    callback record is already appended when the response arrives.
+    """
+    deadline = time.monotonic() + timeout
+    while len(server["calls"]["launched"]) < count and time.monotonic() < deadline:
+        time.sleep(0.005)
+    assert len(server["calls"]["launched"]) >= count, "launch callback was not called"
+
+
 def test_index_is_served_with_per_launch_token(server):
     status, headers, raw = _request(server["port"], "GET", "/")
     html = raw.decode("utf-8")
@@ -1860,7 +1873,7 @@ def test_queue_save_and_launch_sequence(server, monkeypatch):
     assert status == 200
     launched = _json(raw)
     assert launched["ok"] is True and launched["queue_mode"] is True and launched["queue_count"] == 2
-    assert server["calls"]["launched"], "launch callback was not called"
+    _wait_for_launches(server, 1)
     cfg = server["calls"]["launched"][-1]
     assert cfg["queue_mode"] is True
     assert [item["profile_name"] for item in cfg["queue"]] == ["Bob", "Alice"]
@@ -2408,6 +2421,7 @@ def test_launch_resume_queue_uses_saved_progress_only_for_matching_queue(server,
     body = _json(raw)
     assert body["ok"] is True
     assert body["queue_count"] == 1 and body["queue_start_index"] == 1
+    _wait_for_launches(server, 1)
     cfg = server["calls"]["launched"][-1]
     assert cfg["queue_mode"] is True and cfg["queue_start_index"] == 1
     assert [item["profile_name"] for item in cfg["queue"]] == ["Alice", "Bob"]
@@ -2426,6 +2440,7 @@ def test_launch_resume_queue_uses_saved_progress_only_for_matching_queue(server,
     body = _json(raw)
     assert body["queue_count"] == 2 and body["queue_start_index"] == 0
     assert server["store"]["active_profile"] == "Alice"
+    _wait_for_launches(server, 2)
 
     # Without resume_queue the queue always starts from the first profile.
     server["store"]["queue_progress"] = bot.normalise_queue_progress({
@@ -2439,6 +2454,7 @@ def test_launch_resume_queue_uses_saved_progress_only_for_matching_queue(server,
     assert status == 200
     body = _json(raw)
     assert body["queue_count"] == 2 and body["queue_start_index"] == 0
+    _wait_for_launches(server, 3)
     assert server["calls"]["launched"][-1]["queue_start_index"] == 0
 
 
@@ -2687,6 +2703,7 @@ def test_launch_uses_saved_profile_and_rejects_incomplete_saved_profile(server, 
     })
     assert status == 200
     assert _json(raw)["ok"] is True
+    _wait_for_launches(server, 1)
     cfg = server["calls"]["launched"][-1]
     assert cfg["school"] == "Saved School"
     assert cfg["username"] == "saveduser"
@@ -2707,6 +2724,7 @@ def test_launch_uses_saved_profile_and_rejects_incomplete_saved_profile(server, 
         "profile_name": "Alice", "queue_mode": False, "queue": [],
     })
     assert status == 200
+    _wait_for_launches(server, 2)
     saved = server["store"]["profiles"]["Alice"]
     assert saved["resume"] is True and saved["track_bookwork"] is False
 
