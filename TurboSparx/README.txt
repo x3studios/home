@@ -1,4 +1,4 @@
-TurboSparx [v1.0.2] - Quick Start
+TurboSparx [v1.0.3] - Quick Start
 ===================================
 
 HOW TO RUN
@@ -21,7 +21,7 @@ WHAT YOU GET
   (chosen in the setup wizard or Settings) the latest stable ZIP is staged
   and installed automatically when TurboSparx opens. Turn it off to only
   see the yellow update notice and restart manually. A version-named install
-  folder (for example TurboSparx-v1.0.2) is renamed to match, shortcuts
+  folder (for example TurboSparx-v1.0.3) is renamed to match, shortcuts
   are updated, and older version-named folders catch up on launch. Profiles,
   keys, usage and bookwork codes stay only on this PC.
 - Red validation outlines and shakes give form feedback, and warnings/guidance

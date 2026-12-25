@@ -1461,10 +1461,12 @@
       requestAnimationFrame(loop);
 
       /* =========================================================
-         1b. RELEASE CONFETTI: BURSTS FROM THE POINTER (OR VIEWPORT
-         CENTRE ON AUTO-UNLOCK), THEN SPREADS ACROSS THE PAGE
-         Seeded from fresh entropy every page load, so each refresh differs.
-         Piece size, speed and density scale with the current device viewport.
+         1b. RELEASE CONFETTI: BOTTOM-UP SPRAYS FROM THE MIDDLE AND
+         RANDOM SPOTS ALONG THE BOTTOM EDGE
+         Never follows the cursor: every spray fires upward from the
+         bottom of the viewport. Seeded from fresh entropy every page
+         load, so each refresh differs. Piece size, speed and density
+         scale with the current device viewport.
          ========================================================= */
       const confettiCanvas = document.getElementById("confetti-field");
       const confettiCtx = confettiCanvas ? confettiCanvas.getContext("2d") : null;
@@ -1475,35 +1477,13 @@
       let confettiPieceScale = 1;
       let confettiSpeedScale = 1;
       let confettiCountScale = 1;
-      let confettiPointerX = 0;
-      let confettiPointerY = 0;
-      let confettiHasPointer = false;
       let confettiPieces = [];
       let confettiPending = [];
-      let confettiRainUntil = 0;
-      let confettiNextRain = 0;
       let confettiStarted = 0;
       let confettiLastFrame = 0;
       let confettiRaf = 0;
       let confettiRunning = false;
       let confettiSeed = 1;
-
-      // Remember where the user last pointed, clicked or tapped so the show
-      // starts from that exact spot on every device (mouse, touch or pen).
-      function rememberConfettiPointer(x, y) {
-        if (typeof x !== "number" || typeof y !== "number" || !isFinite(x) || !isFinite(y)) return;
-        confettiPointerX = x;
-        confettiPointerY = y;
-        confettiHasPointer = true;
-      }
-      window.addEventListener("pointermove", function (e) { rememberConfettiPointer(e.clientX, e.clientY); }, { passive: true, capture: true });
-      window.addEventListener("pointerdown", function (e) { rememberConfettiPointer(e.clientX, e.clientY); }, { passive: true, capture: true });
-      if (!("PointerEvent" in window)) {
-        window.addEventListener("mousemove", function (e) { rememberConfettiPointer(e.clientX, e.clientY); }, { passive: true, capture: true });
-        window.addEventListener("mousedown", function (e) { rememberConfettiPointer(e.clientX, e.clientY); }, { passive: true, capture: true });
-        window.addEventListener("touchstart", function (e) { const t = e.touches && e.touches[0]; if (t) rememberConfettiPointer(t.clientX, t.clientY); }, { passive: true, capture: true });
-        window.addEventListener("touchmove", function (e) { const t = e.touches && e.touches[0]; if (t) rememberConfettiPointer(t.clientX, t.clientY); }, { passive: true, capture: true });
-      }
 
       function confettiReseed() {
         try {
@@ -1587,86 +1567,40 @@
         }
       }
 
-      function spawnConfettiBurst(cx, cy, count, minSpeed, maxSpeed) {
-        const scale = confettiSpeedScale;
-        for (let i = 0; i < count; i++) {
-          const angle = confettiRand() * Math.PI * 2;
-          const speed = confettiRange(minSpeed, maxSpeed) * scale;
-          confettiPieces.push(confettiPiece(
-            cx, cy,
-            Math.cos(angle) * speed,
-            Math.sin(angle) * speed - confettiRange(40, 160) * scale
-          ));
-        }
-      }
-
-      function spawnConfettiRain(count) {
-        const scale = confettiSpeedScale;
-        for (let i = 0; i < count; i++) {
-          const piece = confettiPiece(
-            confettiRange(-10, confettiW + 10),
-            confettiRange(-30, -6),
-            confettiRange(-70, 70) * scale,
-            confettiRange(110, 260) * scale
-          );
-          piece.gravity = confettiRange(120, 260) * scale;
-          piece.drag = confettiRange(0.992, 0.997);
-          piece.life = confettiRange(6, 9);
-          confettiPieces.push(piece);
-        }
-      }
-
-      function confettiOrigin() {
-        if (confettiHasPointer) {
-          return {
-            x: Math.min(confettiW - 2, Math.max(2, confettiPointerX)),
-            y: Math.min(confettiH - 2, Math.max(2, confettiPointerY))
-          };
-        }
-        // No pointer has been seen yet (for example the timed release unlock):
-        // burst from the middle of the current viewport instead of a fixed edge.
-        return { x: confettiW * 0.5, y: confettiH * 0.5 };
-      }
-
       function planConfettiShow() {
         confettiReseed();
         confettiPieces = [];
         confettiPending = [];
         confettiStarted = performance.now();
         confettiLastFrame = confettiStarted;
-        const origin = confettiOrigin();
-        const ox = origin.x;
-        const oy = origin.y;
         const compact = Math.min(confettiW, confettiH) < 560;
-        // If the picked spot sits high on the screen, fan downward so the
-        // confetti always travels into the visible page; otherwise fan upward.
-        const fanAngle = oy < confettiH * 0.36 ? 90 : -90;
+        const bottomY = confettiH + 8;
         const firstFan = Math.max(30, Math.round((compact ? 84 : 112) * confettiCountScale));
         const secondFan = Math.max(24, Math.round(72 * confettiCountScale));
         const thirdFan = Math.max(18, Math.round(58 * confettiCountScale));
-        confettiRainUntil = confettiStarted + confettiRange(3200, 4600);
-        confettiNextRain = confettiStarted + 560;
-        // 1. The show starts right at the pointer (or viewport centre) with a
-        //    pop and rolling fans, so it bursts from wherever the user picked.
-        confettiPending.push({ at: confettiStarted, x: ox, y: oy, kind: "burst", count: Math.max(24, Math.round(64 * confettiCountScale)), min: 260, max: 640 });
-        confettiPending.push({ at: confettiStarted, x: ox, y: oy, kind: "fan", count: firstFan, min: 560, max: 1120, angle: fanAngle, spread: compact ? 46 : 38 });
-        confettiPending.push({ at: confettiStarted + confettiRange(160, 300), x: ox, y: oy, kind: "fan", count: secondFan, min: 480, max: 1000, angle: fanAngle, spread: compact ? 56 : 48 });
-        confettiPending.push({ at: confettiStarted + confettiRange(340, 540), x: ox, y: oy, kind: "fan", count: thirdFan, min: 400, max: 880, angle: fanAngle, spread: compact ? 64 : 58 });
-        // 2. Side cannons sweep inward across the whole page.
+        // 1. The show opens from the bottom middle with tall upward fans that
+        //    rise into the page, then widen out. Never tied to the pointer.
+        confettiPending.push({ at: confettiStarted, x: confettiW * 0.5, y: bottomY, kind: "fan", count: firstFan, min: 760, max: 1420, angle: -90, spread: compact ? 38 : 30 });
+        confettiPending.push({ at: confettiStarted + confettiRange(150, 280), x: confettiW * 0.5, y: bottomY, kind: "fan", count: secondFan, min: 680, max: 1300, angle: -90, spread: compact ? 46 : 38 });
+        confettiPending.push({ at: confettiStarted + confettiRange(310, 500), x: confettiW * 0.5, y: bottomY, kind: "fan", count: thirdFan, min: 600, max: 1180, angle: -90, spread: compact ? 54 : 46 });
+        // 2. Bottom corners sweep upward and inward, still rising from below.
         const sideCount = Math.max(16, Math.round(56 * confettiCountScale));
-        confettiPending.push({ at: confettiStarted + confettiRange(200, 380), x: -10, y: confettiH * confettiRange(0.5, 0.74), kind: "fan", count: sideCount, min: 720, max: 1180, angle: -28, spread: 22 });
-        confettiPending.push({ at: confettiStarted + confettiRange(200, 380), x: confettiW + 10, y: confettiH * confettiRange(0.5, 0.74), kind: "fan", count: sideCount, min: 720, max: 1180, angle: 208, spread: 22 });
-        // 3. Random bursts scattered across the entire page (different every refresh).
-        const pageBursts = Math.max(6, Math.round((14 + Math.floor(confettiRand() * 8)) * Math.max(0.55, confettiCountScale)));
-        for (let i = 0; i < pageBursts; i++) {
+        confettiPending.push({ at: confettiStarted + confettiRange(180, 360), x: -10, y: bottomY, kind: "fan", count: sideCount, min: 720, max: 1340, angle: -62, spread: 20 });
+        confettiPending.push({ at: confettiStarted + confettiRange(180, 360), x: confettiW + 10, y: bottomY, kind: "fan", count: sideCount, min: 720, max: 1340, angle: -118, spread: 20 });
+        // 3. Upward sprays pop out of random spots anywhere along the bottom
+        //    edge for a few seconds (different every refresh).
+        const bottomFans = Math.max(10, Math.round((18 + Math.floor(confettiRand() * 10)) * Math.max(0.55, confettiCountScale)));
+        for (let i = 0; i < bottomFans; i++) {
           confettiPending.push({
-            at: confettiStarted + confettiRange(700, 4000),
-            x: confettiW * confettiRange(0.07, 0.93),
-            y: confettiH * confettiRange(0.08, 0.86),
-            kind: "burst",
-            count: Math.max(10, Math.round((22 + Math.floor(confettiRand() * 20)) * Math.max(0.5, confettiCountScale))),
-            min: 170,
-            max: 480
+            at: confettiStarted + confettiRange(240, 4200),
+            x: confettiW * confettiRange(0.05, 0.95),
+            y: bottomY,
+            kind: "fan",
+            count: Math.max(10, Math.round((20 + Math.floor(confettiRand() * 18)) * Math.max(0.5, confettiCountScale))),
+            min: 600,
+            max: 1280,
+            angle: -90 + confettiRange(-14, 14),
+            spread: confettiRange(16, 30)
           });
         }
         confettiPending.sort(function (a, b) { return a.at - b.at; });
@@ -1730,15 +1664,7 @@
         confettiLastFrame = now;
         while (confettiPending.length && confettiPending[0].at <= now) {
           const ev = confettiPending.shift();
-          if (ev.kind === "fan") {
-            spawnConfettiFan(ev.x, ev.y, ev.count, ev.min, ev.max, ev.angle, ev.spread);
-          } else {
-            spawnConfettiBurst(ev.x, ev.y, ev.count, ev.min, ev.max);
-          }
-        }
-        if (now < confettiRainUntil && now >= confettiNextRain) {
-          spawnConfettiRain(3 + Math.floor(confettiRand() * 4));
-          confettiNextRain = now + confettiRange(55, 120);
+          spawnConfettiFan(ev.x, ev.y, ev.count, ev.min, ev.max, ev.angle, ev.spread);
         }
         const dragStep = dt * 60;
         const cullTop = Math.max(220, confettiH * 0.7);
@@ -1759,7 +1685,7 @@
         }
         confettiPieces = alive;
         drawConfetti();
-        if (confettiPending.length || confettiPieces.length || now < confettiRainUntil) {
+        if (confettiPending.length || confettiPieces.length) {
           confettiRaf = window.requestAnimationFrame(confettiFrame);
         } else {
           confettiFinish();
@@ -1776,11 +1702,7 @@
           // Respect reduced motion: one calm, still frame of the celebration.
           for (let i = 0; i < confettiPending.length; i++) {
             const ev = confettiPending[i];
-            if (ev.kind === "fan") {
-              spawnConfettiFan(ev.x, Math.min(ev.y, confettiH - 6), Math.max(8, Math.round(ev.count / 5)), ev.min * 0.35, ev.max * 0.4, ev.angle, ev.spread);
-            } else {
-              spawnConfettiBurst(ev.x, ev.y, Math.max(6, Math.round(ev.count / 5)), ev.min * 0.3, ev.max * 0.35);
-            }
+            spawnConfettiFan(ev.x, Math.min(ev.y, confettiH - 6), Math.max(8, Math.round(ev.count / 5)), ev.min * 0.35, ev.max * 0.4, ev.angle, ev.spread);
           }
           for (let i = 0; i < confettiPieces.length; i++) {
             const p = confettiPieces[i];

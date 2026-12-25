@@ -1,4 +1,4 @@
-TurboSparx [v1.0.2] installer package
+TurboSparx [v1.0.3] installer package
 =======================================
 
 RELEASE ZIP TOP LEVEL (exactly these five entries)
@@ -48,8 +48,8 @@ SETUP / RUNTIME
 - One launcher/browser_state.ps1 probe reports the preference and installed/usable browser state for run.bat, so the "Checking browser downloads..." stage always advances and does not stall on repeated probes.
 - Python installer SHA-256 and Authenticode signer checks, get-pip.py SHA-256 pinning (commit-pinned raw GitHub URL) and Brave's Authenticode check are performed by download_file.ps1.
 
-v1.0.2 APP BEHAVIOUR
-- The app name, window title and brand read TurboSparx [v1.0.2].
+v1.0.3 APP BEHAVIOUR
+- The app name, window title and brand read TurboSparx [v1.0.3].
 - Staged updates snapshot the payload to runtime/backup and runtime/update_pending.json before replacing files; if the updated app fails to start, run.bat restores the snapshot. A failed bot start exits nonzero, and a READY startup clears the pending marker.
 - Settings offers Create Desktop / Start Menu shortcut buttons through ensure_folder_name.ps1, reusing the folder-rename shortcut update path.
 - Queue mode is shown only when more than one saved profile exists and lives on its own Queue page. Profiles can be added, removed, reordered by drag-and-drop or Up/Down, saved, and resumed after stopping midway. Queue progress is persisted in profiles.json.

@@ -90,18 +90,18 @@ def test_readme_matches_repository_layout():
 
 def test_version_and_dependencies_agree_across_sources():
     pyproject = tomllib.loads(_read("pyproject.toml"))
-    assert pyproject["project"]["version"] == "1.0.2"
+    assert pyproject["project"]["version"] == "1.0.3"
     assert pyproject["project"]["dependencies"] == ["google-genai==3.12.0", "playwright==1.66.1"]
     assert pyproject["tool"]["pytest"]["ini_options"]["testpaths"] == ["tests"]
     assert "TurboSparx" in pyproject["tool"]["ruff"]["extend-exclude"]
 
     bot = _read("TurboSparx/app/turbosparx_bot.py")
-    assert bot.count('APP_VERSION = "1.0.2"') == 1
+    assert bot.count('APP_VERSION = "1.0.3"') == 1
     assert 'APP_NAME = f"TurboSparx [v{APP_VERSION}]"' in bot
     assert "latest published stable release" in bot.lower() or "latest GitHub release is not a stable release" in bot
 
     downloader = _read("TurboSparx/launcher/download_icons.ps1")
-    assert "TurboSparx-Setup/1.0.2" in downloader
+    assert "TurboSparx-Setup/1.0.3" in downloader
 
     task = _read("TurboSparx/launcher/run_task.ps1")
     assert "google-genai==3.12.0" in task
@@ -190,7 +190,7 @@ def test_package_readme_is_short_plain_text_and_separate_from_github_readme():
 
     assert package_readme != github_readme
     assert package_readme.strip() != github_readme.strip()
-    assert "TurboSparx [v1.0.2] - Quick Start" in package_readme
+    assert "TurboSparx [v1.0.3] - Quick Start" in package_readme
     assert "HOW TO RUN" in package_readme
     assert "run.bat" in package_readme
     assert "Extract the whole ZIP" in package_readme
@@ -245,7 +245,7 @@ def test_installer_manifest_lists_payload():
             assert f"app/{entry.name}" in manifest, entry.name
 
     readme = _read("TurboSparx/launcher/README.txt")
-    assert "TurboSparx [v1.0.2]" in readme
+    assert "TurboSparx [v1.0.3]" in readme
     assert "download_icons.ps1" in readme
     assert "ensure_folder_name.ps1" in readme
     assert "Queue mode" in readme
@@ -810,16 +810,13 @@ def test_v0974_landing_confetti_and_exact_time_unlock():
     css_block = css_block[:css_block.index("}")]
     for rule in ("position: fixed;", "inset: 0;", "z-index: 60;", "pointer-events: none;", "display: none;"):
         assert rule in css_block, rule
+    confetti_start = html.index("1b. RELEASE CONFETTI")
+    confetti_end = html.index("2. COUNTDOWN", confetti_start)
+    confetti = html[confetti_start:confetti_end]
     for needle in (
         'const confettiCanvas = document.getElementById("confetti-field");',
         "window.crypto.getRandomValues(buf)",
-        "function rememberConfettiPointer(x, y)",
-        'window.addEventListener("pointermove", function (e) { rememberConfettiPointer(e.clientX, e.clientY); }, { passive: true, capture: true });',
-        'window.addEventListener("pointerdown", function (e) { rememberConfettiPointer(e.clientX, e.clientY); }, { passive: true, capture: true });',
-        'window.addEventListener("touchstart", function (e) { const t = e.touches && e.touches[0]; if (t) rememberConfettiPointer(t.clientX, t.clientY); }, { passive: true, capture: true });',
-        "function confettiOrigin()",
-        "if (confettiHasPointer) {",
-        "return { x: confettiW * 0.5, y: confettiH * 0.5 };",
+        "function spawnConfettiFan(cx, cy, count, minSpeed, maxSpeed, angleDeg, spreadDeg)",
         "function sizeConfettiCanvas()",
         "const areaScale = (confettiW * confettiH) / (1280 * 800);",
         "confettiPieceScale = Math.max(0.62, Math.min(1.3, Math.sqrt(areaScale)));",
@@ -828,12 +825,16 @@ def test_v0974_landing_confetti_and_exact_time_unlock():
         "document.documentElement.clientWidth || window.innerWidth || 1",
         "document.documentElement.clientHeight || window.innerHeight || 1",
         "function planConfettiShow()",
-        "const origin = confettiOrigin();",
-        "const fanAngle = oy < confettiH * 0.36 ? 90 : -90;",
-        'confettiPending.push({ at: confettiStarted, x: ox, y: oy, kind: "burst", count: Math.max(24, Math.round(64 * confettiCountScale)), min: 260, max: 640 });',
-        'confettiPending.push({ at: confettiStarted, x: ox, y: oy, kind: "fan", count: firstFan, min: 560, max: 1120, angle: fanAngle, spread: compact ? 46 : 38 });',
-        "x: confettiW * confettiRange(0.07, 0.93)",
-        "y: confettiH * confettiRange(0.08, 0.86)",
+        "const bottomY = confettiH + 8;",
+        'x: confettiW * 0.5, y: bottomY, kind: "fan", count: firstFan, min: 760, max: 1420, angle: -90, spread: compact ? 38 : 30',
+        'x: confettiW * 0.5, y: bottomY, kind: "fan", count: secondFan, min: 680, max: 1300, angle: -90, spread: compact ? 46 : 38',
+        'x: confettiW * 0.5, y: bottomY, kind: "fan", count: thirdFan, min: 600, max: 1180, angle: -90, spread: compact ? 54 : 46',
+        'x: -10, y: bottomY, kind: "fan", count: sideCount, min: 720, max: 1340, angle: -62, spread: 20',
+        'x: confettiW + 10, y: bottomY, kind: "fan", count: sideCount, min: 720, max: 1340, angle: -118, spread: 20',
+        "x: confettiW * confettiRange(0.05, 0.95)",
+        "y: bottomY,",
+        "angle: -90 + confettiRange(-14, 14),",
+        "spread: confettiRange(16, 30)",
         "function handleConfettiResize()",
         'window.addEventListener("resize", handleConfettiResize);',
         'window.addEventListener("orientationchange", handleConfettiResize);',
@@ -841,6 +842,9 @@ def test_v0974_landing_confetti_and_exact_time_unlock():
         "function startConfetti()",
         "function confettiFinish()",
         "if (prefersReducedMotion)",
+    ):
+        assert needle in confetti, needle
+    for needle in (
         "const COUNTDOWN_TICK_MS = 100;",
         "const MAX_TIMEOUT_MS = 2147483647;",
         "function armExactUnlockTimer()",
@@ -854,18 +858,37 @@ def test_v0974_landing_confetti_and_exact_time_unlock():
         "if (!unlocked) {\n            e.preventDefault();",
     ):
         assert needle in html, needle
-    # The show no longer hard-codes a middle-bottom launch point; it starts where
-    # the user last pointed/clicked/tapped (or viewport centre on timed unlock).
+    # Every spray launches upward from the bottom edge (bottom-middle first,
+    # then random spots along the bottom). Nothing tracks the cursor, bursts
+    # mid-page or rains down from the top.
     for removed in (
+        "rememberConfettiPointer",
+        "confettiPointerX",
+        "confettiPointerY",
+        "confettiHasPointer",
+        "confettiOrigin",
+        "pointermove",
+        "pointerdown",
+        '"mousemove"',
+        '"mousedown"',
+        '"touchstart"',
+        '"touchmove"',
+        "spawnConfettiBurst",
+        "spawnConfettiRain",
+        "confettiRainUntil",
+        "confettiNextRain",
         "bottomX",
         "MIDDLE-BOTTOM",
-        "confettiW * confettiRange(0.42, 0.58)",
+        "const fanAngle",
+        "x: ox",
+        "y: oy",
+        "x: confettiW * confettiRange(0.07, 0.93)",
+        "y: confettiH * confettiRange(0.08, 0.86)",
+        "confettiRange(-30, -6)",
         "y: confettiH - 6",
-        "confettiW * confettiRange(0.05, 0.95)",
-        "confettiH * confettiRange(0.06, 0.88)",
-        "window.innerWidth || document.documentElement.clientWidth",
+        "confettiW * confettiRange(0.42, 0.58)",
     ):
-        assert removed not in html, removed
+        assert removed not in confetti, removed
     # Unlock inside tick triggers the confetti; GitHub and download clicks catch up first.
     tick_start = html.index("function tick()")
     tick_body = html[tick_start:html.index("function resolveLatestStableZipUrl", tick_start)]
@@ -898,14 +921,11 @@ def test_hidden_ctrl_q_confetti_trigger_respects_full_show_cooldown():
         "startConfetti();"
     )
     # Cooldown covers the whole show: startConfetti refuses overlapping runs,
-    # and confettiFinish only runs once pending bursts, rain and every piece are gone.
+    # and confettiFinish only runs once pending sprays and every piece are gone.
     assert "if (!confettiCanvas || !confettiCtx || confettiRunning) return;" in html
     frame_start = html.index("function confettiFrame(now)")
     frame = html[frame_start:html.index("function startConfetti()", frame_start)]
-    assert (
-        "if (confettiPending.length || confettiPieces.length || now < confettiRainUntil)"
-        in frame
-    )
+    assert "if (confettiPending.length || confettiPieces.length)" in frame
     assert "confettiFinish();" in frame
     # Hidden: nothing about the shortcut is surfaced in the page markup or text.
     non_script = re.sub(r"<script\b[^>]*>.*?</script>", "", html, flags=re.S | re.I)
@@ -1055,7 +1075,7 @@ def test_v0974_hud_controls_and_bot_feature_surface():
 
 def test_v0974_payload_scripts_and_manifest_cover_new_features():
     manifest = _read("TurboSparx/launcher/INSTALLER_FILES.txt")
-    assert "TurboSparx [v1.0.2]" in manifest
+    assert "TurboSparx [v1.0.3]" in manifest
     for entry in (
         "app/pricing.py",
         "app/pricing.json",
@@ -1167,16 +1187,16 @@ def test_v100_docs_describe_profiles_page_editing():
     assert "latest published **stable** release only" in readme
 
     package = _read("TurboSparx/README.txt")
-    assert "TurboSparx [v1.0.2] - Quick Start" in package
+    assert "TurboSparx [v1.0.3] - Quick Start" in package
     assert "create, edit and queue them on the Profiles" in package
     assert "dashboard shows the active profile read-only" in package
 
     launcher = _read("TurboSparx/launcher/README.txt")
-    assert "TurboSparx [v1.0.2] - Windows package" in launcher
+    assert "TurboSparx [v1.0.3] - Windows package" in launcher
     assert "profiles are created, edited (including rename, school, username, password and answer delay) and deleted on the Profiles page" in launcher
     assert "shows the active profile read-only" in launcher
 
     manifest = _read("TurboSparx/launcher/INSTALLER_FILES.txt")
-    assert "TurboSparx [v1.0.2] installer package" in manifest
-    assert "v1.0.2 APP BEHAVIOUR" in manifest
+    assert "TurboSparx [v1.0.3] installer package" in manifest
+    assert "v1.0.3 APP BEHAVIOUR" in manifest
     assert "Saved profiles are created, edited (including rename, school, username, password and answer delay) and deleted on the Profiles page." in manifest
