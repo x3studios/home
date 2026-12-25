@@ -59,7 +59,7 @@ from pricing import MODEL_PRICING_PER_1M, compute_call_cost_and_credits
 from theme_data import SINGLE_THEME, THEME_MODAL_PALETTES, VALID_THEMES
 
 
-APP_VERSION = "0.9.6"
+APP_VERSION = "0.9.7"
 APP_NAME = f"TurboSparx [v{APP_VERSION}]"
 GITHUB_REPO = "x3studios/home"
 GITHUB_LATEST_RELEASE_API = f"https://api.github.com/repos/{GITHUB_REPO}/releases/latest"
@@ -555,6 +555,140 @@ PAGE_ZOOM     = 0.75
 # How long to wait for Sparx's Log in button to enable after both fields were
 # typed before falling back to Enter inside the password field.
 LOGIN_BUTTON_ENABLE_TIMEOUT_S = 5.0
+
+# Adaptive slow Wi-Fi / slow-PC timing (v0.9.7). Waits are scaled by the
+# slowest recent page latency and extended while the browser is still loading,
+# so a slow response is never mistaken for a failed click or a rejected login.
+ADAPTIVE_MIN_FACTOR = 1.0
+ADAPTIVE_MAX_FACTOR = 8.0
+LOGIN_NAV_TIMEOUT_MS = 35000
+LOGIN_NAV_ATTEMPTS = 3
+LOGIN_TOTAL_TIMEOUT_S = 75.0
+LOGIN_PROGRESS_EXTENSION_S = 30.0
+LOGIN_MAX_TOTAL_TIMEOUT_S = 240.0
+LOGIN_STATE_BODY_TIMEOUT_MS = 2000
+LOGIN_SUBMIT_GUARD_S = 45.0
+ACTION_MAX_BUSY_WAIT_S = 25.0
+BROWSER_ERROR_URL_PREFIXES = ("chrome-error://", "edge-error://", "about:neterror")
+BROWSER_ERROR_PAGE_MARKERS = (
+    "this site can't be reached",
+    "this site can\u2019t be reached",
+    "err_timed_out",
+    "err_internet_disconnected",
+    "err_name_not_resolved",
+    "err_connection",
+    "err_network",
+    "err_ssl",
+    "err_address_unreachable",
+    "server not found",
+    "unable to connect",
+    "problem loading page",
+    "check your internet connection",
+    "no internet",
+)
+
+
+class AdaptiveTiming:
+    """Scale Sparx waits from observed page latency (slow Wi-Fi / slow PC).
+
+    ``factor`` starts at 1.0, rises when an operation takes noticeably longer
+    than its normal reference time (bounded by ``max_factor``) and eases back
+    toward 1.0 after fast operations. A single slow load therefore buys extra
+    patience without keeping timeouts inflated forever.
+    """
+
+    def __init__(self, min_factor=ADAPTIVE_MIN_FACTOR, max_factor=ADAPTIVE_MAX_FACTOR):
+        self.min_factor = float(min_factor)
+        self.max_factor = float(max_factor)
+        self.factor = self.min_factor
+        self.samples = 0
+
+    def observe(self, elapsed_s, reference_s=1.0):
+        """Record how long an operation took versus its healthy reference time."""
+        elapsed = max(0.0, float(elapsed_s or 0.0))
+        ref = max(0.05, float(reference_s or 0.05))
+        self.samples += 1
+        ratio = elapsed / ref
+        if ratio <= 1.25:
+            self.factor = max(self.min_factor, self.factor * 0.97)
+        else:
+            target = min(self.max_factor, max(self.min_factor, 1.0 + (ratio - 1.0) * 1.5))
+            if target > self.factor:
+                self.factor = target
+        return self.factor
+
+    def seconds(self, base_s, minimum=None, maximum=120.0):
+        value = float(base_s) * self.factor
+        if minimum is not None:
+            value = max(float(minimum), value)
+        return max(0.0, min(float(maximum), value))
+
+    def ms(self, base_ms, minimum=None, maximum=120000):
+        value = float(base_ms) * self.factor
+        if minimum is not None:
+            value = max(float(minimum), value)
+        return int(round(max(0.0, min(float(maximum), value))))
+
+
+class _NavWatch:
+    """Track whether a click started a document navigation and if it is in flight."""
+
+    def __init__(self, page):
+        self.started = False
+        self.pending = 0
+        self._in_flight = set()
+        self._page = page
+        self._events = []
+        self._request_handler = self._on_request
+        self._finished_handler = self._on_finished
+        self._nav_handler = self._on_nav
+        on = getattr(page, "on", None)
+        if callable(on):
+            for event, handler in (
+                ("request", self._request_handler),
+                ("requestfinished", self._finished_handler),
+                ("requestfailed", self._finished_handler),
+                ("framenavigated", self._nav_handler),
+            ):
+                try:
+                    on(event, handler)
+                    self._events.append((event, handler))
+                except Exception:
+                    pass
+
+    def _on_request(self, request=None, *_args):
+        try:
+            is_nav = request is not None and callable(getattr(request, "is_navigation_request", None)) and request.is_navigation_request()
+            if is_nav:
+                self.started = True
+                if request not in self._in_flight:
+                    self._in_flight.add(request)
+                    self.pending += 1
+        except Exception:
+            pass
+
+    def _on_finished(self, request=None, *_args):
+        try:
+            if request in self._in_flight:
+                self._in_flight.discard(request)
+                self.pending = max(0, self.pending - 1)
+        except Exception:
+            pass
+
+    def _on_nav(self, *_args):
+        self.started = True
+
+    def stop(self):
+        remove = getattr(self._page, "remove_listener", None)
+        if callable(remove):
+            for event, handler in self._events:
+                try:
+                    remove(event, handler)
+                except Exception:
+                    pass
+        self._events = []
+        self._in_flight.clear()
+        self.pending = 0
 
 # Sparx login DOM contract (verified against the live site: React school picker,
 # auth.sparx-learning.com password form and the CookieScript consent banner).
@@ -4250,10 +4384,125 @@ class SparxBot:
         except Exception:
             pass
 
+    # ── ADAPTIVE SLOW-NETWORK / SLOW-PC WAITS ───────────────────────
+
+    def _adaptive_timing(self):
+        timing = getattr(self, "_net_timing", None)
+        if timing is None:
+            timing = AdaptiveTiming()
+            self._net_timing = timing
+        return timing
+
+    def _adaptive_ms(self, base_ms, minimum=None, maximum=120000):
+        return self._adaptive_timing().ms(base_ms, minimum=minimum, maximum=maximum)
+
+    def _adaptive_s(self, base_s, minimum=None, maximum=120.0):
+        return self._adaptive_timing().seconds(base_s, minimum=minimum, maximum=maximum)
+
+    async def _page_is_busy(self, page):
+        """True while the browser is still loading/parsing a document or mid-navigation."""
+        try:
+            if page.is_closed():
+                return False
+        except Exception:
+            pass
+        try:
+            state = await page.evaluate("() => document.readyState")
+        except Exception:
+            # Execution context destroyed mid-navigation: a load is in flight.
+            return True
+        if not isinstance(state, str):
+            return False
+        return state.strip().lower() == "loading"
+
+    async def _is_browser_error_page(self, page):
+        """Detect Chrome/Firefox offline/timeout error pages so loads can be retried."""
+        try:
+            url_low = str(page.url or "").lower()
+        except Exception:
+            url_low = ""
+        if any(url_low.startswith(prefix) for prefix in BROWSER_ERROR_URL_PREFIXES):
+            return True
+        try:
+            body_low = (
+                await page.inner_text("body", timeout=self._adaptive_ms(1500, minimum=800, maximum=6000))
+                or ""
+            ).lower()
+        except Exception:
+            return False
+        return any(marker in body_low for marker in BROWSER_ERROR_PAGE_MARKERS)
+
+    async def _goto_with_retry(
+        self,
+        page,
+        url,
+        *,
+        wait_until="domcontentloaded",
+        timeout_ms=LOGIN_NAV_TIMEOUT_MS,
+        attempts=LOGIN_NAV_ATTEMPTS,
+        action_name="Page load",
+    ):
+        """Navigate with adaptive timeouts and bounded retries for slow/flaky Wi-Fi.
+
+        Returns ``(ok, last_error)``. Only failed loads (timeout, DNS/connection
+        error, 5xx or browser error page) are retried; a successful load is never
+        repeated.
+        """
+        pacer = self._adaptive_timing()
+        loop = asyncio.get_running_loop()
+        attempts = max(1, int(attempts or 1))
+        last_error = ""
+        for attempt in range(1, attempts + 1):
+            if self.terminate_requested:
+                return False, "cancelled"
+            try:
+                if page.is_closed():
+                    return False, "page closed"
+            except Exception:
+                pass
+            timeout = max(1000, min(pacer.ms(timeout_ms), 120000))
+            started = loop.time()
+            status = None
+            try:
+                response = await page.goto(url, wait_until=wait_until, timeout=timeout)
+                if response is not None:
+                    status = getattr(response, "status", None)
+                    if callable(status):
+                        status = status()
+                if isinstance(status, int) and status >= 500:
+                    last_error = f"HTTP {status}"
+                elif await self._is_browser_error_page(page):
+                    last_error = "browser error page"
+                else:
+                    last_error = ""
+            except Exception as exc:
+                msg = re.sub(r"\s+", " ", str(exc) or exc.__class__.__name__).strip()
+                last_error = msg[:180] or "navigation error"
+            pacer.observe(loop.time() - started, reference_s=3.0)
+            if not last_error:
+                if attempt > 1:
+                    add_live_log(f"{action_name} succeeded on attempt {attempt}/{attempts}.", "info")
+                return True, ""
+            if attempt >= attempts or self.terminate_requested:
+                break
+            delay = pacer.seconds(1.2 * attempt, minimum=0.4, maximum=8.0)
+            add_live_log(
+                f"{action_name} did not load yet ({attempt}/{attempts}): {last_error} — retrying in {delay:.1f}s...",
+                "info",
+            )
+            try:
+                await self._update_hud(
+                    page, f"Slow connection — retrying {action_name.lower()} ({attempt}/{attempts})..."
+                )
+            except Exception:
+                pass
+            await self._sleep_interruptible(page, int(delay * 1000))
+        return False, last_error
+
     async def _is_button_enabled(self, locator):
         """Return True only if a visible button/control is genuinely enabled and clickable."""
         try:
-            if not await locator.is_visible(timeout=250):
+            if not await locator.is_visible(timeout=self._adaptive_ms(250, minimum=250, maximum=4000)):
                 return False
             return await locator.evaluate("""
             (el) => {
@@ -4280,12 +4529,13 @@ class SparxBot:
         firing a duplicate click. Only a still-visible, still-enabled target is
         retried (force click, then a DOM click as the last resort).
         """
+        pacer = self._adaptive_timing()
         try:
-            await locator.scroll_into_view_if_needed(timeout=1500)
+            await locator.scroll_into_view_if_needed(timeout=pacer.ms(1500, minimum=1500, maximum=10000))
         except Exception:
             pass
         try:
-            await locator.click(timeout=3500)
+            await locator.click(timeout=pacer.ms(3500, minimum=3500, maximum=25000))
             return True
         except Exception:
             pass
@@ -4307,7 +4557,7 @@ class SparxBot:
 
         if allow_force:
             try:
-                await locator.click(force=True, timeout=2500)
+                await locator.click(force=True, timeout=pacer.ms(2500, minimum=2500, maximum=18000))
                 return True
             except Exception:
                 if not await _still_clickable():
@@ -4327,7 +4577,7 @@ class SparxBot:
         """Click an enabled 'Continue' button on post-answer (right or wrong) or transition screens."""
         try:
             url_low = page.url.lower()
-            body_low = (await page.inner_text("body")).lower()
+            body_low = (await page.inner_text("body", timeout=self._adaptive_ms(5000, minimum=5000, maximum=25000))).lower()
             if "/student/homework" in url_low or "homework due" in body_low:
                 return False
             cont_btn = page.locator("button:visible, a:visible, [role='button']:visible").filter(
@@ -4382,9 +4632,12 @@ class SparxBot:
 
         The pending action is checkpointed before the first attempt. If the page
         navigates, the target disappears or its state changes, the click counts as
-        done and is never repeated. Only an unchanged target is retried.
+        done and is never repeated. While a slow page/navigation is still loading
+        the wait is extended instead of re-clicking; only a settled, unchanged
+        target is retried.
         """
         loc = page.locator("[data-ts-click='1']").first
+        nav_watch = None
         try:
             if await loc.count() == 0:
                 return False
@@ -4394,8 +4647,10 @@ class SparxBot:
                 label = ""
             self._begin_action(action_name, detail or label or action_name, page)
             before = await self._marked_target_state(page, loc)
+            pacer = self._adaptive_timing()
             loop = asyncio.get_running_loop()
-            for attempt in range(1, max(1, int(attempts)) + 1):
+            attempts = max(1, int(attempts))
+            for attempt in range(1, attempts + 1):
                 if self.terminate_requested or page.is_closed():
                     return False
                 await self._wait_if_paused(page)
@@ -4407,13 +4662,16 @@ class SparxBot:
                         self._finish_action(action_name, detail or label or "target changed")
                         return True
                     return False
+                if nav_watch is not None:
+                    nav_watch.stop()
+                nav_watch = _NavWatch(page)
                 clicked = False
                 try:
                     if position:
-                        await loc.scroll_into_view_if_needed(timeout=1200)
-                        await loc.click(position=position, timeout=3000)
+                        await loc.scroll_into_view_if_needed(timeout=pacer.ms(1200, minimum=1200, maximum=10000))
+                        await loc.click(position=position, timeout=pacer.ms(3000, minimum=3000, maximum=25000))
                     else:
-                        await loc.click(timeout=3000)
+                        await loc.click(timeout=pacer.ms(3000, minimum=3000, maximum=25000))
                     clicked = True
                 except Exception:
                     clicked = await self._safe_click(loc)
@@ -4426,14 +4684,39 @@ class SparxBot:
                         clicked = True
 
                 # Poll for the effect (navigation, detach, aria-expanded/text change).
-                deadline = loop.time() + max(0.15, float(wait_ms) / 1000.0)
+                # On slow Wi-Fi keep waiting while a navigation is in flight or the
+                # page is still loading: never re-click a page that is mid-load.
+                base_wait_s = max(0.15, pacer.seconds(max(150, float(wait_ms)) / 1000.0, minimum=0.15, maximum=30.0))
+                settle_deadline = loop.time() + base_wait_s
+                busy_grace_s = pacer.seconds(ACTION_MAX_BUSY_WAIT_S, minimum=ACTION_MAX_BUSY_WAIT_S, maximum=80.0)
+                busy_deadline = settle_deadline + busy_grace_s
                 took_effect = False
+                noted_loading = False
                 while True:
                     after = await self._marked_target_state(page, loc)
                     if self._action_took_effect(before, after):
                         took_effect = True
                         break
-                    if loop.time() >= deadline or self.terminate_requested:
+                    if self.terminate_requested:
+                        break
+                    now = loop.time()
+                    nav_pending = bool(nav_watch.pending > 0)
+                    busy = nav_pending or await self._page_is_busy(page)
+                    if busy:
+                        if not noted_loading:
+                            noted_loading = True
+                            add_live_log(
+                                f"Page still loading on this connection — waiting before retrying: {action_name}",
+                                "info",
+                            )
+                        if now >= busy_deadline:
+                            # The load is still in flight after an extended wait: the
+                            # click started it, so never fire a duplicate click.
+                            self._finish_action(action_name, f"{detail or label or action_name} (still loading)")
+                            return True
+                        await page.wait_for_timeout(150)
+                        continue
+                    if now >= settle_deadline:
                         break
                     await page.wait_for_timeout(150)
                 if took_effect:
@@ -4447,8 +4730,15 @@ class SparxBot:
         except Exception:
             return False
         finally:
+            if nav_watch is not None:
+                nav_watch.stop()
             try:
-                await page.evaluate("document.querySelectorAll('[data-ts-click]').forEach(el => el.removeAttribute('data-ts-click'));")
+                await asyncio.wait_for(
+                    page.evaluate(
+                        "document.querySelectorAll('[data-ts-click]').forEach(el => el.removeAttribute('data-ts-click'));"
+                    ),
+                    timeout=self._adaptive_s(5.0, minimum=2.0, maximum=15.0),
+                )
             except Exception:
                 pass
 
@@ -4805,10 +5095,11 @@ class SparxBot:
             pass
 
     async def _first_visible_locator(self, page, selectors, timeout=180):
+        scaled = self._adaptive_ms(timeout, minimum=timeout, maximum=1500)
         for sel in selectors:
             try:
                 loc = page.locator(sel).first
-                if await loc.is_visible(timeout=timeout):
+                if await loc.is_visible(timeout=scaled):
                     return loc
             except Exception:
                 continue
@@ -4834,7 +5125,7 @@ class SparxBot:
             for sel in COOKIE_ACCEPT_SELECTORS:
                 try:
                     loc = frame.locator(sel).first
-                    if not await loc.is_visible(timeout=60):
+                    if not await loc.is_visible(timeout=self._adaptive_ms(60, minimum=60, maximum=300)):
                         continue
                     clicked = await self._safe_click(loc)
                     if not clicked:
@@ -4921,27 +5212,45 @@ class SparxBot:
     # ── SPARX LOGIN STATE MACHINE ───────────────────────────────────
 
     async def _login_page_state(self, page):
-        """Detect where we are from the live DOM: homework | app | select_school | auth | landing | other."""
+        """Detect where we are from the live DOM: homework | app | select_school | auth | landing | other.
+
+        A slow body read (slow PC / slow Wi-Fi) is not treated as an empty page:
+        when the read fails or returns nothing while the document is still
+        loading, ``info["loading"]`` is True so callers wait rather than guess.
+        """
         try:
             url = page.url or ""
             url_low = url.lower()
             host = (urlparse(url).hostname or "").lower()
+            pacer = self._adaptive_timing()
+            loop = asyncio.get_running_loop()
+            started = loop.time()
+            body_low = ""
+            body_failed = False
+            timeout_ms = pacer.ms(LOGIN_STATE_BODY_TIMEOUT_MS, minimum=LOGIN_STATE_BODY_TIMEOUT_MS, maximum=20000)
             try:
-                body_low = (await page.inner_text("body", timeout=2000)).lower()
+                body_low = (await page.inner_text("body", timeout=timeout_ms) or "").lower()
             except Exception:
-                body_low = ""
+                body_failed = True
+            pacer.observe(loop.time() - started, reference_s=0.6)
+            loading = False
+            if body_failed or not body_low.strip():
+                loading = await self._page_is_busy(page)
+            info = {"url": url, "loading": loading}
+            if body_failed:
+                info["error"] = "body read failed"
             if (
                 "homework due" in body_low
                 or "compulsory" in body_low
                 or "/student/homework" in url_low
             ):
-                return "homework", {"url": url}
+                return "homework", info
             if (
                 "selectschool.sparx-learning.com" in host
                 or "select your school" in body_low
                 or ("find your school" in body_low and "log in as a student" not in body_low and "use your sparx login" not in body_low)
             ):
-                return "select_school", {"url": url}
+                return "select_school", info
             has_password = False
             if not host.startswith("auth."):
                 try:
@@ -4954,22 +5263,29 @@ class SparxBot:
                 or "use your sparx login" in body_low
                 or has_password
             ):
-                return "auth", {"url": url}
+                return "auth", info
             if "sparx-learning.com" in host and ("/student/" in url_low or "my homework" in body_low):
-                return "app", {"url": url}
+                return "app", info
             if "sparx-learning.com" in host and ("log in" in body_low or "/login" in url_low):
-                return "landing", {"url": url}
-            return "other", {"url": url}
+                return "landing", info
+            return "other", info
         except Exception as exc:
-            return "other", {"url": "", "error": str(exc)}
+            return "other", {"url": "", "loading": False, "error": str(exc)}
 
     async def _wait_for_login_state(self, page, wanted=None, timeout_ms=4000, exclude=None):
-        """Poll the login state until it is in ``wanted`` (or different from ``exclude``)."""
+        """Poll the login state until it is in ``wanted`` (or different from ``exclude``).
+
+        The wait stretches with observed page latency and while a slow page is
+        still loading, so a sluggish first render is never read as the final state.
+        """
         loop = asyncio.get_running_loop()
-        deadline = loop.time() + max(0.0, float(timeout_ms or 0)) / 1000.0
+        pacer = self._adaptive_timing()
+        scaled_s = pacer.ms(timeout_ms, minimum=timeout_ms, maximum=60000) / 1000.0
+        deadline = loop.time() + scaled_s
+        hard_deadline = deadline + pacer.seconds(LOGIN_PROGRESS_EXTENSION_S, minimum=30.0, maximum=120.0)
         state = "other"
         while True:
-            state, _info = await self._login_page_state(page)
+            state, info = await self._login_page_state(page)
             if wanted is None:
                 if state != exclude:
                     return state
@@ -4977,6 +5293,9 @@ class SparxBot:
                 return state
             if loop.time() >= deadline or self.terminate_requested:
                 return state
+            if info.get("loading"):
+                # Still loading: wait a bit longer, but never forever.
+                deadline = min(hard_deadline, max(deadline, loop.time() + pacer.seconds(1.5, minimum=1.5, maximum=8.0)))
             await page.wait_for_timeout(200)
 
     async def _login_error_text(self, page):
@@ -5002,8 +5321,8 @@ class SparxBot:
         ):
             try:
                 loc = page.locator(sel).first
-                if await loc.is_visible(timeout=120):
-                    txt = re.sub(r"\s+", " ", (await loc.inner_text() or "")).strip()
+                if await loc.is_visible(timeout=self._adaptive_ms(120, minimum=120, maximum=1500)):
+                    txt = re.sub(r"\s+", " ", (await loc.inner_text(timeout=self._adaptive_ms(1500, minimum=1000, maximum=8000)) or "")).strip()
                     if txt:
                         return txt[:300]
             except Exception:
@@ -5057,18 +5376,20 @@ class SparxBot:
     async def _fill_and_verify(self, locator, value):
         """Type a value with real key events (React ignores programmatic fill) and verify it stuck."""
         value = str(value)
+        pacer = self._adaptive_timing()
+        loop = asyncio.get_running_loop()
         try:
             if await locator.input_value() == value:
                 return True
         except Exception:
             pass
-        for _attempt in range(2):
+        for _attempt in range(3):
             try:
-                await locator.scroll_into_view_if_needed(timeout=1200)
+                await locator.scroll_into_view_if_needed(timeout=pacer.ms(1200, minimum=1200, maximum=10000))
             except Exception:
                 pass
             try:
-                await locator.click(timeout=2000)
+                await locator.click(timeout=pacer.ms(2000, minimum=2000, maximum=15000))
             except Exception:
                 await self._safe_click(locator)
             try:
@@ -5086,12 +5407,17 @@ class SparxBot:
                     await locator.fill(value)
                 except Exception:
                     return False
-            try:
-                if await locator.input_value() == value:
-                    return True
-            except Exception:
-                pass
-            await asyncio.sleep(0.15)
+            # A slow PC may take a moment to commit the typed value into React state.
+            verify_deadline = loop.time() + pacer.seconds(0.6, minimum=0.15, maximum=5.0)
+            while True:
+                try:
+                    if await locator.input_value() == value:
+                        return True
+                except Exception:
+                    pass
+                if loop.time() >= verify_deadline:
+                    break
+                await asyncio.sleep(0.05)
         return False
 
     async def _select_school(self, page):
@@ -5104,6 +5430,7 @@ class SparxBot:
             return False
         school_name = str(self.cfg["school"]).strip()
         loop = asyncio.get_running_loop()
+        pacer = self._adaptive_timing()
 
         async def _continue_btn():
             btn = page.locator(
@@ -5111,14 +5438,14 @@ class SparxBot:
                 "button:visible:has-text('Confirm'), button:visible:has-text('Next')"
             ).first
             try:
-                if await btn.is_visible(timeout=250):
+                if await btn.is_visible(timeout=pacer.ms(250, minimum=250, maximum=3000)):
                     return btn
             except Exception:
                 pass
             return None
 
         async def _left_school_page(timeout_ms):
-            deadline = loop.time() + timeout_ms / 1000.0
+            deadline = loop.time() + pacer.seconds(max(0.1, float(timeout_ms) / 1000.0), minimum=0.1, maximum=120.0)
             state = "select_school"
             while loop.time() < deadline and not self.terminate_requested:
                 state, _ = await self._login_page_state(page)
@@ -5148,9 +5475,9 @@ class SparxBot:
                     continue
 
                 option = None
-                nudge_at = loop.time() + 2.0
+                nudge_at = loop.time() + pacer.seconds(2.0, minimum=2.0, maximum=15.0)
                 nudged = False
-                deadline = loop.time() + 6.0
+                deadline = loop.time() + pacer.seconds(6.0, minimum=6.0, maximum=45.0)
                 while loop.time() < deadline and not self.terminate_requested:
                     option = await self._first_visible_locator(page, SCHOOL_OPTION_SELECTORS, timeout=120)
                     if option is not None:
@@ -5175,11 +5502,11 @@ class SparxBot:
                     # Real mouse click on the actual `_SchoolResult_` option — never the wrapper.
                     for click_try in range(2):
                         try:
-                            await option.scroll_into_view_if_needed(timeout=1000)
+                            await option.scroll_into_view_if_needed(timeout=pacer.ms(1000, minimum=1000, maximum=8000))
                         except Exception:
                             pass
                         try:
-                            await option.click(timeout=3000)
+                            await option.click(timeout=pacer.ms(3000, minimum=3000, maximum=20000))
                             break
                         except Exception:
                             await self._handle_cookies(page)
@@ -5191,14 +5518,14 @@ class SparxBot:
                                 await self._safe_click(option)
 
                     # Verify the choice took effect before pressing anything else.
-                    verify_deadline = loop.time() + 2.5
+                    verify_deadline = loop.time() + pacer.seconds(2.5, minimum=2.5, maximum=20.0)
                     while loop.time() < verify_deadline and not self.terminate_requested:
                         state, _ = await self._login_page_state(page)
                         if state != "select_school":
                             chosen = True
                             break
                         try:
-                            input_still_visible = await school_input.is_visible(timeout=100)
+                            input_still_visible = await school_input.is_visible(timeout=pacer.ms(100, minimum=100, maximum=1200))
                         except Exception:
                             input_still_visible = False
                         if not input_still_visible:
@@ -5243,7 +5570,7 @@ class SparxBot:
 
         continue_btn = await _continue_btn()
         if continue_btn is not None:
-            enable_deadline = loop.time() + 3.0
+            enable_deadline = loop.time() + pacer.seconds(3.0, minimum=3.0, maximum=25.0)
             enabled = False
             while loop.time() < enable_deadline and not self.terminate_requested:
                 if await self._is_button_enabled(continue_btn):
@@ -5268,17 +5595,35 @@ class SparxBot:
         self._login_submit_sig = (str(username), str(password))
 
     async def _wait_for_login_result(self, page, timeout_ms=9000):
-        """Wait for Sparx to accept/reject a submitted login: 'success' | 'invalid' | 'pending'."""
+        """Wait for Sparx to accept/reject a submitted login: 'success' | 'invalid' | 'pending'.
+
+        The wait scales with observed page latency. A transient DOM read failure
+        during a slow page load is never mistaken for a successful login.
+        """
         loop = asyncio.get_running_loop()
-        deadline = loop.time() + timeout_ms / 1000.0
+        pacer = self._adaptive_timing()
+        effective_ms = pacer.ms(timeout_ms, minimum=max(0, timeout_ms), maximum=90000)
+        deadline = loop.time() + effective_ms / 1000.0
         while loop.time() < deadline and not self.terminate_requested:
             err = await self._login_error_text(page)
             if err:
                 return "invalid"
             state, info = await self._login_page_state(page)
             url_low = str(info.get("url", "")).lower()
-            if state != "auth" and "auth.sparx-learning.com" not in url_low:
-                # OAuth redirect chain started or the app/homework page is already showing.
+            loading = bool(info.get("loading"))
+            error_url = any(url_low.startswith(prefix) for prefix in BROWSER_ERROR_URL_PREFIXES)
+            if state == "other" and loading:
+                # Document still loading/re-rendering on a slow connection: keep waiting.
+                await page.wait_for_timeout(250)
+                continue
+            if state == "other" and (not url_low or error_url):
+                # Could not read the page this round; do not assume the login succeeded.
+                await page.wait_for_timeout(250)
+                continue
+            if state in ("homework", "app", "select_school", "landing"):
+                return "success"
+            if state != "auth" and url_low and "auth.sparx-learning.com" not in url_low:
+                # OAuth redirect chain left the auth host.
                 return "success"
             await page.wait_for_timeout(250)
         return "pending"
@@ -5298,6 +5643,7 @@ class SparxBot:
             return "incomplete"
 
         loop = asyncio.get_running_loop()
+        pacer = self._adaptive_timing()
         await self._handle_cookies(page)
         err = await self._login_error_text(page)
         if err:
@@ -5307,9 +5653,11 @@ class SparxBot:
         # This prevents the username leaking into the school-search or another text input.
         user_input = None
         pass_input = None
-        deadline = loop.time() + 7.0
+        fields_started = loop.time()
+        deadline = fields_started + pacer.seconds(7.0, minimum=7.0, maximum=45.0)
+        hard_deadline = fields_started + pacer.seconds(45.0, minimum=45.0, maximum=120.0)
         while loop.time() < deadline and not self.terminate_requested:
-            state, _ = await self._login_page_state(page)
+            state, info = await self._login_page_state(page)
             if state == "select_school":
                 return "pending"
             if state in ("homework", "app"):
@@ -5319,16 +5667,28 @@ class SparxBot:
                 pass_input = await self._first_visible_locator(page, PASSWORD_INPUT_SELECTORS, timeout=150)
                 if user_input is not None and pass_input is not None:
                     break
+                if info.get("loading") or await self._page_is_busy(page):
+                    # Slow PC/Wi-Fi: the login form is still rendering.
+                    deadline = min(hard_deadline, max(deadline, loop.time() + 1.5))
             await page.wait_for_timeout(250)
         if user_input is None or pass_input is None:
             return "incomplete"
 
         # If a click was sent moments ago, wait for its outcome instead of double-submitting.
+        # The guard is generous on slow connections so a pending auth redirect is
+        # never mistaken for a lost click and re-submitted.
         now = loop.time()
         sig = (username, password)
-        if self._login_submit_sig == sig and 0.0 <= now - self._login_submit_at < 12.0:
-            remaining_ms = max(600, int((12.0 - (now - self._login_submit_at)) * 1000))
+        guard_s = min(120.0, max(LOGIN_SUBMIT_GUARD_S, LOGIN_SUBMIT_GUARD_S * pacer.factor))
+        elapsed = now - self._login_submit_at
+        if self._login_submit_sig == sig and 0.0 <= elapsed < guard_s:
+            remaining_ms = max(600, int((guard_s - elapsed) * 1000))
             return await self._wait_for_login_result(page, timeout_ms=min(3500, remaining_ms))
+        if self._login_submit_sig == sig and 0.0 <= elapsed and await self._page_is_busy(page):
+            # Guard elapsed but the browser is still loading the auth redirect:
+            # extend the guard rather than typing/clicking a second time.
+            self._login_submit_at = now
+            return await self._wait_for_login_result(page, timeout_ms=min(3500, int(guard_s * 1000)))
 
         await self._update_hud(page, "Entering username...")
         self._begin_action("login:fill_username", "Type saved Sparx username", page)
@@ -5352,7 +5712,11 @@ class SparxBot:
         login_btn = await self._find_login_button(page)
         enabled = False
         if login_btn is not None:
-            enable_deadline = loop.time() + LOGIN_BUTTON_ENABLE_TIMEOUT_S
+            enable_deadline = loop.time() + pacer.seconds(
+                LOGIN_BUTTON_ENABLE_TIMEOUT_S,
+                minimum=LOGIN_BUTTON_ENABLE_TIMEOUT_S,
+                maximum=60.0,
+            )
             while loop.time() < enable_deadline and not self.terminate_requested:
                 if await self._is_button_enabled(login_btn):
                     enabled = True
@@ -5411,27 +5775,65 @@ class SparxBot:
         Every stage (landing -> school picker -> auth form -> homework/app) is
         detected from the DOM and checkpointed. Calling this again after an
         interruption redoes only the unfinished step, so it is safe to re-enter.
+
+        Slow Wi-Fi / slow PCs: opening Sparx retries with backoff, the overall
+        deadline extends on real progress or while the page is still loading,
+        and slow first renders are waited out instead of being misread.
         """
         await self._update_hud(page, "Opening Sparx Maths...")
         self.login_complete = False
         self._login_blocked_error = ""
         loop = asyncio.get_running_loop()
-        if initial_nav:
+        pacer = self._adaptive_timing()
+        started_at = loop.time()
+        max_deadline = started_at + LOGIN_MAX_TOTAL_TIMEOUT_S
+        deadline = started_at + LOGIN_TOTAL_TIMEOUT_S
+        reload_attempts = 0
+        last_state = None
+        last_loading_hud = 0.0
+
+        def _extend_for_progress(extension_s=LOGIN_PROGRESS_EXTENSION_S):
+            nonlocal deadline
+            deadline = min(max_deadline, max(deadline, loop.time() + float(extension_s)))
+
+        async def _open_sparx():
             self._begin_action("login:open_sparx", "Open Sparx Maths", page)
-            try:
-                await page.goto(SPARX_URL, wait_until="domcontentloaded", timeout=35000)
-            except Exception as exc:
-                add_live_log(f"Sparx page load was interrupted: {exc}", "error")
+            ok, err = await self._goto_with_retry(
+                page,
+                SPARX_URL,
+                wait_until="domcontentloaded",
+                timeout_ms=LOGIN_NAV_TIMEOUT_MS,
+                attempts=LOGIN_NAV_ATTEMPTS,
+                action_name="Opening Sparx Maths",
+            )
+            if ok:
+                _extend_for_progress()
+            elif err and err != "cancelled":
+                add_live_log(f"Sparx page load was interrupted: {err}", "error")
             await page.wait_for_timeout(1000)
 
-        state, _ = await self._login_page_state(page)
-        if state == "other":
-            state = await self._wait_for_login_state(page, None, timeout_ms=2500, exclude="other")
-        if state in ("homework", "app"):
-            await self._mark_logged_in(page)
-            return True
+        if initial_nav:
+            await _open_sparx()
 
-        deadline = loop.time() + 75.0
+        # The initial load/retries may have used most of the opening budget; the
+        # state machine gets a fresh (still bounded) window once the page is open.
+        started_at = loop.time()
+        max_deadline = started_at + LOGIN_MAX_TOTAL_TIMEOUT_S
+        deadline = started_at + LOGIN_TOTAL_TIMEOUT_S
+
+        if not self.terminate_requested:
+            state, info = await self._login_page_state(page)
+            if (
+                state == "other"
+                and not info.get("loading")
+                and not await self._page_is_busy(page)
+                and not await self._is_browser_error_page(page)
+            ):
+                state = await self._wait_for_login_state(page, None, timeout_ms=2500, exclude="other")
+            if state in ("homework", "app"):
+                await self._mark_logged_in(page)
+                return True
+
         while not self.terminate_requested and not page.is_closed() and loop.time() < deadline:
             await self._wait_if_paused(page)
             if self.terminate_requested or page.is_closed():
@@ -5440,12 +5842,43 @@ class SparxBot:
                 await self._handle_cookies(page)
             except Exception:
                 pass
-            state, _info = await self._login_page_state(page)
+            state, info = await self._login_page_state(page)
             if state in ("homework", "app"):
                 await self._mark_logged_in(page)
                 return True
+            if state != last_state:
+                if last_state is not None:
+                    _extend_for_progress()
+                last_state = state
+            page_busy = await self._page_is_busy(page)
+            loading = bool(info.get("loading")) or (state in ("other", "landing") and page_busy)
+            if loading:
+                _extend_for_progress()
+                if loop.time() - last_loading_hud >= 10.0:
+                    last_loading_hud = loop.time()
+                    await self._update_hud(page, "Sparx is still loading on this connection — waiting...")
+                await page.wait_for_timeout(400)
+                continue
+            if state == "other" and await self._is_browser_error_page(page):
+                if reload_attempts < 2 and not self.terminate_requested:
+                    reload_attempts += 1
+                    add_live_log("Sparx connection error page detected — reloading...", "info")
+                    _extend_for_progress()
+                    await self._goto_with_retry(
+                        page,
+                        SPARX_URL,
+                        wait_until="domcontentloaded",
+                        timeout_ms=LOGIN_NAV_TIMEOUT_MS,
+                        attempts=2,
+                        action_name="Reloading Sparx",
+                    )
+                    await page.wait_for_timeout(500)
+                    continue
+                await page.wait_for_timeout(1000)
+                continue
             if state == "select_school":
-                await self._select_school(page)
+                if await self._select_school(page):
+                    _extend_for_progress()
                 await page.wait_for_timeout(700)
                 continue
             if state == "auth":
@@ -5458,11 +5891,13 @@ class SparxBot:
                     add_live_log(f"Login failed: {err}", "error")
                     return False
                 if result == "success":
+                    _extend_for_progress()
                     await self._update_hud(page, "Login accepted — opening Sparx...")
                 await page.wait_for_timeout(900)
                 continue
             if state == "landing":
-                await self._click_landing_login(page)
+                if await self._click_landing_login(page):
+                    _extend_for_progress()
                 await page.wait_for_timeout(900)
                 continue
             await page.wait_for_timeout(700)
@@ -5810,7 +6245,14 @@ class SparxBot:
                 pass
 
         await self._update_hud(page, "Returning to homework list...")
-        await page.goto("https://maths.sparx-learning.com/student/homework?pkg_type=homework", wait_until="domcontentloaded", timeout=20000)
+        await self._goto_with_retry(
+            page,
+            "https://maths.sparx-learning.com/student/homework?pkg_type=homework",
+            wait_until="domcontentloaded",
+            timeout_ms=20000,
+            attempts=2,
+            action_name="Returning to homework list",
+        )
         await page.wait_for_timeout(1400)
         return True
 
@@ -9224,7 +9666,9 @@ class SparxBot:
 
                         body = ""
                         try:
-                            body = (await page.inner_text("body")).lower()
+                            body = (
+                                await page.inner_text("body", timeout=self._adaptive_ms(8000, minimum=5000, maximum=30000))
+                            ).lower()
                         except Exception:
                             pass
                         url = page.url.lower()

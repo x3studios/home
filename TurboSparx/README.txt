@@ -1,4 +1,4 @@
-TurboSparx [v0.9.6] - Quick Start
+TurboSparx [v0.9.7] - Quick Start
 =================================
 
 HOW TO RUN
@@ -27,6 +27,9 @@ WHAT YOU GET
   and taskbar visible, never borderless fullscreen). It accepts the login
   cookie banner, picks your school, signs in, and redoes the last step if a
   login or homework click is interrupted.
+- Slow Wi-Fi and older PCs are handled automatically: waits stretch with the
+  observed connection speed, page loads retry with backoff, and a page that is
+  still loading is never mistaken for a failed click or a rejected login.
 
 GOOD TO KNOW
 - Windows 10/11 only for now. macOS, Android and iOS are planned later.

@@ -128,6 +128,10 @@ class FakePage:
         self.selector_log = []
         self.evaluated = []
         self.goto_calls = []
+        self.goto_timeouts = []
+        self.goto_failures = []
+        self.ready_state = None
+        self.listeners = {}
         self.on_wait = None
         self.marked = FakeLocator(self, "[data-ts-click='1']", visible=True)
         self.marked.state = {"visible": True, "expanded": None, "text": ""}
@@ -162,14 +166,33 @@ class FakePage:
 
     async def evaluate(self, script, arg=None):
         self.evaluated.append(script)
+        if "readyState" in script:
+            return self.ready_state
         return False
 
     async def goto(self, url, wait_until=None, timeout=None):
         self.goto_calls.append(url)
+        self.goto_timeouts.append(timeout)
+        if self.goto_failures:
+            failure = self.goto_failures.pop(0)
+            if failure:
+                raise RuntimeError(failure)
         self.url = url
 
     def is_closed(self):
         return self.closed
+
+    def on(self, event, handler):
+        self.listeners.setdefault(event, []).append(handler)
+
+    def remove_listener(self, event, handler):
+        handlers = self.listeners.get(event, [])
+        if handler in handlers:
+            handlers.remove(handler)
+
+    def emit(self, event, *args):
+        for handler in list(self.listeners.get(event, [])):
+            handler(*args)
 
 
 def _make_bot(tmp_path, monkeypatch, cfg=None):
@@ -836,3 +859,362 @@ def test_login_reports_invalid_credentials_once_and_never_resubmits(tmp_path, mo
     assert obj._login_blocked_error == INVALID_MSG
     assert user.typed == [] and password.typed == [] and login.click_calls == []
     assert obj.hud == ["Opening Sparx Maths...", f"Login failed: {INVALID_MSG}"]
+
+
+# ---------------------------------------------------------------------------
+# Slow Wi-Fi / slow PC adaptive waiting
+# ---------------------------------------------------------------------------
+
+
+def test_adaptive_timing_scales_waits_from_observed_latency():
+    timing = bot.AdaptiveTiming()
+    assert timing.factor == 1.0
+    assert timing.ms(3500) == 3500
+    assert timing.seconds(7.0) == 7.0
+
+    timing.observe(6.0, reference_s=1.0)
+    assert timing.factor == bot.ADAPTIVE_MAX_FACTOR
+    assert timing.ms(1000) == 8000
+    assert timing.ms(1000, maximum=5000) == 5000
+    assert timing.seconds(2.0, minimum=1.0, maximum=60.0) == 16.0
+
+    for _ in range(400):
+        timing.observe(0.05, reference_s=1.0)
+    assert timing.factor == 1.0
+
+    timing.observe(3.0, reference_s=1.0)  # ratio 3 -> 1 + (3-1)*1.5 = 4
+    assert timing.factor == 4.0
+
+
+def test_safe_click_scales_click_timeouts_with_network_latency(tmp_path, monkeypatch):
+    obj = _make_bot(tmp_path, monkeypatch)
+    obj._adaptive_timing().factor = 2.0
+    btn = FakeLocator(FakePage(), visible=True, enabled=True)
+    btn.raise_on_click = True
+    assert asyncio.run(obj._safe_click(btn)) is True
+    assert btn.click_calls == [
+        {"position": None, "timeout": 7000, "force": False},
+        {"position": None, "timeout": 5000, "force": True},
+        {"dom": True},
+    ]
+
+
+def test_slow_body_read_is_reported_as_loading_and_waited_out(tmp_path, monkeypatch):
+    class SlowLoadPage(FakePage):
+        def __init__(self):
+            super().__init__(url="https://maths.sparx-learning.com/", body="")
+            self.ready_state = "loading"
+            self.fail_reads = 2
+
+        async def inner_text(self, selector, timeout=None):
+            if selector == "body" and self.fail_reads > 0:
+                self.fail_reads -= 1
+                raise RuntimeError("body not ready")
+            return await super().inner_text(selector, timeout)
+
+        async def wait_for_timeout(self, ms):
+            await super().wait_for_timeout(ms)
+            if self.fail_reads == 0:
+                self.ready_state = "complete"
+                self.body = "Homework due Friday"
+
+    obj = _make_bot(tmp_path, monkeypatch)
+    page = SlowLoadPage()
+    state, info = asyncio.run(obj._login_page_state(page))
+    assert state == "other"
+    assert info["loading"] is True
+    state = asyncio.run(obj._wait_for_login_state(page, wanted=("homework",), timeout_ms=200))
+    assert state == "homework"
+
+
+def test_click_marked_target_waits_for_slow_loading_page_before_retrying(tmp_path, monkeypatch):
+    obj = _make_bot(tmp_path, monkeypatch)
+    logs = []
+    monkeypatch.setattr(bot, "add_live_log", lambda msg, level="info": logs.append((level, msg)))
+
+    class SlowPage(FakePage):
+        def __init__(self):
+            super().__init__(url="https://app.sparx-learning.com/student/homework")
+            self.ready_state = "loading"
+            self.waits = 0
+            self.marked.state = {"visible": True, "expanded": "false", "text": "Latest homework"}
+
+        async def wait_for_timeout(self, ms):
+            self.waits += 1
+            await asyncio.sleep(0.002)
+            if self.waits >= 3:
+                self.ready_state = "complete"
+                self.marked.state = dict(self.marked.state, expanded="true")
+
+    page = SlowPage()
+    ok = asyncio.run(
+        obj._click_marked_target(
+            page, action_name="Open latest homework", detail="Latest homework", wait_ms=10, attempts=3
+        )
+    )
+    assert ok is True
+    assert len(page.marked.click_calls) == 1
+    assert any("still loading on this connection" in msg for _lvl, msg in logs)
+    assert not any("had no effect" in msg for _lvl, msg in logs)
+    saved = obj._load_flow_checkpoint()
+    assert saved["pending"] is False
+    assert "still loading" not in saved["action"]
+
+
+def test_click_marked_target_never_reclicks_while_load_stays_in_flight(tmp_path, monkeypatch):
+    obj = _make_bot(tmp_path, monkeypatch)
+    monkeypatch.setattr(bot, "ACTION_MAX_BUSY_WAIT_S", 0.02)
+    page = FakePage(url="https://app.sparx-learning.com/student/homework")
+    page.ready_state = "loading"
+    page.marked.state = {"visible": True, "expanded": "false", "text": "Latest homework"}
+
+    async def slow_wait(ms):
+        await asyncio.sleep(0.005)
+
+    page.wait_for_timeout = slow_wait
+    ok = asyncio.run(
+        obj._click_marked_target(
+            page, action_name="Open latest homework", detail="Latest homework", wait_ms=10, attempts=3
+        )
+    )
+    assert ok is True
+    assert len(page.marked.click_calls) == 1
+    saved = obj._load_flow_checkpoint()
+    assert saved["pending"] is False
+    assert "still loading" in saved["action"]
+
+
+def test_click_marked_target_waits_for_in_flight_navigation_request(tmp_path, monkeypatch):
+    obj = _make_bot(tmp_path, monkeypatch)
+
+    class FakeRequest:
+        def is_navigation_request(self):
+            return True
+
+    class NavPage(FakePage):
+        def __init__(self):
+            super().__init__(url="https://app.sparx-learning.com/student/homework")
+            self.ready_state = "complete"
+            self.req = FakeRequest()
+            self.request_started = False
+            self.waits = 0
+            self.marked.state = {"visible": True, "expanded": None, "text": "Open task"}
+
+        async def wait_for_timeout(self, ms):
+            self.waits += 1
+            await asyncio.sleep(0.002)
+            if self.waits == 2:
+                self.emit("requestfinished", self.req)
+                self.marked.state = dict(self.marked.state, text="Opened task")
+
+    page = NavPage()
+
+    def on_click(locator):
+        page.request_started = True
+        page.emit("request", page.req)
+
+    page.marked.on_click = on_click
+    ok = asyncio.run(obj._click_marked_target(page, action_name="Open next task", wait_ms=10, attempts=3))
+    assert ok is True
+    assert page.request_started is True
+    assert len(page.marked.click_calls) == 1
+    saved = obj._load_flow_checkpoint()
+    assert saved["pending"] is False
+    assert "still loading" not in saved["action"]
+    assert all(handlers == [] for handlers in page.listeners.values())
+
+
+def test_goto_with_retry_retries_failed_load_and_stops_on_success(tmp_path, monkeypatch):
+    obj = _make_bot(tmp_path, monkeypatch)
+    logs = []
+    monkeypatch.setattr(bot, "add_live_log", lambda msg, level="info": logs.append((level, msg)))
+    page = FakePage(url="about:blank", body="")
+    page.goto_failures = ["Page.goto: Timeout 35000ms exceeded.", ""]
+    ok, err = asyncio.run(obj._goto_with_retry(page, bot.SPARX_URL, timeout_ms=1000, attempts=3))
+    assert ok is True and err == ""
+    assert page.goto_calls == [bot.SPARX_URL, bot.SPARX_URL]
+    assert any("did not load yet" in msg for _lvl, msg in logs)
+    assert obj._adaptive_timing().samples >= 2
+
+
+def test_goto_with_retry_gives_up_after_bounded_attempts(tmp_path, monkeypatch):
+    obj = _make_bot(tmp_path, monkeypatch)
+    page = FakePage(url="about:blank", body="")
+    page.goto_failures = [
+        "ERR_INTERNET_DISCONNECTED",
+        "ERR_INTERNET_DISCONNECTED",
+        "ERR_INTERNET_DISCONNECTED",
+    ]
+    ok, err = asyncio.run(obj._goto_with_retry(page, bot.SPARX_URL, timeout_ms=1000, attempts=2))
+    assert ok is False
+    assert "ERR_INTERNET_DISCONNECTED" in err
+    assert len(page.goto_calls) == 2
+
+
+def test_goto_with_retry_retries_browser_error_page(tmp_path, monkeypatch):
+    obj = _make_bot(tmp_path, monkeypatch)
+
+    class ErrorPage(FakePage):
+        async def goto(self, url, wait_until=None, timeout=None):
+            self.goto_calls.append(url)
+            self.goto_timeouts.append(timeout)
+            self.url = url
+            self.body = "This site can't be reached" if len(self.goto_calls) == 1 else "Homework due Friday"
+
+    page = ErrorPage()
+    ok, err = asyncio.run(obj._goto_with_retry(page, bot.SPARX_URL, timeout_ms=1000, attempts=3))
+    assert ok is True and err == ""
+    assert len(page.goto_calls) == 2
+
+
+def test_login_retries_interrupted_first_load_then_marks_ready(tmp_path, monkeypatch):
+    obj = _make_bot(tmp_path, monkeypatch)
+    page = FakePage(url="about:blank", body="Homework due Friday")
+    page.goto_failures = ["Page.goto: Timeout 35000ms exceeded.", ""]
+    assert asyncio.run(obj._login(page)) is True
+    assert page.goto_calls == [bot.SPARX_URL, bot.SPARX_URL]
+    assert obj.login_complete is True
+
+
+def test_login_extends_deadline_while_slow_page_is_loading(tmp_path, monkeypatch):
+    obj = _make_bot(tmp_path, monkeypatch)
+    monkeypatch.setattr(bot, "LOGIN_TOTAL_TIMEOUT_S", 0.03)
+    monkeypatch.setattr(bot, "LOGIN_PROGRESS_EXTENSION_S", 1.0)
+    monkeypatch.setattr(bot, "LOGIN_MAX_TOTAL_TIMEOUT_S", 5.0)
+
+    class LoadingLoginPage(FakePage):
+        def __init__(self):
+            super().__init__(url="https://maths.sparx-learning.com/", body="")
+            self.ready_state = "loading"
+            self.waits = 0
+
+        async def wait_for_timeout(self, ms):
+            self.waits += 1
+            await asyncio.sleep(0.015)
+            if self.waits >= 5:
+                self.ready_state = "complete"
+                self.body = "Homework due Friday"
+
+    page = LoadingLoginPage()
+    assert asyncio.run(obj._login(page, initial_nav=False)) is True
+    assert obj.login_complete is True
+    assert "Signed in to Sparx." in obj.hud
+    assert page.waits >= 5
+
+
+def test_login_reloads_browser_error_page_then_recovers(tmp_path, monkeypatch):
+    obj = _make_bot(tmp_path, monkeypatch)
+
+    class ErrorThenHomePage(FakePage):
+        def __init__(self):
+            super().__init__(url="chrome-error://chromewebdata/", body="This site can't be reached")
+
+        async def goto(self, url, wait_until=None, timeout=None):
+            self.goto_calls.append(url)
+            self.goto_timeouts.append(timeout)
+            self.url = url
+            self.body = "Homework due Friday"
+
+    page = ErrorThenHomePage()
+    assert asyncio.run(obj._login(page, initial_nav=False)) is True
+    assert page.goto_calls == [bot.SPARX_URL]
+    assert obj.login_complete is True
+    assert "Signed in to Sparx." in obj.hud
+
+
+def test_submit_login_form_keeps_guard_open_for_slow_pending_auth(tmp_path, monkeypatch):
+    obj = _make_bot(tmp_path, monkeypatch)
+    page, user, password, login, error = _auth_page()
+    waited = []
+
+    async def fake_wait(p, timeout_ms=9000):
+        waited.append(timeout_ms)
+        return "pending"
+
+    monkeypatch.setattr(obj, "_wait_for_login_result", fake_wait)
+
+    async def scenario():
+        obj._login_submit_sig = ("pupil01", "correcthorse")
+        obj._login_submit_at = asyncio.get_running_loop().time() - 20.0
+        return await obj._submit_login_form(page)
+
+    assert asyncio.run(scenario()) == "pending"
+    assert waited == [3500]
+    assert user.typed == [] and password.typed == []
+    assert user.click_calls == [] and password.click_calls == []
+    assert login.click_calls == []
+
+
+def test_submit_login_form_extends_expired_guard_while_auth_redirect_is_loading(tmp_path, monkeypatch):
+    obj = _make_bot(tmp_path, monkeypatch)
+    page, user, password, login, error = _auth_page()
+    page.ready_state = "loading"
+    waited = []
+
+    async def fake_wait(p, timeout_ms=9000):
+        waited.append(timeout_ms)
+        return "pending"
+
+    monkeypatch.setattr(obj, "_wait_for_login_result", fake_wait)
+
+    async def scenario():
+        before = asyncio.get_running_loop().time()
+        obj._login_submit_sig = ("pupil01", "correcthorse")
+        obj._login_submit_at = before - 60.0
+        return await obj._submit_login_form(page)
+
+    assert asyncio.run(scenario()) == "pending"
+    assert waited == [3500]
+    assert user.typed == [] and password.typed == []
+    assert login.click_calls == []
+    assert obj._login_submit_at > 0.0
+
+
+def test_wait_for_login_result_does_not_treat_unreadable_slow_page_as_success(tmp_path, monkeypatch):
+    obj = _make_bot(tmp_path, monkeypatch)
+
+    class UnreadableAuthPage(FakePage):
+        def __init__(self):
+            super().__init__(url="https://auth.sparx-learning.com/oauth2/auth", body="")
+            self.ready_state = "loading"
+
+        async def inner_text(self, selector, timeout=None):
+            if selector == "body":
+                raise RuntimeError("still rendering")
+            return await super().inner_text(selector, timeout)
+
+        async def wait_for_timeout(self, ms):
+            await asyncio.sleep(0.002)
+
+    page = UnreadableAuthPage()
+    assert asyncio.run(obj._wait_for_login_result(page, timeout_ms=60)) == "pending"
+
+
+def test_wait_for_login_result_survives_transient_read_failure_then_succeeds(tmp_path, monkeypatch):
+    obj = _make_bot(tmp_path, monkeypatch)
+
+    class FlakyAuthPage(FakePage):
+        def __init__(self):
+            super().__init__(
+                url="https://auth.sparx-learning.com/oauth2/auth",
+                body="Log in as a student or teacher",
+            )
+            self.ready_state = "complete"
+            self.fail_reads = 3
+
+        async def inner_text(self, selector, timeout=None):
+            if selector == "body" and self.fail_reads > 0:
+                self.fail_reads -= 1
+                self.ready_state = "loading"
+                raise RuntimeError("slow render")
+            return await super().inner_text(selector, timeout)
+
+        async def wait_for_timeout(self, ms):
+            await super().wait_for_timeout(ms)
+            if self.fail_reads == 0:
+                self.ready_state = "complete"
+                self.url = "https://app.sparx-learning.com/student/homework"
+                self.body = "Homework due Friday"
+
+    page = FlakyAuthPage()
+    assert asyncio.run(obj._wait_for_login_result(page, timeout_ms=1000)) == "success"
