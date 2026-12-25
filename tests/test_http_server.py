@@ -38,6 +38,44 @@ def _write_update_zip(path, version="0.10.0"):
     return path
 
 
+LAUNCHER_DIR = Path(__file__).resolve().parents[1] / "TurboSparx" / "launcher"
+
+
+def _make_shortcut(path, target, arguments, working_dir, icon):
+    result = subprocess.run(
+        ["powershell.exe", "-NoLogo", "-NoProfile", "-ExecutionPolicy", "Bypass", "-Command",
+         "$s = (New-Object -ComObject WScript.Shell).CreateShortcut($env:TARGET_LNK);"
+         "$s.TargetPath = $env:TARGET_PATH; $s.Arguments = $env:TARGET_ARGS;"
+         "$s.WorkingDirectory = $env:TARGET_CWD; $s.IconLocation = $env:TARGET_ICON;"
+         "$s.Save()"],
+        env={
+            **os.environ,
+            "TARGET_LNK": str(path),
+            "TARGET_PATH": str(target),
+            "TARGET_ARGS": arguments,
+            "TARGET_CWD": str(working_dir),
+            "TARGET_ICON": icon,
+        },
+        capture_output=True, text=True, timeout=60,
+    )
+    assert result.returncode == 0, result.stderr
+
+
+def _read_shortcut(path):
+    output = path.with_suffix(".read.txt")
+    result = subprocess.run(
+        ["powershell.exe", "-NoLogo", "-NoProfile", "-ExecutionPolicy", "Bypass", "-Command",
+         "$s = (New-Object -ComObject WScript.Shell).CreateShortcut($env:TARGET_LNK);"
+         "[System.IO.File]::WriteAllLines($env:SHORTCUT_OUT, "
+         "@($s.TargetPath, $s.Arguments, $s.WorkingDirectory, $s.IconLocation), [System.Text.Encoding]::UTF8)"],
+        env={**os.environ, "TARGET_LNK": str(path), "SHORTCUT_OUT": str(output)},
+        capture_output=True, text=True, timeout=60,
+    )
+    assert result.returncode == 0, result.stderr
+    target, arguments, working_dir, icon = output.read_text(encoding="utf-8-sig").splitlines()[:4]
+    return {"target": target, "arguments": arguments, "working_dir": working_dir, "icon": icon}
+
+
 @pytest.fixture
 def app_env(tmp_path, monkeypatch):
     """Redirect every machine-local state path into a temporary directory."""
@@ -1296,23 +1334,13 @@ def test_update_helper_renames_versioned_install_folder_and_updates_shortcuts(tm
     shortcuts = tmp_path / "shortcuts"
     shortcuts.mkdir()
     shortcut_path = shortcuts / "TurboSparx.lnk"
-    create = subprocess.run(
-        ["powershell.exe", "-NoLogo", "-NoProfile", "-ExecutionPolicy", "Bypass", "-Command",
-         "$s = (New-Object -ComObject WScript.Shell).CreateShortcut($env:TARGET_LNK);"
-         "$s.TargetPath = $env:TARGET_PATH; $s.Arguments = $env:TARGET_ARGS;"
-         "$s.WorkingDirectory = $env:TARGET_CWD; $s.IconLocation = $env:TARGET_ICON;"
-         "$s.Save()"],
-        env={
-            **os.environ,
-            "TARGET_LNK": str(shortcut_path),
-            "TARGET_PATH": str(old_root / "run.bat"),
-            "TARGET_ARGS": f'--root "{old_root}"',
-            "TARGET_CWD": str(old_root),
-            "TARGET_ICON": f"{old_root / 'image.png'},0",
-        },
-        capture_output=True, text=True, timeout=60,
+    _make_shortcut(
+        shortcut_path,
+        old_root / "run.bat",
+        f'--root "{old_root}"',
+        old_root,
+        f"{old_root / 'image.png'},0",
     )
-    assert create.returncode == 0, create.stderr
 
     stage = tmp_path / "stage"
     (stage / "app").mkdir(parents=True)
@@ -1370,20 +1398,243 @@ def test_update_helper_renames_versioned_install_folder_and_updates_shortcuts(tm
     assert marker.read_text(encoding="utf-8").strip() == "relaunched"
     assert Path(cwd_file.read_text(encoding="utf-8").strip().rstrip("\\")) == new_root
 
-    shortcut_out = tmp_path / "shortcut.txt"
-    inspect = subprocess.run(
-        ["powershell.exe", "-NoLogo", "-NoProfile", "-ExecutionPolicy", "Bypass", "-Command",
-         "$s = (New-Object -ComObject WScript.Shell).CreateShortcut($env:TARGET_LNK);"
-         "[System.IO.File]::WriteAllLines($env:SHORTCUT_OUT, @($s.TargetPath, $s.Arguments, $s.WorkingDirectory, $s.IconLocation), [System.Text.Encoding]::UTF8)"],
-        env={**os.environ, "TARGET_LNK": str(shortcut_path), "SHORTCUT_OUT": str(shortcut_out)},
-        capture_output=True, text=True, timeout=60,
+    shortcut_out = _read_shortcut(shortcut_path)
+    assert shortcut_out["target"] == str(new_root / "run.bat")
+    assert shortcut_out["arguments"] == f'--root "{new_root}"'
+    assert Path(shortcut_out["working_dir"]) == new_root
+    assert shortcut_out["icon"].startswith(str(new_root / "image.png"))
+
+
+def _write_rename_helper(tmp_path, name="ensure_folder_name.ps1"):
+    source = (LAUNCHER_DIR / "ensure_folder_name.ps1").read_text(encoding="utf-8")
+    helper = tmp_path / name
+    helper.write_text(source, encoding="utf-8-sig")
+    return helper
+
+
+def _rename_test_env(tmp_path, **extra):
+    return {
+        **os.environ,
+        "TEMP": str(tmp_path),
+        "TMP": str(tmp_path),
+        **extra,
+    }
+
+
+@pytest.mark.skipif(os.name != "nt", reason="Windows PowerShell folder rename helper")
+def test_ensure_folder_name_detached_helper_renames_updates_paths_and_relaunches(tmp_path):
+    old_root = tmp_path / "TurboSparx-v0.9.5"
+    new_root = tmp_path / "TurboSparx-v0.9.7.3"
+    (old_root / "app").mkdir(parents=True)
+    (old_root / "runtime" / "venv" / "Scripts").mkdir(parents=True)
+    marker = tmp_path / "relaunched.txt"
+    env_file = tmp_path / "relaunched_env.txt"
+    cwd_file = tmp_path / "relaunch_cwd.txt"
+    run_bat = (
+        "@echo off\r\n"
+        'echo relaunched>"%TURBOSPARX_TEST_RELAUNCH_MARKER%"\r\n'
+        'echo [%TURBOSPARX_FOLDER_SKIP%]>"%TURBOSPARX_TEST_RELAUNCH_ENV%"\r\n'
+        'echo %~dp0>"%TURBOSPARX_TEST_RELAUNCH_CWD%"\r\n'
+        "exit /b 0\r\n"
     )
-    assert inspect.returncode == 0, inspect.stderr
-    target, arguments, working_dir, icon = shortcut_out.read_text(encoding="utf-8-sig").splitlines()[:4]
-    assert target == str(new_root / "run.bat")
-    assert arguments == f'--root "{new_root}"'
-    assert Path(working_dir) == new_root
-    assert icon.startswith(str(new_root / "image.png"))
+    (old_root / "run.bat").write_text(run_bat, encoding="ascii")
+    (old_root / "app" / "turbosparx_bot.py").write_text('APP_VERSION = "0.9.7.3"\n', encoding="utf-8")
+    (old_root / "runtime" / "venv" / "pyvenv.cfg").write_text(
+        f"command = python -m venv {old_root / 'runtime' / 'venv'}\n", encoding="utf-8"
+    )
+    (old_root / "runtime" / "venv" / "Scripts" / "activate.bat").write_text(
+        f'set VIRTUAL_ENV={old_root / "runtime" / "venv"}\r\n', encoding="utf-8"
+    )
+
+    shortcuts = tmp_path / "shortcuts"
+    shortcuts.mkdir()
+    shortcut_path = shortcuts / "TurboSparx.lnk"
+    _make_shortcut(
+        shortcut_path,
+        old_root / "run.bat",
+        f'--root "{old_root}"',
+        old_root,
+        f"{old_root / 'image.png'},0",
+    )
+
+    helper = _write_rename_helper(tmp_path, name="turbosparx_folder_rename_99999.ps1")
+    result = subprocess.run(
+        ["powershell.exe", "-NoLogo", "-NoProfile", "-ExecutionPolicy", "Bypass",
+         "-File", str(helper), "-Root", str(old_root), "-WaitPid", "999999",
+         "-ShortcutRoot", str(shortcuts)],
+        env=_rename_test_env(
+            tmp_path,
+            TURBOSPARX_TEST_RELAUNCH_MARKER=str(marker),
+            TURBOSPARX_TEST_RELAUNCH_ENV=str(env_file),
+            TURBOSPARX_TEST_RELAUNCH_CWD=str(cwd_file),
+        ),
+        capture_output=True, text=True, timeout=120,
+    )
+    assert result.returncode == 0, (result.stdout, result.stderr)
+
+    assert new_root.is_dir()
+    assert not old_root.exists()
+    assert str(new_root / "runtime" / "venv") in (
+        new_root / "runtime" / "venv" / "pyvenv.cfg"
+    ).read_text(encoding="utf-8")
+    assert str(new_root / "runtime" / "venv") in (
+        new_root / "runtime" / "venv" / "Scripts" / "activate.bat"
+    ).read_text(encoding="utf-8")
+
+    deadline = time.monotonic() + 20
+    while time.monotonic() < deadline and not (marker.is_file() and env_file.is_file() and cwd_file.is_file()):
+        time.sleep(0.2)
+    assert marker.is_file()
+    assert marker.read_text(encoding="utf-8").strip() == "relaunched"
+    assert env_file.read_text(encoding="utf-8").strip() == "[1]"
+    assert Path(cwd_file.read_text(encoding="utf-8").strip().rstrip("\\")) == new_root
+
+    shortcut_out = _read_shortcut(shortcut_path)
+    assert shortcut_out["target"] == str(new_root / "run.bat")
+    assert shortcut_out["arguments"] == f'--root "{new_root}"'
+    assert Path(shortcut_out["working_dir"]) == new_root
+    assert shortcut_out["icon"].startswith(str(new_root / "image.png"))
+    assert not helper.exists()
+
+
+@pytest.mark.skipif(os.name != "nt", reason="Windows PowerShell folder rename helper")
+def test_ensure_folder_name_bootstrap_hands_off_returns_42_and_renames(tmp_path):
+    old_root = tmp_path / "TurboSparx-v0.9.5"
+    new_root = tmp_path / "TurboSparx-v0.9.7.3"
+    (old_root / "app").mkdir(parents=True)
+    marker = tmp_path / "relaunched.txt"
+    (old_root / "run.bat").write_text(
+        "@echo off\r\n"
+        'echo relaunched>"%TURBOSPARX_TEST_RELAUNCH_MARKER%"\r\n'
+        "exit /b 0\r\n",
+        encoding="ascii",
+    )
+    (old_root / "app" / "turbosparx_bot.py").write_text('APP_VERSION = "0.9.7.3"\n', encoding="utf-8")
+
+    helper = _write_rename_helper(tmp_path)
+    result = subprocess.run(
+        ["cmd.exe", "/d", "/c", "powershell.exe", "-NoLogo", "-NoProfile",
+         "-ExecutionPolicy", "Bypass", "-File", str(helper), "-Root", str(old_root)],
+        env=_rename_test_env(tmp_path, TURBOSPARX_TEST_RELAUNCH_MARKER=str(marker)),
+        capture_output=True, text=True, timeout=120,
+    )
+    assert result.returncode == 42, (result.stdout, result.stderr)
+
+    deadline = time.monotonic() + 25
+    while time.monotonic() < deadline and not (new_root.is_dir() and marker.is_file()):
+        time.sleep(0.25)
+    assert new_root.is_dir()
+    assert not old_root.exists()
+    assert marker.is_file()
+    assert marker.read_text(encoding="utf-8").strip() == "relaunched"
+
+
+@pytest.mark.skipif(os.name != "nt", reason="Windows PowerShell folder rename helper")
+def test_ensure_folder_name_bootstrap_leaves_custom_and_existing_target_folders(tmp_path):
+    cases = (
+        ("TurboSparxInstall", ()),
+        ("TurboSparx-v0.9.0", ("TurboSparx-v0.9.7.3",)),
+    )
+    for leaf, existing in cases:
+        root = tmp_path / leaf
+        (root / "app").mkdir(parents=True)
+        (root / "app" / "turbosparx_bot.py").write_text('APP_VERSION = "0.9.7.3"\n', encoding="utf-8")
+        for name in existing:
+            (tmp_path / name).mkdir()
+        helper = _write_rename_helper(tmp_path)
+        result = subprocess.run(
+            ["powershell.exe", "-NoLogo", "-NoProfile", "-ExecutionPolicy", "Bypass",
+             "-File", str(helper), "-Root", str(root)],
+            env=_rename_test_env(tmp_path),
+            capture_output=True, text=True, timeout=120,
+        )
+        assert result.returncode == 0, (result.stdout, result.stderr)
+        assert root.is_dir()
+        for name in existing:
+            assert (tmp_path / name).is_dir()
+        assert helper.is_file()
+        helper.unlink()
+
+
+def _run_bat_migration_block():
+    repo_run = (Path(__file__).resolve().parents[1] / "TurboSparx" / "run.bat").read_text(encoding="utf-8")
+    return repo_run[:repo_run.index('if /i not "%~1"=="--worker"')]
+
+
+@pytest.mark.skipif(os.name != "nt", reason="Windows batch launcher migration")
+def test_run_bat_migration_renames_stale_versioned_folder_and_relaunches_with_skip(tmp_path):
+    old_root = tmp_path / "TurboSparx-v0.9.5"
+    new_root = tmp_path / "TurboSparx-v0.9.7.3"
+    (old_root / "app").mkdir(parents=True)
+    (old_root / "launcher").mkdir()
+    (old_root / "app" / "turbosparx_bot.py").write_text('APP_VERSION = "0.9.7.3"\n', encoding="utf-8")
+    source = (LAUNCHER_DIR / "ensure_folder_name.ps1").read_text(encoding="utf-8")
+    (old_root / "launcher" / "ensure_folder_name.ps1").write_text(source, encoding="utf-8-sig")
+
+    root_file = tmp_path / "runbat_root.txt"
+    skip_file = tmp_path / "runbat_skip.txt"
+    count_file = tmp_path / "runbat_count.txt"
+    tail = (
+        'echo %~dp0>"%RUNBAT_TEST_ROOT%"\n'
+        'echo [%TURBOSPARX_FOLDER_SKIP%]>"%RUNBAT_TEST_SKIP%"\n'
+        'echo ran>>"%RUNBAT_TEST_COUNT%"\n'
+        "exit /b 0\n"
+    )
+    (old_root / "run.bat").write_text(_run_bat_migration_block() + tail, encoding="ascii")
+
+    result = subprocess.run(
+        ["cmd.exe", "/d", "/c", "call", str(old_root / "run.bat")],
+        env=_rename_test_env(
+            tmp_path,
+            RUNBAT_TEST_ROOT=str(root_file),
+            RUNBAT_TEST_SKIP=str(skip_file),
+            RUNBAT_TEST_COUNT=str(count_file),
+        ),
+        capture_output=True, text=True, timeout=120,
+    )
+    assert result.returncode == 0, (result.stdout, result.stderr)
+
+    deadline = time.monotonic() + 25
+    while time.monotonic() < deadline and not (
+        new_root.is_dir() and root_file.is_file() and skip_file.is_file() and count_file.is_file()
+    ):
+        time.sleep(0.25)
+    assert new_root.is_dir()
+    assert not old_root.exists()
+    assert root_file.is_file()
+    assert Path(root_file.read_text(encoding="utf-8").strip().rstrip("\\")) == new_root
+    assert skip_file.read_text(encoding="utf-8").strip() == "[1]"
+    time.sleep(0.5)
+    assert count_file.read_text(encoding="utf-8").splitlines() == ["ran"]
+
+
+@pytest.mark.skipif(os.name != "nt", reason="Windows batch launcher migration")
+def test_run_bat_migration_skips_custom_and_current_version_folders(tmp_path):
+    block = _run_bat_migration_block()
+    source = (LAUNCHER_DIR / "ensure_folder_name.ps1").read_text(encoding="utf-8")
+    for leaf in ("TurboSparxInstall", "TurboSparx-v0.9.7.3"):
+        case = tmp_path / leaf
+        (case / "app").mkdir(parents=True)
+        (case / "launcher").mkdir()
+        (case / "app" / "turbosparx_bot.py").write_text('APP_VERSION = "0.9.7.3"\n', encoding="utf-8")
+        (case / "launcher" / "ensure_folder_name.ps1").write_text(source, encoding="utf-8-sig")
+        root_file = tmp_path / f"{leaf}_root.txt"
+        skip_file = tmp_path / f"{leaf}_skip.txt"
+        tail = (
+            'echo %~dp0>"%RUNBAT_TEST_ROOT%"\n'
+            'echo [%TURBOSPARX_FOLDER_SKIP%]>"%RUNBAT_TEST_SKIP%"\n'
+            "exit /b 0\n"
+        )
+        (case / "run.bat").write_text(block + tail, encoding="ascii")
+        result = subprocess.run(
+            ["cmd.exe", "/d", "/c", "call", str(case / "run.bat")],
+            env=_rename_test_env(tmp_path, RUNBAT_TEST_ROOT=str(root_file), RUNBAT_TEST_SKIP=str(skip_file)),
+            capture_output=True, text=True, timeout=60,
+        )
+        assert result.returncode == 0, (result.stdout, result.stderr)
+        assert case.is_dir()
+        assert Path(root_file.read_text(encoding="utf-8").strip().rstrip("\\")).name == leaf
+        assert skip_file.read_text(encoding="utf-8").strip() == "[]"
 
 
 @pytest.mark.skipif(os.name != "nt", reason="Windows PowerShell update helper")

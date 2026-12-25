@@ -1,4 +1,4 @@
-TurboSparx [v0.9.7.2] - Quick Start
+TurboSparx [v0.9.7.3] - Quick Start
 ===================================
 
 HOW TO RUN
@@ -22,8 +22,9 @@ WHAT YOU GET
   visible: a greyed-out "Up to date" label with your version when there is
   nothing to install, or yellow when an update is ready. Click it (or use
   Settings > Restart to install) to apply the staged update when you choose.
-  A version-named install folder (for example TurboSparx-v0.9.7.2) is renamed
+  A version-named install folder (for example TurboSparx-v0.9.7.3) is renamed
   to match the new version and shortcuts pointing inside it are updated.
+  Older version-named folders also catch up on launch.
   Profiles, keys, usage and bookwork codes stay only on this PC.
 - A Sound on/off toggle with quiet, soft synthesized feedback tones, red
   validation shakes, and warnings/guidance that fade out and return to normal.

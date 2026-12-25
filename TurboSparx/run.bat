@@ -2,6 +2,26 @@
 setlocal EnableExtensions
 set "ROOT=%~dp0"
 for %%I in ("%ROOT%.") do set "ROOT_NOSLASH=%%~fI"
+cd /d "%TEMP%"
+
+rem Rename a version-named install folder (TurboSparx-vX.Y.Z) to match this
+rem release before starting. ensure_folder_name.ps1 hands off to a detached
+rem helper, which renames the folder, refreshes shortcuts and relaunches.
+if defined TURBOSPARX_FOLDER_SKIP goto :folder_name_ready
+if not exist "%ROOT%launcher\ensure_folder_name.ps1" goto :folder_name_ready
+if not exist "%ROOT%app\turbosparx_bot.py" goto :folder_name_ready
+set "APP_VERSION="
+for /f "usebackq tokens=2 delims==" %%A in (`findstr /b /c:"APP_VERSION = " "%ROOT%app\turbosparx_bot.py" 2^>nul`) do set "APP_VERSION=%%A"
+set "APP_VERSION=%APP_VERSION: =%"
+set "APP_VERSION=%APP_VERSION:"=%"
+if not defined APP_VERSION goto :folder_name_ready
+for %%I in ("%ROOT_NOSLASH%") do set "INSTALL_LEAF=%%~nxI"
+if /i "%INSTALL_LEAF%"=="TurboSparx-v%APP_VERSION%" goto :folder_name_ready
+if /i "%INSTALL_LEAF%"=="TurboSparx-%APP_VERSION%" goto :folder_name_ready
+if /i not "%INSTALL_LEAF:~0,11%"=="TurboSparx-" goto :folder_name_ready
+powershell.exe -NoLogo -NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File "%ROOT%launcher\ensure_folder_name.ps1" -Root "%ROOT_NOSLASH%"
+if errorlevel 42 exit /b 0
+:folder_name_ready
 
 if /i not "%~1"=="--worker" (
     rem Validate the package once in the visible bootstrap process. The hidden
@@ -549,7 +569,7 @@ exit /b 0
 
 :check_required_files
 set "MISSING_INSTALLER_FILE="
-for %%F in (app\turbosparx_bot.py app\launcher_ui.py app\hud_script.py app\maintenance_script.py app\pricing.py app\theme_data.py launcher\startup.ps1 launcher\startup_splash.ps1 launcher\run_task.ps1 launcher\download_file.ps1 launcher\download_icons.ps1 launcher\browser_state.ps1 launcher\check_engine.ps1 launcher\get_browser_support.ps1 launcher\run_hidden.vbs launcher\check_python.ps1 launcher\INSTALLER_FILES.txt) do (
+for %%F in (app\turbosparx_bot.py app\launcher_ui.py app\hud_script.py app\maintenance_script.py app\pricing.py app\theme_data.py launcher\startup.ps1 launcher\startup_splash.ps1 launcher\run_task.ps1 launcher\download_file.ps1 launcher\download_icons.ps1 launcher\browser_state.ps1 launcher\check_engine.ps1 launcher\get_browser_support.ps1 launcher\run_hidden.vbs launcher\check_python.ps1 launcher\ensure_folder_name.ps1 launcher\INSTALLER_FILES.txt) do (
     if not exist "%ROOT%%%F" (
         echo [MISSING] %%F
         set "MISSING_INSTALLER_FILE=1"

@@ -66,6 +66,7 @@ def test_readme_matches_repository_layout():
         "TurboSparx/app/theme_data.py",
         "TurboSparx/launcher/INSTALLER_FILES.txt",
         "TurboSparx/launcher/download_icons.ps1",
+        "TurboSparx/launcher/ensure_folder_name.ps1",
         "TurboSparx/launcher/run_task.ps1",
         "TurboSparx/launcher/startup.ps1",
         "scripts/check_links.py",
@@ -89,13 +90,13 @@ def test_readme_matches_repository_layout():
 
 def test_version_and_dependencies_agree_across_sources():
     pyproject = tomllib.loads(_read("pyproject.toml"))
-    assert pyproject["project"]["version"] == "0.9.7.2"
+    assert pyproject["project"]["version"] == "0.9.7.3"
     assert pyproject["project"]["dependencies"] == ["google-genai==3.12.0", "playwright==1.66.1"]
     assert pyproject["tool"]["pytest"]["ini_options"]["testpaths"] == ["tests"]
     assert "TurboSparx" in pyproject["tool"]["ruff"]["extend-exclude"]
 
     bot = _read("TurboSparx/app/turbosparx_bot.py")
-    assert bot.count('APP_VERSION = "0.9.7.2"') == 1
+    assert bot.count('APP_VERSION = "0.9.7.3"') == 1
     assert 'APP_NAME = f"TurboSparx [v{APP_VERSION}]"' in bot
     assert "latest published stable release" in bot.lower() or "latest GitHub release is not a stable release" in bot
 
@@ -122,12 +123,29 @@ def test_run_bat_checks_payload_and_downloads_icons_during_setup():
     preflight = run_bat[run_bat.index(":check_required_files"):]
     assert "requirements.txt" not in preflight
     assert "launcher\\download_icons.ps1" in preflight
+    assert "launcher\\ensure_folder_name.ps1" in preflight
     assert "icons\\" not in preflight
     assert "pip show playwright" in run_bat
     assert "pip show google-genai" in run_bat
     for module in ("launcher_ui.py", "hud_script.py", "maintenance_script.py", "pricing.py", "theme_data.py"):
         assert f"app\\{module}" in run_bat
         assert (TURBOSPARX / "app" / module).is_file()
+    # Launch-time catch-up for stale version-named install folders runs before
+    # the visible bootstrap preflight and exits 42 after handing off.
+    assert 'if defined TURBOSPARX_FOLDER_SKIP goto :folder_name_ready' in run_bat
+    assert 'if not exist "%ROOT%launcher\\ensure_folder_name.ps1" goto :folder_name_ready' in run_bat
+    assert 'findstr /b /c:"APP_VERSION = "' in run_bat
+    assert 'if /i not "%INSTALL_LEAF:~0,11%"=="TurboSparx-" goto :folder_name_ready' in run_bat
+    assert 'powershell.exe -NoLogo -NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File "%ROOT%launcher\\ensure_folder_name.ps1"' in run_bat
+    assert "if errorlevel 42 exit /b 0" in run_bat
+    assert run_bat.index("if defined TURBOSPARX_FOLDER_SKIP") < run_bat.index('if /i not "%~1"=="--worker"')
+    helper = _read("TurboSparx/launcher/ensure_folder_name.ps1")
+    assert "Move-Item -LiteralPath $Root -Destination $target" in helper
+    assert "Update-ShortcutFiles $oldRoot $finalRoot (Get-ShortcutRoots $ShortcutRoot)" in helper
+    assert "Update-VenvConfig $finalRoot $oldRoot" in helper
+    assert "set \"TURBOSPARX_FOLDER_SKIP=1\" && call" in helper
+    assert "exit 42" in helper
+    assert r"'^(?i)(TurboSparx-)(v?)(\d+(?:\.\d+){1,3})$'" in helper
 
 
 def test_get_pip_is_commit_pinned_and_sha256_verified():
@@ -169,13 +187,14 @@ def test_package_readme_is_short_plain_text_and_separate_from_github_readme():
 
     assert package_readme != github_readme
     assert package_readme.strip() != github_readme.strip()
-    assert "TurboSparx [v0.9.7.2] - Quick Start" in package_readme
+    assert "TurboSparx [v0.9.7.3] - Quick Start" in package_readme
     assert "HOW TO RUN" in package_readme
     assert "run.bat" in package_readme
     assert "Extract the whole ZIP" in package_readme
     assert "requirements.txt" in package_readme
     assert "launcher\\README.txt" in package_readme
     assert "https://github.com/x3studios/home" in package_readme
+    assert "catch up on launch" in package_readme
 
     # Plain text only: Notepad has no Markdown or HTML renderer.
     assert package_readme.isascii()
@@ -211,6 +230,7 @@ def test_installer_manifest_lists_payload():
         "launcher/run_task.ps1",
         "launcher/download_file.ps1",
         "launcher/download_icons.ps1",
+        "launcher/ensure_folder_name.ps1",
         "created during setup",
     ):
         assert item in manifest, item
@@ -222,8 +242,9 @@ def test_installer_manifest_lists_payload():
             assert f"app/{entry.name}" in manifest, entry.name
 
     readme = _read("TurboSparx/launcher/README.txt")
-    assert "TurboSparx [v0.9.7.2]" in readme
+    assert "TurboSparx [v0.9.7.3]" in readme
     assert "download_icons.ps1" in readme
+    assert "ensure_folder_name.ps1" in readme
     assert "Queue mode" in readme
     assert "latest published stable release" in readme
     assert "red outline" in readme
