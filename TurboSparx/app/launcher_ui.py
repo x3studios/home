@@ -1179,6 +1179,25 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
   .provider-logo-openai { --provider-image:url('/icons/provider-openai.svg?v=2'); }
   .provider-logo-deepseek { --provider-image:url('/icons/provider-deepseek.svg?v=2'); }
   .provider-logo-claude { --provider-image:url('/icons/provider-claude.svg?v=2'); }
+  .ts-select-wrap { position:relative; display:block; width:100%; min-width:0; }
+  html[data-theme] .ts-select-wrap > select { appearance:none !important; -webkit-appearance:none !important; cursor:pointer; padding-right:40px !important; }
+  html[data-theme] .setup-window .ts-select-wrap > select.setup-select { padding-right:36px !important; }
+  .ts-select-chevron {
+    --ts-select-chevron-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 12'%3E%3Cpath d='M2 2.5L10 9.5L18 2.5' fill='none' stroke='%23000' stroke-width='2.4' stroke-linecap='square' stroke-linejoin='miter'/%3E%3C/svg%3E");
+    display:inline-block; flex:0 0 auto; width:18px; height:10px;
+    background-color:currentColor;
+    -webkit-mask:var(--ts-select-chevron-mask) center / contain no-repeat;
+    mask:var(--ts-select-chevron-mask) center / contain no-repeat;
+    transform-origin:center; pointer-events:none;
+    transition:transform .22s cubic-bezier(.2,.8,.2,1), color .18s ease;
+  }
+  .ts-select-wrap > .ts-select-chevron {
+    position:absolute; right:12px; top:50%; z-index:1;
+    color:var(--muted); transform:translateY(-50%);
+  }
+  .ts-select-wrap:hover > .ts-select-chevron, .ts-select-wrap:focus-within > .ts-select-chevron { color:var(--text); }
+  .ts-select-wrap.is-open > .ts-select-chevron { transform:translateY(-50%) rotate(180deg); }
+  .ts-select-wrap:has(select:open) > .ts-select-chevron { transform:translateY(-50%) rotate(180deg); }
   .provider-select-wrap { position:relative; display:block; width:100%; }
   .provider-native-select {
     position:absolute !important; width:1px !important; height:1px !important;
@@ -1198,12 +1217,9 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
   }
   .provider-select-trigger:focus-visible { outline:2px solid var(--indigo); outline-offset:2px; }
   .provider-select-value { flex:1; min-width:0; font-size:12px; font-weight:620; }
-  .provider-select-chevron {
-    width:7px; height:7px; flex:none; border-right:1.6px solid var(--muted);
-    border-bottom:1.6px solid var(--muted); transform:rotate(45deg) translateY(-2px);
-    transition:transform .18s ease;
-  }
-  .provider-select-trigger[aria-expanded="true"] .provider-select-chevron { transform:rotate(225deg) translate(-1px,-1px); }
+  .provider-select-chevron { color:var(--muted); transform:rotate(0deg); }
+  .provider-select-trigger:hover .provider-select-chevron, .provider-select-trigger:focus-visible .provider-select-chevron { color:var(--text); }
+  .provider-select-trigger[aria-expanded="true"] .provider-select-chevron { transform:rotate(180deg); }
   .provider-select-menu {
     position:absolute; left:0; right:0; top:calc(100% + 6px); z-index:100;
     display:flex; flex-direction:column; gap:3px; padding:5px;
@@ -2112,7 +2128,8 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
   html[data-theme] .queue-card { padding:24px !important; display:flex !important; flex-direction:column !important; gap:16px !important; }
   html[data-theme] .queue-card .card-head { margin-bottom:0 !important; align-items:flex-start !important; gap:12px !important; }
   html[data-theme] .queue-add-row { display:flex !important; align-items:stretch !important; gap:10px !important; flex-wrap:wrap !important; }
-  html[data-theme] .queue-add-row select { flex:1 1 220px !important; min-width:0 !important; }
+  html[data-theme] .queue-add-row .ts-select-wrap { flex:1 1 220px !important; min-width:0 !important; }
+  html[data-theme] .queue-add-row select { flex:none !important; width:100% !important; min-width:0 !important; }
   html[data-theme] .queue-add-row .btn-pill { border-radius:0 !important; min-height:38px !important; }
   html[data-theme] .queue-list { display:flex !important; flex-direction:column !important; gap:8px !important; }
   html[data-theme] .queue-empty { padding:16px !important; border:1px dashed #2e2e2e !important; color:#8a8a8a !important; font-family:var(--sans) !important; font-size:12.5px !important; line-height:1.55 !important; }
@@ -2726,7 +2743,8 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
     width:100% !important; min-width:132px !important; cursor:pointer !important; text-align:left !important;
     font-family:var(--mono,ui-monospace,Consolas,monospace) !important; font-size:14px !important; font-weight:600 !important;
   }
-  .schedule-time-caret { width:0; height:0; flex:0 0 auto; border-left:4px solid transparent; border-right:4px solid transparent; border-top:5px solid currentColor; }
+  .schedule-time-caret { color:currentColor; }
+  .schedule-time-display[aria-expanded="true"] .schedule-time-caret { transform:rotate(180deg); }
   .schedule-time-panel {
     position:absolute; left:0; top:calc(100% + 6px); z-index:40; width:288px; max-width:min(300px,calc(100vw - 40px));
     display:flex; flex-direction:column; gap:12px; padding:12px; border:1px solid #3a3a3a; border-radius:0;
@@ -2977,7 +2995,7 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
               <div class="profile-create-grid">
                 <div class="field"><label class="label" for="new-profile-name">Profile name</label><input id="new-profile-name" class="input" type="text" maxlength="64" placeholder="e.g. School account" autocomplete="off" required /><div class="field-error" id="err-new-profile-name"></div></div>
                 <div class="field"><label class="label" for="new-profile-school">School name</label><input id="new-profile-school" class="input" type="text" placeholder="School or organisation" autocomplete="organization" required /><div class="field-error" id="err-new-profile-school"></div></div>
-                <div class="field"><label class="label" for="new-profile-login-mode">Login method</label><select id="new-profile-login-mode" class="input" autocomplete="off"><option value="password">Sparx username and password</option><option value="microsoft">Microsoft sign in</option></select><div class="login-mode-note" id="new-profile-login-hint">Use your saved Sparx username and password.</div><div class="field-error" id="err-new-profile-login-mode"></div></div>
+                <div class="field"><label class="label" for="new-profile-login-mode">Login method</label><span class="ts-select-wrap"><select id="new-profile-login-mode" class="input" autocomplete="off"><option value="password">Sparx username and password</option><option value="microsoft">Microsoft sign in</option></select><span class="ts-select-chevron" aria-hidden="true"></span></span><div class="login-mode-note" id="new-profile-login-hint">Use your saved Sparx username and password.</div><div class="field-error" id="err-new-profile-login-mode"></div></div>
                 <div class="field" id="new-profile-username-field"><label class="label" for="new-profile-username">Sparx username</label><input id="new-profile-username" class="input" type="text" placeholder="Username" autocomplete="username" required /><div class="field-error" id="err-new-profile-username"></div></div>
                 <div class="field" id="new-profile-password-field"><label class="label" for="new-profile-password">Sparx password</label><input id="new-profile-password" class="input" type="password" placeholder="Password" autocomplete="new-password" required /><div class="field-error" id="err-new-profile-password"></div></div>
                 <div class="field"><label class="label" for="new-profile-delay">Answer delay (seconds)</label><input id="new-profile-delay" class="input" type="number" min="0" max="60" step="1" value="2" autocomplete="off" required /><div class="field-error" id="err-new-profile-delay"></div></div>
@@ -3040,7 +3058,7 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
               <span id="queue-count" class="model-note">0 profiles</span>
             </div>
             <div class="queue-add-row">
-              <select id="queue-profile-select" class="input" aria-label="Profile to add to queue"></select>
+              <span class="ts-select-wrap"><select id="queue-profile-select" class="input" aria-label="Profile to add to queue"></select><span class="ts-select-chevron" aria-hidden="true"></span></span>
               <button id="btn-queue-add" class="btn-pill btn-soft" type="button">Add to queue</button>
               <button id="btn-queue-clear" class="btn-pill btn-soft" type="button">Clear</button>
             </div>
@@ -3125,7 +3143,7 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
                         role="combobox" aria-haspopup="listbox" aria-controls="provider-select-menu" aria-expanded="false">
                         <span id="f-provider-logo" class="provider-logo provider-logo-gemini" aria-hidden="true"></span>
                         <span id="provider-select-value" class="provider-select-value">Google Gemini</span>
-                        <span class="provider-select-chevron" aria-hidden="true"></span>
+                        <span class="provider-select-chevron ts-select-chevron" aria-hidden="true"></span>
                       </button>
                       <div id="provider-select-menu" class="provider-select-menu" role="listbox" aria-label="AI provider" hidden>
                         <button class="provider-option" type="button" role="option" data-provider="gemini" aria-selected="true">
@@ -3161,10 +3179,13 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
                 <div id="gemini-plan-row" class="gemini-plan-row">
                   <div class="field">
                     <label class="label" for="f-gemini-plan">Gemini plan</label>
-                    <select id="f-gemini-plan" class="input">
-                      <option value="free">Free plan</option>
-                      <option value="paid">Paid plan</option>
-                    </select>
+                    <span class="ts-select-wrap">
+                      <select id="f-gemini-plan" class="input">
+                        <option value="free">Free plan</option>
+                        <option value="paid">Paid plan</option>
+                      </select>
+                      <span class="ts-select-chevron" aria-hidden="true"></span>
+                    </span>
                   </div>
                   <div id="gemini-plan-hint" class="hint-small">Free plan checks free Gemini models only. Paid Gemini models stay locked.</div>
                 </div>
@@ -3226,10 +3247,13 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
                 </div>
                 <div class="field cap-action-field">
                   <label class="label" for="f-cap-action">When a cap is reached</label>
-                  <select id="f-cap-action" class="input">
-                    <option value="pause">Pause the session</option>
-                    <option value="stop">Stop the session</option>
-                  </select>
+                  <span class="ts-select-wrap">
+                    <select id="f-cap-action" class="input">
+                      <option value="pause">Pause the session</option>
+                      <option value="stop">Stop the session</option>
+                    </select>
+                    <span class="ts-select-chevron" aria-hidden="true"></span>
+                  </span>
                 </div>
 
                 <div class="usage-panel">
@@ -3283,14 +3307,17 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
                 <div class="form-grid">
                   <div class="field">
                     <label class="label" for="f-browser">Browser</label>
-                    <select id="f-browser" class="input">
-                      <option value="auto">Automatic - Windows default (recommended)</option>
-                      <option value="edge">Microsoft Edge</option>
-                      <option value="chrome">Google Chrome</option>
-                      <option value="firefox">Mozilla Firefox</option>
-                      <option value="brave">Brave</option>
-                      <option value="chromium">Playwright Chromium</option>
-                    </select>
+                    <span class="ts-select-wrap">
+                      <select id="f-browser" class="input">
+                        <option value="auto">Automatic - Windows default (recommended)</option>
+                        <option value="edge">Microsoft Edge</option>
+                        <option value="chrome">Google Chrome</option>
+                        <option value="firefox">Mozilla Firefox</option>
+                        <option value="brave">Brave</option>
+                        <option value="chromium">Playwright Chromium</option>
+                      </select>
+                      <span class="ts-select-chevron" aria-hidden="true"></span>
+                    </span>
                     <div class="hint-small">If your chosen browser is unavailable, TurboSparx falls back to Windows default, then Edge, Chrome, Brave or the built-in Chromium backup.</div>
                   </div>
                 </div>
@@ -3341,7 +3368,7 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
                 <div class="form-grid">
                   <div class="field">
                     <label class="label" for="f-layout">Position</label>
-                    <select id="f-layout" class="input"><option value="top-wide">Top - Long</option><option value="side-left">Left sidebar</option><option value="side-right">Right sidebar</option><option value="corner">Corner</option></select>
+                    <span class="ts-select-wrap"><select id="f-layout" class="input"><option value="top-wide">Top - Long</option><option value="side-left">Left sidebar</option><option value="side-right">Right sidebar</option><option value="corner">Corner</option></select><span class="ts-select-chevron" aria-hidden="true"></span></span>
                     <div class="hint-small">Applies when the next session starts.</div>
                   </div>
                   <label class="toggle-input-row" for="f-smart-save">
@@ -3427,7 +3454,7 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
                         <input id="schedule-time" type="hidden" value="18:00" />
                         <button id="schedule-time-display" class="input schedule-time-display" type="button" aria-haspopup="dialog" aria-expanded="false" aria-controls="schedule-time-panel" aria-labelledby="schedule-time-label schedule-time-display-value">
                           <span id="schedule-time-display-value">18:00</span>
-                          <span class="schedule-time-caret" aria-hidden="true"></span>
+                          <span class="schedule-time-caret ts-select-chevron" aria-hidden="true"></span>
                         </button>
                         <div id="schedule-time-panel" class="schedule-time-panel" role="dialog" aria-modal="false" aria-label="Choose a scheduled run time" hidden>
                           <div class="schedule-time-panel-head">
@@ -3675,10 +3702,13 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
               </div>
               <div class="setup-field" id="setup-profile-login-mode-field">
                 <label class="setup-field-label" for="setup-profile-login-mode">Login method</label>
-                <select id="setup-profile-login-mode" class="setup-select" autocomplete="off">
-                  <option value="password">Sparx username and password</option>
-                  <option value="microsoft">Microsoft sign in</option>
-                </select>
+                <span class="ts-select-wrap">
+                  <select id="setup-profile-login-mode" class="setup-select" autocomplete="off">
+                    <option value="password">Sparx username and password</option>
+                    <option value="microsoft">Microsoft sign in</option>
+                  </select>
+                  <span class="ts-select-chevron" aria-hidden="true"></span>
+                </span>
                 <div id="setup-err-profile-login-mode" class="setup-field-err" role="alert"></div>
               </div>
               <div class="setup-field" id="setup-profile-username-field">
@@ -3701,14 +3731,17 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
           <p class="setup-lede">Sparx opens in a browser window that TurboSparx controls.</p>
           <div class="setup-field">
             <label class="setup-field-label" for="setup-browser">Browser</label>
-            <select id="setup-browser" class="setup-select">
-              <option value="auto">Automatic - Windows default (recommended)</option>
-              <option value="edge">Microsoft Edge</option>
-              <option value="chrome">Google Chrome</option>
-              <option value="firefox">Mozilla Firefox</option>
-              <option value="brave">Brave</option>
-              <option value="chromium">Playwright Chromium</option>
-            </select>
+            <span class="ts-select-wrap">
+              <select id="setup-browser" class="setup-select">
+                <option value="auto">Automatic - Windows default (recommended)</option>
+                <option value="edge">Microsoft Edge</option>
+                <option value="chrome">Google Chrome</option>
+                <option value="firefox">Mozilla Firefox</option>
+                <option value="brave">Brave</option>
+                <option value="chromium">Playwright Chromium</option>
+              </select>
+              <span class="ts-select-chevron" aria-hidden="true"></span>
+            </span>
             <p class="setup-note">Automatic uses your Windows default browser. If your chosen browser is missing, TurboSparx falls back safely to the Windows default, then Edge, Chrome, Brave or the built-in Chromium backup.</p>
           </div>
         </section>
@@ -8723,6 +8756,31 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
   }
 
 
+  function initNativeSelectArrows() {
+    document.querySelectorAll('.ts-select-wrap').forEach(wrap => {
+      const select = wrap.querySelector('select');
+      if (!select) return;
+      const setOpen = open => wrap.classList.toggle('is-open', open);
+      const open = () => setOpen(true);
+      select.addEventListener('pointerdown', open);
+      select.addEventListener('mousedown', open);
+      select.addEventListener('keydown', event => {
+        if (event.key === 'Escape' || event.key === 'Tab') setOpen(false);
+        else if (event.key === 'ArrowDown' || event.key === 'ArrowUp' || event.key === 'Enter' || event.key === ' ') open();
+      });
+      select.addEventListener('change', () => setOpen(false));
+      select.addEventListener('blur', () => setOpen(false));
+    });
+    document.addEventListener('pointerdown', event => {
+      document.querySelectorAll('.ts-select-wrap.is-open').forEach(wrap => {
+        if (!wrap.contains(event.target)) wrap.classList.remove('is-open');
+      });
+    }, true);
+    document.addEventListener('keydown', event => {
+      if (event.key !== 'Escape') return;
+      document.querySelectorAll('.ts-select-wrap.is-open').forEach(wrap => wrap.classList.remove('is-open'));
+    });
+  }
   document.querySelectorAll('[data-tip]').forEach(el => { el.setAttribute('aria-label', el.getAttribute('data-tip')); el.setAttribute('title', el.getAttribute('data-tip')); });
   // Poll slowly while idle. Only poll every second while an update is
   // actively downloading/staging; hidden windows back off even further.
@@ -8736,6 +8794,7 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
   window.addEventListener('focus', () => { refreshUpdateState(); });
   document.addEventListener('visibilitychange', () => { if (!document.hidden) refreshUpdateState(); });
   window.__TS_AUTO_RESUME_QUEUE__ = Boolean(__AUTO_RESUME_QUEUE__);
+  initNativeSelectArrows();
   init();
   window.setTimeout(refreshUpdateStateLoop, 15000);
 </script>

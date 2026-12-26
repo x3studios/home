@@ -660,6 +660,73 @@ def test_ui_smoke_v143_custom_fps_saves_and_branding_is_clean(ui_env):
     finally:
         _stop_ui_server(httpd, thread)
 
+def test_ui_smoke_v146_dropdown_arrows_are_wide_and_rotate(ui_env):
+    _save_ui_ai_config()
+    httpd, base_url, thread = _start_ui_server(ui_env)
+    try:
+        with _playwright_browser() as browser:
+            context, page = _open_loaded_page(browser, base_url, 1366, 768, 1.0)
+            try:
+                _open_settings(page)
+                plan = page.locator("#f-gemini-plan")
+                wrap = plan.locator("xpath=..")
+                arrow = wrap.locator(":scope > .ts-select-chevron")
+                box = arrow.bounding_box()
+                assert box and 16 <= box["width"] <= 20 and 8 <= box["height"] <= 12, box
+                assert plan.evaluate("el => getComputedStyle(el).appearance") == "none"
+                closed = arrow.evaluate("el => getComputedStyle(el).transform")
+                plan.dispatch_event("pointerdown")
+                page.wait_for_timeout(320)
+                assert "is-open" in (wrap.get_attribute("class") or "")
+                opened = arrow.evaluate("el => getComputedStyle(el).transform")
+                assert opened != closed, (closed, opened)
+                plan.dispatch_event("change")
+                page.wait_for_timeout(320)
+                assert "is-open" not in (wrap.get_attribute("class") or "")
+                assert arrow.evaluate("el => getComputedStyle(el).transform") == closed
+
+                provider_arrow = page.locator("#provider-select-trigger .provider-select-chevron")
+                pbox = provider_arrow.bounding_box()
+                assert pbox and 16 <= pbox["width"] <= 20 and 8 <= pbox["height"] <= 12, pbox
+                pclosed = provider_arrow.evaluate("el => getComputedStyle(el).transform")
+                page.locator("#provider-select-trigger").click()
+                page.wait_for_timeout(320)
+                popened = provider_arrow.evaluate("el => getComputedStyle(el).transform")
+                assert popened != pclosed, (pclosed, popened)
+                page.locator("#provider-select-trigger").click()
+                assert not page.locator("#provider-select-menu").is_visible()
+
+                time_display = page.locator("#schedule-time-display")
+                time_display.scroll_into_view_if_needed()
+                time_arrow = page.locator("#schedule-time-display .schedule-time-caret")
+                tbox = time_arrow.bounding_box()
+                assert tbox and 16 <= tbox["width"] <= 20 and 8 <= tbox["height"] <= 12, tbox
+                tclosed = time_arrow.evaluate("el => getComputedStyle(el).transform")
+                time_display.click()
+                page.wait_for_timeout(320)
+                assert time_display.get_attribute("aria-expanded") == "true"
+                topened = time_arrow.evaluate("el => getComputedStyle(el).transform")
+                assert topened != tclosed, (tclosed, topened)
+                page.locator("#schedule-time-done").click()
+                page.wait_for_timeout(320)
+                assert time_display.get_attribute("aria-expanded") == "false"
+                assert time_arrow.evaluate("el => getComputedStyle(el).transform") == tclosed
+
+                visible_arrows = page.locator(".ts-select-wrap > .ts-select-chevron").evaluate_all(
+                    "els => els.filter(el => el.getBoundingClientRect().width > 0).map(el => ({"
+                    "id: el.parentElement.querySelector('select')?.id, "
+                    "width: el.getBoundingClientRect().width, height: el.getBoundingClientRect().height}))"
+                )
+                visible = {item["id"]: item for item in visible_arrows}
+                assert {"f-gemini-plan", "f-cap-action", "f-browser", "f-layout"} <= set(visible)
+                for item in visible.values():
+                    assert 16 <= item["width"] <= 20 and 8 <= item["height"] <= 12, item
+            finally:
+                context.close()
+    finally:
+        _stop_ui_server(httpd, thread)
+
+
 def test_ui_smoke_v144_usage_empty_hint_sits_below_chart_line(ui_env):
     _save_ui_ai_config()
     httpd, base_url, thread = _start_ui_server(ui_env)

@@ -35,20 +35,20 @@ def _flat(text: str) -> str:
 
 
 def test_v120_version_pins_and_docs():
-    assert 'version = "1.4.5"' in _read("pyproject.toml")
+    assert 'version = "1.4.6"' in _read("pyproject.toml")
     bot = _read("TurboSparx/app/turbosparx_bot.py")
-    assert bot.count('APP_VERSION = "1.4.5"') == 1
-    assert "TurboSparx-Setup/1.4.5" in _read("TurboSparx/launcher/download_icons.ps1")
+    assert bot.count('APP_VERSION = "1.4.6"') == 1
+    assert "TurboSparx-Setup/1.4.6" in _read("TurboSparx/launcher/download_icons.ps1")
 
     for path in (
         "TurboSparx/README.txt",
         "TurboSparx/launcher/README.txt",
         "TurboSparx/launcher/INSTALLER_FILES.txt",
     ):
-        assert "TurboSparx [v1.4.5]" in _read(path), path
+        assert "TurboSparx [v1.4.6]" in _read(path), path
 
     github = _read("README.md")
-    assert "v1.4.5" in github
+    assert "v1.4.6" in github
     for phrase in (
         "provider's logo",
         "Discord",
@@ -74,7 +74,7 @@ def test_package_readme_stays_short_ascii_and_mentions_v120_behaviour():
     assert len(raw.splitlines()) <= 60
     assert raw.count(b"\r\n") == raw.count(b"\n")
     text = raw.decode("ascii")
-    assert "TurboSparx [v1.4.5] - Quick Start" in text
+    assert "TurboSparx [v1.4.6] - Quick Start" in text
     for phrase in (
         "provider logos",
         "installed automatically when TurboSparx opens",
@@ -185,7 +185,7 @@ def test_schedule_time_picker_replaces_native_time_input_and_syncs_events():
         '<span class="label" id="schedule-time-label">Time</span>',
         '<button id="schedule-time-display" class="input schedule-time-display" type="button" aria-haspopup="dialog" aria-expanded="false" aria-controls="schedule-time-panel"',
         '<span id="schedule-time-display-value">18:00</span>',
-        '<span class="schedule-time-caret" aria-hidden="true"></span>',
+                    '<span class="schedule-time-caret ts-select-chevron" aria-hidden="true"></span>',
         '<div id="schedule-time-panel" class="schedule-time-panel" role="dialog" aria-modal="false" aria-label="Choose a scheduled run time" hidden>',
         '<span id="schedule-time-panel-value" class="schedule-time-panel-value">18:00</span>',
         'data-schedule-preset="06:00">06:00</button>',
@@ -275,7 +275,7 @@ def test_provider_logos_exist_and_are_wired_into_setup_settings_dashboard_and_st
     downloader = _read("TurboSparx/launcher/download_icons.ps1")
     for name in expected:
         assert f"'{name}'," in downloader, name
-    assert "TurboSparx-Setup/1.4.5" in downloader
+    assert "TurboSparx-Setup/1.4.6" in downloader
     assert "Simple Icons" in _read("TurboSparx/icons/README.txt")
 
 
