@@ -3884,7 +3884,7 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
           if (running && targetFps > 0 && !document.hidden && document.hasFocus()) {
             rafId = requestAnimationFrame(draw);
           }
-        }, frameInterval);
+        }, Math.max(0, frameInterval - 4));
       }
     }
 
