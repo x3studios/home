@@ -3781,6 +3781,7 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
     const POINTER_RADIUS = 245;
     const ALPHA_LEVELS = 29; // 0.00 .. 0.28 in 0.01 steps
     let rafId = null;
+    let frameTimer = null;
     let targetFps = 60;
     let frameInterval = 1000 / targetFps;
     let lastDraw = 0;
@@ -3810,8 +3811,7 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
     window.addEventListener('pointerleave', () => { targetPointerStrength = 0; });
     window.addEventListener('blur', () => {
       targetPointerStrength = 0;
-      if (rafId !== null) cancelAnimationFrame(rafId);
-      rafId = null;
+      cancelScheduledFrame();
     });
     window.addEventListener('focus', () => {
       lastDraw = 0;
@@ -3864,9 +3864,28 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
       diagWave = new Float64Array(cols + rows);
     }
 
+    function cancelScheduledFrame() {
+      if (frameTimer !== null) clearTimeout(frameTimer);
+      frameTimer = null;
+      if (rafId !== null) cancelAnimationFrame(rafId);
+      rafId = null;
+    }
+
     function requestFrame() {
-      if (!running || targetFps <= 0 || document.hidden || !document.hasFocus() || rafId !== null) return;
-      rafId = requestAnimationFrame(draw);
+      if (!running || targetFps <= 0 || document.hidden || !document.hasFocus()
+          || frameTimer !== null || rafId !== null) return;
+      if (targetFps === 60) {
+        rafId = requestAnimationFrame(draw);
+      } else {
+        // Lower-rate choices use a timer so they do not wake the renderer at
+        // the monitor refresh rate just to skip most frames.
+        frameTimer = window.setTimeout(() => {
+          frameTimer = null;
+          if (running && targetFps > 0 && !document.hidden && document.hasFocus()) {
+            rafId = requestAnimationFrame(draw);
+          }
+        }, frameInterval);
+      }
     }
 
     function draw(ts) {
@@ -3877,9 +3896,11 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
         return;
       }
       lastDraw = ts;
-      requestFrame();
       ensureAtlas();
-      if (!atlas || !colWave || !rowWave || !diagWave) return;
+      if (!atlas || !colWave || !rowWave || !diagWave) {
+        requestFrame();
+        return;
+      }
 
       const w = window.innerWidth;
       const h = window.innerHeight;
@@ -3951,7 +3972,7 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
           );
         }
       }
-      scheduleNextFrame();
+      requestFrame();
     }
 
     window.addEventListener('resize', () => {
@@ -3961,8 +3982,7 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
     });
     document.addEventListener('visibilitychange', () => {
       if (document.hidden) {
-        if (rafId !== null) cancelAnimationFrame(rafId);
-        rafId = null;
+        cancelScheduledFrame();
         return;
       }
       lastDraw = 0;
@@ -3974,8 +3994,7 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
         targetFps = normaliseAsciiFps(value);
         frameInterval = targetFps > 0 ? 1000 / targetFps : Infinity;
         lastDraw = 0;
-        if (rafId !== null) cancelAnimationFrame(rafId);
-        rafId = null;
+        cancelScheduledFrame();
         requestFrame();
       },
       start(isInverted) {
@@ -3994,8 +4013,7 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
       },
       stop() {
         running = false;
-        if (rafId !== null) cancelAnimationFrame(rafId);
-        rafId = null;
+        cancelScheduledFrame();
         if (canvas) canvas.classList.remove('active');
       }
     };
