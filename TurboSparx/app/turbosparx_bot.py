@@ -46,14 +46,36 @@ ROOT_DIR    = Path(os.environ.get("SPARX_ROOT") or Path(__file__).parent).resolv
 RUNTIME_DIR = ROOT_DIR / "runtime"
 os.environ.setdefault("PLAYWRIGHT_BROWSERS_PATH", str(RUNTIME_DIR / "browsers"))
 
-try:
-    import keyboard
-except ImportError:
-    keyboard = None
+keyboard = None
+_keyboard_import_attempted = False
+genai = None
+types = None
 
-from google import genai
-from google.genai import types
-from playwright.async_api import async_playwright
+
+def _ensure_keyboard():
+    """Import the global-hotkey package only when a study session starts."""
+    global keyboard, _keyboard_import_attempted
+    if not _keyboard_import_attempted:
+        _keyboard_import_attempted = True
+        try:
+            import keyboard as keyboard_module
+        except ImportError:
+            keyboard = None
+        else:
+            keyboard = keyboard_module
+    return keyboard
+
+
+def _ensure_genai_sdk():
+    """Load the Gemini SDK only when a Gemini model is actually used."""
+    global genai, types
+    if genai is None or types is None:
+        from google import genai as genai_module
+        from google.genai import types as genai_types
+        genai = genai_module
+        types = genai_types
+    return genai, types
+
 
 from hud_script import HUD_SCRIPT
 from launcher_ui import LAUNCHER_HTML
@@ -90,7 +112,7 @@ GITHUB_RELEASES_LATEST_URL = f"https://github.com/{GITHUB_REPO}/releases/latest"
 GITHUB_DOWNLOAD_PREFIX = f"https://github.com/{GITHUB_REPO}/releases/download/"
 MAX_UPDATE_ZIP_BYTES = 256 * 1024 * 1024
 MAX_UPDATE_UNCOMPRESSED_BYTES = 300 * 1024 * 1024
-AUTO_UPDATE_INTERVAL_SECONDS = 1
+AUTO_UPDATE_INTERVAL_SECONDS = 1800
 UPDATE_STAGING_DIRNAME = "update_staging"
 UPDATE_STAGED_ZIP_NAME = "pending-update.zip"
 UPDATE_STAGED_META_NAME = "pending-update.json"
@@ -343,6 +365,7 @@ def mark_changelog_seen(changelog_state):
 
 def _new_gemini_client(api_key):
     """Create the SDK client with a bounded network timeout."""
+    _ensure_genai_sdk()
     try:
         return genai.Client(api_key=api_key, http_options=types.HttpOptions(timeout=25000))
     except (TypeError, AttributeError):
@@ -2945,7 +2968,7 @@ def fetch_latest_stable_version(timeout=10, opener=None):
     GitHub answers ``/releases/latest`` with a lightweight 302 to
     ``/releases/tag/vX.Y.Z`` (or a four-part ``vX.Y.Z.W``). Reading only that
     Location header avoids the REST API (and its hourly unauthenticated
-    quota) while 1-second polling runs.
+    quota) during the low-frequency background check.
     """
     opener = opener or build_opener(_NoRedirectHandler())
     request = Request(GITHUB_RELEASES_LATEST_URL, method="HEAD", headers={
@@ -4300,16 +4323,17 @@ def make_app_handler(store, session_store, usage_store, app_token, on_launched=N
                         raw = GEMINI_PROVIDER_ICON_SVG.encode("utf-8")
                     elif icon_path.is_file():
                         raw = icon_path.read_bytes()
-                        self.send_response(200)
-                        self.send_header("Content-Type", "image/svg+xml; charset=utf-8")
-                        self.send_header("Cache-Control", "no-store")
-                        self.send_header("X-Content-Type-Options", "nosniff")
-                        self.send_header("Content-Length", str(len(raw)))
-                        self.end_headers()
-                        self.wfile.write(raw)
                     else:
                         self.send_response(404)
                         self.end_headers()
+                        return
+                    self.send_response(200)
+                    self.send_header("Content-Type", "image/svg+xml; charset=utf-8")
+                    self.send_header("Cache-Control", "no-store")
+                    self.send_header("X-Content-Type-Options", "nosniff")
+                    self.send_header("Content-Length", str(len(raw)))
+                    self.end_headers()
+                    self.wfile.write(raw)
                 else:
                     self.send_response(404)
                     self.end_headers()
@@ -5158,7 +5182,7 @@ async def launch_app_screen():
 
     server = DesktopHTTPServer(("127.0.0.1", 0), AppHandler)
     port = server.server_address[1]
-    srv_thread = threading.Thread(target=server.serve_forever, daemon=True)
+    srv_thread = threading.Thread(target=lambda: server.serve_forever(poll_interval=1.0), daemon=True)
     srv_thread.start()
 
     app_url = f"http://127.0.0.1:{port}/"
@@ -5182,6 +5206,8 @@ async def launch_app_screen():
     ctx = None
     fallback_browser = None
     auto_update_thread = None
+
+    from playwright.async_api import async_playwright
 
     try:
         async with async_playwright() as pw:
@@ -5244,10 +5270,8 @@ async def launch_app_screen():
                 page = ctx.pages[0] if ctx.pages else await ctx.new_page()
                 await page.goto(app_url, wait_until="domcontentloaded", timeout=30000)
 
-            try:
-                await page.wait_for_load_state("load", timeout=3000)
-            except Exception:
-                pass
+            # domcontentloaded is enough for the dashboard; waiting for every
+            # asset's load event can add several seconds on slower PCs.
             await page.bring_to_front()
             try:
                 STARTUP_STATUS_FILE.parent.mkdir(parents=True, exist_ok=True)
@@ -5264,7 +5288,6 @@ async def launch_app_screen():
                     await apply_saved_window_bounds(ctx, page, saved_window)
                 except Exception:
                     pass
-            await page.wait_for_timeout(300)
             apply_window_icon_by_title(APP_NAME, ICON_FILE)
 
             closed_event = asyncio.Event()
@@ -5337,6 +5360,10 @@ async def launch_app_screen():
 class SparxBot:
     def __init__(self, cfg):
         self.cfg                 = cfg
+        try:
+            ensure_pricing_loaded(cache_path=PRICING_CACHE_FILE)
+        except Exception:
+            pass
         self.profile_name        = str(cfg.get("profile_name", "")).strip()
         self.queue_mode          = bool(cfg.get("queue_mode", False))
         self.queue_run_id        = str(cfg.get("queue_run_id") or "").strip()
@@ -8521,6 +8548,7 @@ class SparxBot:
 
         text_content = (str(prompt or "") + ("\n\nQuestion text extracted from page:\n" + question_text if question_text else "")).strip()
         if provider == "gemini":
+            _ensure_genai_sdk()
             client=self.client or _new_gemini_client(key)
             contents=[]
             if screenshots:
@@ -11224,8 +11252,10 @@ class SparxBot:
         self.browser_closed = True
 
     async def run(self):
+        from playwright.async_api import async_playwright
+        keyboard_api = _ensure_keyboard()
         async with async_playwright() as pw:
-            if keyboard:
+            if keyboard_api:
                 hotkeys = normalise_hotkeys(self.hotkeys)
                 self.hotkeys = hotkeys
 
@@ -11252,10 +11282,10 @@ class SparxBot:
                     print(f"\n[Recapture] {self._hotkey_label('screenshot')} pressed! Re-capturing screenshot...")
 
                 try:
-                    keyboard.add_hotkey(hotkeys["stop"], on_global_terminate)
-                    keyboard.add_hotkey(hotkeys["pause"], on_global_pause)
-                    keyboard.add_hotkey(hotkeys["skip"], on_global_skip)
-                    keyboard.add_hotkey(hotkeys["screenshot"], on_global_recapture)
+                    keyboard_api.add_hotkey(hotkeys["stop"], on_global_terminate)
+                    keyboard_api.add_hotkey(hotkeys["pause"], on_global_pause)
+                    keyboard_api.add_hotkey(hotkeys["skip"], on_global_skip)
+                    keyboard_api.add_hotkey(hotkeys["screenshot"], on_global_recapture)
                     print(
                         "  [i] Global shortcuts activated: "
                         f"{self._hotkey_label('pause')} (pause), "
@@ -11272,9 +11302,9 @@ class SparxBot:
             except BaseException:
                 # Hotkey hooks are global OS hooks. Always release them even if
                 # the selected browser fails before the session try/finally.
-                if keyboard:
+                if keyboard_api:
                     try:
-                        keyboard.unhook_all()
+                        keyboard_api.unhook_all()
                     except Exception:
                         pass
                 raise
@@ -11607,9 +11637,9 @@ class SparxBot:
                         await ctx.clear_cookies()
                     except Exception:
                         pass
-                if keyboard:
+                if keyboard_api:
                     try:
-                        keyboard.unhook_all()
+                        keyboard_api.unhook_all()
                     except Exception:
                         pass
                 print("\n  Closing browser cleanly...")
@@ -11832,11 +11862,7 @@ async def async_main():
 
 def main():
     try:
-        # Load cached pricing offline without starting a background sync.
-        try:
-            ensure_pricing_loaded(cache_path=PRICING_CACHE_FILE)
-        except Exception:
-            pass
+        # Avoid loading pricing and optional SDKs until their features are used.
         asyncio.run(async_main())
     finally:
         # Do not leave keyboard's global listener/hotkeys running after the
