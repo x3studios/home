@@ -90,18 +90,18 @@ def test_readme_matches_repository_layout():
 
 def test_version_and_dependencies_agree_across_sources():
     pyproject = tomllib.loads(_read("pyproject.toml"))
-    assert pyproject["project"]["version"] == "1.2.5"
+    assert pyproject["project"]["version"] == "1.2.7"
     assert pyproject["project"]["dependencies"] == ["google-genai==3.12.0", "playwright==1.66.1"]
     assert pyproject["tool"]["pytest"]["ini_options"]["testpaths"] == ["tests"]
     assert "TurboSparx" in pyproject["tool"]["ruff"]["extend-exclude"]
 
     bot = _read("TurboSparx/app/turbosparx_bot.py")
-    assert bot.count('APP_VERSION = "1.2.5"') == 1
+    assert bot.count('APP_VERSION = "1.2.7"') == 1
     assert 'APP_NAME = f"TurboSparx [v{APP_VERSION}]"' in bot
     assert "latest published stable release" in bot.lower() or "latest GitHub release is not a stable release" in bot
 
     downloader = _read("TurboSparx/launcher/download_icons.ps1")
-    assert "TurboSparx-Setup/1.2.5" in downloader
+    assert "TurboSparx-Setup/1.2.7" in downloader
 
     task = _read("TurboSparx/launcher/run_task.ps1")
     assert "google-genai==3.12.0" in task
@@ -133,8 +133,10 @@ def test_run_bat_checks_payload_and_downloads_icons_during_setup():
     for module in ("launcher_ui.py", "hud_script.py", "maintenance_script.py", "pricing.py", "theme_data.py"):
         assert f"app\\{module}" in run_bat
         assert (TURBOSPARX / "app" / module).is_file()
-    assert "pip show playwright" in run_bat
-    assert "pip show google-genai" in run_bat
+    assert "find_spec('playwright')" in run_bat
+    assert "find_spec('google.genai')" in run_bat
+    assert "find_spec('pip')" in run_bat
+    assert "find_spec('keyboard')" in run_bat
     progress98 = run_bat.index('call :progress 98 "Launching your TurboSparx workspace..."')
     payload = run_bat.index('set "PAYLOAD_MISSING="')
     assert payload > progress98
@@ -208,7 +210,7 @@ def test_run_task_installs_pinned_packages_and_downloads_icons():
     assert "-le 3" in downloader
     icons_dir = TURBOSPARX / "icons"
     svgs = sorted(path.name for path in icons_dir.glob("*.svg"))
-    assert len(svgs) == 21
+    assert len(svgs) == 22
     for name in svgs + ["LICENSE.txt", "README.txt"]:
         assert f"'{name}'" in downloader, name
         assert (icons_dir / name).is_file(), name
@@ -220,7 +222,7 @@ def test_package_readme_is_short_plain_text_and_separate_from_github_readme():
 
     assert package_readme != github_readme
     assert package_readme.strip() != github_readme.strip()
-    assert "TurboSparx [v1.2.5] - Quick Start" in package_readme
+    assert "TurboSparx [v1.2.7] - Quick Start" in package_readme
     assert "HOW TO RUN" in package_readme
     assert "run.bat" in package_readme
     assert "Extract the whole ZIP" in package_readme
@@ -275,7 +277,7 @@ def test_installer_manifest_lists_payload():
             assert f"app/{entry.name}" in manifest, entry.name
 
     readme = _read("TurboSparx/launcher/README.txt")
-    assert "TurboSparx [v1.2.5]" in readme
+    assert "TurboSparx [v1.2.7]" in readme
     assert "download_icons.ps1" in readme
     assert "ensure_folder_name.ps1" in readme
     assert "Queue mode" in readme
@@ -456,9 +458,11 @@ def test_launcher_fills_window_width_without_saved_status_chip():
     assert "Saved on this PC" not in ui
     assert (
         '<div class="sidebar-spacer"></div>\n'
-        '      <button id="update-header-notice" class="update-header-notice is-up-to-date" type="button" disabled title="TurboSparx is up to date on v__APP_VERSION__" aria-live="polite">Up to date &middot; v__APP_VERSION__</button>\n'
+        '      <button id="update-header-notice" class="update-header-notice" type="button" hidden aria-live="polite"></button>\n'
         '      <button id="btn-settings"'
     ) in ui
+    assert "is-up-to-date" not in ui
+    assert "Up to date" not in ui
     for required in (
         ".page-content { width:100%; max-width:none; margin:0; }",
         ".page-header {\n    max-width:none;",
@@ -512,13 +516,13 @@ def test_landing_release_date_locked_controls_and_ios_platform():
         "Jan 9, 2027 15:00 GMT",
         "Jan 9, 2027 15:00 GMT",
         '<span id="status-text">Releases Jan 9, 2027 15:00 GMT</span>',
-        'id="github-btn" class="btn-github is-locked"',
-        'aria-disabled="true" tabindex="-1"',
-        'title="Unlocks Saturday 9th January 2027 15:00 GMT"',
-        "githubBtn.classList.remove(\"is-locked\")",
-        "githubBtn.removeAttribute(\"aria-disabled\")",
-        "githubBtn.removeAttribute(\"tabindex\")",
-        "if (!unlocked) {\n            e.preventDefault();",
+        'id="github-btn" class="btn-github"',
+        'id="dl-btn" class="btn-primary" type="button"',
+        '"Download Installer (.zip)"',
+        "released",
+        "releaseCelebrated",
+        "const FIREWORKS_WINDOW_MS = 3 * 24 * 60 * 60 * 1000;",
+        "now <= RELEASE_TIMESTAMP_MS + FIREWORKS_WINDOW_MS",
         "release.draft || release.prerelease",
         "RELEASE_ASSET_PREFIX",
         "RELEASE_ZIP_PATTERN",
@@ -530,13 +534,17 @@ def test_landing_release_date_locked_controls_and_ios_platform():
         ".chip.ios svg",
     ):
         assert needle in html, needle
-    # The GitHub button must start locked and only unlock inside the release tick.
-    assert '.btn-github.is-locked' in html
-    assert "pointer-events: none" in html.split(".btn-github.is-locked", 1)[1][:500]
-    # iOS is a separate later platform chip, not merged with macOS.
-    chip_block = html[html.index("<!-- iOS -->"):html.index("<!-- iOS -->") + 260]
-    assert "iOS" in chip_block
-    assert "Mac" not in chip_block
+    # Download and GitHub are always enabled and clickable, whatever the date.
+    github_tag = html[html.index('<a id="github-btn"'):]
+    github_tag = github_tag[:github_tag.index(">") + 1]
+    assert 'href="https://github.com/x3studios/home"' in github_tag
+    assert "disabled" not in github_tag and "aria-disabled" not in github_tag
+    dl_tag = html[html.index('<button id="dl-btn"'):]
+    dl_tag = dl_tag[:dl_tag.index(">") + 1]
+    assert "disabled" not in dl_tag and "aria-disabled" not in dl_tag
+    assert ".btn-github.is-locked" not in html
+    assert ".btn-primary:disabled" not in html
+    assert "githubBtn.classList" not in html
 
 
 def test_sparx_browser_opens_as_normal_maximized_window():
@@ -662,67 +670,74 @@ def test_dashboard_launch_action_sits_under_ai_assistant_without_footer_gap():
     assert "html[data-theme] .validation-hint { text-align:left !important; }" in ui
 
 
-def test_update_ui_auto_restarts_only_when_enabled_and_always_shows_header_notice():
+def test_update_ui_prompts_manual_download_and_restart_and_hides_up_to_date():
     ui = _read("TurboSparx/app/launcher_ui.py")
     for required in (
         'id="update-header-notice"',
-        'class="update-header-notice is-up-to-date"',
-        'id="update-header-notice" class="update-header-notice is-up-to-date" type="button" disabled title="TurboSparx is up to date on v__APP_VERSION__" aria-live="polite">Up to date &middot; v__APP_VERSION__</button>',
+        'id="update-header-notice" class="update-header-notice" type="button" hidden aria-live="polite"></button>',
         "html[data-theme] .update-header-notice",
         "color:#f5c542 !important",
         "html[data-theme] .update-header-notice:not([disabled]):hover { color:#ffe27a !important; text-decoration:underline !important; }",
-        "html[data-theme] .update-header-notice[disabled] { cursor:default !important; opacity:.72 !important; }",
-        "html[data-theme] .update-header-notice.is-up-to-date[disabled] { color:#808080 !important; opacity:1 !important; cursor:default !important; }",
+        "html[data-theme] .update-header-notice[disabled] { cursor:default !important; opacity:.86 !important; }",
         "html[data-theme] .update-header-notice[hidden] { display:none !important; }",
-        "'New update (v' + latest + '). Restart to install'",
-        "'Up to date · v' + (current || '?')",
-        "'Update available (v' + latest + ')'",
-        "let noticeClass = 'update-header-notice is-up-to-date';",
+        "function updateProgressText(u, latest, compact)",
+        "if (phase === 'downloading') {",
+        "if (phase === 'staging') return 'Staging ' + ver + '... ' + pct + '%';",
+        "'Downloading ' + ver + '... ' + pct + '%'",
+        "noticeText = 'Update available (v' + latest + ') \\u2014 click to download';",
+        "noticeText = 'Update ready (v' + latest + ') \\u2014 click to restart & install';",
+        "let noticeText = '';",
         "let noticeDisabled = true;",
+        "let noticeHidden = true;",
         "noticeDisabled = false;",
-        "notice.hidden = false;",
+        "noticeHidden = false;",
+        "notice.hidden = noticeHidden;",
         "notice.disabled = noticeDisabled;",
         "notice.className = noticeClass;",
         "function renderUpdateUI()",
         "function refreshUpdateState()",
+        "async function checkForUpdates(silent)",
+        "async function applyPendingUpdate()",
         "async function restartToInstallUpdate()",
-        "document.getElementById('update-header-notice').addEventListener('click', () => restartToInstallUpdate());",
+        "document.getElementById('update-header-notice').addEventListener('click', () => {",
+        "if (state.update && state.update.ready) restartToInstallUpdate();",
+        "else applyPendingUpdate();",
         "setInterval(() => { refreshUpdateState(); }, 1000);",
         "window.addEventListener('focus', () => { refreshUpdateState(); });",
         "document.addEventListener('visibilitychange', () => { if (!document.hidden) refreshUpdateState(); });",
-        "Update staged. Restart TurboSparx when you are ready to install it.",
+        "setSettingsToast('Update staged. Click Restart to install it.');",
         "restarting: false",
+        "progress_phase: '', progress_percent: 0, downloaded_bytes: 0, total_bytes: 0",
     ):
         assert required in ui, required
+    assert "Up to date" not in ui
+    assert "is-up-to-date" not in ui
     assert "Restarting to finish" not in ui
-    # The notice is never hidden from markup or from renderUpdateUI; only the
-    # staged-update state makes it yellow and clickable.
-    markup = ui[ui.index('<button id="update-header-notice"'):]
-    markup = markup[:markup.index('</button>') + len('</button>')]
-    assert " hidden" not in markup
+    # The notice stays hidden until an update is available, applying or staged;
+    # it is never a permanent grey up-to-date label.
     render_fn = ui[ui.index("function renderUpdateUI()"):ui.index("async function refreshUpdateState()")]
-    assert "notice.hidden = !ready" not in render_fn
-    assert "notice.hidden = true" not in render_fn
-    assert "notice.hidden = false;" in render_fn
-    assert "notice.disabled = false" not in render_fn
-    assert "notice.disabled = restarting" not in render_fn
-    assert "is-up-to-date" in render_fn and "notice.className = noticeClass;" in render_fn
+    assert "let noticeHidden = true;" in render_fn
+    assert "notice.hidden = noticeHidden;" in render_fn
+    assert "noticeDisabled = false;" in render_fn
+    assert "u.status === 'up_to_date'" not in render_fn
+    assert "notice.hidden = false;" not in render_fn
     # The notice sits directly to the left of the Settings button.
     assert ui.index('id="update-header-notice"') < ui.index('id="btn-settings"')
     assert ui.index('class="sidebar-spacer"') < ui.index('id="update-header-notice"')
 
-    # Settings apply only stages; only the restart action calls the restart endpoint.
+    # Settings apply only stages/downloads with progress; only the explicit
+    # restart action calls the restart endpoint, and nothing auto-restarts.
     apply_fn = ui[ui.index("async function applyPendingUpdate()"):ui.index("async function restartToInstallUpdate()")]
     assert "/api/update/apply" in apply_fn
     assert "/api/update/restart" not in apply_fn
+    assert "progress_phase" in apply_fn
     restart_fn = ui[ui.index("async function restartToInstallUpdate()"):]
     assert "/api/update/restart" in restart_fn
-    assert "closing" not in apply_fn
 
     bot = _read("TurboSparx/app/turbosparx_bot.py")
     assert "Restarting to finish" not in bot
     for required in (
-        "def apply_update(release):",
+        "def apply_update(release, progress_callback=None):",
         "def restart_to_install_update():",
         "def load_staged_update():",
         "def restore_staged_update_state(update_state):",
@@ -741,7 +756,7 @@ def test_update_ui_auto_restarts_only_when_enabled_and_always_shows_header_notic
 
     # Staging (apply_update and the startup worker) must never schedule the
     # post-exit helper or close the app; only /api/update/restart does.
-    apply_fn_bot = bot[bot.index("def apply_update(release):"):bot.index("def restart_to_install_update():")]
+    apply_fn_bot = bot[bot.index("def apply_update(release, progress_callback=None):"):bot.index("def restart_to_install_update():")]
     assert "schedule_update_install" not in apply_fn_bot
     assert "_POST_EXIT_UPDATE_SCRIPT" not in apply_fn_bot
     apply_branch = bot[
@@ -758,17 +773,24 @@ def test_update_ui_auto_restarts_only_when_enabled_and_always_shows_header_notic
     assert "on_update_started=_on_update_started" in worker
     assert "update_restarter=restart_to_install_update" in worker
     assert "schedule_update_install" not in worker
-    assert 'update_state["restarting"] = False' in worker
     assert "worker_stop = threading.Event()" in bot
     assert "restore_staged_update_state(update_state)" in bot
     worker_body_start = bot.index("def _run_auto_update_worker(")
     worker_body = bot[worker_body_start:bot.index("_POST_EXIT_UPDATE_SCRIPT = r\"\"\"param(", worker_body_start)]
     assert "update_restarter=None, on_update_started=None" in worker_body
     assert "update_applier = update_applier or apply_update" in worker_body
-    assert "update_applier(release)" in worker_body
-    assert "update_restarter()" in worker_body
-    assert "if on_update_started:" in worker_body
+    assert "first_successful_check = True" in worker_body
+    assert "_invoke_update_applier(update_applier, release, progress_cb)" in worker_body
+    assert "if update_restarter" not in worker_body
+    assert "update_restarter()" not in worker_body
+    assert "if on_update_started:" not in worker_body
+    assert "on_update_started()" not in worker_body
     assert "schedule_update_install" not in worker_body
+    auto_download = worker_body[worker_body.index("auto_download = ("):worker_body.index("if not auto_download:")]
+    for required in ("_auto_enabled()", "first_successful_check", "candidate_version not in attempted_versions"):
+        assert required in auto_download, required
+    # Once a version is staged the worker stops and awaits a manual restart.
+    assert "Staged: stop polling and wait for the user to click Restart to install." in worker_body
     assert "AUTO_UPDATE_INTERVAL_SECONDS = 1" in bot
     assert '"DETACHED_PROCESS"' not in bot
     assert 'getattr(subprocess, "CREATE_NO_WINDOW", 0)' in bot
@@ -916,7 +938,9 @@ def test_v0974_landing_confetti_and_exact_time_unlock():
         'window.addEventListener("online", tick);',
         "tick();\n      armExactUnlockTimer();",
         "startConfetti();",
-        "if (!unlocked) {\n            e.preventDefault();",
+        "if (!released) {",
+        "if (!releaseCelebrated && now <= RELEASE_TIMESTAMP_MS + FIREWORKS_WINDOW_MS) {",
+        "releaseCelebrated = true;",
     ):
         assert needle in html, needle
     # Emitters are laid out at the viewport edges (full-width bottom lanes,
@@ -960,16 +984,23 @@ def test_v0974_landing_confetti_and_exact_time_unlock():
     burst = confetti[confetti.index("function spawnConfettiBurst("):confetti.index("function planConfettiShow()")]
     assert "Math.sin(angle) * speed" in burst
     assert "-upSpeed" not in burst
-    # Unlock inside tick triggers the confetti; GitHub and download clicks catch up first.
+    # Release celebrations are gated to release time through three days after;
+    # download and GitHub never catch up a countdown or block clicks.
     tick_start = html.index("function tick()")
-    tick_body = html[tick_start:html.index("function resolveLatestStableZipUrl", tick_start)]
+    tick_body = html[tick_start:html.index("function armExactUnlockTimer", tick_start)]
     assert "startConfetti();" in tick_body
     assert "if (exactUnlockTimer)" in tick_body
-    github_click = html[html.index('githubBtn.addEventListener("click"'):]
-    assert github_click[:220].index("tick();") < github_click[:220].index("if (!unlocked)")
+    assert "if (!unlocked)" not in html
+    assert 'githubBtn.addEventListener("click"' not in html
     dl_click = html[html.index("dlBtn.addEventListener(\"click\""):]
-    assert "tick();" in dl_click[:180]
-    assert dl_click[:220].index("tick();") < dl_click[:220].index("if (!unlocked || dlBtn.disabled) return;")
+    assert "if (dlBtn.disabled) return;" in dl_click[:120]
+    assert "tick();" not in dl_click[:160]
+
+    # The update header notice is an empty hidden button until there is an
+    # actionable update, and it never renders any up-to-date text.
+    ui = _read("TurboSparx/app/launcher_ui.py")
+    assert "Up to date" not in ui
+    assert "is-up-to-date" not in ui
 
 
 def test_confetti_reaches_top_edge_descends_and_bursts_fireworks():
@@ -1267,7 +1298,7 @@ def test_v0974_hud_controls_and_bot_feature_surface():
 
 def test_v0974_payload_scripts_and_manifest_cover_new_features():
     manifest = _read("TurboSparx/launcher/INSTALLER_FILES.txt")
-    assert "TurboSparx [v1.2.5]" in manifest
+    assert "TurboSparx [v1.2.7]" in manifest
     for entry in (
         "app/pricing.py",
         "app/pricing.json",
@@ -1379,16 +1410,16 @@ def test_v100_docs_describe_profiles_page_editing():
     assert "latest published **stable** release only" in readme
 
     package = _read("TurboSparx/README.txt")
-    assert "TurboSparx [v1.2.5] - Quick Start" in package
+    assert "TurboSparx [v1.2.7] - Quick Start" in package
     assert "create, edit and queue them on the Profiles" in package
     assert "dashboard shows the active profile read-only" in package
 
     launcher = _read("TurboSparx/launcher/README.txt")
-    assert "TurboSparx [v1.2.5] - Windows package" in launcher
+    assert "TurboSparx [v1.2.7] - Windows package" in launcher
     assert "profiles are created, edited (including rename, school, username, password and answer delay) and deleted on the Profiles page" in launcher
     assert "shows the active profile read-only" in launcher
 
     manifest = _read("TurboSparx/launcher/INSTALLER_FILES.txt")
-    assert "TurboSparx [v1.2.5] installer package" in manifest
-    assert "v1.2.5 APP BEHAVIOUR" in manifest
+    assert "TurboSparx [v1.2.7] installer package" in manifest
+    assert "v1.2.7 APP BEHAVIOUR" in manifest
     assert "Saved profiles are created, edited (including rename, school, username, password and answer delay) and deleted on the Profiles page." in manifest

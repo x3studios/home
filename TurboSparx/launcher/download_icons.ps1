@@ -25,6 +25,7 @@ $files = @(
     'layers-2.svg',
     'layout-dashboard.svg',
     'play.svg',
+    'provider-claude.svg',
     'provider-deepseek.svg',
     'provider-gemini.svg',
     'provider-openai.svg',
@@ -88,7 +89,7 @@ foreach ($name in $files) {
             $uri = "$BaseUrl/$name"
             $request = [System.Net.HttpWebRequest]::Create($uri)
             $request.Method = 'GET'
-            $request.UserAgent = 'TurboSparx-Setup/1.2.5'
+            $request.UserAgent = 'TurboSparx-Setup/1.2.7'
             $request.Timeout = 15000
             $request.ReadWriteTimeout = 15000
             $response = [System.Net.HttpWebResponse]$request.GetResponse()

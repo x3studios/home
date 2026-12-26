@@ -52,6 +52,7 @@ set "VENV=%RUNTIME%\venv"
 set "PLAYWRIGHT_BROWSERS_PATH=%RUNTIME%\browsers"
 set "STARTUP_LOG=%RUNTIME%\startup.log"
 set "STATUS_FILE=%RUNTIME%\startup_status.txt"
+set "READY_STAMP=%RUNTIME%\setup_ready.txt"
 set "CONTROL_FILE=%RUNTIME%\setup_control.txt"
 set "PIP_NO_CACHE_DIR=1"
 set "PIP_DISABLE_PIP_VERSION_CHECK=1"
@@ -82,6 +83,26 @@ if exist "%STARTUP_LOG%" copy /y "%STARTUP_LOG%" "%RUNTIME%\startup.previous.log
 > "%STARTUP_LOG%" echo [TurboSparx setup] New launch: %DATE% %TIME%
 del "%CONTROL_FILE%" >nul 2>&1
 del "%STATUS_FILE%" >nul 2>&1
+
+rem Fast launch: when setup has already completed for this runtime, verify the
+rem ready stamp and local payload files in batch (no PowerShell, no pip probes)
+rem and start the dashboard immediately.
+if not exist "%READY_STAMP%" goto :normal_setup
+if not exist "%PYDIR%\python.exe" goto :normal_setup
+for %%F in (app\turbosparx_bot.py app\launcher_ui.py app\hud_script.py app\maintenance_script.py app\pricing.py app\pricing.json app\theme_data.py launcher\startup.ps1 launcher\startup_splash.ps1 launcher\run_task.ps1 launcher\download_file.ps1 launcher\download_icons.ps1 launcher\browser_state.ps1 launcher\restore_update_backup.ps1 launcher\notify_done.ps1) do (
+    if not exist "%ROOT%%%F" goto :normal_setup
+)
+for %%F in (book-open-check.svg bot.svg chart-no-axes-column-increasing.svg circle-check.svg external-link.svg folder-plus.svg key-round.svg layers-2.svg layout-dashboard.svg play.svg provider-claude.svg provider-deepseek.svg provider-gemini.svg provider-openai.svg search.svg settings-2.svg shield-check.svg sparkles.svg timer.svg triangle.svg users-round.svg wand-sparkles.svg LICENSE.txt README.txt) do (
+    if not exist "%ROOT%icons\%%F" goto :normal_setup
+)
+set "PYTHON=%PYDIR%\python.exe"
+"%PYTHON%" -c "import importlib.util as u, sys; sys.exit(0 if (u.find_spec('playwright') and u.find_spec('google.genai')) else 1)" >nul 2>&1
+if errorlevel 1 goto :normal_setup
+>>"%STARTUP_LOG%" echo [TurboSparx setup] Fast launch: runtime and files already ready.
+goto :run_app
+
+:normal_setup
+del "%READY_STAMP%" >nul 2>&1
 call :progress 0 "Starting the TurboSparx setup engine..."
 rem The splash is started lazily by :ensure_splash only when this launch
 rem actually has to install, repair or download something. Normal launches go
@@ -203,13 +224,13 @@ if "%USE_VENV%"=="1" (
     )
     set "PYTHON=%VENV%\Scripts\python.exe"
 )
-"%PYTHON%" -m pip --version >nul 2>&1
+"%PYTHON%" -c "import importlib.util as u, sys; sys.exit(0 if u.find_spec('pip') else 1)" >nul 2>&1
 if errorlevel 1 (
     call :ensure_splash
     call :progress 42 "Repairing Python's pip installation..."
     "%PYTHON%" -m ensurepip --upgrade >> "%STARTUP_LOG%" 2>&1
 )
-"%PYTHON%" -m pip --version >nul 2>&1
+"%PYTHON%" -c "import importlib.util as u, sys; sys.exit(0 if u.find_spec('pip') else 1)" >nul 2>&1
 if errorlevel 1 (
     call :ensure_splash
     set "PIP_DOWNLOAD_OK=0"
@@ -246,9 +267,9 @@ set "TASK_PYTHON=!PYTHON!"
 
 call :progress 64 "Checking required AI and browser components..."
 set "REQS_MISSING=0"
-"%PYTHON%" -m pip show playwright >nul 2>&1
-if errorlevel 1 set "REQS_MISSING=1"
-"%PYTHON%" -m pip show google-genai >nul 2>&1
+rem One lightweight interpreter check reads installed package metadata without
+rem starting pip or an interpreter per package (keeps launches fast).
+"%PYTHON%" -c "import importlib.util as u, sys; sys.exit(0 if (u.find_spec('playwright') and u.find_spec('google.genai')) else 1)" >nul 2>&1
 if errorlevel 1 set "REQS_MISSING=1"
 if "!REQS_MISSING!"=="1" (
     call :ensure_splash
@@ -264,7 +285,7 @@ if "!REQS_MISSING!"=="1" (
     )
 )
 
-"%PYTHON%" -m pip show keyboard >nul 2>&1
+"%PYTHON%" -c "import importlib.util as u, sys; sys.exit(0 if u.find_spec('keyboard') else 1)" >nul 2>&1
 if errorlevel 1 (
     call :ensure_splash
     call :progress 82 "Installing optional keyboard shortcuts..."
@@ -297,7 +318,6 @@ if "!TASK_RC!"=="1223" goto :cancelled
 rem Download the managed Chromium backup engine only when the chosen browser is
 rem not usable or when Chromium is explicitly selected; otherwise it is skipped.
 if not exist "%PLAYWRIGHT_BROWSERS_PATH%" mkdir "%PLAYWRIGHT_BROWSERS_PATH%"
-call :refresh_browser_state
 if "!BS_NEEDCHROMIUM!"=="1" (
     call :ensure_splash
     set "CHROMIUM_OK=0"
@@ -359,6 +379,8 @@ if defined PAYLOAD_MISSING (
     call :failed "TS-1012" "TurboSparx installation files are incomplete. Re-extract the full ZIP and relaunch run.bat."
     exit /b 1
 )
+> "%READY_STAMP%" echo ready
+:run_app
 set "SPARX_ROOT=%ROOT%"
 "%PYTHON%" -W ignore::SyntaxWarning "%ROOT%app\turbosparx_bot.py" >> "%STARTUP_LOG%" 2>&1
 if errorlevel 1 (

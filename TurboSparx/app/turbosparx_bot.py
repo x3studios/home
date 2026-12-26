@@ -22,6 +22,7 @@ import base64
 import asyncio
 import hashlib
 import getpass
+import inspect
 import platform
 import shutil
 import warnings
@@ -66,7 +67,7 @@ from pricing import (
 from theme_data import SINGLE_THEME, THEME_MODAL_PALETTES, VALID_THEMES
 
 
-APP_VERSION = "1.2.5"
+APP_VERSION = "1.2.7"
 APP_NAME = f"TurboSparx [v{APP_VERSION}]"
 GITHUB_REPO = "x3studios/home"
 GITHUB_LATEST_RELEASE_API = f"https://api.github.com/repos/{GITHUB_REPO}/releases/latest"
@@ -99,6 +100,10 @@ def _empty_update_state():
         "status": "",
         "message": "",
         "error": "",
+        "progress_phase": "",
+        "progress_percent": 0,
+        "downloaded_bytes": 0,
+        "total_bytes": 0,
     }
 
 
@@ -117,7 +122,67 @@ def _update_state_snapshot(update_state):
         snapshot["status"] = str(snapshot.get("status") or "")
         snapshot["message"] = str(snapshot.get("message") or "")
         snapshot["error"] = str(snapshot.get("error") or "")
+        snapshot["progress_phase"] = str(snapshot.get("progress_phase") or "")
+        try:
+            snapshot["progress_percent"] = max(0, min(100, int(snapshot.get("progress_percent") or 0)))
+        except (TypeError, ValueError):
+            snapshot["progress_percent"] = 0
+        try:
+            snapshot["downloaded_bytes"] = max(0, int(snapshot.get("downloaded_bytes") or 0))
+        except (TypeError, ValueError):
+            snapshot["downloaded_bytes"] = 0
+        try:
+            snapshot["total_bytes"] = max(0, int(snapshot.get("total_bytes") or 0))
+        except (TypeError, ValueError):
+            snapshot["total_bytes"] = 0
         return snapshot
+
+
+def _update_progress_percent(done, total):
+    try:
+        done_value = max(0, int(done or 0))
+        total_value = int(total or 0)
+    except (TypeError, ValueError):
+        return 0
+    if total_value <= 0:
+        return 0
+    return max(0, min(100, int(done_value * 100 / total_value)))
+
+
+def _reset_update_progress(update_state):
+    if not isinstance(update_state, dict):
+        return
+    with UPDATE_STATE_LOCK:
+        update_state["progress_phase"] = ""
+        update_state["progress_percent"] = 0
+        update_state["downloaded_bytes"] = 0
+        update_state["total_bytes"] = 0
+
+
+def _record_update_progress(update_state):
+    """Build a progress callback for download/staging that updates ``update_state``."""
+    def _progress(phase, done, total):
+        if not isinstance(update_state, dict):
+            return
+        phase = str(phase or "")
+        done_value = max(0, int(done or 0))
+        total_value = max(0, int(total or 0))
+        percent = _update_progress_percent(done_value, total_value)
+        with UPDATE_STATE_LOCK:
+            if not update_state.get("applying"):
+                return
+            update_state["progress_phase"] = phase
+            update_state["progress_percent"] = percent
+            update_state["downloaded_bytes"] = done_value
+            update_state["total_bytes"] = total_value
+            version = str(update_state.get("latest_version") or "")
+            if phase == "staging":
+                label = f"Staging TurboSparx v{version}" if version else "Staging update"
+                update_state["message"] = f"{label}... {percent}%"
+            else:
+                label = f"Downloading TurboSparx v{version}" if version else "Downloading update"
+                update_state["message"] = f"{label}... {percent}%"
+    return _progress
 
 
 def _apply_update_check_to_state(update_state, result):
@@ -134,6 +199,113 @@ def _apply_update_check_to_state(update_state, result):
         update_state["status"] = str(result.get("status") or "")
         update_state["message"] = str(result.get("message") or "")
         update_state["error"] = "" if result.get("ok") else str(result.get("message") or "Could not check for updates.")
+
+
+CHANGELOG_MARKER_NAME = "last_version.txt"
+CHANGELOG_NOTES = {
+    "1.2.7": [
+        "Startup is now almost instant: TurboSparx opens without waiting for slow background checks.",
+        "Updates are fully click-to-install. A new release found when TurboSparx opens downloads and stages automatically (with Auto updates on); TurboSparx never closes or restarts by itself.",
+        "The yellow update prompt shows exact download and staging percentages, then asks for a second click to restart and install.",
+        "Updates that arrive while TurboSparx is open appear as a yellow prompt you click to download, then click again to install.",
+        "Removed the grey \"Up to date\" label from the header and from Check for updates.",
+        "Smoother sidebar tab hover lighting with no flicker or jump.",
+        "Refreshed provider logos for OpenAI, Gemini, DeepSeek and Claude.",
+        "Removed the pointer glow from the background ASCII animation; glow is reserved for fireworks.",
+        "Uninstall confirmation now shows red text with a red outline on a normal button background.",
+        "Refined tab icon colours and removed the Gemini API key prefix hint from setup.",
+        "This changelog now appears after each in-app update, never on a first install.",
+    ],
+}
+
+
+def _empty_changelog_state():
+    return {
+        "show": False,
+        "seen": True,
+        "version": str(APP_VERSION or ""),
+        "previous_version": "",
+        "title": "",
+        "notes": [],
+    }
+
+
+def _changelog_marker_file():
+    return Path(RUNTIME_DIR) / CHANGELOG_MARKER_NAME
+
+
+def _read_changelog_marker():
+    try:
+        return _changelog_marker_file().read_text(encoding="utf-8").strip()
+    except Exception:
+        return ""
+
+
+def _write_changelog_marker(version=None):
+    value = str(APP_VERSION if version is None else version).strip()
+    if not value:
+        return False
+    try:
+        path = _changelog_marker_file()
+        path.parent.mkdir(parents=True, exist_ok=True)
+        tmp = path.with_suffix(".txt.tmp")
+        tmp.write_text(value + "\n", encoding="utf-8")
+        os.replace(tmp, path)
+        return True
+    except Exception:
+        return False
+
+
+def _changelog_snapshot(changelog_state):
+    default = _empty_changelog_state()
+    source = changelog_state if isinstance(changelog_state, dict) else {}
+    show = bool(source.get("show", False))
+    current = str(APP_VERSION or "")
+    return {
+        "show": show,
+        "seen": bool(source.get("seen", not show)),
+        "version": str(source.get("version") or current),
+        "previous_version": str(source.get("previous_version") or "") if show else "",
+        "title": str(source.get("title") or f"What's new in TurboSparx v{current}") if show else "",
+        "notes": [str(note) for note in (source.get("notes") or []) if str(note).strip()] if show else [],
+    }
+
+
+def prepare_changelog_state():
+    """Show the changelog only when the running version differs from the last
+    version that was recorded, i.e. after an in-app update, never on a first
+    install (where no previous version exists yet)."""
+    current = str(APP_VERSION or "")
+    previous = _read_changelog_marker()
+    is_update = bool(previous) and bool(current) and previous != current
+    if not previous and current:
+        # First install: remember this version without showing the changelog.
+        _write_changelog_marker(current)
+    notes = list(CHANGELOG_NOTES.get(current, []) or [])
+    if is_update and not notes:
+        notes = ["Bug fixes and improvements."]
+    return {
+        "show": is_update,
+        "seen": not is_update,
+        "version": current,
+        "previous_version": previous if is_update else "",
+        "title": f"What's new in TurboSparx v{current}" if is_update else "",
+        "notes": notes if is_update else [],
+    }
+
+
+def mark_changelog_seen(changelog_state):
+    """Hide the changelog and persist the running version as last seen."""
+    if isinstance(changelog_state, dict):
+        changelog_state.update({
+            "show": False,
+            "seen": True,
+            "previous_version": "",
+            "title": "",
+            "notes": [],
+        })
+    _write_changelog_marker(APP_VERSION)
+    return _changelog_snapshot(changelog_state)
 
 
 def _new_gemini_client(api_key):
@@ -2933,24 +3105,32 @@ def validate_update_zip(zip_path, expected_version=None):
     return {"ok": True, "version": version, "files": file_count, "size": total_size}
 
 
-def _download_url(url, target, *, timeout=30, max_bytes=MAX_UPDATE_ZIP_BYTES, headers=None):
+def _download_url(url, target, *, timeout=30, max_bytes=MAX_UPDATE_ZIP_BYTES, headers=None,
+                  progress_callback=None):
     """Stream one URL to ``target`` with a hard byte cap."""
     request = Request(url, headers=headers or {"User-Agent": f"TurboSparx/{APP_VERSION}"})
     part_path = target.with_name(target.name + ".part")
     response = urlopen(request, timeout=timeout)
     try:
         raw_length = None
+        expected_total = 0
         try:
             raw_length = response.headers.get("Content-Length")
         except Exception:
             raw_length = None
         if raw_length is not None:
             try:
-                if int(raw_length) > max_bytes:
+                expected_total = max(0, int(raw_length))
+                if expected_total > max_bytes:
                     raise ValueError("Download is larger than the allowed limit.")
             except ValueError as exc:
                 if "larger" in str(exc):
                     raise
+        if progress_callback:
+            try:
+                progress_callback("downloading", 0, expected_total)
+            except Exception:
+                pass
         total = 0
         with open(part_path, "wb") as handle:
             while True:
@@ -2961,6 +3141,16 @@ def _download_url(url, target, *, timeout=30, max_bytes=MAX_UPDATE_ZIP_BYTES, he
                 if total > max_bytes:
                     raise ValueError("Download is larger than the allowed limit.")
                 handle.write(chunk)
+                if progress_callback:
+                    try:
+                        progress_callback("downloading", total, expected_total)
+                    except Exception:
+                        pass
+        if progress_callback and expected_total <= 0:
+            try:
+                progress_callback("downloading", total, total)
+            except Exception:
+                pass
     except Exception:
         try:
             part_path.unlink(missing_ok=True)
@@ -2982,7 +3172,8 @@ def _download_url(url, target, *, timeout=30, max_bytes=MAX_UPDATE_ZIP_BYTES, he
     return target
 
 
-def download_update_zip(release, dest_dir=None, timeout=30, max_bytes=MAX_UPDATE_ZIP_BYTES):
+def download_update_zip(release, dest_dir=None, timeout=30, max_bytes=MAX_UPDATE_ZIP_BYTES,
+                        progress_callback=None):
     """Download the release ZIP asset into a private temporary folder."""
     if not isinstance(release, dict):
         raise ValueError("Release information is missing.")
@@ -2997,7 +3188,8 @@ def download_update_zip(release, dest_dir=None, timeout=30, max_bytes=MAX_UPDATE
     dest_dir = Path(dest_dir)
     dest_dir.mkdir(parents=True, exist_ok=True)
     target = dest_dir / name
-    _download_url(url, target, timeout=timeout, max_bytes=max_bytes)
+    _download_url(url, target, timeout=timeout, max_bytes=max_bytes,
+                  progress_callback=progress_callback)
     return target
 
 
@@ -3033,14 +3225,41 @@ def clear_staged_update():
                 pass
 
 
-def _persist_staged_update(zip_path, release, version):
+def _persist_staged_update(zip_path, release, version, progress_callback=None):
     staging = _update_staging_dir()
     staging.mkdir(parents=True, exist_ok=True)
     zip_target, meta_target = _staged_update_paths()
     zip_tmp = staging / (UPDATE_STAGED_ZIP_NAME + ".tmp")
     meta_tmp = staging / (UPDATE_STAGED_META_NAME + ".tmp")
     try:
-        shutil.copyfile(zip_path, zip_tmp)
+        source_path = Path(zip_path)
+        try:
+            source_size = max(0, source_path.stat().st_size)
+        except Exception:
+            source_size = 0
+        copied = 0
+        if progress_callback:
+            try:
+                progress_callback("staging", 0, source_size)
+            except Exception:
+                pass
+        with open(source_path, "rb") as src, open(zip_tmp, "wb") as dst:
+            while True:
+                chunk = src.read(512 * 1024)
+                if not chunk:
+                    break
+                dst.write(chunk)
+                copied += len(chunk)
+                if progress_callback:
+                    try:
+                        progress_callback("staging", copied, source_size)
+                    except Exception:
+                        pass
+        if progress_callback and source_size <= 0:
+            try:
+                progress_callback("staging", copied, copied)
+            except Exception:
+                pass
         zip_tmp.replace(zip_target)
         meta = {
             "version": str(version or ""),
@@ -3163,11 +3382,12 @@ def schedule_update_install(zip_path, wait_pid=None):
     return True, ""
 
 
-def apply_update(release):
+def apply_update(release, progress_callback=None):
     """Download, validate and persist the release ZIP for a manual restart.
 
     Staging never schedules the post-exit helper and never closes the app.
-    Returns ``(ok, error_message)``.
+    Optional ``progress_callback(phase, done_bytes, total_bytes)`` reports
+    exact byte progress while downloading and staging. Returns ``(ok, error_message)``.
     """
     work_dir = None
     try:
@@ -3177,10 +3397,17 @@ def apply_update(release):
         if parse_stable_version(version) is None:
             raise ValueError("The update release version is not a stable version.")
         work_dir = Path(tempfile.mkdtemp(prefix="turbosparx_update_"))
-        zip_path = download_update_zip(release, dest_dir=work_dir)
+        zip_path = download_update_zip(release, dest_dir=work_dir,
+                                       progress_callback=progress_callback)
+        if progress_callback:
+            try:
+                progress_callback("staging", 0, max(0, zip_path.stat().st_size))
+            except Exception:
+                pass
         info = validate_update_zip(zip_path, expected_version=version)
         staged_version = str(info.get("version") or version)
-        _persist_staged_update(zip_path, release, staged_version)
+        _persist_staged_update(zip_path, release, staged_version,
+                               progress_callback=progress_callback)
         return True, ""
     except Exception as exc:
         return False, str(exc) or "The update could not be prepared."
@@ -3200,30 +3427,51 @@ def restart_to_install_update():
     return schedule_update_install(staged["zip_path"])
 
 
+def _invoke_update_applier(applier, release, progress_cb=None):
+    """Call an update applier, passing a progress callback when it accepts one."""
+    try:
+        parameters = inspect.signature(applier).parameters.values()
+    except (TypeError, ValueError):
+        parameters = []
+    accepts_progress = any(
+        param.name == "progress_callback"
+        or param.kind == inspect.Parameter.VAR_KEYWORD
+        for param in parameters
+    )
+    if accepts_progress:
+        return applier(release, progress_callback=progress_cb)
+    return applier(release)
+
+
 def _run_auto_update_worker(store, update_state, stop_event, probe=None,
                             update_checker=None, update_applier=None,
                             current_version=None,
                             interval=AUTO_UPDATE_INTERVAL_SECONDS,
                             update_restarter=None, on_update_started=None):
-    """Check GitHub every ``interval`` seconds and handle newer stable releases.
+    """Check GitHub every ``interval`` seconds and report newer stable releases.
 
-    With Automatic updates enabled (the default), the worker validates and
-    stages a newer release and then automatically starts the restart-to-install
-    helper so the update installs when TurboSparx opens. A previously staged
-    update is also installed automatically on launch. With Automatic updates
-    disabled, the worker still checks and reports when an update is available,
-    but it never stages, restarts or installs anything: the dashboard shows the
-    available update and manual update actions.
+    The worker never closes, restarts or installs the app by itself.
 
-    The worker is testable through the ``probe``, ``update_checker``,
-    ``update_applier``, ``update_restarter``, ``on_update_started`` and
-    ``stop_event`` hooks.
+    * On the first successful check after launch (the update was published
+      while TurboSparx was closed) with Automatic updates enabled, the newer
+      release is downloaded and staged automatically while reporting exact
+      download/staging progress. Once staged, the worker stops and waits for
+      the user to click Restart to install.
+    * Updates that appear during a later check while the app is open are only
+      reported as available; the yellow header notice then asks the user to
+      click to download, followed by a second click to restart/install.
+    * With Automatic updates disabled the worker only reports available
+      releases; the user clicks to download (with progress), then clicks
+      again to restart/install.
+
+    ``update_restarter`` and ``on_update_started`` are accepted for backwards
+    compatibility with existing call sites and tests; the worker never calls
+    them.
     """
     probe = probe or fetch_latest_stable_version
     if update_checker is None:
         update_checker = lambda: check_for_update(current_version)  # noqa: E731
     update_applier = update_applier or apply_update
-    update_restarter = update_restarter or restart_to_install_update
     try:
         wait_seconds = float(interval)
     except (TypeError, ValueError):
@@ -3231,6 +3479,7 @@ def _run_auto_update_worker(store, update_state, stop_event, probe=None,
     if wait_seconds <= 0:
         wait_seconds = float(AUTO_UPDATE_INTERVAL_SECONDS)
     attempted_versions = set()
+    first_successful_check = True
 
     def _wait():
         return bool(stop_event.wait(wait_seconds))
@@ -3238,67 +3487,19 @@ def _run_auto_update_worker(store, update_state, stop_event, probe=None,
     def _auto_enabled():
         return bool(store.get("auto_update", True))
 
-    def _auto_restart(version):
-        """Start the post-exit helper for a staged update and signal the app to close."""
+    def _blocked():
         with UPDATE_STATE_LOCK:
-            if update_state.get("applying") or update_state.get("restarting"):
-                return True
-            update_state["restarting"] = True
-            update_state["error"] = ""
-        try:
-            result = update_restarter()
-            if isinstance(result, tuple) and len(result) == 2:
-                ok, err = bool(result[0]), str(result[1] or "")
-            elif isinstance(result, dict):
-                ok, err = bool(result.get("ok")), str(result.get("error") or result.get("message") or "")
-            else:
-                ok, err = bool(result), ""
-        except Exception as exc:
-            ok, err = False, str(exc) or "The staged update could not be started."
-        if not ok:
-            message = err or "The staged update could not be started."
-            with UPDATE_STATE_LOCK:
-                update_state["restarting"] = False
-                update_state["ready"] = True
-                update_state["status"] = "ready"
-                update_state["error"] = message
-                update_state["message"] = (
-                    f"TurboSparx v{version} is staged. Automatic install could not start: {message}"
-                    if version else f"Automatic install could not start: {message}"
-                )
-            print(f"  [!] Automatic update restart failed: {message}")
-            return True
-        with UPDATE_STATE_LOCK:
-            update_state["restarting"] = True
-            update_state["ready"] = True
-            update_state["status"] = "restarting"
-            update_state["message"] = (
-                f"Restarting TurboSparx to install v{version}..."
-                if version else "Restarting TurboSparx to install the update..."
-            )
-            update_state["error"] = ""
-        if on_update_started:
-            try:
-                on_update_started()
-            except Exception as exc:
-                print(f"  [!] Could not notify the dashboard about the update restart: {exc}")
-        return True
+            return bool(update_state.get("ready") or update_state.get("applying")
+                        or update_state.get("restarting"))
 
-    def _stop_for_ready_state():
-        """Handle a staged/active update state. Returns True when the worker should exit."""
-        with UPDATE_STATE_LOCK:
-            if update_state.get("restarting") or update_state.get("applying"):
-                return True
-            ready = bool(update_state.get("ready"))
-            staged_version = str(update_state.get("latest_version") or "")
-        if not ready:
-            return False
-        if not _auto_enabled():
-            return True
-        return _auto_restart(staged_version)
+    def _clear_progress():
+        update_state["progress_phase"] = ""
+        update_state["progress_percent"] = 100
+        update_state["downloaded_bytes"] = 0
+        update_state["total_bytes"] = 0
 
     while not stop_event.is_set():
-        if _stop_for_ready_state():
+        if _blocked():
             return
         try:
             latest_version = probe()
@@ -3311,49 +3512,53 @@ def _run_auto_update_worker(store, update_state, stop_event, probe=None,
                 "available": False,
                 "message": f"Could not check GitHub releases: {message}",
             }
-            with UPDATE_STATE_LOCK:
-                blocked = bool(update_state.get("ready") or update_state.get("applying")
-                               or update_state.get("restarting"))
-            if blocked:
+            if _blocked():
                 return
             _apply_update_check_to_state(update_state, failure)
             if _wait():
                 return
             continue
         if not check.get("available"):
-            with UPDATE_STATE_LOCK:
-                blocked = bool(update_state.get("ready") or update_state.get("applying")
-                               or update_state.get("restarting"))
-            if blocked:
+            if _blocked():
                 return
             _apply_update_check_to_state(update_state, check)
+            first_successful_check = False
             if _wait():
                 return
             continue
 
         candidate_version = str(check.get("latest_version") or "")
-        if not _auto_enabled():
-            # Automatic updates off: report the available version and let the
-            # dashboard offer the manual Update now / Restart actions.
+        auto_download = (
+            _auto_enabled()
+            and first_successful_check
+            and bool(candidate_version)
+            and candidate_version not in attempted_versions
+        )
+        if not auto_download:
+            # Auto updates off, or the update appeared while the app was
+            # already open: only report it so the user clicks to download.
+            if _blocked():
+                return
+            previous_error = ""
             with UPDATE_STATE_LOCK:
-                blocked = bool(update_state.get("ready") or update_state.get("applying")
-                               or update_state.get("restarting"))
-            if blocked:
-                return
+                if (update_state.get("available")
+                        and str(update_state.get("latest_version") or "") == candidate_version):
+                    previous_error = str(update_state.get("error") or "")
             _apply_update_check_to_state(update_state, check)
+            if previous_error:
+                with UPDATE_STATE_LOCK:
+                    if str(update_state.get("latest_version") or "") == candidate_version:
+                        update_state["error"] = previous_error
+            first_successful_check = False
             if _wait():
                 return
             continue
-        if not candidate_version or candidate_version in attempted_versions:
-            if _wait():
-                return
-            continue
+
         attempted_versions.add(candidate_version)
         if stop_event.is_set():
             return
         with UPDATE_STATE_LOCK:
-            if (update_state.get("ready") or update_state.get("applying")
-                    or update_state.get("restarting")):
+            if update_state.get("ready") or update_state.get("applying") or update_state.get("restarting"):
                 return
             update_state["checking"] = True
         try:
@@ -3368,10 +3573,7 @@ def _run_auto_update_worker(store, update_state, stop_event, probe=None,
                 "available": False,
                 "message": f"Could not check GitHub releases: {message}",
             }
-            with UPDATE_STATE_LOCK:
-                blocked = bool(update_state.get("ready") or update_state.get("applying")
-                               or update_state.get("restarting"))
-            if blocked:
+            if _blocked():
                 return
             _apply_update_check_to_state(update_state, failure)
             if _wait():
@@ -3392,9 +3594,9 @@ def _run_auto_update_worker(store, update_state, stop_event, probe=None,
                 "release": None,
                 "message": "The update check returned an invalid result.",
             }
-        _apply_update_check_to_state(update_state, full_check)
         if not (full_check.get("ok") and full_check.get("available")
                 and isinstance(full_check.get("release"), dict)):
+            _apply_update_check_to_state(update_state, full_check)
             if _wait():
                 return
             continue
@@ -3404,22 +3606,42 @@ def _run_auto_update_worker(store, update_state, stop_event, probe=None,
         if stop_event.is_set():
             return
         with UPDATE_STATE_LOCK:
-            if (update_state.get("ready") or update_state.get("applying")
-                    or update_state.get("restarting")):
+            if update_state.get("ready") or update_state.get("applying") or update_state.get("restarting"):
                 return
             update_state["applying"] = True
+            update_state["checked"] = True
+            update_state["available"] = False
+            update_state["latest_version"] = version
+            update_state["status"] = "applying"
+            update_state["message"] = (
+                f"Downloading TurboSparx v{version}... 0%" if version else "Downloading update... 0%"
+            )
             update_state["error"] = ""
+            update_state["progress_phase"] = ""
+            update_state["progress_percent"] = 0
+            update_state["downloaded_bytes"] = 0
+            update_state["total_bytes"] = 0
+        progress_cb = _record_update_progress(update_state)
         try:
-            ok, err = update_applier(release)
+            ok, err = _invoke_update_applier(update_applier, release, progress_cb)
         except Exception as exc:
             ok, err = False, str(exc) or "The update could not be prepared."
+        first_successful_check = False
         if not ok:
             with UPDATE_STATE_LOCK:
                 update_state["applying"] = False
                 update_state["checked"] = True
+                update_state["available"] = True
+                update_state["latest_version"] = version
+                update_state["status"] = "available"
                 update_state["error"] = str(err or "The update could not be prepared.")
+                update_state["message"] = str(err or "The update could not be prepared.")
+                update_state["progress_phase"] = ""
+                update_state["progress_percent"] = 0
+                update_state["downloaded_bytes"] = 0
+                update_state["total_bytes"] = 0
             # Keep this version in attempted_versions so a broken asset is not
-            # downloaded again on every poll.
+            # downloaded again on every poll; the user may retry manually.
             if _wait():
                 return
             continue
@@ -3433,11 +3655,8 @@ def _run_auto_update_worker(store, update_state, stop_event, probe=None,
             update_state["status"] = "ready"
             update_state["message"] = _ready_update_message(version)
             update_state["error"] = ""
-        # Automatic updates on: restart to install right away. If the setting
-        # was turned off while staging, leave the update for the manual
-        # Restart to install action instead.
-        if _auto_enabled():
-            _auto_restart(version)
+            _clear_progress()
+        # Staged: stop polling and wait for the user to click Restart to install.
         return
 
 
@@ -3909,7 +4128,8 @@ def make_app_handler(store, session_store, usage_store, app_token, on_launched=N
                      on_maintenance_started=None, schedule_action=None,
                      update_checker=None, update_applier=None, on_update_started=None,
                      update_state=None, update_restarter=None,
-                     schedule_registrar=None, shortcut_creator=None):
+                     schedule_registrar=None, shortcut_creator=None,
+                     changelog_state=None):
     """Build the dashboard ``BaseHTTPRequestHandler`` bound to the given state.
 
     Every ``/api/*`` request must present the per-launch token in ``X-App-Token``;
@@ -3935,6 +4155,8 @@ def make_app_handler(store, session_store, usage_store, app_token, on_launched=N
     )
     if not isinstance(update_state, dict):
         update_state = _empty_update_state()
+    if not isinstance(changelog_state, dict):
+        changelog_state = _empty_changelog_state()
 
     def _normalised_queue():
         profiles = store.get("profiles") if isinstance(store.get("profiles"), dict) else {}
@@ -4080,6 +4302,7 @@ def make_app_handler(store, session_store, usage_store, app_token, on_launched=N
                     "schedules": normalise_schedules(store.get("schedules")),
                     "auto_update": bool(store.get("auto_update", True)),
                     "update": _update_state_snapshot(update_state),
+                    "changelog": _changelog_snapshot(changelog_state),
                 })
             elif self.path == "/api/check_update":
                 with UPDATE_STATE_LOCK:
@@ -4180,7 +4403,9 @@ def make_app_handler(store, session_store, usage_store, app_token, on_launched=N
             if not isinstance(data, dict):
                 data = {}
 
-            if self.path == "/api/discover_models":
+            if self.path == "/api/changelog/seen":
+                self._send_json({"ok": True, "changelog": mark_changelog_seen(changelog_state)})
+            elif self.path == "/api/discover_models":
                 provider = str(data.get("provider", "")).lower().strip()
                 key = str(data.get("api_key", "")).strip()
                 current_ai = load_ai_config()
@@ -4374,6 +4599,14 @@ def make_app_handler(store, session_store, usage_store, app_token, on_launched=N
                         return
                     update_state["applying"] = True
                     update_state["error"] = ""
+                    update_state["checked"] = True
+                    update_state["latest_version"] = str(update_state.get("latest_version") or "")
+                    update_state["status"] = "applying"
+                    update_state["message"] = "Preparing update..."
+                    update_state["progress_phase"] = ""
+                    update_state["progress_percent"] = 0
+                    update_state["downloaded_bytes"] = 0
+                    update_state["total_bytes"] = 0
                 pending = True
                 try:
                     check = update_checker()
@@ -4387,10 +4620,16 @@ def make_app_handler(store, session_store, usage_store, app_token, on_launched=N
                         }, 400)
                         return
                     release = check["release"]
-                    ok, err = update_applier(release)
+                    target_version = str(release.get("version") or check.get("latest_version") or "")
+                    if target_version:
+                        with UPDATE_STATE_LOCK:
+                            update_state["latest_version"] = target_version
+                            update_state["message"] = f"Downloading TurboSparx v{target_version}... 0%"
+                    progress_cb = _record_update_progress(update_state)
+                    ok, err = _invoke_update_applier(update_applier, release, progress_cb)
                     if not ok:
                         raise ValueError(err or "The update could not be prepared.")
-                    applied_version = str(release.get("version") or check.get("latest_version") or "")
+                    applied_version = target_version
                     with UPDATE_STATE_LOCK:
                         update_state["applying"] = False
                         update_state["restarting"] = False
@@ -4401,6 +4640,10 @@ def make_app_handler(store, session_store, usage_store, app_token, on_launched=N
                         update_state["status"] = "ready"
                         update_state["message"] = _ready_update_message(applied_version)
                         update_state["error"] = ""
+                        update_state["progress_phase"] = ""
+                        update_state["progress_percent"] = 100
+                        update_state["downloaded_bytes"] = 0
+                        update_state["total_bytes"] = 0
                     pending = False
                     self._send_json({
                         "ok": True,
@@ -4416,6 +4659,11 @@ def make_app_handler(store, session_store, usage_store, app_token, on_launched=N
                     with UPDATE_STATE_LOCK:
                         update_state["applying"] = False
                         update_state["error"] = message
+                        update_state["status"] = "available" if update_state.get("available") else "error"
+                        update_state["progress_phase"] = ""
+                        update_state["progress_percent"] = 0
+                        update_state["downloaded_bytes"] = 0
+                        update_state["total_bytes"] = 0
                     self._send_json({"ok": False, "error": message}, 400)
                 finally:
                     if pending:
@@ -4806,6 +5054,7 @@ async def launch_app_screen():
     update_state = _empty_update_state()
     worker_stop = threading.Event()
     restore_staged_update_state(update_state)
+    changelog_state = prepare_changelog_state()
 
     app_token = secrets.token_urlsafe(32)
 
@@ -4854,6 +5103,7 @@ async def launch_app_screen():
         on_maintenance_started=_on_maintenance_started,
         on_update_started=_on_update_started,
         update_state=update_state,
+        changelog_state=changelog_state,
         schedule_registrar=_schedule_registrar,
         shortcut_creator=_shortcut_creator,
     )

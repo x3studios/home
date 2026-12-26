@@ -88,12 +88,6 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
     pointer-events:none; z-index:0; opacity:0; transition:opacity .3s ease;
   }
   #bg-ascii-canvas.active { opacity:1; }
-  body::before {
-    content:""; position:fixed; inset:0; z-index:0; pointer-events:none;
-    background:radial-gradient(520px circle at var(--ts-mouse-x,50%) var(--ts-mouse-y,50%),
-      rgba(83,119,255,.13), rgba(133,91,229,.075) 38%, transparent 74%);
-    opacity:.95; transition:opacity .2s ease;
-  }
 
   .shell { width:100%; max-width:1100px; display:flex; flex-direction:column; gap:20px; position:relative; z-index:1; }
   .topbar { background:var(--card); backdrop-filter:blur(16px); -webkit-backdrop-filter:blur(16px); border:1px solid var(--card-border); border-radius:22px; box-shadow:var(--shadow-sm); padding:14px 22px; display:flex; align-items:center; justify-content:space-between; gap:16px; }
@@ -195,7 +189,7 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
   @media (prefers-reduced-motion:reduce) {
     .toast, .validation-hint, .update-message, .setup-status,
     .icon-mask,.nav-btn,.profile-item,.model-opt,.btn-pill,.btn-launch,
-    .provider-select-trigger,.provider-option,body::before { transition:none !important; }
+    .provider-select-trigger,.provider-option { transition:none !important; }
     .nav-btn:hover .icon-mask,.nav-btn.active .icon-mask,
     .btn-pill:hover .icon-mask,.btn-launch:hover .icon-mask { transform:none; }
   }
@@ -1118,15 +1112,15 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
     -webkit-mask-position:center; mask-position:center;
     -webkit-mask-size:contain; mask-size:contain;
     filter:saturate(1.18);
-    transition:transform .2s ease,filter .2s ease,opacity .2s ease;
+    transition:filter .22s ease,opacity .22s ease,background-color .22s ease;
   }
   .nav-btn,.profile-item,.model-opt,.btn-pill,.btn-launch {
-    transition:background-color .18s ease,border-color .18s ease,box-shadow .18s ease,
-      color .18s ease,transform .18s ease,opacity .18s ease;
+    transition:background-color .22s ease,border-color .22s ease,box-shadow .22s ease,
+      color .22s ease,opacity .22s ease;
   }
   .nav-btn:hover .icon-mask,.nav-btn.active .icon-mask,
   .btn-pill:hover .icon-mask,.btn-launch:hover .icon-mask {
-    filter:saturate(1.35) brightness(1.12); transform:translateY(-1px) scale(1.04);
+    filter:saturate(1.18) brightness(1.14);
   }
   .nav-btn.active .icon-mask { opacity:1; }
   /* Full-colour provider artwork is shared across the picker, dashboard and setup wizard. */
@@ -1139,6 +1133,7 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
   .provider-logo-gemini { --provider-image:url('/icons/provider-gemini.svg'); }
   .provider-logo-openai { --provider-image:url('/icons/provider-openai.svg'); }
   .provider-logo-deepseek { --provider-image:url('/icons/provider-deepseek.svg'); }
+  .provider-logo-claude { --provider-image:url('/icons/provider-claude.svg'); }
   .provider-select-wrap { position:relative; display:block; width:100%; }
   .provider-native-select {
     position:absolute !important; width:1px !important; height:1px !important;
@@ -1407,10 +1402,11 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
     box-shadow:inset 2px 0 0 #f2f2f2 !important;
   }
   html[data-theme] .nav-btn .nav-icon { width:16px !important; height:16px !important; opacity:1 !important; }
-  html[data-theme] .nav-dashboard { --nav-accent:#e0e0e0; }
-  html[data-theme] .nav-profiles { --nav-accent:#f2f2f2; }
-  html[data-theme] .nav-usage { --nav-accent:#ffffff; }
-  html[data-theme] .nav-settings { --nav-accent:#aaaaaa; }
+  html[data-theme] .nav-dashboard { --nav-accent:#ffffff; }
+  html[data-theme] .nav-profiles { --nav-accent:#d6a8ff; }
+  html[data-theme] .nav-history { --nav-accent:#8ec9ff; }
+  html[data-theme] .nav-usage { --nav-accent:#83d6b0; }
+  html[data-theme] .nav-settings { --nav-accent:#ffffff; }
   html[data-theme] .sidebar-foot { display:none !important; }
   html[data-theme] .sidebar-settings { margin-top:0 !important; }
 
@@ -1459,10 +1455,11 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
   html[data-theme] .card-sub { font-size:12.5px !important; line-height:1.5 !important; color:#808080 !important; margin-top:4px !important; }
   html[data-theme] .model-note { font-family:var(--sans) !important; font-size:11.5px !important; line-height:1.5 !important; color:#808080 !important; letter-spacing:0 !important; text-transform:none !important; }
   html[data-theme] .section-icon { width:15px !important; height:15px !important; margin-right:0 !important; }
-  html[data-theme] .icon-dashboard, html[data-theme] .nav-dashboard .nav-icon { --icon-color:#e0e0e0 !important; }
-  html[data-theme] .icon-profiles, html[data-theme] .nav-profiles .nav-icon, html[data-theme] .icon-profile-title { --icon-color:#f2f2f2 !important; }
-  html[data-theme] .icon-usage, html[data-theme] .nav-usage .nav-icon { --icon-color:#ffffff !important; }
-  html[data-theme] .icon-settings, html[data-theme] .nav-settings .nav-icon { --icon-color:#aaaaaa !important; }
+  html[data-theme] .icon-dashboard, html[data-theme] .nav-dashboard .nav-icon { --icon-color:#ffffff !important; }
+  html[data-theme] .icon-profiles, html[data-theme] .nav-profiles .nav-icon, html[data-theme] .icon-profile-title { --icon-color:#d6a8ff !important; }
+  html[data-theme] .icon-history, html[data-theme] .nav-history .nav-icon { --icon-color:#8ec9ff !important; }
+  html[data-theme] .icon-usage, html[data-theme] .nav-usage .nav-icon { --icon-color:#83d6b0 !important; }
+  html[data-theme] .icon-settings, html[data-theme] .nav-settings .nav-icon { --icon-color:#ffffff !important; }
   html[data-theme] .icon-brand { --icon-color:#f5f5f5 !important; }
   html[data-theme] .icon-launch { --icon-color:#070707 !important; }
   html[data-theme] .icon-new-profile { --icon-color:#070707 !important; }
@@ -1979,6 +1976,13 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
     opacity:1 !important; cursor:not-allowed !important;
     background:#1c1c1c !important; color:#8a8a8a !important; border:1px solid #3a3a3a !important; font-weight:500 !important;
   }
+  html[data-theme] .btn-pill.btn-uninstall-confirm { background:#0f0f0f !important; color:#ff6b6b !important; border:1px solid #e5484d !important; font-weight:600 !important; }
+  html[data-theme] .btn-pill.btn-uninstall-confirm:hover:not(:disabled) { background:rgba(229,72,77,.14) !important; border-color:#ff6b6b !important; color:#ff8a8a !important; }
+  html[data-theme] .btn-pill.btn-uninstall-confirm:focus-visible { outline:2px solid #e5484d !important; outline-offset:2px !important; }
+  html[data-theme] .btn-pill.btn-uninstall-confirm:disabled {
+    opacity:.6 !important; cursor:not-allowed !important; background:#1c1c1c !important;
+    color:#8a8a8a !important; border:1px solid #3a3a3a !important; font-weight:500 !important;
+  }
 
   /* Activity, colour lab and launch overlays */
   html[data-theme] .activity-modal, html[data-theme] .ai-launch-backdrop {
@@ -2097,6 +2101,39 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
     color:#f5f5f5; font-family:-apple-system,BlinkMacSystemFont,"Segoe UI Variable","Segoe UI",system-ui,sans-serif;
   }
   html[data-theme] .setup-window *, html[data-theme] .maint-dialog * { box-sizing:border-box; }
+  html[data-theme] .setup-window.changelog-window {
+    width:470px; height:auto; max-height:min(540px, calc(100vh - 32px)); border-radius:14px;
+    box-shadow:0 34px 90px rgba(0,0,0,.82), 0 0 0 1px rgba(255,255,255,.04);
+  }
+  html[data-theme] .changelog-window .setup-head { border-bottom:1px solid #1e1e1e; padding:13px 16px 11px; }
+  html[data-theme] .changelog-window .close-btn { flex:0 0 auto; }
+  html[data-theme] .changelog-body {
+    flex:1 1 auto; min-height:0; overflow-y:auto; padding:16px 18px 10px;
+    display:flex; flex-direction:column; gap:12px;
+  }
+  html[data-theme] .changelog-body::-webkit-scrollbar { width:6px; }
+  html[data-theme] .changelog-body::-webkit-scrollbar-thumb { background:#343434; border:0; }
+  html[data-theme] .changelog-version {
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI Variable","Segoe UI",system-ui,sans-serif;
+    font-size:11px; letter-spacing:.04em; text-transform:uppercase; color:#808080;
+  }
+  html[data-theme] .changelog-title {
+    margin:0; font-size:19px; font-weight:600; letter-spacing:-.025em; line-height:1.2; color:#f5f5f5;
+  }
+  html[data-theme] .changelog-notes { list-style:none; margin:0; padding:0; display:flex; flex-direction:column; gap:9px; }
+  html[data-theme] .changelog-notes li {
+    position:relative; padding-left:16px; margin:0; color:#d0d0d0;
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI Variable","Segoe UI",system-ui,sans-serif;
+    font-size:12.5px; line-height:1.5; text-transform:none; letter-spacing:0;
+  }
+  html[data-theme] .changelog-notes li::before {
+    content:""; position:absolute; left:2px; top:7px; width:5px; height:5px; border-radius:50%; background:#8a8a8a;
+  }
+  html[data-theme] .changelog-foot {
+    flex:0 0 auto; display:flex; align-items:center; justify-content:flex-end; gap:8px;
+    padding:11px 18px 13px; border-top:1px solid #1e1e1e;
+  }
+  html[data-theme] .changelog-foot .btn-pill { min-width:92px; border-radius:0 !important; margin:0 !important; }
   html[data-theme] .setup-head {
     display:flex; align-items:center; justify-content:space-between; gap:12px; padding:11px 20px 10px;
     border-bottom:1px solid #1e1e1e; background:transparent; flex:0 0 auto;
@@ -2503,9 +2540,9 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
   }
 
   /* Update status in the top-right header, directly to the left of Settings.
-     Always visible: yellow and clickable when a staged update can be
-     installed; a plain greyed-out label showing the current version when
-     the app is already up to date. */
+     Hidden when there is nothing to do; yellow and clickable when an update
+     is available (click to download), downloading/staging (shows the exact
+     percentage) or staged (click to restart & install). */
   .update-header-notice {
     appearance:none; -webkit-appearance:none;
     display:inline-flex; align-items:center; flex:0 0 auto;
@@ -2516,9 +2553,7 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
   }
   .update-header-notice:not([disabled]):hover { color:#ffe27a; text-decoration:underline; }
   .update-header-notice:focus-visible { outline:2px solid #f5c542; outline-offset:2px; }
-  .update-header-notice[disabled] { cursor:default; opacity:.72; }
-  .update-header-notice.is-up-to-date,
-  .update-header-notice.is-up-to-date[disabled] { color:#808080; opacity:1; cursor:default; }
+  .update-header-notice[disabled] { cursor:default; opacity:.86; }
   .update-header-notice[hidden] { display:none !important; }
   html[data-theme] .update-header-notice {
     display:inline-flex !important; align-items:center !important; flex:0 0 auto !important;
@@ -2526,20 +2561,18 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
     border:0 !important; border-radius:0 !important; background:transparent !important; box-shadow:none !important;
     color:#f5c542 !important; font-family:var(--sans) !important; font-size:12.5px !important;
     font-weight:600 !important; line-height:1.2 !important; white-space:nowrap !important;
-    text-align:right !important; cursor:pointer !important; box-shadow:none !important;
+    text-align:right !important; cursor:pointer !important;
   }
   html[data-theme] .update-header-notice:not([disabled]):hover { color:#ffe27a !important; text-decoration:underline !important; }
   html[data-theme] .update-header-notice:focus-visible { outline:2px solid #f5c542 !important; outline-offset:2px !important; }
-  html[data-theme] .update-header-notice[disabled] { cursor:default !important; opacity:.72 !important; }
-  html[data-theme] .update-header-notice.is-up-to-date,
-  html[data-theme] .update-header-notice.is-up-to-date[disabled] { color:#808080 !important; opacity:1 !important; cursor:default !important; }
+  html[data-theme] .update-header-notice[disabled] { cursor:default !important; opacity:.86 !important; }
   html[data-theme] .update-header-notice[hidden] { display:none !important; }
 
   /* Queue page, resume banner, filters, history list, schedules and shortcuts */
   #btn-queue-page[hidden], .toggle-row[hidden], .queue-resume-banner[hidden] { display:none !important; }
   .icon-queue { --icon-mask:url('/icons/layers-2.svg'); --icon-color:#83d6d1; }
   .nav-queue { --nav-accent:#83d6d1; }
-  html[data-theme] .icon-queue, html[data-theme] .nav-queue .nav-icon { --icon-color:#e8e8e8 !important; }
+  html[data-theme] .icon-queue, html[data-theme] .nav-queue .nav-icon { --icon-color:#83d6d1 !important; }
   .queue-page { display:none; flex-direction:column; gap:15px; width:100%; max-width:none; }
   .queue-page.active { display:flex; }
   .page-content,.page-header,.queue-page { width:100% !important; max-width:none !important; }
@@ -2717,7 +2750,7 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
       </nav>
 
       <div class="sidebar-spacer"></div>
-      <button id="update-header-notice" class="update-header-notice is-up-to-date" type="button" disabled title="TurboSparx is up to date on v__APP_VERSION__" aria-live="polite">Up to date &middot; v__APP_VERSION__</button>
+      <button id="update-header-notice" class="update-header-notice" type="button" hidden aria-live="polite"></button>
       <button id="btn-settings" class="nav-btn nav-settings sidebar-settings" type="button">
         <span class="icon-mask nav-icon icon-settings" aria-hidden="true"></span>
         <span>Settings</span>
@@ -3321,7 +3354,7 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
                   <div class="update-head">
                     <div class="maint-copy">
                       <div class="maint-title">GitHub updates <span id="update-version-chip" class="sec-badge">v__APP_VERSION__</span></div>
-                      <div class="maint-desc">Checks GitHub for the latest stable release only. Drafts and pre-releases are ignored, and the ZIP is validated and staged before it can install. With Automatic updates on, a new release is installed and TurboSparx restarts automatically when it opens. With it off, TurboSparx only reports the available update so you can install it manually.</div>
+                      <div class="maint-desc">Checks GitHub for the latest stable release only. Drafts and pre-releases are ignored, and the ZIP is validated and staged before it can install. With Automatic updates on, a new release found when TurboSparx opens is downloaded and staged automatically in the background; TurboSparx never closes or restarts on its own. Click the yellow update prompt to download it (or, once staged, to restart and install). With it off, TurboSparx only reports that an update is available so you can download and install it manually.</div>
                     </div>
                     <div class="update-actions">
                       <button id="btn-check-update" class="btn-pill btn-soft" type="button">Check for updates</button>
@@ -3405,6 +3438,29 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
         <button id="activity-modal-close" class="close-btn" type="button" aria-label="Close session details">&times;</button>
       </div>
       <div id="activity-modal-detail" class="activity-detail-list"></div>
+    </div>
+  </div>
+
+  <!-- Changelog modal: only shown after an in-app update, never on first install -->
+  <div id="changelog-modal" class="setup-backdrop changelog-backdrop" role="dialog" aria-modal="true" aria-labelledby="changelog-title" hidden>
+    <div class="setup-window changelog-window">
+      <div class="setup-head">
+        <div class="setup-brand">
+          <span class="setup-brand-tile" aria-hidden="true"><span class="icon-mask icon-brand"></span></span>
+          <div>
+            <div class="setup-kicker">Changelog</div>
+            <div class="setup-brand-name" id="changelog-title">What's new</div>
+          </div>
+        </div>
+        <button id="changelog-close-x" class="close-btn" type="button" aria-label="Close changelog">&times;</button>
+      </div>
+      <div class="changelog-body">
+        <div class="changelog-version" id="changelog-version"></div>
+        <ul id="changelog-notes" class="changelog-notes"></ul>
+      </div>
+      <div class="changelog-foot">
+        <button id="changelog-dismiss" class="btn-pill btn-dark" type="button">Got it</button>
+      </div>
     </div>
   </div>
 
@@ -3704,8 +3760,6 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
       targetPointerX = event.clientX;
       targetPointerY = event.clientY;
       targetPointerStrength = 1;
-      document.documentElement.style.setProperty('--ts-mouse-x', targetPointerX + 'px');
-      document.documentElement.style.setProperty('--ts-mouse-y', targetPointerY + 'px');
     }
     window.addEventListener('pointermove', trackPointer, { passive:true });
     window.addEventListener('pointerleave', () => { targetPointerStrength = 0; });
@@ -3764,8 +3818,8 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
           if (ch === ' ') continue;
           const alpha = (0.06 + norm * 0.18).toFixed(3);
           if (pointerInfluence > 0.04) {
-            const colourAlpha = Math.min(0.36, Number(alpha) + pointerInfluence * 0.22).toFixed(3);
-            ctx.fillStyle = `rgba(119,157,255,${colourAlpha})`;
+            const lifted = Math.min(0.28, Number(alpha) + pointerInfluence * 0.1).toFixed(3);
+            ctx.fillStyle = inverted ? `rgba(255,255,255,${lifted})` : `rgba(18,18,18,${lifted})`;
           } else {
             ctx.fillStyle = inverted ? `rgba(255,255,255,${alpha})` : `rgba(18,18,18,${alpha})`;
           }
@@ -4289,6 +4343,22 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
   }
 
   // ---------- GitHub stable release updates ----------
+  function updateProgressText(u, latest, compact) {
+    const ver = latest
+      ? (compact ? 'v' + latest : 'update v' + latest)
+      : (compact ? 'update' : 'update');
+    const phase = String((u && u.progress_phase) || '');
+    const total = Math.max(0, Number(u && u.total_bytes) || 0);
+    const done = Math.max(0, Number(u && u.downloaded_bytes) || 0);
+    const pct = Math.max(0, Math.min(100, Math.round(Number(u && u.progress_percent) || 0)));
+    if (phase === 'staging') return 'Staging ' + ver + '... ' + pct + '%';
+    if (phase === 'downloading') {
+      if (total > 0) return 'Downloading ' + ver + '... ' + pct + '%';
+      return 'Downloading ' + ver + '... ' + (done / 1048576).toFixed(1) + ' MB';
+    }
+    return 'Preparing ' + ver + '...';
+  }
+
   function renderUpdateUI() {
     const u = state.update || {};
     const chip = document.getElementById('update-version-chip');
@@ -4301,36 +4371,40 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
     const applyBtn = document.getElementById('btn-apply-update');
     const notice = document.getElementById('update-header-notice');
     const latest = String(u.latest_version || '').replace(/^v/i, '');
-    const ready = Boolean(u.ready && latest);
+    const applying = Boolean(u.applying && !u.restarting);
     const restarting = Boolean(u.restarting);
+    const ready = Boolean(u.ready && !restarting && !applying);
+    const available = Boolean(u.available && latest && !ready && !applying && !restarting);
     if (notice) {
-      // Always visible, directly left of Settings: a greyed-out "Up to date"
-      // label with the running version normally, or a yellow notice for any
-      // update/restart state. Only a staged update is clickable.
-      const current = String(state.version || '').replace(/^v/i, '');
-      let noticeText = 'Up to date · v' + (current || '?');
-      let noticeTitle = 'TurboSparx is up to date on v' + (current || '?');
-      let noticeClass = 'update-header-notice is-up-to-date';
+      // Hidden unless there is something actionable: yellow prompts the user
+      // to click to download, shows exact download/staging percentages, and
+      // changes to click to restart & install once staged. There is no
+      // greyed-out "up to date" label at all.
+      let noticeText = '';
+      let noticeTitle = '';
+      let noticeClass = 'update-header-notice';
       let noticeDisabled = true;
+      let noticeHidden = true;
       if (restarting) {
         noticeText = latest ? ('Restarting to install v' + latest + '...') : 'Restarting to install the update...';
         noticeTitle = 'Restarting TurboSparx to install the staged update';
-        noticeClass = 'update-header-notice';
-      } else if (u.applying) {
-        noticeText = latest ? ('Preparing update v' + latest + '...') : 'Preparing the update...';
-        noticeTitle = 'Preparing the staged update';
-        noticeClass = 'update-header-notice';
+        noticeHidden = false;
+      } else if (applying) {
+        noticeText = updateProgressText(u, latest, true);
+        noticeTitle = 'Preparing the update';
+        noticeHidden = false;
       } else if (ready) {
-        noticeText = 'New update (v' + latest + '). Restart to install';
-        noticeTitle = 'Restart TurboSparx to install the staged update';
-        noticeClass = 'update-header-notice';
+        noticeText = 'Update ready (v' + latest + ') \u2014 click to restart & install';
+        noticeTitle = 'Restart TurboSparx to install v' + latest;
+        noticeHidden = false;
         noticeDisabled = false;
-      } else if (u.available && latest) {
-        noticeText = 'Update available (v' + latest + ')';
-        noticeTitle = 'Update v' + latest + ' is available. Stage it from Settings to install.';
-        noticeClass = 'update-header-notice';
+      } else if (available) {
+        noticeText = 'Update available (v' + latest + ') \u2014 click to download';
+        noticeTitle = 'Download TurboSparx v' + latest + ' now';
+        noticeHidden = false;
+        noticeDisabled = false;
       }
-      notice.hidden = false;
+      notice.hidden = noticeHidden;
       notice.disabled = noticeDisabled;
       notice.className = noticeClass;
       notice.textContent = noticeText;
@@ -4338,22 +4412,24 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
       notice.setAttribute('aria-label', noticeText);
     }
     const busy = Boolean(u.checking || u.applying || u.restarting);
-    let statusText = 'Not checked yet.';
+    let statusText = '';
     let cls = 'update-status-text';
-    if (u.restarting) statusText = 'Restarting to install the update...';
-    else if (u.applying) statusText = latest ? ('Applying v' + latest + '...') : 'Preparing the update...';
-    else if (u.ready) {
+    if (restarting) statusText = 'Restarting to install the update...';
+    else if (applying) {
+      statusText = updateProgressText(u, latest, false);
+    } else if (ready) {
       statusText = latest ? ('Update v' + latest + ' is staged. Restart to install.') : 'Update ready. Restart to install.';
       cls += ' is-available';
+    } else if (u.checking) statusText = 'Checking GitHub for the latest stable release...';
+    else if (available) {
+      statusText = 'Update available: v' + latest + ' (you have v' + (state.version || '?') + '). Click Update now to download it.';
+      cls += ' is-available';
+    } else if (u.checked && (u.status === 'error' || u.error)) {
+      statusText = 'Update check failed.';
+      cls += ' is-error';
     }
-    else if (u.checking) statusText = 'Checking GitHub for the latest stable release...';
-    else if (u.available) { statusText = 'Update available: v' + (latest || '?') + ' (you have v' + (state.version || '?') + ').'; cls += ' is-available'; }
-    else if (u.checked && u.status === 'up_to_date') statusText = 'You are up to date on v' + (state.version || '?') + '.';
-    else if (u.checked && (u.status === 'error' || u.error)) { statusText = 'Update check failed.'; cls += ' is-error'; }
-    else if (u.checked && u.status === 'applying') statusText = 'An update is already being prepared.';
     if (statusEl) { statusEl.textContent = statusText; statusEl.className = cls; }
-    const upToDate = Boolean(u.checked && u.status === 'up_to_date' && !u.checking && !u.applying && !u.restarting && !u.ready && !u.available && !u.error);
-    const detail = upToDate ? '' : (u.error || u.message || '');
+    const detail = u.error ? u.error : ((ready || available) ? (u.message || '') : '');
     if (msgEl) {
       setFeedbackMessage(
         msgEl,
@@ -4367,25 +4443,31 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
       checkBtn.textContent = u.checking ? 'Checking...' : 'Check for updates';
     }
     if (applyBtn) {
-      const show = Boolean(u.available || u.applying || u.ready || u.restarting);
+      const show = Boolean(available || applying || ready || restarting);
       applyBtn.hidden = !show;
-      applyBtn.disabled = busy || !(u.available || u.ready);
-      applyBtn.textContent = u.restarting ? 'Restarting...' : (u.applying ? 'Preparing...' : (u.ready ? 'Restart to install' : 'Update now'));
+      applyBtn.disabled = Boolean(u.checking || restarting) || !(available || ready || applying);
+      const pct = Math.max(0, Math.min(100, Math.round(Number(u.progress_percent) || 0)));
+      if (restarting) applyBtn.textContent = 'Restarting...';
+      else if (applying) {
+        if (u.progress_phase === 'staging') applyBtn.textContent = 'Staging... ' + pct + '%';
+        else if (u.progress_phase === 'downloading') {
+          applyBtn.textContent = Number(u.total_bytes) > 0 ? ('Downloading... ' + pct + '%') : 'Downloading...';
+        } else applyBtn.textContent = 'Preparing...';
+      } else if (ready) applyBtn.textContent = 'Restart to install';
+      else applyBtn.textContent = 'Update now';
     }
   }
 
+  let updateApplyInFlight = false;
+
   async function refreshUpdateState() {
     if (updateStateRefreshPending) return;
-    const current = state.update || {};
-    if (current.applying || current.restarting) return;
     updateStateRefreshPending = true;
     try {
       const res = await fetch('/api/state');
       if (!res.ok) return;
       const data = await res.json();
       if (!data || typeof data !== 'object') return;
-      const now = state.update || {};
-      if (now.applying || now.restarting) return;
       if (data.version) {
         state.version = data.version;
         const versionMeta = document.querySelector('meta[name="app-version"]');
@@ -4402,10 +4484,15 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
         }
       }
       if (data.update && typeof data.update === 'object') {
-        state.update = Object.assign({
+        const merged = Object.assign({
           checked: false, checking: false, applying: false, restarting: false,
-          ready: false, available: false, latest_version: '', status: '', message: '', error: ''
+          ready: false, available: false, latest_version: '', status: '', message: '', error: '',
+          progress_phase: '', progress_percent: 0, downloaded_bytes: 0, total_bytes: 0
         }, data.update);
+        // Keep the optimistic downloading state while the apply POST is still
+        // in flight, while still accepting live progress from the server.
+        if (updateApplyInFlight && !merged.ready && !merged.restarting) merged.applying = true;
+        state.update = merged;
         renderUpdateUI();
       }
     } catch (err) {
@@ -4434,9 +4521,9 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
       });
       if (!silent) {
         if (!data.ok) setSettingsToast(data.message || 'Could not check for updates.', true);
-        else if (data.status === 'ready') setSettingsToast('Update staged. Restart to install it.');
-        else if (data.available) setSettingsToast('Update v' + data.latest_version + ' is available.');
-        else setSettingsToast('You are on the latest stable release.');
+        else if (data.status === 'ready') setSettingsToast('Update staged. Click Restart to install it.');
+        else if (data.available) setSettingsToast('Update v' + data.latest_version + ' is available. Click Update now to download it.');
+        // Nothing is shown when already on the latest release.
       }
     } catch (err) {
       state.update = Object.assign({}, state.update, {
@@ -4451,7 +4538,11 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
   async function applyPendingUpdate() {
     if (!state.update || !state.update.available) return;
     if (state.update.checking || state.update.applying || state.update.restarting) return;
-    state.update = Object.assign({}, state.update, { applying: true, error: '' });
+    updateApplyInFlight = true;
+    state.update = Object.assign({}, state.update, {
+      applying: true, error: '', status: 'applying',
+      progress_phase: '', progress_percent: 0, downloaded_bytes: 0, total_bytes: 0
+    });
     renderUpdateUI();
     try {
       const res = await fetch('/api/update/apply', {
@@ -4460,8 +4551,12 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
         body: '{}'
       });
       const data = await res.json();
+      updateApplyInFlight = false;
       if (!data.ok) {
-        state.update = Object.assign({}, state.update, { applying: false, error: data.error || 'The update could not be prepared.' });
+        state.update = Object.assign({}, state.update, {
+          applying: false, error: data.error || 'The update could not be prepared.',
+          progress_phase: '', progress_percent: 0, downloaded_bytes: 0, total_bytes: 0
+        });
         renderUpdateUI();
         setSettingsToast(data.error || 'The update could not be prepared.', true);
         return;
@@ -4470,15 +4565,20 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
       state.update = Object.assign({}, state.update, {
         checking: false,
         applying: false, restarting: false, ready: true, available: false, latest_version: applied,
-        status: 'ready', error: '',
+        status: 'ready', error: '', progress_phase: '', progress_percent: 100,
+        downloaded_bytes: 0, total_bytes: 0,
         message: applied
           ? ('TurboSparx v' + applied + ' is ready. Restart to install.')
           : 'The update is ready. Restart to install.'
       });
       renderUpdateUI();
-      setSettingsToast('Update staged. Restart TurboSparx when you are ready to install it.');
+      setSettingsToast('Update staged. Click Restart to install it.');
     } catch (err) {
-      state.update = Object.assign({}, state.update, { applying: false, error: 'The update request was interrupted.' });
+      updateApplyInFlight = false;
+      state.update = Object.assign({}, state.update, {
+        applying: false, error: 'The update request was interrupted.',
+        progress_phase: '', progress_percent: 0, downloaded_bytes: 0, total_bytes: 0
+      });
       renderUpdateUI();
       setSettingsToast('The update request was interrupted.', true);
     }
@@ -6486,7 +6586,10 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
     if (state.update && state.update.ready) restartToInstallUpdate();
     else applyPendingUpdate();
   });
-  document.getElementById('update-header-notice').addEventListener('click', () => restartToInstallUpdate());
+  document.getElementById('update-header-notice').addEventListener('click', () => {
+    if (state.update && state.update.ready) restartToInstallUpdate();
+    else applyPendingUpdate();
+  });
   document.getElementById('f-auto-update').addEventListener('change', async (e) => {
     const value = Boolean(e.target.checked);
     state.autoUpdate = value;
@@ -6595,7 +6698,7 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
         'Click "Create API key" - the free tier is enough to start.',
         'Copy the key, paste it on the right, then press "Verify & continue".'
       ],
-      note: 'Gemini is recommended because it has a free tier and understands image questions. Keys start with "AIza".'
+      note: 'Gemini is recommended because it has a free tier and understands image questions.'
     },
     openai: {
       name: 'OpenAI API', short: 'OpenAI', kicker: 'How to get an OpenAI API key',
@@ -6983,7 +7086,7 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
       '<div class="setup-summary-row"><div class="setup-summary-k">Profile</div><div class="setup-summary-v">' + setupEscape(profLine) + '<small>' + setupEscape(profSub) + '</small></div></div>' +
       '<div class="setup-summary-row"><div class="setup-summary-k">Browser</div><div class="setup-summary-v">' + setupEscape(preferred) + '<small>' + setupEscape(browserSub) + '</small></div></div>' +
       '<div class="setup-summary-row"><div class="setup-summary-k">HUD position</div><div class="setup-summary-v">' + setupEscape(layoutLabel) + '<small>Question HUD placement</small></div></div>' +
-      '<div class="setup-summary-row"><div class="setup-summary-k">Auto update</div><div class="setup-summary-v">' + (autoOn ? 'On' : 'Off') + '<small>' + (autoOn ? 'Installs new stable releases and restarts when TurboSparx opens' : 'Only reports available updates so you can install them manually') + '</small></div></div>';
+      '<div class="setup-summary-row"><div class="setup-summary-k">Auto update</div><div class="setup-summary-v">' + (autoOn ? 'On' : 'Off') + '<small>' + (autoOn ? 'Downloads and stages new stable releases when TurboSparx opens' : 'Only reports available updates so you can install them manually') + '</small></div></div>';
   }
   function setupGo(step) {
     const max = SETUP_STEPS.length - 1;
@@ -7335,6 +7438,7 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
     document.getElementById('maint-error').textContent = '';
     const btn = document.getElementById('maint-confirm');
     btn.textContent = cfg.confirmLabel;
+    btn.className = 'btn-pill ' + (kind === 'uninstall' ? 'btn-uninstall-confirm' : 'btn-solid-danger');
     btn.disabled = Boolean(cfg.requireText);
     document.getElementById('maint-actions-row').hidden = false;
     document.getElementById('maint-closing').hidden = true;
@@ -7437,6 +7541,65 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
   window.addEventListener('focus', scheduleWindowStateReport);
   window.addEventListener('pagehide', () => { reportWindowState(); });
 
+  function openChangelog(changelog) {
+    const modal = document.getElementById('changelog-modal');
+    if (!modal || !changelog || !changelog.show) return;
+    const version = String(changelog.version || state.version || '');
+    const previous = String(changelog.previous_version || '');
+    const titleEl = document.getElementById('changelog-title');
+    const versionEl = document.getElementById('changelog-version');
+    const notesEl = document.getElementById('changelog-notes');
+    if (titleEl) titleEl.textContent = changelog.title || ('What\u2019s new in TurboSparx' + (version ? ' v' + version : ''));
+    if (versionEl) {
+      let label = version ? 'v' + version : '';
+      if (previous && previous !== version) label += (label ? ' \u00b7 ' : '') + 'updated from v' + previous;
+      versionEl.textContent = label;
+      versionEl.hidden = !label;
+    }
+    if (notesEl) {
+      notesEl.innerHTML = '';
+      const notes = Array.isArray(changelog.notes) && changelog.notes.length ? changelog.notes : ['Bug fixes and improvements.'];
+      notes.forEach(note => {
+        const li = document.createElement('li');
+        li.textContent = String(note);
+        notesEl.appendChild(li);
+      });
+    }
+    modal.hidden = false;
+    modal.classList.add('open');
+    state.changelog = Object.assign({}, changelog, { show: true });
+    const dismissBtn = document.getElementById('changelog-dismiss');
+    setTimeout(() => { try { if (dismissBtn) dismissBtn.focus(); } catch (e) {} }, 40);
+  }
+
+  async function dismissChangelog() {
+    const modal = document.getElementById('changelog-modal');
+    if (modal) {
+      modal.classList.remove('open');
+      modal.hidden = true;
+    }
+    state.changelog = Object.assign({}, state.changelog || {}, { show: false, seen: true });
+    try {
+      await fetch('/api/changelog/seen', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: '{}'
+      });
+    } catch (err) {
+      // Hiding locally is enough; the marker is retried on the next launch.
+    }
+  }
+
+  document.getElementById('changelog-dismiss').addEventListener('click', dismissChangelog);
+  document.getElementById('changelog-close-x').addEventListener('click', dismissChangelog);
+  document.getElementById('changelog-modal').addEventListener('click', (e) => {
+    if (e.target && e.target.id === 'changelog-modal') dismissChangelog();
+  });
+  document.addEventListener('keydown', (e) => {
+    const modal = document.getElementById('changelog-modal');
+    if (e.key === 'Escape' && modal && modal.classList.contains('open')) dismissChangelog();
+  });
+
   async function init() {
     const res = await fetch('/api/state');
     const data = await res.json();
@@ -7465,6 +7628,7 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
     state.schedules = Array.isArray(data.schedules) ? data.schedules.map(item => Object.assign({}, item)) : [];
     state.autoUpdate = data.auto_update !== false;
     state.update = Object.assign({ checked: false, checking: false, applying: false, restarting: false, ready: false, available: false, latest_version: '', status: '', message: '', error: '' }, data.update || {});
+    state.changelog = Object.assign({ show: false, seen: true, version: '', previous_version: '', title: '', notes: [] }, data.changelog || {});
     sanitiseQueue();
     hydrateHotkeyInputs();
     renderSchedules();
@@ -7497,6 +7661,7 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
       return;
     }
     enterWorkspace();
+    if (state.changelog && state.changelog.show) openChangelog(state.changelog);
   }
 
 

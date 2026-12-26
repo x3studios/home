@@ -35,20 +35,20 @@ def _flat(text: str) -> str:
 
 
 def test_v120_version_pins_and_docs():
-    assert 'version = "1.2.5"' in _read("pyproject.toml")
+    assert 'version = "1.2.7"' in _read("pyproject.toml")
     bot = _read("TurboSparx/app/turbosparx_bot.py")
-    assert bot.count('APP_VERSION = "1.2.5"') == 1
-    assert "TurboSparx-Setup/1.2.5" in _read("TurboSparx/launcher/download_icons.ps1")
+    assert bot.count('APP_VERSION = "1.2.7"') == 1
+    assert "TurboSparx-Setup/1.2.7" in _read("TurboSparx/launcher/download_icons.ps1")
 
     for path in (
         "TurboSparx/README.txt",
         "TurboSparx/launcher/README.txt",
         "TurboSparx/launcher/INSTALLER_FILES.txt",
     ):
-        assert "TurboSparx [v1.2.5]" in _read(path), path
+        assert "TurboSparx [v1.2.7]" in _read(path), path
 
     github = _read("README.md")
-    assert "v1.2.5" in github
+    assert "v1.2.7" in github
     for phrase in (
         "provider's logo",
         "Discord",
@@ -74,7 +74,7 @@ def test_package_readme_stays_short_ascii_and_mentions_v120_behaviour():
     assert len(raw.splitlines()) <= 60
     assert raw.count(b"\r\n") == raw.count(b"\n")
     text = raw.decode("ascii")
-    assert "TurboSparx [v1.2.5] - Quick Start" in text
+    assert "TurboSparx [v1.2.7] - Quick Start" in text
     for phrase in (
         "provider logos",
         "installed automatically when TurboSparx opens",
@@ -144,16 +144,21 @@ def test_usage_empty_state_is_rendered_once_and_history_adds_rows_only():
     assert "usage-history-empty" not in script
 
 
-def test_update_ui_dedupes_up_to_date_and_check_button_is_yellow():
+def test_update_ui_hides_up_to_date_text_and_prompts_are_yellow():
     ui = _ui()
-    assert (
-        "const upToDate = Boolean(u.checked && u.status === 'up_to_date' && !u.checking && "
-        "!u.applying && !u.restarting && !u.ready && !u.available && !u.error);"
-    ) in ui
-    assert "const detail = upToDate ? '' : (u.error || u.message || '');" in ui
+    # No grey "up to date" label or message is rendered anywhere.
+    assert "Up to date" not in ui
+    assert "upToDate" not in ui
+    assert "TurboSparx is up to date" not in ui
+    assert "noticeText = 'Update available (v' + latest + ') \\u2014 click to download';" in ui
+    assert "noticeText = 'Update ready (v' + latest + ') \\u2014 click to restart & install';" in ui
+    assert "notice.hidden = noticeHidden;" in ui
+    assert "notice.disabled = noticeDisabled;" in ui
+    assert "html[data-theme] .update-header-notice {" in ui
+    notice_css = ui[ui.index("html[data-theme] .update-header-notice {"):ui.index(".update-header-notice:not([disabled]):hover", ui.index("html[data-theme] .update-header-notice {"))]
+    assert "color:#f5c542 !important;" in notice_css
+    assert "html[data-theme] .update-header-notice:not([disabled]):hover { color:#ffe27a !important; text-decoration:underline !important; }" in ui
     assert "if (statusEl) { statusEl.textContent = statusText; statusEl.className = cls; }" in ui
-    assert "else if (u.checked && u.status === 'up_to_date') statusText = 'You are up to date on v' + (state.version || '?') + '.';" in ui
-    assert "noticeText = 'Up to date · v' + (current || '?');" in ui
 
     block_start = ui.index("html[data-theme] #btn-check-update {")
     block_end = ui.index("/* Scrollbars */", block_start)
@@ -266,7 +271,7 @@ def test_provider_logos_exist_and_are_wired_into_setup_settings_dashboard_and_st
     downloader = _read("TurboSparx/launcher/download_icons.ps1")
     for name in expected:
         assert f"'{name}'," in downloader, name
-    assert "TurboSparx-Setup/1.2.5" in downloader
+    assert "TurboSparx-Setup/1.2.7" in downloader
     assert "Simple Icons" in _read("TurboSparx/icons/README.txt")
 
 

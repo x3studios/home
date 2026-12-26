@@ -249,7 +249,7 @@ def test_key_storage_badge_is_green_when_encrypted_locally():
 def test_update_settings_copy_and_setup_wizard_auto_update_choice():
     ui = _ui()
     for required in (
-        "With Automatic updates on, a new release is installed and TurboSparx restarts automatically when it opens. With it off, TurboSparx only reports the available update so you can install it manually.",
+        "Checks GitHub for the latest stable release only. Drafts and pre-releases are ignored, and the ZIP is validated and staged before it can install. With Automatic updates on, a new release found when TurboSparx opens is downloaded and staged automatically in the background; TurboSparx never closes or restarts on its own. Click the yellow update prompt to download it (or, once staged, to restart and install). With it off, TurboSparx only reports that an update is available so you can download and install it manually.",
         "Install new stable releases automatically when TurboSparx opens. Turn off to only be notified and update manually from Settings.",
         '<label class="update-toggle-row setup-auto-update-row" for="setup-auto-update">',
         '<span class="model-note">Install new stable releases automatically when TurboSparx opens. Turn off to only be notified and update manually from Settings.</span>',
@@ -260,7 +260,7 @@ def test_update_settings_copy_and_setup_wizard_auto_update_choice():
         "const autoOn = setupState.autoUpdate !== false;",
         "const autoInput = document.getElementById('setup-auto-update');",
         "if (autoInput) autoInput.checked = autoOn;",
-        "'<div class=\"setup-summary-row\"><div class=\"setup-summary-k\">Auto update</div><div class=\"setup-summary-v\">' + (autoOn ? 'On' : 'Off') + '<small>' + (autoOn ? 'Installs new stable releases and restarts when TurboSparx opens' : 'Only reports available updates so you can install them manually') + '</small></div></div>';",
+        "'<div class=\"setup-summary-row\"><div class=\"setup-summary-k\">Auto update</div><div class=\"setup-summary-v\">' + (autoOn ? 'On' : 'Off') + '<small>' + (autoOn ? 'Downloads and stages new stable releases when TurboSparx opens' : 'Only reports available updates so you can install them manually') + '</small></div></div>';",
         "const setupAutoUpdateInput = document.getElementById('setup-auto-update');",
         "if (setupAutoUpdateInput) setupAutoUpdateInput.addEventListener('change', (e) => {",
         "setupState.autoUpdate = Boolean(e.target.checked);",
@@ -273,6 +273,7 @@ def test_update_settings_copy_and_setup_wizard_auto_update_choice():
         "Updates never restart TurboSparx on their own.",
         "You choose when to restart and install.",
         "Check in the background at startup and stage the latest stable release.",
+        "Installs new stable releases and restarts when TurboSparx opens",
     ):
         assert removed not in ui, removed
 
@@ -353,7 +354,7 @@ def test_v0975_docs_cover_auto_update_choice_exports_and_package_limits():
     readme = raw.decode("utf-8")
     assert readme.isascii()
     assert len(readme.splitlines()) <= 60
-    assert "TurboSparx [v1.2.5] - Quick Start" in readme
+    assert "TurboSparx [v1.2.7] - Quick Start" in readme
     assert "with Automatic updates on" in readme
     assert "installed automatically when TurboSparx opens" in readme
     assert "session history with per-session bookwork .txt downloads" in readme
@@ -361,7 +362,7 @@ def test_v0975_docs_cover_auto_update_choice_exports_and_package_limits():
     assert "click-to-record hotkeys" in readme
 
     launcher = _read("TurboSparx/launcher/README.txt")
-    assert "TurboSparx [v1.2.5] - Windows package" in launcher
+    assert "TurboSparx [v1.2.7] - Windows package" in launcher
     assert "whether Automatic updates is on" in launcher
     assert "never stages, restarts or installs anything on its own" in launcher
     assert "Each completed session, including every profile in a queued run, can be reviewed on the History page" in launcher
@@ -371,8 +372,8 @@ def test_v0975_docs_cover_auto_update_choice_exports_and_package_limits():
     assert "sharp corners" in launcher
 
     manifest = _read("TurboSparx/launcher/INSTALLER_FILES.txt")
-    assert "TurboSparx [v1.2.5] installer package" in manifest
-    assert "v1.2.5 APP BEHAVIOUR" in manifest
+    assert "TurboSparx [v1.2.7] installer package" in manifest
+    assert "v1.2.7 APP BEHAVIOUR" in manifest
     assert "With Automatic updates on" in manifest
     assert "With Automatic updates off" in manifest
     assert "per-session .txt downloads" in manifest
@@ -803,94 +804,108 @@ def test_auto_update_worker_does_not_double_restart_an_active_update():
         assert state[active_key] is True
 
 
-def test_auto_update_worker_restarter_failure_keeps_update_ready_for_manual_restart():
-    failure_cases = [
-        ("tuple", lambda: (False, "helper blocked"), "helper blocked"),
-        ("empty tuple", lambda: (False, ""), "The staged update could not be started."),
-        ("dict error", lambda: {"ok": False, "error": "dict blocked"}, "dict blocked"),
-        ("dict message", lambda: {"ok": False, "message": "dict message"}, "dict message"),
-        ("raises", lambda: (_ for _ in ()).throw(RuntimeError("boom")), "boom"),
-    ]
-    for label, restarter, expected_error in failure_cases:
-        state = bot._empty_update_state()
-        stop = _FakeStopEvent()
-        calls = {"apply": [], "restart": 0, "started": 0}
-        release = _release()
-
-        def applier(item):
-            calls["apply"].append(item)
-            return True, ""
-
-        def wrapped_restarter(_restarter=restarter):
-            calls["restart"] += 1
-            return _restarter()
-
-        def started():
-            calls["started"] += 1
-
-        bot._run_auto_update_worker(
-            {"auto_update": True},
-            state,
-            stop,
-            probe=lambda: "0.10.0",
-            update_checker=lambda: bot.check_for_update("0.9.3", release=release),
-            update_applier=applier,
-            update_restarter=wrapped_restarter,
-            on_update_started=started,
-            current_version="0.9.3",
-        )
-        assert label and calls == {"apply": [release], "restart": 1, "started": 0}, label
-        assert stop.wait_calls == [], label
-        assert state["ready"] is True, label
-        assert state["restarting"] is False, label
-        assert state["applying"] is False, label
-        assert state["status"] == "ready", label
-        assert state["error"] == expected_error, label
-        assert state["message"] == (
-            f"TurboSparx v0.10.0 is staged. Automatic install could not start: {expected_error}"
-        ), label
-
-
-def test_auto_update_worker_restarter_success_marks_restarting_and_notifies():
+def test_auto_update_worker_stages_on_open_with_progress_and_does_not_restart():
     state = bot._empty_update_state()
     stop = _FakeStopEvent()
-    calls = {"apply": [], "restart": 0, "started": 0}
-    seen_in_callback = {}
     release = _release()
+    calls = {"probe": 0, "check": 0, "apply": [], "restart": 0, "started": 0}
+    progress_seen = []
 
-    def applier(item):
+    def probe():
+        calls["probe"] += 1
+        return "0.10.0"
+
+    def checker():
+        calls["check"] += 1
+        return bot.check_for_update("0.9.3", release=release)
+
+    def applier(item, progress_callback=None):
         calls["apply"].append(item)
+        if progress_callback:
+            progress_callback("downloading", 50, 200)
+            with bot.UPDATE_STATE_LOCK:
+                progress_seen.append((state["progress_phase"], state["progress_percent"], state["message"]))
+            progress_callback("staging", 160, 200)
+            with bot.UPDATE_STATE_LOCK:
+                progress_seen.append((state["progress_phase"], state["progress_percent"], state["message"]))
         return True, ""
 
     def restarter():
         calls["restart"] += 1
-        return {"ok": True}
+        return True, ""
 
     def started():
         calls["started"] += 1
-        seen_in_callback.update(state)
 
     bot._run_auto_update_worker(
         {"auto_update": True},
         state,
         stop,
-        probe=lambda: "0.10.0",
-        update_checker=lambda: bot.check_for_update("0.9.3", release=release),
+        probe=probe,
+        update_checker=checker,
         update_applier=applier,
         update_restarter=restarter,
         on_update_started=started,
         current_version="0.9.3",
     )
-    assert calls == {"apply": [release], "restart": 1, "started": 1}
+    assert calls == {"probe": 1, "check": 1, "apply": [release], "restart": 0, "started": 0}
+    assert progress_seen == [
+        ("downloading", 25, "Downloading TurboSparx v0.10.0... 25%"),
+        ("staging", 80, "Staging TurboSparx v0.10.0... 80%"),
+    ]
     assert stop.wait_calls == []
-    assert seen_in_callback["restarting"] is True
-    assert seen_in_callback["status"] == "restarting"
-    assert seen_in_callback["ready"] is True
-    assert state["restarting"] is True
     assert state["ready"] is True
     assert state["applying"] is False
-    assert state["status"] == "restarting"
-    assert state["message"] == "Restarting TurboSparx to install v0.10.0..."
+    assert state["restarting"] is False
+    assert state["available"] is False
+    assert state["checked"] is True
+    assert state["latest_version"] == "0.10.0"
+    assert state["status"] == "ready"
+    assert state["message"] == "TurboSparx v0.10.0 is ready. Restart to install."
+    assert state["error"] == ""
+    assert state["progress_phase"] == ""
+    assert state["progress_percent"] == 100
+
+
+def test_auto_update_worker_reports_update_that_arrives_while_open_without_staging():
+    state = bot._empty_update_state()
+    stop = _FakeStopEvent(waits_until_stop=2)
+    calls = {"probe": 0, "apply": 0, "restart": 0, "started": 0}
+
+    def probe():
+        calls["probe"] += 1
+        return "0.9.3" if calls["probe"] == 1 else "0.10.0"
+
+    def applier(_release):
+        calls["apply"] += 1
+        return True, ""
+
+    def restarter():
+        calls["restart"] += 1
+        return True, ""
+
+    def started():
+        calls["started"] += 1
+
+    bot._run_auto_update_worker(
+        {"auto_update": True},
+        state,
+        stop,
+        probe=probe,
+        update_applier=applier,
+        update_restarter=restarter,
+        on_update_started=started,
+        current_version="0.9.3",
+    )
+    assert calls == {"probe": 2, "apply": 0, "restart": 0, "started": 0}
+    assert stop.wait_calls == [1.0, 1.0]
+    assert state["ready"] is False
+    assert state["applying"] is False
+    assert state["restarting"] is False
+    assert state["available"] is True
+    assert state["latest_version"] == "0.10.0"
+    assert state["status"] == "available"
+    assert "v0.10.0 is available" in state["message"]
     assert state["error"] == ""
 
 
@@ -934,10 +949,10 @@ def test_auto_update_worker_leaves_staged_update_manual_when_toggled_off_during_
     assert state["error"] == ""
 
 
-def test_auto_update_worker_turning_on_later_stages_and_restarts():
+def test_auto_update_worker_turning_on_later_only_reports_available():
     state = bot._empty_update_state()
     store = {"auto_update": False}
-    stop = _FakeStopEvent()
+    stop = _FakeStopEvent(waits_until_stop=2)
     release = _release()
     calls = {"probe": 0, "check": 0, "apply": [], "restart": 0, "started": 0}
     off_snapshot = {}
@@ -945,8 +960,10 @@ def test_auto_update_worker_turning_on_later_stages_and_restarts():
     def probe():
         calls["probe"] += 1
         if calls["probe"] == 2:
-            # The first OFF tick only reported the update; it never staged,
-            # restarted or started anything.
+            # The first OFF tick only reported the update. Turning Automatic
+            # updates on later must not silently stage an already-reported
+            # release: only the first successful check after launch may
+            # auto-download, and the yellow prompt asks the user to click.
             off_snapshot.update(state)
             off_snapshot["apply_calls"] = list(calls["apply"])
             off_snapshot["restart_calls"] = calls["restart"]
@@ -987,19 +1004,18 @@ def test_auto_update_worker_turning_on_later_stages_and_restarts():
     assert off_snapshot["apply_calls"] == []
     assert off_snapshot["restart_calls"] == 0
     assert off_snapshot["started_calls"] == 0
-    assert calls == {"probe": 2, "check": 1, "apply": [release], "restart": 1, "started": 1}
-    assert stop.wait_calls == [1.0]
-    assert state["ready"] is True
+    assert calls == {"probe": 2, "check": 0, "apply": [], "restart": 0, "started": 0}
+    assert stop.wait_calls == [1.0, 1.0]
+    assert state["ready"] is False
     assert state["applying"] is False
-    assert state["restarting"] is True
-    assert state["available"] is False
+    assert state["restarting"] is False
+    assert state["available"] is True
     assert state["latest_version"] == "0.10.0"
-    assert state["status"] == "restarting"
-    assert state["message"] == "Restarting TurboSparx to install v0.10.0..."
-    assert state["error"] == ""
+    assert state["status"] == "available"
+    assert "v0.10.0 is available" in state["message"]
 
 
-def test_auto_update_worker_applier_failure_never_restarts():
+def test_auto_update_worker_applier_failure_never_restarts_and_keeps_error():
     state = bot._empty_update_state()
     stop = _FakeStopEvent(waits_until_stop=2)
     calls = {"probe": 0, "check": 0, "apply": 0, "restart": 0, "started": 0}
@@ -1042,4 +1058,7 @@ def test_auto_update_worker_applier_failure_never_restarts():
     assert state["restarting"] is False
     assert state["available"] is True
     assert state["latest_version"] == "0.10.0"
+    assert state["status"] == "available"
     assert state["error"] == "download corrupted"
+    assert state["progress_phase"] == ""
+    assert state["progress_percent"] == 0

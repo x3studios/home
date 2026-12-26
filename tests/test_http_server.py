@@ -892,7 +892,7 @@ def test_auto_update_worker_polls_redirect_every_second_and_stays_quiet_when_cur
     assert state["error"] == ""
 
 
-def test_auto_update_worker_stages_newer_version_and_auto_restarts_when_enabled():
+def test_auto_update_worker_stages_newer_version_on_open_and_waits_for_manual_restart():
     state = bot._empty_update_state()
     release = {
         "version": "0.10.0",
@@ -902,6 +902,7 @@ def test_auto_update_worker_stages_newer_version_and_auto_restarts_when_enabled(
     }
     stop = _FakeStopEvent()
     calls = {"probe": 0, "check": 0, "apply": [], "restart": 0, "started": 0}
+    progress_seen = []
 
     def probe():
         calls["probe"] += 1
@@ -911,8 +912,27 @@ def test_auto_update_worker_stages_newer_version_and_auto_restarts_when_enabled(
         calls["check"] += 1
         return bot.check_for_update("0.9.3", release=release)
 
-    def applier(item):
+    def applier(item, progress_callback=None):
         calls["apply"].append(item)
+        if progress_callback:
+            progress_callback("downloading", 25, 100)
+            with bot.UPDATE_STATE_LOCK:
+                progress_seen.append((
+                    state["progress_phase"],
+                    state["progress_percent"],
+                    state["downloaded_bytes"],
+                    state["total_bytes"],
+                    state["message"],
+                ))
+            progress_callback("staging", 80, 100)
+            with bot.UPDATE_STATE_LOCK:
+                progress_seen.append((
+                    state["progress_phase"],
+                    state["progress_percent"],
+                    state["downloaded_bytes"],
+                    state["total_bytes"],
+                    state["message"],
+                ))
         return True, ""
 
     def restarter():
@@ -928,17 +948,56 @@ def test_auto_update_worker_stages_newer_version_and_auto_restarts_when_enabled(
         update_restarter=restarter, on_update_started=on_started,
         current_version="0.9.3",
     )
-    assert calls == {"probe": 1, "check": 1, "apply": [release], "restart": 1, "started": 1}
+    assert calls == {"probe": 1, "check": 1, "apply": [release], "restart": 0, "started": 0}
+    assert progress_seen == [
+        ("downloading", 25, 25, 100, "Downloading TurboSparx v0.10.0... 25%"),
+        ("staging", 80, 80, 100, "Staging TurboSparx v0.10.0... 80%"),
+    ]
     assert stop.wait_calls == []
     assert state["ready"] is True
     assert state["applying"] is False
-    assert state["restarting"] is True
+    assert state["restarting"] is False
     assert state["available"] is False
     assert state["checked"] is True
     assert state["latest_version"] == "0.10.0"
-    assert state["status"] == "restarting"
-    assert state["message"] == "Restarting TurboSparx to install v0.10.0..."
+    assert state["status"] == "ready"
+    assert state["message"] == "TurboSparx v0.10.0 is ready. Restart to install."
     assert state["error"] == ""
+    assert state["progress_phase"] == ""
+    assert state["progress_percent"] == 100
+    assert state["downloaded_bytes"] == 0
+    assert state["total_bytes"] == 0
+
+
+def test_auto_update_worker_reports_update_that_arrives_while_app_is_open():
+    state = bot._empty_update_state()
+    stop = _FakeStopEvent(waits_until_stop=3)
+    probes = []
+    applies = []
+
+    def probe():
+        probes.append("probe")
+        return "0.9.3" if len(probes) == 1 else "0.10.0"
+
+    def applier(item):
+        applies.append(item)
+        return True, ""
+
+    bot._run_auto_update_worker(
+        {"auto_update": True}, state, stop,
+        probe=probe, update_applier=applier, current_version="0.9.3",
+    )
+    assert probes == ["probe", "probe", "probe"]
+    assert applies == []
+    assert stop.wait_calls == [1.0, 1.0, 1.0]
+    assert state["checked"] is True
+    assert state["available"] is True
+    assert state["ready"] is False
+    assert state["applying"] is False
+    assert state["restarting"] is False
+    assert state["latest_version"] == "0.10.0"
+    assert state["status"] == "available"
+    assert "v0.10.0 is available" in state["message"]
 
 
 def test_auto_update_worker_does_not_retry_a_failed_version_every_tick():
@@ -1040,7 +1099,8 @@ def test_auto_update_worker_respects_toggle_stop_and_probe_errors():
     assert state["error"] == "Could not check GitHub releases: offline"
     assert state["message"] == "Could not check GitHub releases: offline"
 
-    # Ready state on open with auto-update ON restarts once without probing.
+    # Ready state on open with auto-update ON never restarts by itself and
+    # does not probe: the yellow prompt waits for a manual click.
     state = bot._empty_update_state()
     state["ready"] = True
     state["latest_version"] = "0.10.0"
@@ -1058,11 +1118,12 @@ def test_auto_update_worker_respects_toggle_stop_and_probe_errors():
     )
     assert probes == []
     assert stop.wait_calls == []
-    assert restarts == ["restart"]
-    assert starts == ["started"]
-    assert state["restarting"] is True
-    assert state["status"] == "restarting"
-    assert state["message"] == "Restarting TurboSparx to install v0.10.0..."
+    assert restarts == []
+    assert starts == []
+    assert state["ready"] is True
+    assert state["restarting"] is False
+    assert state["status"] == "ready"
+    assert state["message"] == ""
 
 
 def test_validate_update_zip_requires_stable_payload(tmp_path):
@@ -1243,11 +1304,11 @@ def test_update_restart_requires_ready_staged_update_and_surfaces_failure(app_en
 
 def test_apply_update_stages_and_persists_until_manual_restart(app_env, tmp_path, monkeypatch):
     release = {
-        "version": "1.2.6",
-        "asset_name": "TurboSparx-v1.2.6.zip",
-        "asset_url": "https://github.com/x3studios/home/releases/download/v1.2.6/TurboSparx-v1.2.6.zip",
+        "version": "1.2.8",
+        "asset_name": "TurboSparx-v1.2.8.zip",
+        "asset_url": "https://github.com/x3studios/home/releases/download/v1.2.8/TurboSparx-v1.2.8.zip",
     }
-    source_zip = _write_update_zip(tmp_path / "downloaded.zip", "1.2.6")
+    source_zip = _write_update_zip(tmp_path / "downloaded.zip", "1.2.8")
     downloads = []
 
     def fake_download(item, dest_dir=None, **kwargs):
@@ -1264,14 +1325,14 @@ def test_apply_update_stages_and_persists_until_manual_restart(app_env, tmp_path
     zip_path, meta_path = bot._staged_update_paths()
     assert zip_path.is_file() and meta_path.is_file()
     staged = bot.load_staged_update()
-    assert staged["version"] == "1.2.6" and staged["files"] == 5
+    assert staged["version"] == "1.2.8" and staged["files"] == 5
     assert staged["zip_path"] == zip_path
 
     state = bot._empty_update_state()
-    assert bot.restore_staged_update_state(state)["version"] == "1.2.6"
+    assert bot.restore_staged_update_state(state)["version"] == "1.2.8"
     assert state["ready"] is True and state["available"] is False and state["status"] == "ready"
-    assert state["latest_version"] == "1.2.6"
-    assert state["message"] == "TurboSparx v1.2.6 is ready. Restart to install."
+    assert state["latest_version"] == "1.2.8"
+    assert state["message"] == "TurboSparx v1.2.8 is ready. Restart to install."
 
     calls = []
 
@@ -2739,3 +2800,100 @@ def test_launch_uses_saved_profile_and_rejects_incomplete_saved_profile(server, 
     assert status == 400
     assert "Complete the profile before launching" in _json(raw)["error"]
     assert len(server["calls"]["launched"]) == launches_before
+
+
+def test_changelog_is_silent_on_first_install_and_writes_marker(app_env):
+    marker = bot.RUNTIME_DIR / bot.CHANGELOG_MARKER_NAME
+    assert not marker.exists()
+
+    state = bot.prepare_changelog_state()
+    assert state["show"] is False
+    assert state["seen"] is True
+    assert state["notes"] == []
+    assert state["title"] == ""
+    assert marker.read_text(encoding="utf-8").strip() == bot.APP_VERSION
+
+    snapshot = bot._changelog_snapshot(state)
+    assert snapshot["show"] is False
+    assert snapshot["notes"] == []
+
+
+def test_changelog_shows_after_version_change_and_marks_seen(app_env):
+    marker = bot.RUNTIME_DIR / bot.CHANGELOG_MARKER_NAME
+    marker.parent.mkdir(parents=True, exist_ok=True)
+    marker.write_text("1.2.6\n", encoding="utf-8")
+
+    state = bot.prepare_changelog_state()
+    assert state["show"] is True
+    assert state["seen"] is False
+    assert state["previous_version"] == "1.2.6"
+    assert state["version"] == bot.APP_VERSION
+    assert f"v{bot.APP_VERSION}" in state["title"]
+    assert state["notes"] == bot.CHANGELOG_NOTES[bot.APP_VERSION]
+
+    hidden = bot.mark_changelog_seen(state)
+    assert hidden["show"] is False
+    assert hidden["seen"] is True
+    assert hidden["notes"] == []
+    assert hidden["title"] == ""
+    assert marker.read_text(encoding="utf-8").strip() == bot.APP_VERSION
+    assert bot.prepare_changelog_state()["show"] is False
+
+
+def test_changelog_falls_back_to_generic_notes_for_unknown_version(app_env, monkeypatch):
+    monkeypatch.setattr(bot, "APP_VERSION", "9.9.9")
+    marker = bot.RUNTIME_DIR / bot.CHANGELOG_MARKER_NAME
+    marker.parent.mkdir(parents=True, exist_ok=True)
+    marker.write_text("1.2.7\n", encoding="utf-8")
+
+    state = bot.prepare_changelog_state()
+    assert state["show"] is True
+    assert state["previous_version"] == "1.2.7"
+    assert state["notes"] == ["Bug fixes and improvements."]
+
+
+def test_changelog_api_state_and_seen_endpoint(app_env):
+    marker = bot.RUNTIME_DIR / bot.CHANGELOG_MARKER_NAME
+    marker.parent.mkdir(parents=True, exist_ok=True)
+    marker.write_text("1.2.6\n", encoding="utf-8")
+    changelog_state = bot.prepare_changelog_state()
+    assert changelog_state["show"] is True
+
+    handler = bot.make_app_handler(
+        store=app_env,
+        session_store=bot.load_session_store(),
+        usage_store=bot.load_usage_store(),
+        app_token=TOKEN,
+        changelog_state=changelog_state,
+    )
+    httpd = ThreadingHTTPServer(("127.0.0.1", 0), handler)
+    port = httpd.server_address[1]
+    thread = threading.Thread(target=httpd.serve_forever, daemon=True)
+    thread.start()
+    probe = {"port": port, "origin": f"http://127.0.0.1:{port}"}
+    try:
+        status, _, raw = _request(port, "GET", "/api/state", headers={"X-App-Token": TOKEN})
+        assert status == 200
+        snapshot = _json(raw)["changelog"]
+        assert snapshot["show"] is True
+        assert snapshot["notes"] == bot.CHANGELOG_NOTES[bot.APP_VERSION]
+
+        # The endpoint requires the app token like every other POST.
+        status, _, _ = _request(port, "POST", "/api/changelog/seen", body=b"{}")
+        assert status == 403
+
+        status, _, raw = _post_json(probe, "/api/changelog/seen", {})
+        assert status == 200
+        payload = _json(raw)
+        assert payload["ok"] is True
+        assert payload["changelog"]["show"] is False
+        assert payload["changelog"]["seen"] is True
+        assert marker.read_text(encoding="utf-8").strip() == bot.APP_VERSION
+
+        status, _, raw = _request(port, "GET", "/api/state", headers={"X-App-Token": TOKEN})
+        assert status == 200
+        assert _json(raw)["changelog"]["show"] is False
+    finally:
+        httpd.shutdown()
+        httpd.server_close()
+        thread.join(timeout=5)

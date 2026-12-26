@@ -1,4 +1,4 @@
-TurboSparx [v1.2.5] installer package
+TurboSparx [v1.2.7] installer package
 =======================================
 
 RELEASE ZIP TOP LEVEL (exactly these five entries)
@@ -50,8 +50,8 @@ SETUP / RUNTIME
 - One launcher/browser_state.ps1 probe reports the preference and installed/usable browser state for run.bat, so the "Checking browser downloads..." stage always advances and does not stall on repeated probes.
 - Python installer SHA-256 and Authenticode signer checks, get-pip.py SHA-256 pinning (commit-pinned raw GitHub URL) and Brave's Authenticode check are performed by download_file.ps1.
 
-v1.2.5 APP BEHAVIOUR
-- The app name, window title and brand read TurboSparx [v1.2.5].
+v1.2.7 APP BEHAVIOUR
+- The app name, window title and brand read TurboSparx [v1.2.7].
 - Landing-page confetti covers the whole viewport on every screen size and aspect ratio: bottom cannons span the full width, left and right side cannons fire inward and upward at staggered heights, repeated bottom fountains rise and fall back down, and firework shells burst in a 2x2 or 3x2 grid, then continue at random positions and intervals across the screen. Every piece follows a ballistic climb-then-fall arc (no top cut-off), and reduced motion keeps a calm still frame.
 - AI provider selectors use full-colour provider logos (Google Gemini, OpenAI and DeepSeek) in the setup wizard, custom dropdown, dashboard key badge and provider status rows. The marks are provider-gemini.svg, provider-openai.svg and provider-deepseek.svg.
 - Usage renders the first-request empty-state hint only in the daily token chart; the history list does not show a duplicate empty-state line.
