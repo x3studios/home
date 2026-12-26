@@ -98,8 +98,8 @@ for %%F in (book-open-check.svg bot.svg chart-no-axes-column-increasing.svg circ
     if not exist "%ROOT%icons\%%F" goto :normal_setup
 )
 set "PYTHON=%PYDIR%\python.exe"
-"%PYTHON%" -c "import importlib.util as u, sys; sys.exit(0 if (u.find_spec('playwright') and u.find_spec('google.genai')) else 1)" >nul 2>&1
-if errorlevel 1 goto :normal_setup
+rem setup_ready.txt is written only after setup installs and verifies dependencies.
+rem Do not start a second Python interpreter just to repeat importlib probes.
 >>"%STARTUP_LOG%" echo [TurboSparx setup] Fast launch: runtime and files already ready.
 goto :run_app
 
