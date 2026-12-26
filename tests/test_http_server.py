@@ -2340,6 +2340,22 @@ def test_save_settings_auto_update_round_trips_to_state(server):
     assert _json(raw)["auto_update"] is True
 
 
+def test_save_settings_ascii_fps_round_trips_and_rejects_unsupported_values(server):
+    assert bot.normalise_ascii_fps(None) == 60
+    assert bot.normalise_ascii_fps("invalid") == 60
+    for requested, expected in ((30, 30), (15, 15), (0, 0), (60, 60), (144, 60)):
+        status, _, raw = _post_json(server, "/api/save_settings", {"ascii_fps": requested})
+        assert status == 200
+        assert _json(raw)["ascii_fps"] == expected
+        assert server["store"]["ascii_fps"] == expected
+        assert bot.load_profiles_store()["ascii_fps"] == expected
+        status, _, raw = _request(
+            server["port"], "GET", "/api/state", headers={"X-App-Token": TOKEN}
+        )
+        assert status == 200
+        assert _json(raw)["ascii_fps"] == expected
+
+
 def test_queue_save_clears_progress_only_when_queue_changes_and_clear_endpoint(server):
     for name in ("Alice", "Bob"):
         server["store"]["profiles"][name] = {
