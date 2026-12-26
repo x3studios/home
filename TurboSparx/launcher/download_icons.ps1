@@ -50,7 +50,7 @@ function Test-IconContent([string]$Name, [string]$Text) {
         # Provider marks must be the full-colour artwork, not the older flat
         # monochrome SVGs that would render black in the picker.
         switch ($Name) {
-            'provider-gemini.svg' { return ($Text -match '#4285F4' -and $Text -match '#F4AF4C' -and $Text -match 'gradient') }
+            'provider-gemini.svg' { return ($Text -match '#EA4335' -and $Text -match '#4285F4' -and $Text -match '#34A853' -and $Text -match '#FBBC05' -and $Text -match 'gradient') }
             'provider-openai.svg' { return ($Text -match 'fill="#FFFFFF"') }
             'provider-deepseek.svg' { return ($Text -match '#4D6BFE' -and $Text -match 'gradient') }
             'provider-claude.svg' { return ($Text -match '#D97757') }
