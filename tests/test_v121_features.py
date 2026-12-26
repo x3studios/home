@@ -196,10 +196,10 @@ fs.writeFileSync(process.argv[3], JSON.stringify(results));
 
 
 def test_v121_version_pins_and_docs():
-    assert 'version = "1.3.9"' in _read("pyproject.toml")
+    assert 'version = "1.4.0"' in _read("pyproject.toml")
     bot = _read("TurboSparx/app/turbosparx_bot.py")
-    assert bot.count('APP_VERSION = "1.3.9"') == 1
-    assert "TurboSparx-Setup/1.3.9" in _read("TurboSparx/launcher/download_icons.ps1")
+    assert bot.count('APP_VERSION = "1.4.0"') == 1
+    assert "TurboSparx-Setup/1.4.0" in _read("TurboSparx/launcher/download_icons.ps1")
     assert "TurboSparx-Setup/1.2.0" not in _read("TurboSparx/launcher/download_icons.ps1")
 
     for path in (
@@ -208,13 +208,13 @@ def test_v121_version_pins_and_docs():
         "TurboSparx/launcher/INSTALLER_FILES.txt",
     ):
         text = _read(path)
-        assert "TurboSparx [v1.3.9]" in text, path
+        assert "TurboSparx [v1.4.0]" in text, path
         assert "TurboSparx [v1.2.0]" not in text, path
     manifest = _read("TurboSparx/launcher/INSTALLER_FILES.txt")
     assert "v1.3.2 APP BEHAVIOUR" in manifest
 
     github = _read("README.md")
-    assert "v1.3.9" in github
+    assert "v1.4.0" in github
     assert "confetti" in github.lower()
 
 
@@ -224,7 +224,7 @@ def test_package_readme_stays_short_ascii_and_mentions_v121_confetti():
     assert len(raw.splitlines()) <= 60
     assert raw.count(b"\r\n") == raw.count(b"\n")
     text = raw.decode("ascii")
-    assert "TurboSparx [v1.3.9] - Quick Start" in text
+    assert "TurboSparx [v1.4.0] - Quick Start" in text
     for phrase in (
         "Landing confetti",
         "side cannons",

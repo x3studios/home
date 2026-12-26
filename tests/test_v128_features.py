@@ -28,7 +28,7 @@ def _index() -> str:
 
 def test_v128_changelog_and_version_notes_remain_available():
     bot = _read("TurboSparx/app/turbosparx_bot.py")
-    assert bot.count('APP_VERSION = "1.3.9"') == 1
+    assert bot.count('APP_VERSION = "1.4.0"') == 1
     start = bot.index('"1.2.8": [')
     end = bot.index('"1.2.7": [', start)
     notes = bot[start:end]
@@ -47,7 +47,7 @@ def test_v128_changelog_and_version_notes_remain_available():
 
 def test_v130_changelog_describes_interface_and_idle_performance_updates():
     bot = _read("TurboSparx/app/turbosparx_bot.py")
-    assert bot.count('APP_VERSION = "1.3.9"') == 1
+    assert bot.count('APP_VERSION = "1.4.0"') == 1
     start = bot.index('"1.3.0": [')
     end = bot.index('"1.2.9": [', start)
     notes = bot[start:end]
@@ -224,7 +224,7 @@ def test_provider_logos_are_full_colour_and_stale_icons_refresh_automatically():
         "'provider-openai.svg' { return ($Text -match 'fill=\"#FFFFFF\"') }",
         "'provider-deepseek.svg' { return ($Text -match '#4D6BFE' -and $Text -match 'gradient') }",
         "'provider-claude.svg' { return ($Text -match '#D97757') }",
-        "TurboSparx-Setup/1.3.9",
+        "TurboSparx-Setup/1.4.0",
     ):
         assert needle in downloader, needle
     assert "Test-IconFile (Join-Path $TargetDir $name) $name" in downloader
@@ -510,7 +510,7 @@ def test_dashboard_defers_heavy_optional_imports_until_needed():
 
 def test_v131_changelog_documents_gemini_delivery_and_low_idle_work():
     bot = _read("TurboSparx/app/turbosparx_bot.py")
-    assert bot.count('APP_VERSION = "1.3.9"') == 1
+    assert bot.count('APP_VERSION = "1.4.0"') == 1
     start = bot.index('"1.3.1": [')
     end = bot.index('"1.3.0": [', start)
     notes = bot[start:end]
@@ -526,7 +526,7 @@ def test_v131_changelog_documents_gemini_delivery_and_low_idle_work():
 
 def test_v132_changelog_documents_60_fps_default_and_settings_control():
     bot = _read("TurboSparx/app/turbosparx_bot.py")
-    assert bot.count('APP_VERSION = "1.3.9"') == 1
+    assert bot.count('APP_VERSION = "1.4.0"') == 1
     start = bot.index('"1.3.2": [')
     end = bot.index('"1.3.1": [', start)
     notes = bot[start:end]
@@ -563,7 +563,7 @@ def test_v135_model_list_top_fade_gradient():
         assert needle in ui, needle
     assert "linear-gradient(to bottom, #000 0%" not in ui
     bot = _read("TurboSparx/app/turbosparx_bot.py")
-    assert bot.count('APP_VERSION = "1.3.9"') == 1
+    assert bot.count('APP_VERSION = "1.4.0"') == 1
     start = bot.index('"1.3.5": [')
     end = bot.index('"1.3.4": [', start)
     notes = bot[start:end]
@@ -575,7 +575,7 @@ def test_v135_model_list_top_fade_gradient():
 
 def test_v134_models_and_background_settings_controls():
     bot = _read("TurboSparx/app/turbosparx_bot.py")
-    assert bot.count('APP_VERSION = "1.3.9"') == 1
+    assert bot.count('APP_VERSION = "1.4.0"') == 1
     start = bot.index('"1.3.4": [')
     end = bot.index('"1.3.3": [', start)
     notes = bot[start:end]
@@ -725,7 +725,7 @@ def test_v137_update_progress_gradient_drag_order_and_provider_alignment():
     ):
         assert needle in ui, needle
     bot = _read("TurboSparx/app/turbosparx_bot.py")
-    assert bot.count('APP_VERSION = "1.3.9"') == 1
+    assert bot.count('APP_VERSION = "1.4.0"') == 1
     start = bot.index('"1.3.7": [')
     end = bot.index('"1.3.6": [', start)
     notes = bot[start:end].lower()
@@ -794,7 +794,7 @@ def test_v139_visible_version_notice_no_checking_text_and_update_cooldown():
         "def check_for_update_fast(current_version=None):",
         "update_checker = update_checker or check_for_update_fast",
         "last_manual_update_check",
-        "if last_at > 0 and elapsed < UPDATE_CHECK_COOLDOWN_SECONDS:",
+        "if last_at > 0 and elapsed < wait_seconds:",
         '"status": "cooldown"',
         '"retry_after_seconds": cooldown_remaining',
     ):
@@ -804,9 +804,53 @@ def test_v139_visible_version_notice_no_checking_text_and_update_cooldown():
     assert "v1.3.8 RELEASE DETAILS" in manifest
 
 
+def test_v140_short_retry_on_failed_check_and_browser_release_checks():
+    ui = _ui()
+    for needle in (
+        "const UPDATE_CHECK_RETRY_SECONDS = 15;",
+        "setUpdateCheckCooldown(data.ok ? UPDATE_CHECK_COOLDOWN_SECONDS : UPDATE_CHECK_RETRY_SECONDS);",
+        "setUpdateCheckCooldown(UPDATE_CHECK_RETRY_SECONDS);",
+        "html[data-theme] .model-manager-hint { font-family:var(--sans) !important; font-size:11.5px !important; letter-spacing:0 !important; color:#808080 !important; white-space:normal !important; overflow-wrap:anywhere !important; min-width:0 !important; }",
+    ):
+        assert needle in ui, needle
+    bot_text = _read("TurboSparx/app/turbosparx_bot.py")
+    for needle in (
+        "UPDATE_CHECK_RETRY_SECONDS = 15",
+        'last_manual_update_check = {"at": 0.0, "retry_after": UPDATE_CHECK_RETRY_SECONDS}',
+        'wait_seconds = float(last_manual_update_check.get("retry_after") or UPDATE_CHECK_RETRY_SECONDS)',
+        "UPDATE_CHECK_COOLDOWN_SECONDS\n                            if isinstance(result, dict) and result.get(\"ok\")\n                            else UPDATE_CHECK_RETRY_SECONDS",
+    ):
+        assert needle in bot_text, needle
+    smoke = _read("tests/test_ui_smoke.py")
+    for needle in (
+        "playwright.sync_api",
+        "device_scale_factor=scale",
+        '("windows-1080p-125", 1536, 864, 1.25)',
+        '("windows-narrow-125", 1024, 768, 1.25)',
+        '("android-pixel", 412, 915, 2.625)',
+        "def test_ui_smoke_main_layout_states_at_common_viewports",
+        "def test_ui_smoke_yellow_download_notice",
+        "def test_ui_smoke_model_drag_order_persists",
+        "rgb(128, 128, 128)",
+        "rgb(245, 197, 66)",
+        "#f-gemini-plan",
+        "#provider-select-trigger",
+        "#f-apikey",
+        "DragEvent('drop'",
+    ):
+        assert needle in smoke, needle
+    for workflow in (".github/workflows/ci.yml", ".github/workflows/release.yml"):
+        workflow_text = _read(workflow)
+        assert "python -m playwright install chromium" in workflow_text, workflow
+        assert "python -m pytest -q" in workflow_text, workflow
+    manifest = _read("TurboSparx/launcher/INSTALLER_FILES.txt")
+    assert "v1.4.0 RELEASE DETAILS" in manifest
+    assert "v1.3.9 RELEASE DETAILS" in manifest
+
+
 def test_v133_release_metadata_has_a_changelog_entry():
     bot = _read("TurboSparx/app/turbosparx_bot.py")
-    assert bot.count('APP_VERSION = "1.3.9"') == 1
+    assert bot.count('APP_VERSION = "1.4.0"') == 1
     start = bot.index('"1.3.3": [')
     end = bot.index('"1.3.2": [', start)
     notes = bot[start:end]

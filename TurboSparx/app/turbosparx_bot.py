@@ -86,7 +86,7 @@ from pricing import (
 from theme_data import SINGLE_THEME, THEME_MODAL_PALETTES, VALID_THEMES
 
 
-APP_VERSION = "1.3.9"
+APP_VERSION = "1.4.0"
 GEMINI_PROVIDER_ICON_SVG = """<svg role="img" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg" aria-label="Google Gemini">
   <title>Google Gemini</title>
   <defs>
@@ -112,6 +112,7 @@ MAX_UPDATE_ZIP_BYTES = 256 * 1024 * 1024
 MAX_UPDATE_UNCOMPRESSED_BYTES = 300 * 1024 * 1024
 AUTO_UPDATE_INTERVAL_SECONDS = 1800
 UPDATE_CHECK_COOLDOWN_SECONDS = 120
+UPDATE_CHECK_RETRY_SECONDS = 15
 UPDATE_STAGING_DIRNAME = "update_staging"
 UPDATE_STAGED_ZIP_NAME = "pending-update.zip"
 UPDATE_STAGED_META_NAME = "pending-update.json"
@@ -247,6 +248,13 @@ def _apply_update_check_to_state(update_state, result):
 
 CHANGELOG_MARKER_NAME = "last_version.txt"
 CHANGELOG_NOTES = {
+    "1.4.0": [
+        "Failed or offline update checks now use a short 15-second retry wait, while completed checks keep the 120-second cooldown.",
+        "Added browser UI smoke checks for the grey version label, yellow download progress, Settings fields and model drag order.",
+        "UI release checks now cover common Windows high-DPI, narrow-window and Android-like sizes.",
+        "Fixed the Settings model hint so it wraps instead of widening and overflowing narrow windows.",
+        "Updated the application and installer release metadata to v1.4.0.",
+    ],
     "1.3.9": [
         "The top-right header always shows the current version in grey next to Settings, and switches to yellow download progress while an update downloads.",
         "Removed the small Checking GitHub for the latest stable release text shown after clicking Check for updates.",
@@ -4409,7 +4417,7 @@ def make_app_handler(store, session_store, usage_store, app_token, on_launched=N
         update_state = _empty_update_state()
     if not isinstance(changelog_state, dict):
         changelog_state = _empty_changelog_state()
-    last_manual_update_check = {"at": 0.0}
+    last_manual_update_check = {"at": 0.0, "retry_after": UPDATE_CHECK_RETRY_SECONDS}
 
     def _normalised_queue():
         profiles = store.get("profiles") if isinstance(store.get("profiles"), dict) else {}
@@ -4577,10 +4585,12 @@ def make_app_handler(store, session_store, usage_store, app_token, on_launched=N
                         now = time.monotonic()
                         last_at = float(last_manual_update_check.get("at") or 0.0)
                         elapsed = now - last_at
-                        if last_at > 0 and elapsed < UPDATE_CHECK_COOLDOWN_SECONDS:
-                            cooldown_remaining = max(1, int(math.ceil(UPDATE_CHECK_COOLDOWN_SECONDS - elapsed)))
+                        wait_seconds = float(last_manual_update_check.get("retry_after") or UPDATE_CHECK_RETRY_SECONDS)
+                        if last_at > 0 and elapsed < wait_seconds:
+                            cooldown_remaining = max(1, int(math.ceil(wait_seconds - elapsed)))
                         else:
                             last_manual_update_check["at"] = now
+                            last_manual_update_check["retry_after"] = UPDATE_CHECK_RETRY_SECONDS
                             update_state["checking"] = True
                 if cooldown_remaining:
                     self._send_json({
@@ -4617,6 +4627,7 @@ def make_app_handler(store, session_store, usage_store, app_token, on_launched=N
                         "message": _ready_update_message(latest_version),
                     })
                     return
+                result = None
                 try:
                     result = update_checker()
                     if not isinstance(result, dict):
@@ -4630,6 +4641,11 @@ def make_app_handler(store, session_store, usage_store, app_token, on_launched=N
                 finally:
                     with UPDATE_STATE_LOCK:
                         update_state["checking"] = False
+                        last_manual_update_check["retry_after"] = (
+                            UPDATE_CHECK_COOLDOWN_SECONDS
+                            if isinstance(result, dict) and result.get("ok")
+                            else UPDATE_CHECK_RETRY_SECONDS
+                        )
                 _apply_update_check_to_state(update_state, result)
                 self._send_json(result)
             elif self.path == "/api/usage":

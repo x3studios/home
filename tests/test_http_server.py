@@ -3051,7 +3051,7 @@ def test_check_update_endpoint_enforces_cooldown(app_env):
         second = _json(raw)
         assert second["ok"] is True and second["status"] == "cooldown"
         assert second["available"] is False and second["release"] is None
-        assert 1 <= second["retry_after_seconds"] <= bot.UPDATE_CHECK_COOLDOWN_SECONDS
+        assert bot.UPDATE_CHECK_RETRY_SECONDS < second["retry_after_seconds"] <= bot.UPDATE_CHECK_COOLDOWN_SECONDS
         assert calls["checks"] == 1
     finally:
         httpd.shutdown()
@@ -3060,19 +3060,60 @@ def test_check_update_endpoint_enforces_cooldown(app_env):
 
 
 def test_check_for_update_fast_avoids_api_when_up_to_date(monkeypatch):
-    monkeypatch.setattr(bot, "fetch_latest_stable_version", lambda: "1.3.9")
+    monkeypatch.setattr(bot, "fetch_latest_stable_version", lambda: "1.4.0")
 
     def no_api(*args, **kwargs):
         raise AssertionError("GitHub API should not be called when up to date")
 
     monkeypatch.setattr(bot, "fetch_latest_stable_release", no_api)
-    result = bot.check_for_update_fast("1.3.9")
+    result = bot.check_for_update_fast("1.4.0")
     assert result["ok"] is True and result["available"] is False
     assert result["status"] == "up_to_date"
 
     monkeypatch.setattr(bot, "fetch_latest_stable_version", lambda: "9.9.9")
     monkeypatch.setattr(bot, "fetch_latest_stable_release",
                         lambda *args, **kwargs: {"version": "9.9.9"})
-    result = bot.check_for_update_fast("1.3.9")
+    result = bot.check_for_update_fast("1.4.0")
     assert result["ok"] is True and result["available"] is True
     assert result["release"] == {"version": "9.9.9"}
+
+
+def test_check_update_failed_check_uses_short_retry_cooldown(app_env):
+    state = bot._empty_update_state()
+    calls = {"checks": 0}
+
+    def checker():
+        calls["checks"] += 1
+        return {"ok": False, "status": "error", "current_version": bot.APP_VERSION,
+                "latest_version": "", "available": False, "release": None,
+                "message": "Could not check GitHub releases: offline"}
+
+    handler = bot.make_app_handler(
+        store=app_env,
+        session_store=bot.load_session_store(),
+        usage_store=bot.load_usage_store(),
+        app_token=TOKEN,
+        update_checker=checker,
+        update_state=state,
+    )
+    httpd = ThreadingHTTPServer(("127.0.0.1", 0), handler)
+    port = httpd.server_address[1]
+    thread = threading.Thread(target=httpd.serve_forever, daemon=True)
+    thread.start()
+    try:
+        status, _, raw = _request(port, "GET", "/api/check_update", headers={"X-App-Token": TOKEN})
+        assert status == 200
+        first = _json(raw)
+        assert first["ok"] is False and first["status"] == "error"
+        assert calls["checks"] == 1
+        status, _, raw = _request(port, "GET", "/api/check_update", headers={"X-App-Token": TOKEN})
+        assert status == 200
+        second = _json(raw)
+        assert second["ok"] is True and second["status"] == "cooldown"
+        assert 1 <= second["retry_after_seconds"] <= bot.UPDATE_CHECK_RETRY_SECONDS
+        assert second["retry_after_seconds"] < bot.UPDATE_CHECK_COOLDOWN_SECONDS
+        assert calls["checks"] == 1
+    finally:
+        httpd.shutdown()
+        httpd.server_close()
+        thread.join(timeout=5)

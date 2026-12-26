@@ -1050,7 +1050,7 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
   .model-manager-panel { gap:14px !important; }
   .model-manager-heading { align-items:flex-start !important; }
   .model-manager-controls { min-height:34px; }
-  .model-manager-hint { font-size:10px; color:var(--muted); white-space:nowrap; }
+  .model-manager-hint { font-size:10px; color:var(--muted); white-space:normal; overflow-wrap:anywhere; min-width:0; }
   .model-list { display:flex !important; flex-direction:column !important; grid-template-columns:none !important; gap:6px !important; max-height:360px !important; overflow-y:auto !important; padding:1px 4px 1px 0 !important; }
   .model-list-wrap { position:relative; }
   .model-list-wrap::before, .model-list-wrap::after {
@@ -1900,7 +1900,7 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
   }
   html[data-theme] .model-manager-heading { display:flex !important; align-items:flex-start !important; justify-content:space-between !important; gap:14px !important; flex-wrap:wrap !important; }
   html[data-theme] .model-manager-controls { display:flex !important; align-items:center !important; justify-content:space-between !important; gap:12px !important; flex-wrap:wrap !important; }
-  html[data-theme] .model-manager-hint { font-family:var(--sans) !important; font-size:11.5px !important; letter-spacing:0 !important; color:#808080 !important; }
+  html[data-theme] .model-manager-hint { font-family:var(--sans) !important; font-size:11.5px !important; letter-spacing:0 !important; color:#808080 !important; white-space:normal !important; overflow-wrap:anywhere !important; min-width:0 !important; }
   html[data-theme] .model-filter-row {
     display:flex !important; width:max-content !important; gap:4px !important; padding:0 !important; margin:0 !important;
     background:transparent !important; border:0 !important; border-radius:0 !important;
@@ -4862,6 +4862,7 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
   }
 
   const UPDATE_CHECK_COOLDOWN_SECONDS = 120;
+  const UPDATE_CHECK_RETRY_SECONDS = 15;
   let updateCheckCooldownUntil = 0;
   let updateCheckCooldownTimer = null;
 
@@ -4956,7 +4957,7 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
         error: data.ok ? '' : (data.message || 'Could not check for updates.'),
         release: data.release || null
       });
-      setUpdateCheckCooldown(Number(data.retry_after_seconds) || UPDATE_CHECK_COOLDOWN_SECONDS);
+      setUpdateCheckCooldown(data.ok ? UPDATE_CHECK_COOLDOWN_SECONDS : UPDATE_CHECK_RETRY_SECONDS);
       if (!silent) {
         if (!data.ok) setSettingsToast(data.message || 'Could not check for updates.', true);
         else if (data.status === 'ready') setSettingsToast('Update staged. Click Restart to install it.');
@@ -4968,7 +4969,7 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
         checking: false, checked: true, status: 'error', available: false,
         error: 'Could not check for updates.', message: ''
       });
-      setUpdateCheckCooldown(UPDATE_CHECK_COOLDOWN_SECONDS);
+      setUpdateCheckCooldown(UPDATE_CHECK_RETRY_SECONDS);
       if (!silent) setSettingsToast('Could not check for updates.', true);
     }
     renderUpdateUI();
