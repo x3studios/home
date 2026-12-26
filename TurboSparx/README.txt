@@ -1,4 +1,4 @@
-TurboSparx [v1.3.0] - Quick Start
+TurboSparx [v1.3.1] - Quick Start
 ===================================
 
 HOW TO RUN
@@ -19,7 +19,7 @@ WHAT YOU GET
   page; the dashboard shows the active profile read-only.
 - Stable updates: with Automatic updates on, the latest ZIP is
   installed automatically when TurboSparx opens; click the yellow prompt to
-  restart and install. Gold Up to date shows when nothing is pending; older
+  restart and install. Grey Up to date shows when nothing is pending; older
   folders catch up on launch. Check for updates is yellow-outlined.
 - Closing the Sparx browser while it is working stops that session cleanly and
   reopens the dashboard without setup or the splash.
