@@ -28,7 +28,7 @@ def _index() -> str:
 
 def test_v128_changelog_and_version_notes_remain_available():
     bot = _read("TurboSparx/app/turbosparx_bot.py")
-    assert bot.count('APP_VERSION = "1.3.8"') == 1
+    assert bot.count('APP_VERSION = "1.3.9"') == 1
     start = bot.index('"1.2.8": [')
     end = bot.index('"1.2.7": [', start)
     notes = bot[start:end]
@@ -47,7 +47,7 @@ def test_v128_changelog_and_version_notes_remain_available():
 
 def test_v130_changelog_describes_interface_and_idle_performance_updates():
     bot = _read("TurboSparx/app/turbosparx_bot.py")
-    assert bot.count('APP_VERSION = "1.3.8"') == 1
+    assert bot.count('APP_VERSION = "1.3.9"') == 1
     start = bot.index('"1.3.0": [')
     end = bot.index('"1.2.9": [', start)
     notes = bot[start:end]
@@ -224,7 +224,7 @@ def test_provider_logos_are_full_colour_and_stale_icons_refresh_automatically():
         "'provider-openai.svg' { return ($Text -match 'fill=\"#FFFFFF\"') }",
         "'provider-deepseek.svg' { return ($Text -match '#4D6BFE' -and $Text -match 'gradient') }",
         "'provider-claude.svg' { return ($Text -match '#D97757') }",
-        "TurboSparx-Setup/1.3.8",
+        "TurboSparx-Setup/1.3.9",
     ):
         assert needle in downloader, needle
     assert "Test-IconFile (Join-Path $TargetDir $name) $name" in downloader
@@ -301,9 +301,10 @@ def test_up_to_date_header_notice_is_neutral_disabled_and_only_when_current():
     assert "u.checked && !u.checking && !u.applying && !u.restarting && !ready && !available" in render_fn
     assert "&& !u.error && u.status !== 'error'" in render_fn
     assert "} else if (upToDate) {" in render_fn
-    assert "noticeHidden = false;" in render_fn
+    assert "notice.hidden = false;" in render_fn
+    assert "let noticeText = 'v' + (state.version || '');" in render_fn
     assert "noticeTitle = 'TurboSparx is up to date on v' + (state.version || latest);" in render_fn
-    assert "notice.hidden = false;" not in render_fn
+    assert "Checking GitHub for the latest stable release" not in ui
 
     node = shutil.which("node")
     if not node:
@@ -426,10 +427,15 @@ fs.writeFileSync(process.argv[3], JSON.stringify(results));
 
     for key in ("unchecked", "checking", "error"):
         item = results[key]
-        assert item["hidden"] is True, key
-        assert item["className"] == "update-header-notice", key
-        assert item["textContent"] == "", key
+        assert item["hidden"] is False, key
+        assert item["className"] == "update-header-notice is-current", key
+        assert item["textContent"] == "v1.3.1", key
+        assert item["title"] == "TurboSparx v1.3.1", key
         assert item["disabled"] is True, key
+        if key == "error":
+            assert item["statusText"] == "Update check failed.", key
+        else:
+            assert item["statusText"] == "", key
 
 
 def test_v129_provider_status_uses_logo_without_redundant_dot():
@@ -504,7 +510,7 @@ def test_dashboard_defers_heavy_optional_imports_until_needed():
 
 def test_v131_changelog_documents_gemini_delivery_and_low_idle_work():
     bot = _read("TurboSparx/app/turbosparx_bot.py")
-    assert bot.count('APP_VERSION = "1.3.8"') == 1
+    assert bot.count('APP_VERSION = "1.3.9"') == 1
     start = bot.index('"1.3.1": [')
     end = bot.index('"1.3.0": [', start)
     notes = bot[start:end]
@@ -520,7 +526,7 @@ def test_v131_changelog_documents_gemini_delivery_and_low_idle_work():
 
 def test_v132_changelog_documents_60_fps_default_and_settings_control():
     bot = _read("TurboSparx/app/turbosparx_bot.py")
-    assert bot.count('APP_VERSION = "1.3.8"') == 1
+    assert bot.count('APP_VERSION = "1.3.9"') == 1
     start = bot.index('"1.3.2": [')
     end = bot.index('"1.3.1": [', start)
     notes = bot[start:end]
@@ -557,7 +563,7 @@ def test_v135_model_list_top_fade_gradient():
         assert needle in ui, needle
     assert "linear-gradient(to bottom, #000 0%" not in ui
     bot = _read("TurboSparx/app/turbosparx_bot.py")
-    assert bot.count('APP_VERSION = "1.3.8"') == 1
+    assert bot.count('APP_VERSION = "1.3.9"') == 1
     start = bot.index('"1.3.5": [')
     end = bot.index('"1.3.4": [', start)
     notes = bot[start:end]
@@ -569,7 +575,7 @@ def test_v135_model_list_top_fade_gradient():
 
 def test_v134_models_and_background_settings_controls():
     bot = _read("TurboSparx/app/turbosparx_bot.py")
-    assert bot.count('APP_VERSION = "1.3.8"') == 1
+    assert bot.count('APP_VERSION = "1.3.9"') == 1
     start = bot.index('"1.3.4": [')
     end = bot.index('"1.3.3": [', start)
     notes = bot[start:end]
@@ -719,7 +725,7 @@ def test_v137_update_progress_gradient_drag_order_and_provider_alignment():
     ):
         assert needle in ui, needle
     bot = _read("TurboSparx/app/turbosparx_bot.py")
-    assert bot.count('APP_VERSION = "1.3.8"') == 1
+    assert bot.count('APP_VERSION = "1.3.9"') == 1
     start = bot.index('"1.3.7": [')
     end = bot.index('"1.3.6": [', start)
     notes = bot[start:end].lower()
@@ -763,9 +769,44 @@ def test_v138_paid_gemini_plan_fallback_order_and_update_progress_fallbacks():
     assert '"model_order": sort_model_entries(clean_order)' not in bot_text
 
 
+def test_v139_visible_version_notice_no_checking_text_and_update_cooldown():
+    ui = _ui()
+    for needle in (
+        '<button id="update-header-notice" class="update-header-notice is-current" type="button" disabled aria-live="polite">v__APP_VERSION__</button>',
+        "let noticeText = 'v' + (state.version || '');",
+        "notice.hidden = false;",
+        "noticeClass = 'update-header-notice is-progress';",
+        "const applying = Boolean((u.applying || u.status === 'applying') && !u.restarting);",
+        "html[data-theme] .update-header-notice.is-progress { color:#f5c542 !important; }",
+        "html[data-theme] .update-header-notice.is-current { color:#808080 !important; }",
+        "const UPDATE_CHECK_COOLDOWN_SECONDS = 120;",
+        "function setUpdateCheckCooldown(seconds)",
+        "checkBtn.disabled = busy || cooldownLeft > 0;",
+        "Check again in ",
+        "if (data && data.status === 'cooldown') {",
+    ):
+        assert needle in ui, needle
+    assert "Checking GitHub for the latest stable release" not in ui
+    bot_text = _read("TurboSparx/app/turbosparx_bot.py")
+    for needle in (
+        '"1.3.9": [',
+        "UPDATE_CHECK_COOLDOWN_SECONDS = 120",
+        "def check_for_update_fast(current_version=None):",
+        "update_checker = update_checker or check_for_update_fast",
+        "last_manual_update_check",
+        "if last_at > 0 and elapsed < UPDATE_CHECK_COOLDOWN_SECONDS:",
+        '"status": "cooldown"',
+        '"retry_after_seconds": cooldown_remaining',
+    ):
+        assert needle in bot_text, needle
+    manifest = _read("TurboSparx/launcher/INSTALLER_FILES.txt")
+    assert "v1.3.9 RELEASE DETAILS" in manifest
+    assert "v1.3.8 RELEASE DETAILS" in manifest
+
+
 def test_v133_release_metadata_has_a_changelog_entry():
     bot = _read("TurboSparx/app/turbosparx_bot.py")
-    assert bot.count('APP_VERSION = "1.3.8"') == 1
+    assert bot.count('APP_VERSION = "1.3.9"') == 1
     start = bot.index('"1.3.3": [')
     end = bot.index('"1.3.2": [', start)
     notes = bot[start:end]

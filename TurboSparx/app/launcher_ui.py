@@ -2610,11 +2610,10 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
     html[data-theme] .sidebar-nav .nav-btn { justify-content:center !important; padding:0 6px !important; gap:6px !important; }
   }
 
-  /* Update status in the top-right header, directly to the left of Settings.
-     Yellow and clickable when an update is available (click to download),
-     downloading/staging (shows the exact percentage) or staged (click to
-     restart & install); shows a subtle gold non-clickable "Up to date · vX"
-     label once a check confirms there is nothing to install. */
+  /* Current version in the top-right header, directly to the left of Settings.
+     Always visible in grey; yellow and clickable when an update is available
+     (click to download), downloading/staging (shows progress) or staged
+     (click to restart & install). */
   .update-header-notice {
     appearance:none; -webkit-appearance:none;
     display:inline-flex; align-items:center; flex:0 0 auto;
@@ -2626,6 +2625,7 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
   .update-header-notice:not([disabled]):hover { color:#ffe27a; text-decoration:underline; }
   .update-header-notice:focus-visible { outline:2px solid #f5c542; outline-offset:2px; }
   .update-header-notice[disabled] { cursor:default; opacity:.86; }
+  .update-header-notice.is-progress { color:#f5c542; }
   .update-header-notice.is-current { color:var(--muted); }
   .update-header-notice[hidden] { display:none !important; }
   html[data-theme] .update-header-notice {
@@ -2825,7 +2825,7 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
       </nav>
 
       <div class="sidebar-spacer"></div>
-      <button id="update-header-notice" class="update-header-notice" type="button" hidden aria-live="polite"></button>
+      <button id="update-header-notice" class="update-header-notice is-current" type="button" disabled aria-live="polite">v__APP_VERSION__</button>
       <button id="btn-settings" class="nav-btn nav-settings sidebar-settings" type="button">
         <span class="icon-mask nav-icon icon-settings" aria-hidden="true"></span>
         <span>Settings</span>
@@ -4763,7 +4763,7 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
     const applyBtn = document.getElementById('btn-apply-update');
     const notice = document.getElementById('update-header-notice');
     const latest = String(u.latest_version || '').replace(/^v/i, '');
-    const applying = Boolean(u.applying && !u.restarting);
+    const applying = Boolean((u.applying || u.status === 'applying') && !u.restarting);
     const restarting = Boolean(u.restarting);
     const ready = Boolean(u.ready && !restarting && !applying);
     const available = Boolean(u.available && latest && !ready && !applying && !restarting);
@@ -4772,40 +4772,36 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
       && !u.error && u.status !== 'error'
     );
     if (notice) {
-      // Subtle non-clickable "Up to date · vX" once a check confirms there is
-      // nothing to install; yellow clickable states prompt to download, show
-      // exact staging percentages, or restart & install.
-      let noticeText = '';
-      let noticeTitle = '';
-      let noticeClass = 'update-header-notice';
+      // The current version stays visible in grey next to Settings. Yellow
+      // states replace it while an update is available, downloading/staging,
+      // or ready to install; it is never hidden.
+      let noticeText = 'v' + (state.version || '');
+      let noticeTitle = state.version ? ('TurboSparx v' + state.version) : 'TurboSparx';
+      let noticeClass = 'update-header-notice is-current';
       let noticeDisabled = true;
-      let noticeHidden = true;
       if (restarting) {
         noticeText = latest ? ('Restarting to install v' + latest + '...') : 'Restarting to install the update...';
         noticeTitle = 'Restarting TurboSparx to install the staged update';
-        noticeHidden = false;
+        noticeClass = 'update-header-notice is-progress';
       } else if (applying) {
         noticeText = updateProgressText(u, latest, true);
         noticeTitle = noticeText;
         noticeClass = 'update-header-notice is-progress';
-        noticeHidden = false;
       } else if (ready) {
         noticeText = 'Update ready (v' + latest + ') \u2014 click to restart & install';
         noticeTitle = 'Restart TurboSparx to install v' + latest;
-        noticeHidden = false;
+        noticeClass = 'update-header-notice';
         noticeDisabled = false;
       } else if (available) {
         noticeText = 'Update available (v' + latest + ') \u2014 click to download';
         noticeTitle = 'Download TurboSparx v' + latest + ' now';
-        noticeHidden = false;
+        noticeClass = 'update-header-notice';
         noticeDisabled = false;
       } else if (upToDate) {
         noticeText = 'Up to date \u00b7 v' + (state.version || latest);
         noticeTitle = 'TurboSparx is up to date on v' + (state.version || latest);
-        noticeHidden = false;
-        noticeClass = 'update-header-notice is-current';
       }
-      notice.hidden = noticeHidden;
+      notice.hidden = false;
       notice.disabled = noticeDisabled;
       notice.className = noticeClass;
       notice.textContent = noticeText;
@@ -4821,8 +4817,7 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
     } else if (ready) {
       statusText = latest ? ('Update v' + latest + ' is staged. Restart to install.') : 'Update ready. Restart to install.';
       cls += ' is-available';
-    } else if (u.checking) statusText = 'Checking GitHub for the latest stable release...';
-    else if (available) {
+    } else if (available) {
       statusText = 'Update available: v' + latest + ' (you have v' + (state.version || '?') + '). Click Update now to download it.';
       cls += ' is-available';
     } else if (u.checked && (u.status === 'error' || u.error)) {
@@ -4839,9 +4834,13 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
         { baseClass: 'update-message', resetText: '', resetClass: 'update-message' }
       );
     }
+    const cooldownUntil = (typeof updateCheckCooldownUntil === 'number') ? updateCheckCooldownUntil : 0;
+    const cooldownLeft = Math.max(0, Math.ceil((cooldownUntil - Date.now()) / 1000));
     if (checkBtn) {
-      checkBtn.disabled = busy;
-      checkBtn.textContent = u.checking ? 'Checking...' : 'Check for updates';
+      checkBtn.disabled = busy || cooldownLeft > 0;
+      if (u.checking) checkBtn.textContent = 'Checking...';
+      else if (!busy && cooldownLeft > 0) checkBtn.textContent = 'Check again in ' + cooldownLeft + 's';
+      else checkBtn.textContent = 'Check for updates';
     }
     if (applyBtn) {
       const show = Boolean(available || applying || ready || restarting);
@@ -4859,6 +4858,28 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
         } else applyBtn.textContent = 'Preparing...';
       } else if (ready) applyBtn.textContent = 'Restart to install';
       else applyBtn.textContent = 'Update now';
+    }
+  }
+
+  const UPDATE_CHECK_COOLDOWN_SECONDS = 120;
+  let updateCheckCooldownUntil = 0;
+  let updateCheckCooldownTimer = null;
+
+  function setUpdateCheckCooldown(seconds) {
+    const wait = Math.max(0, Number(seconds) || 0);
+    updateCheckCooldownUntil = wait > 0 ? Date.now() + wait * 1000 : 0;
+    if (updateCheckCooldownTimer) {
+      clearInterval(updateCheckCooldownTimer);
+      updateCheckCooldownTimer = null;
+    }
+    if (wait > 0) {
+      updateCheckCooldownTimer = window.setInterval(() => {
+        if (Date.now() >= updateCheckCooldownUntil) {
+          clearInterval(updateCheckCooldownTimer);
+          updateCheckCooldownTimer = null;
+        }
+        renderUpdateUI();
+      }, 1000);
     }
   }
 
@@ -4907,12 +4928,24 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
   }
 
   async function checkForUpdates(silent) {
+    if (Date.now() < updateCheckCooldownUntil) {
+      if (!silent) setSettingsToast('Please wait before checking for updates again.');
+      return;
+    }
     if (state.update && (state.update.checking || state.update.applying || state.update.restarting)) return;
     state.update = Object.assign({}, state.update, { checking: true, error: '' });
     renderUpdateUI();
     try {
       const res = await fetch('/api/check_update');
       const data = await res.json();
+      if (data && data.status === 'cooldown') {
+        const wait = Math.max(1, Number(data.retry_after_seconds) || UPDATE_CHECK_COOLDOWN_SECONDS);
+        state.update = Object.assign({}, state.update, { checking: false, error: '', message: data.message || '' });
+        setUpdateCheckCooldown(wait);
+        renderUpdateUI();
+        if (!silent) setSettingsToast(data.message || 'Please wait before checking for updates again.');
+        return;
+      }
       state.update = Object.assign({}, state.update, {
         checking: false,
         checked: true,
@@ -4923,6 +4956,7 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
         error: data.ok ? '' : (data.message || 'Could not check for updates.'),
         release: data.release || null
       });
+      setUpdateCheckCooldown(Number(data.retry_after_seconds) || UPDATE_CHECK_COOLDOWN_SECONDS);
       if (!silent) {
         if (!data.ok) setSettingsToast(data.message || 'Could not check for updates.', true);
         else if (data.status === 'ready') setSettingsToast('Update staged. Click Restart to install it.');
@@ -4934,6 +4968,7 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
         checking: false, checked: true, status: 'error', available: false,
         error: 'Could not check for updates.', message: ''
       });
+      setUpdateCheckCooldown(UPDATE_CHECK_COOLDOWN_SECONDS);
       if (!silent) setSettingsToast('Could not check for updates.', true);
     }
     renderUpdateUI();

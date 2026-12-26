@@ -86,7 +86,7 @@ from pricing import (
 from theme_data import SINGLE_THEME, THEME_MODAL_PALETTES, VALID_THEMES
 
 
-APP_VERSION = "1.3.8"
+APP_VERSION = "1.3.9"
 GEMINI_PROVIDER_ICON_SVG = """<svg role="img" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg" aria-label="Google Gemini">
   <title>Google Gemini</title>
   <defs>
@@ -111,6 +111,7 @@ GITHUB_DOWNLOAD_PREFIX = f"https://github.com/{GITHUB_REPO}/releases/download/"
 MAX_UPDATE_ZIP_BYTES = 256 * 1024 * 1024
 MAX_UPDATE_UNCOMPRESSED_BYTES = 300 * 1024 * 1024
 AUTO_UPDATE_INTERVAL_SECONDS = 1800
+UPDATE_CHECK_COOLDOWN_SECONDS = 120
 UPDATE_STAGING_DIRNAME = "update_staging"
 UPDATE_STAGED_ZIP_NAME = "pending-update.zip"
 UPDATE_STAGED_META_NAME = "pending-update.json"
@@ -246,6 +247,12 @@ def _apply_update_check_to_state(update_state, result):
 
 CHANGELOG_MARKER_NAME = "last_version.txt"
 CHANGELOG_NOTES = {
+    "1.3.9": [
+        "The top-right header always shows the current version in grey next to Settings, and switches to yellow download progress while an update downloads.",
+        "Removed the small Checking GitHub for the latest stable release text shown after clicking Check for updates.",
+        "Update checks use the redirect probe and a 120-second cooldown, so they do not use the GitHub API quota when already up to date.",
+        "Updated the application and installer release metadata to v1.3.9.",
+    ],
     "1.3.8": [
         "The AI fallback order now stays as you drag it and is kept after saving and reloading.",
         "Gemini now has a plan option: Free plan locks paid models, Paid plan lets you tick paid Gemini models.",
@@ -3236,6 +3243,38 @@ def check_for_update(current_version=None, release=None):
     return result
 
 
+def check_for_update_fast(current_version=None):
+    """Check with the rate-limit-free release redirect probe.
+
+    Release details are fetched from the GitHub API only when a newer stable
+    version actually exists, so repeated up-to-date checks never spend the
+    hourly REST API quota.
+    """
+    try:
+        result = _update_check_for_latest_version(
+            fetch_latest_stable_version(), current_version
+        )
+        if result.get("available"):
+            try:
+                release = fetch_latest_stable_release()
+                if isinstance(release, dict) and release.get("version"):
+                    result["release"] = release
+            except Exception:
+                result["release"] = None
+        return result
+    except Exception as exc:
+        current = str(current_version or APP_VERSION).strip()
+        return {
+            "ok": False,
+            "status": "error",
+            "current_version": current or APP_VERSION,
+            "latest_version": "",
+            "available": False,
+            "release": None,
+            "message": f"Could not check GitHub releases: {exc}",
+        }
+
+
 def validate_update_zip(zip_path, expected_version=None):
     """Validate a downloaded release ZIP before it is allowed to overlay the app.
 
@@ -4357,7 +4396,7 @@ def make_app_handler(store, session_store, usage_store, app_token, on_launched=N
         .replace("__APP_NAME__", APP_NAME)
     )
     schedule_action = schedule_action or schedule_post_exit_action
-    update_checker = update_checker or check_for_update
+    update_checker = update_checker or check_for_update_fast
     update_applier = update_applier or apply_update
     update_restarter = update_restarter or restart_to_install_update
     schedule_registrar = schedule_registrar or (
@@ -4370,6 +4409,7 @@ def make_app_handler(store, session_store, usage_store, app_token, on_launched=N
         update_state = _empty_update_state()
     if not isinstance(changelog_state, dict):
         changelog_state = _empty_changelog_state()
+    last_manual_update_check = {"at": 0.0}
 
     def _normalised_queue():
         profiles = store.get("profiles") if isinstance(store.get("profiles"), dict) else {}
@@ -4527,13 +4567,33 @@ def make_app_handler(store, session_store, usage_store, app_token, on_launched=N
                     "changelog": _changelog_snapshot(changelog_state),
                 })
             elif self.path == "/api/check_update":
+                cooldown_remaining = 0
                 with UPDATE_STATE_LOCK:
                     applying = bool(update_state.get("applying"))
                     restarting = bool(update_state.get("restarting"))
                     ready = bool(update_state.get("ready"))
                     latest_version = str(update_state.get("latest_version") or "")
                     if not applying and not restarting and not ready:
-                        update_state["checking"] = True
+                        now = time.monotonic()
+                        last_at = float(last_manual_update_check.get("at") or 0.0)
+                        elapsed = now - last_at
+                        if last_at > 0 and elapsed < UPDATE_CHECK_COOLDOWN_SECONDS:
+                            cooldown_remaining = max(1, int(math.ceil(UPDATE_CHECK_COOLDOWN_SECONDS - elapsed)))
+                        else:
+                            last_manual_update_check["at"] = now
+                            update_state["checking"] = True
+                if cooldown_remaining:
+                    self._send_json({
+                        "ok": True,
+                        "status": "cooldown",
+                        "current_version": APP_VERSION,
+                        "latest_version": latest_version,
+                        "available": False,
+                        "release": None,
+                        "retry_after_seconds": cooldown_remaining,
+                        "message": f"Please wait {cooldown_remaining} seconds before checking again.",
+                    })
+                    return
                 if applying or restarting:
                     self._send_json({
                         "ok": True,
