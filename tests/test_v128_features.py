@@ -157,9 +157,13 @@ def test_ascii_background_uses_precomputed_waves_and_sprite_atlas_without_per_ce
         "rMax = Math.min(rows - 1, Math.ceil((pointerY + POINTER_RADIUS) / CELL_H));",
         "resizeTimer = setTimeout(resize, 120);",
         "document.addEventListener('visibilitychange', () => {",
-        "if (rafId !== null) cancelAnimationFrame(rafId);",
+        "let frameTimer = null;",
+        "function scheduleNextFrame() {",
+        "frameTimer = window.setTimeout(() => {",
+        "}, FRAME_MS);",
+        "if (frameTimer !== null) clearTimeout(frameTimer);",
         "if (document.hidden) {",
-        "if (running && rafId === null) rafId = requestAnimationFrame(draw);",
+        "if (running && document.hasFocus() && frameTimer === null) draw(performance.now());",
         "ctx.drawImage(",
     ):
         assert needle in engine, needle
@@ -168,7 +172,8 @@ def test_ascii_background_uses_precomputed_waves_and_sprite_atlas_without_per_ce
     assert "fillText" not in draw_fn
     assert "ctx.font" not in draw_fn
     assert "ctx.fillStyle" not in draw_fn
-    assert "requestAnimationFrame(draw)" in draw_fn
+    assert "scheduleNextFrame();" in draw_fn
+    assert "requestAnimationFrame(draw)" not in draw_fn
     assert "const rowCos = rowWave[r];" in draw_fn
     assert "let v = (colWave[c] + rowCos + diagWave[c + r]) * 0.333;" in draw_fn
     assert "devicePixelRatio" not in engine
