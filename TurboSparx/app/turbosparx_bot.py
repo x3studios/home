@@ -1873,6 +1873,19 @@ DEFAULT_HOTKEYS = {
     "stop": "ctrl+o",
     "screenshot": "alt+r",
 }
+DEFAULT_ASCII_FPS = 60
+VALID_ASCII_FPS = (0, 15, 30, 60)
+
+
+def normalise_ascii_fps(raw):
+    """Return a supported dashboard background frame rate (0 disables motion)."""
+    try:
+        value = int(raw)
+    except (TypeError, ValueError, OverflowError):
+        return DEFAULT_ASCII_FPS
+    return value if value in VALID_ASCII_FPS else DEFAULT_ASCII_FPS
+
+
 _WEEKDAY_NAMES = ("SUN", "MON", "TUE", "WED", "THU", "FRI", "SAT")
 
 
@@ -4368,6 +4381,7 @@ def make_app_handler(store, session_store, usage_store, app_token, on_launched=N
                     "hotkeys": normalise_hotkeys(store.get("hotkeys")),
                     "schedules": normalise_schedules(store.get("schedules")),
                     "auto_update": bool(store.get("auto_update", True)),
+                    "ascii_fps": normalise_ascii_fps(store.get("ascii_fps", DEFAULT_ASCII_FPS)),
                     "update": _update_state_snapshot(update_state),
                     "changelog": _changelog_snapshot(changelog_state),
                 })
@@ -4552,6 +4566,8 @@ def make_app_handler(store, session_store, usage_store, app_token, on_launched=N
                     store["browser_support"] = normalise_browser_support(data.get("browser_support"))
                 if "auto_update" in data:
                     store["auto_update"] = bool(data.get("auto_update"))
+                if "ascii_fps" in data:
+                    store["ascii_fps"] = normalise_ascii_fps(data.get("ascii_fps"))
                 if "hotkeys" in data:
                     store["hotkeys"] = normalise_hotkeys(data.get("hotkeys"))
                 save_profiles_store(store)
@@ -4566,6 +4582,7 @@ def make_app_handler(store, session_store, usage_store, app_token, on_launched=N
                     "preferred_browser": normalise_browser_preference(store.get("preferred_browser", "auto")),
                     "browser_support": normalise_browser_support(store.get("browser_support", [])),
                     "auto_update": bool(store.get("auto_update", True)),
+                    "ascii_fps": normalise_ascii_fps(store.get("ascii_fps", DEFAULT_ASCII_FPS)),
                     "hotkeys": normalise_hotkeys(store.get("hotkeys")),
                 })
 
