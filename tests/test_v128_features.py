@@ -411,7 +411,7 @@ fs.writeFileSync(process.argv[3], JSON.stringify(results));
     assert current["hidden"] is False
     assert current["disabled"] is True
     assert current["className"] == "update-header-notice is-current"
-    assert current["textContent"] == "Up to date \\u00b7 v1.3.0"
+    assert current["textContent"] == "Up to date · v1.3.0"
     assert current["title"] == "TurboSparx is up to date on v1.3.0"
 
     available = results["available"]
@@ -475,7 +475,7 @@ def test_dashboard_defers_heavy_optional_imports_until_needed():
     assert "from maintenance_script import _POST_EXIT_MAINTENANCE_SCRIPT" in bot[bot.index("def schedule_post_exit_action"):]
     assert "AUTO_UPDATE_INTERVAL_SECONDS = 1800" in bot
     dashboard_start = bot.index("async def launch_app_screen():")
-    dashboard_end = bot.index("\nasync def _run_queue", dashboard_start)
+    dashboard_end = bot.index("\nclass SparxBot", dashboard_start)
     dashboard = bot[dashboard_start:dashboard_end]
     assert 'await page.wait_for_load_state("load", timeout=3000)' not in dashboard
     assert "await page.wait_for_timeout(300)" not in dashboard
@@ -491,7 +491,7 @@ def test_v131_changelog_documents_gemini_delivery_and_low_idle_work():
         "Gemini provider icon endpoint",
         "30 minutes",
         "5 FPS",
-        "redundant second Python",
+        "redundant second Python dependency probe",
         "window closes",
     ):
         assert phrase.lower() in notes.lower(), phrase
