@@ -138,6 +138,8 @@ def test_ascii_background_uses_precomputed_waves_and_sprite_atlas_without_per_ce
         "const POINTER_RADIUS = 245;",
         "let targetFps = 60;",
         "let frameInterval = 1000 / targetFps;",
+        "let nextFrameAt = 0;",
+        "nextFrameAt += frameInterval;",
         "const ALPHA_LEVELS = 29;",
         "function buildAtlas(isInverted) {",
         "sheet.width = count * CELL_W;",
