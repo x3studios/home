@@ -882,9 +882,9 @@ def test_auto_update_worker_polls_redirect_every_second_and_stays_quiet_when_cur
         probe=probe, update_checker=checker, update_applier=applier,
         current_version="0.9.3",
     )
-    assert bot.AUTO_UPDATE_INTERVAL_SECONDS == 1
+    assert bot.AUTO_UPDATE_INTERVAL_SECONDS == 1800
     assert calls == {"probe": 1, "check": 0, "apply": 0}
-    assert stop.wait_calls == [1.0]
+    assert stop.wait_calls == [1800.0]
     assert state["checked"] is True
     assert state["available"] is False
     assert state["status"] == "up_to_date"
