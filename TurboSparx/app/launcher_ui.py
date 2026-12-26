@@ -3756,10 +3756,9 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
     const POINTER_RADIUS = 245;
     const FRAME_MS = 200;
     const ALPHA_LEVELS = 29; // 0.00 .. 0.28 in 0.01 steps
-    let rafId = null;
+    let frameTimer = null;
     let running = false;
     let inverted = false;
-    let lastDraw = 0;
     let resizeTimer = 0;
     let cols = 0;
     let rows = 0;
@@ -3827,16 +3826,24 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
       diagWave = new Float64Array(cols + rows);
     }
 
+    function scheduleNextFrame() {
+      if (!running || document.hidden || frameTimer !== null) return;
+      frameTimer = window.setTimeout(() => {
+        frameTimer = null;
+        draw(performance.now());
+      }, FRAME_MS);
+    }
+
     function draw(ts) {
       if (!running || !ctx || !canvas || document.hidden) {
-        rafId = null;
+        frameTimer = null;
         return;
       }
-      rafId = requestAnimationFrame(draw);
-      if (ts - lastDraw < FRAME_MS) return;
-      lastDraw = ts;
       ensureAtlas();
-      if (!atlas || !colWave || !rowWave || !diagWave) return;
+      if (!atlas || !colWave || !rowWave || !diagWave) {
+        scheduleNextFrame();
+        return;
+      }
 
       const w = window.innerWidth;
       const h = window.innerHeight;
@@ -3908,6 +3915,7 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
           );
         }
       }
+      scheduleNextFrame();
     }
 
     window.addEventListener('resize', () => {
@@ -3917,12 +3925,11 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
     });
     document.addEventListener('visibilitychange', () => {
       if (document.hidden) {
-        if (rafId !== null) cancelAnimationFrame(rafId);
-        rafId = null;
+        if (frameTimer !== null) clearTimeout(frameTimer);
+        frameTimer = null;
         return;
       }
-      lastDraw = 0;
-      if (running && rafId === null) rafId = requestAnimationFrame(draw);
+      if (running && frameTimer === null) draw(performance.now());
     });
 
     return {
@@ -3934,15 +3941,15 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
           running = true;
           resize();
           ensureAtlas();
-          if (rafId === null && !document.hidden) rafId = requestAnimationFrame(draw);
+          if (frameTimer === null && !document.hidden) draw(performance.now());
         } else if (atlasInverted !== inverted) {
           ensureAtlas();
         }
       },
       stop() {
         running = false;
-        if (rafId !== null) cancelAnimationFrame(rafId);
-        rafId = null;
+        if (frameTimer !== null) clearTimeout(frameTimer);
+        frameTimer = null;
         if (canvas) canvas.classList.remove('active');
       }
     };
