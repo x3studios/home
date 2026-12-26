@@ -449,8 +449,12 @@ def test_changelog_and_provider_dropdowns_have_square_corners():
 def test_idle_ui_pauses_animation_and_does_not_spawn_pricing_worker():
     ui = _ui()
     assert "const FRAME_MS = 200;" in ui
-    assert "if (!running || !ctx || !canvas || document.hidden)" in ui
-    assert "if (rafId !== null) cancelAnimationFrame(rafId);" in ui
+    assert "if (!running || !ctx || !canvas || document.hidden || !document.hasFocus())" in ui
+    assert "window.setTimeout(draw, FRAME_MS)" in ui
+    assert "if (frameTimer !== null) clearTimeout(frameTimer);" in ui
+    assert "window.addEventListener('blur', () => {" in ui
+    assert "window.addEventListener('focus', () => {" in ui
+    assert "requestAnimationFrame(draw)" not in ui
     assert "window.setTimeout(refreshUpdateStateLoop, updateBusy ? 1000 : (document.hidden ? 30000 : 15000));" in ui
     bot = _read("TurboSparx/app/turbosparx_bot.py")
     assert "sync_pricing_async(cache_path=PRICING_CACHE_FILE)" not in bot
