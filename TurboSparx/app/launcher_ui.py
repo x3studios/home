@@ -3781,7 +3781,14 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
     }
     window.addEventListener('pointermove', trackPointer, { passive:true });
     window.addEventListener('pointerleave', () => { targetPointerStrength = 0; });
-    window.addEventListener('blur', () => { targetPointerStrength = 0; });
+    window.addEventListener('blur', () => {
+      targetPointerStrength = 0;
+      if (frameTimer !== null) clearTimeout(frameTimer);
+      frameTimer = null;
+    });
+    window.addEventListener('focus', () => {
+      if (running && !document.hidden && frameTimer === null) draw(performance.now());
+    });
 
     // Pre-render every visible glyph at every alpha step once. Each frame then
     // only blits tiles instead of shaping text and formatting rgba() per cell.
@@ -3827,7 +3834,7 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
     }
 
     function scheduleNextFrame() {
-      if (!running || document.hidden || frameTimer !== null) return;
+      if (!running || document.hidden || !document.hasFocus() || frameTimer !== null) return;
       frameTimer = window.setTimeout(() => {
         frameTimer = null;
         draw(performance.now());
@@ -3835,7 +3842,7 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
     }
 
     function draw(ts) {
-      if (!running || !ctx || !canvas || document.hidden) {
+      if (!running || !ctx || !canvas || document.hidden || !document.hasFocus()) {
         frameTimer = null;
         return;
       }
@@ -3929,7 +3936,7 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
         frameTimer = null;
         return;
       }
-      if (running && frameTimer === null) draw(performance.now());
+      if (running && document.hasFocus() && frameTimer === null) draw(performance.now());
     });
 
     return {
@@ -3941,7 +3948,7 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
           running = true;
           resize();
           ensureAtlas();
-          if (frameTimer === null && !document.hidden) draw(performance.now());
+          if (frameTimer === null && !document.hidden && document.hasFocus()) draw(performance.now());
         } else if (atlasInverted !== inverted) {
           ensureAtlas();
         }
