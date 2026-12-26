@@ -28,7 +28,7 @@ def _index() -> str:
 
 def test_v128_changelog_and_version_notes_remain_available():
     bot = _read("TurboSparx/app/turbosparx_bot.py")
-    assert bot.count('APP_VERSION = "1.4.4"') == 1
+    assert bot.count('APP_VERSION = "1.4.5"') == 1
     start = bot.index('"1.2.8": [')
     end = bot.index('"1.2.7": [', start)
     notes = bot[start:end]
@@ -47,7 +47,7 @@ def test_v128_changelog_and_version_notes_remain_available():
 
 def test_v130_changelog_describes_interface_and_idle_performance_updates():
     bot = _read("TurboSparx/app/turbosparx_bot.py")
-    assert bot.count('APP_VERSION = "1.4.4"') == 1
+    assert bot.count('APP_VERSION = "1.4.5"') == 1
     start = bot.index('"1.3.0": [')
     end = bot.index('"1.2.9": [', start)
     notes = bot[start:end]
@@ -224,7 +224,7 @@ def test_provider_logos_are_full_colour_and_stale_icons_refresh_automatically():
         "'provider-openai.svg' { return ($Text -match 'fill=\"#FFFFFF\"') }",
         "'provider-deepseek.svg' { return ($Text -match '#4D6BFE' -and $Text -match 'gradient') }",
         "'provider-claude.svg' { return ($Text -match '#D97757') }",
-        "TurboSparx-Setup/1.4.4",
+        "TurboSparx-Setup/1.4.5",
     ):
         assert needle in downloader, needle
     assert "Test-IconFile (Join-Path $TargetDir $name) $name" in downloader
@@ -511,7 +511,7 @@ def test_dashboard_defers_heavy_optional_imports_until_needed():
 
 def test_v131_changelog_documents_gemini_delivery_and_low_idle_work():
     bot = _read("TurboSparx/app/turbosparx_bot.py")
-    assert bot.count('APP_VERSION = "1.4.4"') == 1
+    assert bot.count('APP_VERSION = "1.4.5"') == 1
     start = bot.index('"1.3.1": [')
     end = bot.index('"1.3.0": [', start)
     notes = bot[start:end]
@@ -527,7 +527,7 @@ def test_v131_changelog_documents_gemini_delivery_and_low_idle_work():
 
 def test_v132_changelog_documents_60_fps_default_and_settings_control():
     bot = _read("TurboSparx/app/turbosparx_bot.py")
-    assert bot.count('APP_VERSION = "1.4.4"') == 1
+    assert bot.count('APP_VERSION = "1.4.5"') == 1
     start = bot.index('"1.3.2": [')
     end = bot.index('"1.3.1": [', start)
     notes = bot[start:end]
@@ -564,7 +564,7 @@ def test_v135_model_list_top_fade_gradient():
         assert needle in ui, needle
     assert "linear-gradient(to bottom, #000 0%" not in ui
     bot = _read("TurboSparx/app/turbosparx_bot.py")
-    assert bot.count('APP_VERSION = "1.4.4"') == 1
+    assert bot.count('APP_VERSION = "1.4.5"') == 1
     start = bot.index('"1.3.5": [')
     end = bot.index('"1.3.4": [', start)
     notes = bot[start:end]
@@ -576,7 +576,7 @@ def test_v135_model_list_top_fade_gradient():
 
 def test_v134_models_and_background_settings_controls():
     bot = _read("TurboSparx/app/turbosparx_bot.py")
-    assert bot.count('APP_VERSION = "1.4.4"') == 1
+    assert bot.count('APP_VERSION = "1.4.5"') == 1
     start = bot.index('"1.3.4": [')
     end = bot.index('"1.3.3": [', start)
     notes = bot[start:end]
@@ -726,7 +726,7 @@ def test_v137_update_progress_gradient_drag_order_and_provider_alignment():
     ):
         assert needle in ui, needle
     bot = _read("TurboSparx/app/turbosparx_bot.py")
-    assert bot.count('APP_VERSION = "1.4.4"') == 1
+    assert bot.count('APP_VERSION = "1.4.5"') == 1
     start = bot.index('"1.3.7": [')
     end = bot.index('"1.3.6": [', start)
     notes = bot[start:end].lower()
@@ -981,7 +981,7 @@ def test_v143_custom_fps_saves_and_clean_titles():
     ):
         assert needle in ui, needle
     bot_text = _read("TurboSparx/app/turbosparx_bot.py")
-    assert bot_text.count('APP_VERSION = "1.4.4"') == 1
+    assert bot_text.count('APP_VERSION = "1.4.5"') == 1
     for needle in (
         'APP_NAME = f"TurboSparx v{APP_VERSION}"',
         'APP_BRAND = "TurboSparx"',
@@ -992,7 +992,7 @@ def test_v143_custom_fps_saves_and_clean_titles():
         assert needle in bot_text, needle
     assert 'APP_NAME = f"TurboSparx [v{APP_VERSION}]"' not in bot_text
     pyproject = _read("pyproject.toml")
-    assert 'version = "1.4.4"' in pyproject
+    assert 'version = "1.4.5"' in pyproject
     manifest = _read("TurboSparx/launcher/INSTALLER_FILES.txt")
     assert "v1.4.3 RELEASE DETAILS" in manifest
     assert "v1.4.2 RELEASE DETAILS" in manifest
@@ -1013,7 +1013,7 @@ def test_v144_usage_empty_hint_moves_below_chart_line():
     assert "list.appendChild(empty);" in list_block
     assert ".usage-history-empty { color:var(--muted); font-size:11px; padding:8px 2px; }" in ui
     bot_text = _read("TurboSparx/app/turbosparx_bot.py")
-    assert bot_text.count('APP_VERSION = "1.4.4"') == 1
+    assert bot_text.count('APP_VERSION = "1.4.5"') == 1
     assert '"1.4.4": [' in bot_text
     assert "Moved the empty usage history hint below the chart line" in bot_text
     manifest = _read("TurboSparx/launcher/INSTALLER_FILES.txt")
@@ -1023,9 +1023,48 @@ def test_v144_usage_empty_hint_moves_below_chart_line():
     assert "def test_ui_smoke_v144_usage_empty_hint_sits_below_chart_line" in smoke
 
 
+def test_v145_website_settings_removed_and_confetti_slower():
+    html = _read("index.html")
+    for removed in (
+        'id="settings-btn"',
+        'id="settings-overlay"',
+        'id="settings-dialog"',
+        "Animation settings",
+        'id="fps-options"',
+        "custom-fps-input",
+        "mouse-reactivity",
+        "settings-monitor-note",
+        "turbosparx-background-settings",
+        "BACKGROUND_SETTINGS_KEY",
+        "FPS_PRESETS",
+        "resolveTargetFps",
+        "openSettings",
+        "closeSettings",
+        "updateFpsControls",
+    ):
+        assert removed not in html, removed
+    assert 'const prefersReducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;' in html
+    assert "let targetFps = prefersReducedMotion ? 0 : 60;" in html
+    assert "restartAnimation();" in html
+    assert "const CONFETTI_GRAVITY = 1000;" in html
+    assert "const CONFETTI_GRAVITY = 1400;" not in html
+    # The app Settings page must stay untouched.
+    ui = _read("TurboSparx/app/launcher_ui.py")
+    assert 'id="btn-settings"' in ui
+    assert 'id="f-ascii-custom-fps"' in ui
+    assert 'id="f-ascii-mouse-reactivity"' in ui
+    bot_text = _read("TurboSparx/app/turbosparx_bot.py")
+    assert bot_text.count('APP_VERSION = "1.4.5"') == 1
+    assert '"1.4.5": [' in bot_text
+    assert "Removed the website Settings button" in bot_text
+    manifest = _read("TurboSparx/launcher/INSTALLER_FILES.txt")
+    assert "v1.4.5 RELEASE DETAILS" in manifest
+    assert "v1.4.4 RELEASE DETAILS" in manifest
+
+
 def test_v133_release_metadata_has_a_changelog_entry():
     bot = _read("TurboSparx/app/turbosparx_bot.py")
-    assert bot.count('APP_VERSION = "1.4.4"') == 1
+    assert bot.count('APP_VERSION = "1.4.5"') == 1
     start = bot.index('"1.3.3": [')
     end = bot.index('"1.3.2": [', start)
     notes = bot[start:end]

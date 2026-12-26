@@ -86,7 +86,7 @@ from pricing import (
 from theme_data import SINGLE_THEME, THEME_MODAL_PALETTES, VALID_THEMES
 
 
-APP_VERSION = "1.4.4"
+APP_VERSION = "1.4.5"
 GEMINI_PROVIDER_ICON_SVG = """<svg role="img" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg" aria-label="Google Gemini">
   <title>Google Gemini</title>
   <defs>
@@ -249,6 +249,11 @@ def _apply_update_check_to_state(update_state, result):
 
 CHANGELOG_MARKER_NAME = "last_version.txt"
 CHANGELOG_NOTES = {
+    "1.4.5": [
+        "Removed the website Settings button, animation settings panel and background FPS options. The website background uses fixed defaults again.",
+        "Slowed the website release confetti fall.",
+        "Updated the application and installer release metadata to v1.4.5.",
+    ],
     "1.4.4": [
         "Moved the empty usage history hint below the chart line, inside the usage history area.",
         "Updated the application and installer release metadata to v1.4.4.",
