@@ -675,7 +675,7 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
     background:color-mix(in srgb,var(--card) 65%,transparent) !important; cursor:grab; }
   .model-opt:hover { background:var(--surface-hover) !important; transform:translateY(-1px); }
   .model-opt.selected { border-color:var(--indigo) !important; background:var(--pill-soft-bg) !important;
-    box-shadow:inset 3px 0 0 var(--indigo) !important; }
+    box-shadow:none !important; }
   .model-left { gap:10px !important; }
   .model-order-num { min-width:16px; font-size:10px !important; opacity:.7; }
   .model-name { font-size:12px !important; font-weight:700 !important; }
@@ -920,7 +920,7 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
     background:var(--ts-panel-strong) !important; cursor:grab;
   }
   .model-opt:hover { transform:none !important; background:var(--surface-hover) !important; }
-  .model-opt.selected { border-color:var(--indigo) !important; box-shadow:inset 3px 0 0 var(--indigo) !important; }
+  .model-opt.selected { border-color:var(--indigo) !important; box-shadow:none !important; }
   .model-name { font-size:12px !important; }
   .model-tag { font-size:10px !important; }
   .model-tier { display:inline-flex !important; width:max-content; padding:2px 7px !important; margin-top:4px !important;
@@ -1047,17 +1047,17 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
   .model-opt, .model-manager-panel .model-opt {
     display:flex !important; align-items:center !important; justify-content:flex-start !important;
     gap:11px !important; width:100%; min-height:50px !important; padding:9px 12px !important;
-    border:0 !important; border-radius:10px !important;
+    border:1px solid var(--card-border) !important; border-radius:0 !important;
     background:color-mix(in srgb,var(--surface) 72%,transparent) !important;
     color:var(--text) !important; cursor:pointer; transform:none !important; text-align:left;
     box-shadow:none !important;
     transition:background .15s ease !important;
   }
-  .model-opt:hover { background:var(--surface-hover) !important; border:0 !important; transform:none !important; }
+  .model-opt:hover { background:var(--surface-hover) !important; border:1px solid var(--card-border) !important; transform:none !important; }
   .model-opt.selected {
     background:color-mix(in srgb,var(--indigo) 12%,var(--surface)) !important;
-    border:0 !important;
-    box-shadow:inset 3px 0 0 var(--indigo) !important;
+    border:1px solid var(--indigo) !important;
+    box-shadow:none !important;
   }
   .model-opt .model-order-num {
     display:inline-flex !important; align-items:center; justify-content:center; flex:0 0 26px !important;
@@ -1144,7 +1144,7 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
   .provider-select-trigger {
     width:100%; min-height:39px; display:flex; align-items:center; gap:10px;
     padding:9px 12px !important; border:1px solid var(--card-border) !important;
-    border-radius:10px !important; background:var(--surface) !important;
+    border-radius:0 !important; background:var(--surface) !important;
     color:var(--text) !important; font:inherit; text-align:left; cursor:pointer;
     transition:border-color .18s ease,background .18s ease,box-shadow .18s ease;
   }
@@ -1163,13 +1163,13 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
   .provider-select-menu {
     position:absolute; left:0; right:0; top:calc(100% + 6px); z-index:100;
     display:flex; flex-direction:column; gap:3px; padding:5px;
-    border:1px solid var(--card-border); border-radius:12px;
+    border:1px solid var(--card-border); border-radius:0;
     background:var(--card); box-shadow:var(--shadow);
   }
   .provider-select-menu[hidden] { display:none !important; }
   .provider-option {
     width:100%; min-height:40px; display:flex; align-items:center; gap:10px;
-    padding:8px 10px; border:1px solid transparent; border-radius:8px;
+    padding:8px 10px; border:1px solid transparent; border-radius:0;
     background:transparent; color:var(--text); font:inherit; text-align:left;
     font-size:12px; font-weight:580; cursor:pointer;
     transition:background .16s ease,border-color .16s ease,transform .16s ease;
@@ -1866,12 +1866,12 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
   }
   html[data-theme] .model-opt, html[data-theme] .model-manager-panel .model-opt {
     display:flex !important; align-items:center !important; gap:11px !important;
-    background:#101010 !important; border:0 !important; border-radius:8px !important;
+    background:#101010 !important; border:1px solid #363636 !important; border-radius:0 !important;
     min-height:48px !important; padding:8px 12px !important; cursor:pointer !important; text-align:left !important; flex:0 0 auto !important;
     box-shadow:none !important;
   }
-  html[data-theme] .model-opt:hover { background:#1b1b1b !important; border:0 !important; transform:none !important; }
-  html[data-theme] .model-opt.selected { background:#202020 !important; border:0 !important; box-shadow:inset 3px 0 0 #e8e8e8 !important; }
+  html[data-theme] .model-opt:hover { background:#1b1b1b !important; border:1px solid #484848 !important; transform:none !important; }
+  html[data-theme] .model-opt.selected { background:#202020 !important; border:1px solid #e8e8e8 !important; box-shadow:none !important; }
   html[data-theme] .model-opt .model-order-num { background:transparent !important; color:#808080 !important; border-radius:0 !important; font-family:var(--mono) !important; font-size:10px !important; min-width:18px !important; }
   html[data-theme] .model-copy { flex:1 1 auto; min-width:0; display:flex; flex-direction:column; gap:4px; }
   html[data-theme] .model-opt .model-name { font-size:12.5px !important; font-weight:500 !important; color:#f5f5f5 !important; }
@@ -2102,7 +2102,7 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
   }
   html[data-theme] .setup-window *, html[data-theme] .maint-dialog * { box-sizing:border-box; }
   html[data-theme] .setup-window.changelog-window {
-    width:470px; height:auto; max-height:min(540px, calc(100vh - 32px)); border-radius:14px;
+    width:470px; height:auto; max-height:min(540px, calc(100vh - 32px)); border-radius:0;
     box-shadow:0 34px 90px rgba(0,0,0,.82), 0 0 0 1px rgba(255,255,255,.04);
   }
   html[data-theme] .changelog-window .setup-head { border-bottom:1px solid #1e1e1e; padding:13px 16px 11px; }
@@ -2555,7 +2555,7 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
   .update-header-notice:not([disabled]):hover { color:#ffe27a; text-decoration:underline; }
   .update-header-notice:focus-visible { outline:2px solid #f5c542; outline-offset:2px; }
   .update-header-notice[disabled] { cursor:default; opacity:.86; }
-  .update-header-notice.is-current { color:#d9c26d; }
+  .update-header-notice.is-current { color:var(--muted); }
   .update-header-notice[hidden] { display:none !important; }
   html[data-theme] .update-header-notice {
     display:inline-flex !important; align-items:center !important; flex:0 0 auto !important;
@@ -2568,7 +2568,7 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
   html[data-theme] .update-header-notice:not([disabled]):hover { color:#ffe27a !important; text-decoration:underline !important; }
   html[data-theme] .update-header-notice:focus-visible { outline:2px solid #f5c542 !important; outline-offset:2px !important; }
   html[data-theme] .update-header-notice[disabled] { cursor:default !important; opacity:.86 !important; }
-  html[data-theme] .update-header-notice.is-current { color:#d9c26d !important; }
+  html[data-theme] .update-header-notice.is-current { color:#808080 !important; }
   html[data-theme] .update-header-notice[hidden] { display:none !important; }
 
   /* Queue page, resume banner, filters, history list, schedules and shortcuts */
@@ -2665,7 +2665,7 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
   .schedule-time-options .schedule-time-option { min-height:28px; padding:3px 2px; font-size:11px; }
   .schedule-time-panel-foot { display:flex; justify-content:flex-end; }
   #schedule-time-done { border-radius:0 !important; min-height:32px !important; margin:0 !important; }
-  .schedule-panel-foot { display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; padding-top:14px; border-top:1px solid #242424; }
+  .schedule-panel-foot { display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; padding-top:14px; }
   .schedule-foot-note { flex:1 1 220px; font-size:11.5px; line-height:1.45; color:var(--muted); }
   .schedule-queue-label { display:inline-flex; align-items:center; gap:6px; font-size:11.5px; color:var(--text); cursor:pointer; user-select:none; }
   html[data-theme] .schedule-panel { background:#0f0f0f !important; border:1px solid #2a2a2a !important; border-radius:0 !important; padding:18px !important; display:flex !important; flex-direction:column !important; gap:16px !important; }
@@ -2684,7 +2684,7 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
   html[data-theme] .schedule-day-chip:hover { border-color:#f5f5f5 !important; color:#ffffff !important; }
   html[data-theme] .schedule-day-chip:has(input:checked) { background:rgba(255,255,255,.08) !important; border-color:rgba(245,245,245,.55) !important; color:#ffffff !important; }
   html[data-theme] .schedule-day-chip:has(input:focus-visible) { outline:2px solid #f5f5f5; outline-offset:2px; }
-  html[data-theme] .schedule-panel-foot { border-top:1px solid #242424 !important; }
+  html[data-theme] .schedule-panel-foot { border-top:0 !important; }
   html[data-theme] #schedule-status { font-family:var(--sans) !important; font-size:11.5px !important; color:#aaaaaa !important; }
   html[data-theme] #btn-save-schedules { border-radius:0 !important; min-height:36px !important; margin:0 !important; }
   html[data-theme] .schedule-time-display { background:#0f0f0f !important; border:1px solid #363636 !important; border-radius:0 !important; color:#f5f5f5 !important; box-shadow:none !important; font-family:var(--mono) !important; padding:10px 12px !important; }
@@ -3754,7 +3754,7 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
     const CELL_W = 16;
     const CELL_H = 20;
     const POINTER_RADIUS = 245;
-    const FRAME_MS = 50;
+    const FRAME_MS = 100;
     const ALPHA_LEVELS = 29; // 0.00 .. 0.28 in 0.01 steps
     let rafId = null;
     let running = false;
@@ -3828,9 +3828,11 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
     }
 
     function draw(ts) {
-      if (!running || !ctx || !canvas) return;
+      if (!running || !ctx || !canvas || document.hidden) {
+        rafId = null;
+        return;
+      }
       rafId = requestAnimationFrame(draw);
-      if (document.hidden) return;
       if (ts - lastDraw < FRAME_MS) return;
       lastDraw = ts;
       ensureAtlas();
@@ -3914,7 +3916,13 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
       resizeTimer = setTimeout(resize, 120);
     });
     document.addEventListener('visibilitychange', () => {
-      if (!document.hidden) lastDraw = 0;
+      if (document.hidden) {
+        if (rafId !== null) cancelAnimationFrame(rafId);
+        rafId = null;
+        return;
+      }
+      lastDraw = 0;
+      if (running && rafId === null) rafId = requestAnimationFrame(draw);
     });
 
     return {
@@ -3926,14 +3934,14 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
           running = true;
           resize();
           ensureAtlas();
-          rafId = requestAnimationFrame(draw);
+          if (rafId === null && !document.hidden) rafId = requestAnimationFrame(draw);
         } else if (atlasInverted !== inverted) {
           ensureAtlas();
         }
       },
       stop() {
         running = false;
-        if (rafId) cancelAnimationFrame(rafId);
+        if (rafId !== null) cancelAnimationFrame(rafId);
         rafId = null;
         if (canvas) canvas.classList.remove('active');
       }
@@ -7762,9 +7770,8 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
 
 
   document.querySelectorAll('[data-tip]').forEach(el => { el.setAttribute('aria-label', el.getAttribute('data-tip')); el.setAttribute('title', el.getAttribute('data-tip')); });
-  // The startup auto-update worker stages in the background, so keep the
-  // header reminder in sync while the dashboard stays open.
-  setInterval(() => { refreshUpdateState(); }, 1000);
+  // Refresh update status at a low frequency while the dashboard is visible.
+  setInterval(() => { if (!document.hidden) refreshUpdateState(); }, 5000);
   window.addEventListener('focus', () => { refreshUpdateState(); });
   document.addEventListener('visibilitychange', () => { if (!document.hidden) refreshUpdateState(); });
   init();
