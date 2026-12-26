@@ -144,7 +144,7 @@ def test_usage_empty_state_is_rendered_once_and_history_adds_rows_only():
     assert "usage-history-empty" not in script
 
 
-def test_update_ui_shows_gold_up_to_date_label_and_prompts_are_yellow():
+def test_update_ui_shows_grey_up_to_date_label_and_yellow_actionable_prompts():
     ui = _ui()
     # A subtle gold, non-clickable "Up to date · vX" label is rendered in the
     # header once a check confirms nothing is pending; actionable prompts stay yellow.
@@ -152,7 +152,7 @@ def test_update_ui_shows_gold_up_to_date_label_and_prompts_are_yellow():
     assert "upToDate" in ui
     assert "noticeText = 'Up to date \\u00b7 v' + (state.version || latest);" in ui
     assert "noticeClass = 'update-header-notice is-current';" in ui
-    assert "html[data-theme] .update-header-notice.is-current { color:#d9c26d !important; }" in ui
+    assert "html[data-theme] .update-header-notice.is-current { color:#808080 !important; }" in ui
     assert "TurboSparx is up to date on v" in ui
     assert "noticeText = 'Update available (v' + latest + ') \\u2014 click to download';" in ui
     assert "noticeText = 'Update ready (v' + latest + ') \\u2014 click to restart & install';" in ui
@@ -247,7 +247,7 @@ def test_provider_logos_exist_and_are_wired_into_setup_settings_dashboard_and_st
         ".provider-logo {",
         "width:18px; height:18px;",
         "background-image:var(--provider-image);",
-        ".provider-logo-gemini { --provider-image:url('/icons/provider-gemini.svg?v=2'); }",
+        ".provider-logo-gemini { --provider-image:url('/icons/provider-gemini.svg?v=3'); }",
         ".provider-logo-openai { --provider-image:url('/icons/provider-openai.svg?v=2'); }",
         ".provider-logo-deepseek { --provider-image:url('/icons/provider-deepseek.svg?v=2'); }",
         ".provider-logo-claude { --provider-image:url('/icons/provider-claude.svg?v=2'); }",
@@ -255,7 +255,7 @@ def test_provider_logos_exist_and_are_wired_into_setup_settings_dashboard_and_st
         "html[data-theme] .provider-select-wrap #f-provider { padding-left:10px !important; }",
         "id=\"provider-select-menu\"",
         "data-provider=\"gemini\"",
-        "url('/icons/provider-gemini.svg?v=2')",
+        "url('/icons/provider-gemini.svg?v=3')",
         '<span id="key-provider-logo" class="provider-logo provider-logo-gemini" aria-hidden="true"></span>',
         '<span id="f-provider-logo" class="provider-logo provider-logo-gemini" aria-hidden="true"></span>',
         '<button class="setup-provider-btn active" type="button" data-setup-provider="gemini"><span class="provider-logo provider-logo-gemini" aria-hidden="true"></span>Google Gemini <small>Recommended</small></button>',
@@ -352,12 +352,12 @@ def test_error_screen_catalog_covers_all_codes_and_fixability():
         'x:Name="FixableText"',
         'x:Name="MessageText"',
         'x:Name="StepsPanel"',
-        'x:Name="DetailsBox" IsReadOnly="True" AcceptsReturn="True" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto" Height="112"',
+        'x:Name="DetailsBox" Style="{StaticResource FlatTextBox}" IsReadOnly="True" AcceptsReturn="True" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto" Height="112"',
         'x:Name="CopyButton"',
         'x:Name="CloseButton"',
         'x:Name="DiscordButton" Grid.Column="0" Width="44" Height="44" Padding="0"',
         "Data=\"M20.317 4.3698",
-        'Fill="#5865F2"',
+        'Fill="#bdbdbd"',
         "Start-Process -FilePath 'https://discord.gg/zY4wkTTwsG'",
         "[System.Windows.Clipboard]::SetText($script:detailsText)",
         "if ($e.Key -eq [System.Windows.Input.Key]::Escape) { $window.Close() }",
