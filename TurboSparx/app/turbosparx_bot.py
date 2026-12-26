@@ -2386,6 +2386,7 @@ def load_profiles_store():
     default = {"theme": SINGLE_THEME, "active_profile": "", "profiles": {}, "preferred_browser": "auto",
                "browser_support": [], "accent_color": "", "onboarding_complete": False,
                "queue": [], "queue_enabled": False, "auto_update": True,
+               "ascii_fps": DEFAULT_ASCII_FPS,
                "hotkeys": dict(DEFAULT_HOTKEYS), "schedules": [],
                "queue_progress": _empty_queue_progress()}
     if PROFILES_FILE.exists():
@@ -2424,6 +2425,7 @@ def load_profiles_store():
                 default["queue"] = queue
                 default["queue_enabled"] = bool(data.get("queue_enabled", False)) and bool(queue)
                 default["auto_update"] = bool(data.get("auto_update", True))
+                default["ascii_fps"] = normalise_ascii_fps(data.get("ascii_fps", DEFAULT_ASCII_FPS))
                 default["hotkeys"] = normalise_hotkeys(data.get("hotkeys"))
                 default["schedules"] = normalise_schedules(data.get("schedules"))
                 progress = normalise_queue_progress(data.get("queue_progress"))
