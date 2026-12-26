@@ -67,6 +67,22 @@ from theme_data import SINGLE_THEME, THEME_MODAL_PALETTES, VALID_THEMES
 
 
 APP_VERSION = "1.2.9"
+GEMINI_PROVIDER_ICON_SVG = """<svg role="img" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg" aria-label="Google Gemini">
+  <title>Google Gemini</title>
+  <defs>
+    <clipPath id="gemini-shape"><path d="M11.04 19.32Q12 21.51 12 24q0-2.49.93-4.68.96-2.19 2.58-3.81t3.81-2.55Q21.51 12 24 12q-2.49 0-4.68-.93a12.3 12.3 0 0 1-3.81-2.58 12.3 12.3 0 0 1-2.58-3.81Q12 2.49 12 0q0 2.49-.96 4.68-.93 2.19-2.55 3.81a12.3 12.3 0 0 1-3.81 2.58Q2.49 12 0 12q2.49 0 4.68.96 2.19.93 3.81 2.55t2.55 3.81"/></clipPath>
+    <linearGradient id="gemini-top" x1="12" y1="0" x2="12" y2="12" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#EA4335"/><stop offset="1" stop-color="#AECBFA"/></linearGradient>
+    <linearGradient id="gemini-right" x1="24" y1="12" x2="12" y2="12" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#4285F4"/><stop offset="1" stop-color="#AECBFA"/></linearGradient>
+    <linearGradient id="gemini-bottom" x1="12" y1="24" x2="12" y2="12" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#34A853"/><stop offset="1" stop-color="#AECBFA"/></linearGradient>
+    <linearGradient id="gemini-left" x1="0" y1="12" x2="12" y2="12" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#FBBC05"/><stop offset="1" stop-color="#AECBFA"/></linearGradient>
+  </defs>
+  <g clip-path="url(#gemini-shape)">
+    <path d="M12 0 18 6 12 12 6 6Z" fill="url(#gemini-top)"/>
+    <path d="M24 12 18 18 12 12 18 6Z" fill="url(#gemini-right)"/>
+    <path d="M12 24 6 18 12 12 18 18Z" fill="url(#gemini-bottom)"/>
+    <path d="M0 12 6 6 12 12 6 18Z" fill="url(#gemini-left)"/>
+  </g>
+</svg>"""
 APP_NAME = f"TurboSparx [v{APP_VERSION}]"
 GITHUB_REPO = "x3studios/home"
 GITHUB_LATEST_RELEASE_API = f"https://api.github.com/repos/{GITHUB_REPO}/releases/latest"
@@ -4271,7 +4287,11 @@ def make_app_handler(store, session_store, usage_store, app_token, on_launched=N
                 icon_name = self.path.split("?", 1)[0].rsplit("/", 1)[-1]
                 if re.fullmatch(r"[a-z0-9-]+\.svg", icon_name):
                     icon_path = ICON_ASSET_DIR / icon_name
-                    if icon_path.is_file():
+                    if icon_name == "provider-gemini.svg":
+                        # Keep the updated provider mark inside the app payload so
+                        # existing installs do not depend on setup-only icon downloads.
+                        raw = GEMINI_PROVIDER_ICON_SVG.encode("utf-8")
+                    elif icon_path.is_file():
                         raw = icon_path.read_bytes()
                         self.send_response(200)
                         self.send_header("Content-Type", "image/svg+xml; charset=utf-8")
