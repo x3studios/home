@@ -77,9 +77,7 @@ def _ensure_genai_sdk():
     return genai, types
 
 
-from hud_script import HUD_SCRIPT
 from launcher_ui import LAUNCHER_HTML
-from maintenance_script import _POST_EXIT_MAINTENANCE_SCRIPT
 from pricing import (
     MODEL_PRICING_PER_1M,
     compute_call_cost_and_credits,
@@ -2803,6 +2801,7 @@ def schedule_post_exit_action(action):
     if len(str(root)) < 8 or root == Path(root.anchor):
         return False, "Refusing to modify a drive root."
     try:
+        from maintenance_script import _POST_EXIT_MAINTENANCE_SCRIPT
         temp_dir = Path(os.environ.get("TEMP") or tempfile.gettempdir())
         helper = temp_dir / f"turbosparx_maintenance_{action}_{os.getpid()}.ps1"
         helper.write_text(_POST_EXIT_MAINTENANCE_SCRIPT, encoding="utf-8-sig")
@@ -11252,6 +11251,7 @@ class SparxBot:
         self.browser_closed = True
 
     async def run(self):
+        from hud_script import HUD_SCRIPT
         from playwright.async_api import async_playwright
         keyboard_api = _ensure_keyboard()
         async with async_playwright() as pw:
