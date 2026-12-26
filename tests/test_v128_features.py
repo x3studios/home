@@ -486,7 +486,7 @@ def test_v131_changelog_documents_gemini_delivery_and_low_idle_work():
     start = bot.index('"1.3.1": [')
     end = bot.index('"1.3.0": [', start)
     notes = bot[start:end]
-    assert notes.count("\\n        \\"") == 4
+    assert sum(1 for line in notes.splitlines() if line.startswith("        ") and line.strip().startswith(chr(34))) == 4
     for phrase in (
         "Gemini provider icon endpoint",
         "30 minutes",
