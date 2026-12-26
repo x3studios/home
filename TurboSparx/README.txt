@@ -1,4 +1,4 @@
-TurboSparx [v1.2.8] - Quick Start
+TurboSparx [v1.2.9] - Quick Start
 ===================================
 
 HOW TO RUN
@@ -13,7 +13,7 @@ HOW TO RUN
 
 WHAT YOU GET
 - Gemini, OpenAI or DeepSeek with your key; full-colour provider logos
-  appear in setup, Settings and dashboard.
+  appear in setup, Settings, dashboard and the AI providers card.
 - Landing confetti covers every screen: side cannons, bottom fans and
   fireworks rise, cross and fall everywhere.
 - Saved profiles and queue mode: create, edit and queue them on the Profiles
