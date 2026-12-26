@@ -118,7 +118,7 @@ def test_ascii_background_uses_precomputed_waves_and_sprite_atlas_without_per_ce
         "const CELL_W = 16;",
         "const CELL_H = 20;",
         "const POINTER_RADIUS = 245;",
-        "const FRAME_MS = 50;",
+        "const FRAME_MS = 100;",
         "const ALPHA_LEVELS = 29;",
         "let colWave = null;",
         "let rowWave = null;",
@@ -137,10 +137,11 @@ def test_ascii_background_uses_precomputed_waves_and_sprite_atlas_without_per_ce
         "cMax = Math.min(cols - 1, Math.ceil((pointerX + POINTER_RADIUS) / CELL_W));",
         "rMin = Math.max(0, Math.floor((pointerY - POINTER_RADIUS) / CELL_H));",
         "rMax = Math.min(rows - 1, Math.ceil((pointerY + POINTER_RADIUS) / CELL_H));",
-        "if (document.hidden) return;",
         "resizeTimer = setTimeout(resize, 120);",
         "document.addEventListener('visibilitychange', () => {",
-        "if (!document.hidden) lastDraw = 0;",
+        "if (rafId !== null) cancelAnimationFrame(rafId);",
+        "if (document.hidden) {",
+        "if (running && rafId === null) rafId = requestAnimationFrame(draw);",
         "ctx.drawImage(",
     ):
         assert needle in engine, needle
@@ -161,7 +162,7 @@ def test_ascii_background_uses_precomputed_waves_and_sprite_atlas_without_per_ce
 def test_provider_logos_are_full_colour_and_stale_icons_refresh_automatically():
     icons = TURBOSPARX / "icons"
     expected_colours = {
-        "provider-gemini.svg": ("#4285F4", "#F4AF4C", "gradient"),
+        "provider-gemini.svg": ("#EA4335", "#4285F4", "#34A853", "#FBBC05", "gradient"),
         "provider-openai.svg": ('fill="#FFFFFF"',),
         "provider-deepseek.svg": ("#4D6BFE", "gradient"),
         "provider-claude.svg": ("#D97757",),
@@ -172,9 +173,10 @@ def test_provider_logos_are_full_colour_and_stale_icons_refresh_automatically():
             assert marker in svg, (name, marker)
 
     ui = _ui()
-    for provider in ("gemini", "openai", "deepseek", "claude"):
+    for provider in ("openai", "deepseek", "claude"):
         assert f"--provider-image:url('/icons/provider-{provider}.svg?v=2');" in ui
-    assert "url('/icons/provider-gemini.svg?v=2')" in ui
+    assert "--provider-image:url('/icons/provider-gemini.svg?v=3');" in ui
+    assert "url('/icons/provider-gemini.svg?v=3')" in ui
     assert "url('/icons/provider-gemini.svg')" not in ui
     assert "url('/icons/provider-openai.svg')" not in ui
     assert "url('/icons/provider-deepseek.svg')" not in ui
@@ -192,7 +194,7 @@ def test_provider_logos_are_full_colour_and_stale_icons_refresh_automatically():
         "function Test-IconFile([string]$Path, [string]$Name) {",
         "return (Test-IconContent $Name $text)",
         "Test-IconContent $name $text",
-        "'provider-gemini.svg' { return ($Text -match '#4285F4' -and $Text -match '#F4AF4C' -and $Text -match 'gradient') }",
+        "'provider-gemini.svg' { return ($Text -match '#EA4335' -and $Text -match '#4285F4' -and $Text -match '#34A853' -and $Text -match '#FBBC05' -and $Text -match 'gradient') }",
         "'provider-openai.svg' { return ($Text -match 'fill=\"#FFFFFF\"') }",
         "'provider-deepseek.svg' { return ($Text -match '#4D6BFE' -and $Text -match 'gradient') }",
         "'provider-claude.svg' { return ($Text -match '#D97757') }",
@@ -252,6 +254,10 @@ def test_schedule_footer_uses_new_task_scheduler_wording():
     assert '<div class="schedule-foot-note">Uses Windows Task Scheduler for every enabled run.</div>' in ui
     assert "Saving updates Windows Task Scheduler for every enabled run." not in ui
     assert ui.count("Uses Windows Task Scheduler for every enabled run.") == 1
+    foot_start = ui.index(".schedule-panel-foot {")
+    foot_end = ui.index("}", foot_start)
+    assert "border-top" not in ui[foot_start:foot_end]
+    assert "html[data-theme] .schedule-panel-foot { border-top:0 !important; }" in ui
 
 
 def test_up_to_date_header_notice_is_neutral_disabled_and_only_when_current():
@@ -407,3 +413,22 @@ def test_v129_provider_status_uses_logo_without_redundant_dot():
     assert "const dot = document.createElement('i')" not in render
     assert "name.appendChild(dot)" not in render
     assert ".provider-status-name i" not in ui
+
+def test_changelog_and_provider_dropdowns_have_square_corners():
+    ui = _ui()
+    assert "html[data-theme] .setup-window.changelog-window {\n    width:470px; height:auto; max-height:min(540px, calc(100vh - 32px)); border-radius:0;" in ui
+    assert "border-radius:0 !important; background:var(--surface) !important;" in ui
+    assert "border:1px solid var(--card-border); border-radius:0;" in ui
+    assert "border:1px solid transparent; border-radius:0;" in ui
+
+
+def test_idle_ui_pauses_animation_and_does_not_spawn_pricing_worker():
+    ui = _ui()
+    assert "const FRAME_MS = 100;" in ui
+    assert "if (!running || !ctx || !canvas || document.hidden)" in ui
+    assert "if (rafId !== null) cancelAnimationFrame(rafId);" in ui
+    assert "setInterval(() => { if (!document.hidden) refreshUpdateState(); }, 5000);" in ui
+    bot = _read("TurboSparx/app/turbosparx_bot.py")
+    assert "sync_pricing_async(cache_path=PRICING_CACHE_FILE)" not in bot
+    assert "await asyncio.to_thread(auto_update_thread.join, 2.0)" in bot
+
