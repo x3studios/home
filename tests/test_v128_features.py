@@ -456,11 +456,14 @@ def test_idle_ui_pauses_animation_and_does_not_spawn_pricing_worker():
 
 def test_dashboard_defers_heavy_optional_imports_until_needed():
     bot = _read("TurboSparx/app/turbosparx_bot.py")
-    imports = bot[:bot.index("APP_VERSION =")]
-    assert "from google import genai" not in imports
-    assert "from google.genai import types" not in imports
-    assert "from playwright.async_api import async_playwright" not in imports
-    assert "import keyboard" not in imports
+    top_level = "\\n".join(
+        line for line in bot.splitlines()
+        if line and not line[0].isspace()
+    )
+    assert "from google import genai" not in top_level
+    assert "from google.genai import types" not in top_level
+    assert "from playwright.async_api import async_playwright" not in top_level
+    assert "import keyboard" not in top_level
     assert "def _ensure_genai_sdk():" in bot
     assert "def _ensure_keyboard():" in bot
     assert "from playwright.async_api import async_playwright" in bot[bot.index("async def launch_app_screen()"):]
