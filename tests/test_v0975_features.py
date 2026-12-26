@@ -898,7 +898,7 @@ def test_auto_update_worker_reports_update_that_arrives_while_open_without_stagi
         current_version="0.9.3",
     )
     assert calls == {"probe": 2, "apply": 0, "restart": 0, "started": 0}
-    assert stop.wait_calls == [1.0, 1.0]
+    assert stop.wait_calls == [1800.0, 1800.0]
     assert state["ready"] is False
     assert state["applying"] is False
     assert state["restarting"] is False
@@ -1005,7 +1005,7 @@ def test_auto_update_worker_turning_on_later_only_reports_available():
     assert off_snapshot["restart_calls"] == 0
     assert off_snapshot["started_calls"] == 0
     assert calls == {"probe": 2, "check": 0, "apply": [], "restart": 0, "started": 0}
-    assert stop.wait_calls == [1.0, 1.0]
+    assert stop.wait_calls == [1800.0, 1800.0]
     assert state["ready"] is False
     assert state["applying"] is False
     assert state["restarting"] is False
@@ -1052,7 +1052,7 @@ def test_auto_update_worker_applier_failure_never_restarts_and_keeps_error():
         current_version="0.9.3",
     )
     assert calls == {"probe": 2, "check": 1, "apply": 1, "restart": 0, "started": 0}
-    assert stop.wait_calls == [1.0, 1.0]
+    assert stop.wait_calls == [1800.0, 1800.0]
     assert state["ready"] is False
     assert state["applying"] is False
     assert state["restarting"] is False
