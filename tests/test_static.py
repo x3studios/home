@@ -808,7 +808,7 @@ def test_update_ui_shows_neutral_up_to_date_label_and_prompts_manual_download_an
         assert required in auto_download, required
     # Once a version is staged the worker stops and awaits a manual restart.
     assert "Staged: stop polling and wait for the user to click Restart to install." in worker_body
-    assert "AUTO_UPDATE_INTERVAL_SECONDS = 1" in bot
+    assert "AUTO_UPDATE_INTERVAL_SECONDS = 1800" in bot
     assert '"DETACHED_PROCESS"' not in bot
     assert 'getattr(subprocess, "CREATE_NO_WINDOW", 0)' in bot
     assert "class _NoRedirectHandler(HTTPRedirectHandler):" in bot
