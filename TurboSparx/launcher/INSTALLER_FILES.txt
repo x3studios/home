@@ -1,4 +1,4 @@
-TurboSparx [v1.3.2] installer package
+TurboSparx [v1.3.3] installer package
 =======================================
 
 RELEASE ZIP TOP LEVEL (exactly these five entries)
@@ -49,6 +49,10 @@ SETUP / RUNTIME
 - The Playwright Chromium backup engine is downloaded only when the chosen browser is unusable or Chromium is the selected browser; otherwise setup skips it.
 - One launcher/browser_state.ps1 probe reports the preference and installed/usable browser state for run.bat, so the "Checking browser downloads..." stage always advances and does not stall on repeated probes.
 - Python installer SHA-256 and Authenticode signer checks, get-pip.py SHA-256 pinning (commit-pinned raw GitHub URL) and Brave's Authenticode check are performed by download_file.ps1.
+
+v1.3.3 RELEASE DETAILS
+- Application and installer version metadata are aligned at v1.3.3.
+- The landing-page background FPS and mouse-reactivity controls are deployed on GitHub Pages and are not part of the Windows installer ZIP.
 
 v1.3.2 APP BEHAVIOUR
 - The app name, window title and brand read TurboSparx [v1.3.2].

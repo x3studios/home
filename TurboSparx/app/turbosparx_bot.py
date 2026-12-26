@@ -238,6 +238,9 @@ def _apply_update_check_to_state(update_state, result):
 
 CHANGELOG_MARKER_NAME = "last_version.txt"
 CHANGELOG_NOTES = {
+    "1.3.3": [
+        "Updated the application and installer release metadata to v1.3.3.",
+    ],
     "1.3.2": [
         "Restored smooth 60 FPS animation by default with display-synchronised rendering instead of the 5 FPS timer.",
         "Added saved background animation choices in Settings: 60 FPS, 30 FPS, 15 FPS and Off.",

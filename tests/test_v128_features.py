@@ -28,7 +28,7 @@ def _index() -> str:
 
 def test_v128_changelog_and_version_notes_remain_available():
     bot = _read("TurboSparx/app/turbosparx_bot.py")
-    assert bot.count('APP_VERSION = "1.3.2"') == 1
+    assert bot.count('APP_VERSION = "1.3.3"') == 1
     start = bot.index('"1.2.8": [')
     end = bot.index('"1.2.7": [', start)
     notes = bot[start:end]
@@ -47,7 +47,7 @@ def test_v128_changelog_and_version_notes_remain_available():
 
 def test_v130_changelog_describes_interface_and_idle_performance_updates():
     bot = _read("TurboSparx/app/turbosparx_bot.py")
-    assert bot.count('APP_VERSION = "1.3.2"') == 1
+    assert bot.count('APP_VERSION = "1.3.3"') == 1
     start = bot.index('"1.3.0": [')
     end = bot.index('"1.2.9": [', start)
     notes = bot[start:end]
@@ -224,7 +224,7 @@ def test_provider_logos_are_full_colour_and_stale_icons_refresh_automatically():
         "'provider-openai.svg' { return ($Text -match 'fill=\"#FFFFFF\"') }",
         "'provider-deepseek.svg' { return ($Text -match '#4D6BFE' -and $Text -match 'gradient') }",
         "'provider-claude.svg' { return ($Text -match '#D97757') }",
-        "TurboSparx-Setup/1.3.2",
+        "TurboSparx-Setup/1.3.3",
     ):
         assert needle in downloader, needle
     assert "Test-IconFile (Join-Path $TargetDir $name) $name" in downloader
@@ -500,7 +500,7 @@ def test_dashboard_defers_heavy_optional_imports_until_needed():
 
 def test_v131_changelog_documents_gemini_delivery_and_low_idle_work():
     bot = _read("TurboSparx/app/turbosparx_bot.py")
-    assert bot.count('APP_VERSION = "1.3.2"') == 1
+    assert bot.count('APP_VERSION = "1.3.3"') == 1
     start = bot.index('"1.3.1": [')
     end = bot.index('"1.3.0": [', start)
     notes = bot[start:end]
@@ -516,7 +516,7 @@ def test_v131_changelog_documents_gemini_delivery_and_low_idle_work():
 
 def test_v132_changelog_documents_60_fps_default_and_settings_control():
     bot = _read("TurboSparx/app/turbosparx_bot.py")
-    assert bot.count('APP_VERSION = "1.3.2"') == 1
+    assert bot.count('APP_VERSION = "1.3.3"') == 1
     start = bot.index('"1.3.2": [')
     end = bot.index('"1.3.1": [', start)
     notes = bot[start:end]
@@ -528,3 +528,16 @@ def test_v132_changelog_documents_60_fps_default_and_settings_control():
     assert "targetFps = 60" in ui
 
 
+
+
+def test_v133_release_metadata_has_a_changelog_entry():
+    bot = _read("TurboSparx/app/turbosparx_bot.py")
+    assert bot.count('APP_VERSION = "1.3.3"') == 1
+    start = bot.index('"1.3.3": [')
+    end = bot.index('"1.3.2": [', start)
+    notes = bot[start:end]
+    assert "release metadata" in notes.lower()
+
+    manifest = _read("TurboSparx/launcher/INSTALLER_FILES.txt")
+    assert "v1.3.3 RELEASE DETAILS" in manifest
+    assert "not part of the Windows installer ZIP" in manifest
