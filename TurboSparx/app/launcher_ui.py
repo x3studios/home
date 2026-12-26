@@ -3754,7 +3754,7 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
     const CELL_W = 16;
     const CELL_H = 20;
     const POINTER_RADIUS = 245;
-    const FRAME_MS = 100;
+    const FRAME_MS = 200;
     const ALPHA_LEVELS = 29; // 0.00 .. 0.28 in 0.01 steps
     let rafId = null;
     let running = false;
@@ -7770,11 +7770,19 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
 
 
   document.querySelectorAll('[data-tip]').forEach(el => { el.setAttribute('aria-label', el.getAttribute('data-tip')); el.setAttribute('title', el.getAttribute('data-tip')); });
-  // Refresh update status at a low frequency while the dashboard is visible.
-  setInterval(() => { if (!document.hidden) refreshUpdateState(); }, 5000);
+  // Poll slowly while idle. Only poll every second while an update is
+  // actively downloading/staging; hidden windows back off even further.
+  async function refreshUpdateStateLoop() {
+    if (!document.hidden) await refreshUpdateState();
+    const updateBusy = Boolean(state.update && (
+      state.update.checking || state.update.applying || state.update.restarting
+    ));
+    window.setTimeout(refreshUpdateStateLoop, updateBusy ? 1000 : (document.hidden ? 30000 : 15000));
+  }
   window.addEventListener('focus', () => { refreshUpdateState(); });
   document.addEventListener('visibilitychange', () => { if (!document.hidden) refreshUpdateState(); });
   init();
+  window.setTimeout(refreshUpdateStateLoop, 15000);
 </script>
 </body>
 </html>
