@@ -150,6 +150,10 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
   .info-tip::after { content:attr(data-tip); position:absolute; left:50%; bottom:calc(100% + 8px); transform:translateX(-50%); width:max-content; max-width:260px; white-space:normal; padding:8px 10px; border-radius:9px; background:var(--text); color:var(--bg); font:500 11px/1.4 system-ui,sans-serif; box-shadow:var(--shadow-sm); opacity:0; visibility:hidden; pointer-events:none; z-index:1300; }
   .info-tip:hover::after,.info-tip:focus-visible::after { opacity:1; visibility:visible; }
   .provider-row { display:grid; grid-template-columns:1fr 1.2fr auto; gap:8px; align-items:end; }
+  .provider-grid { display:grid; grid-template-columns:minmax(180px,.85fr) minmax(220px,1fr); gap:13px; align-items:start; }
+  .provider-grid .field > .label { display:flex; align-items:center; min-height:24px; margin:0; }
+  .provider-grid .provider-select-trigger,
+  .provider-grid .input-wrap.has-actions .input { height:44px; min-height:44px; box-sizing:border-box; }
   .model-note { font-size:11px; line-height:1.45; color:var(--muted); }
   .toggle-input-row { display:flex; align-items:center; justify-content:space-between; gap:12px; border:1px solid var(--card-border); border-radius:13px; background:var(--surface); padding:10px 12px; }
   .toggle-input-row input { accent-color:var(--indigo); width:16px; height:16px; }
@@ -1045,12 +1049,18 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
   .model-manager-hint { font-size:10px; color:var(--muted); white-space:nowrap; }
   .model-list { display:flex !important; flex-direction:column !important; grid-template-columns:none !important; gap:6px !important; max-height:360px !important; overflow-y:auto !important; padding:1px 4px 1px 0 !important; }
   .model-list-wrap { position:relative; }
-  .model-list-wrap::before {
-    content:""; position:absolute; left:0; right:4px; bottom:0; height:36px; z-index:2;
-    background:linear-gradient(to top, rgba(0,0,0,.5) 0%, rgba(0,0,0,.26) 50%, rgba(0,0,0,0) 100%);
-    pointer-events:none; opacity:0; transition:opacity .15s ease;
+  .model-list-wrap::before, .model-list-wrap::after {
+    content:""; position:absolute; left:0; right:4px; height:36px; z-index:2;
+    background:linear-gradient(to bottom, rgba(0,0,0,.5) 0%, rgba(0,0,0,.26) 50%, rgba(0,0,0,0) 100%);
+    pointer-events:none; opacity:0; transition:opacity .18s ease;
   }
-  .model-list-wrap.has-scroll-bottom::before { opacity:1; }
+  .model-list-wrap::before { top:0; }
+  .model-list-wrap::after {
+    bottom:0;
+    background:linear-gradient(to top, rgba(0,0,0,.5) 0%, rgba(0,0,0,.26) 50%, rgba(0,0,0,0) 100%);
+  }
+  .model-list-wrap.has-scroll-top::before { opacity:1; }
+  .model-list-wrap.has-scroll-bottom::after { opacity:1; }
   .model-opt, .model-manager-panel .model-opt {
     display:flex !important; align-items:center !important; justify-content:flex-start !important;
     gap:11px !important; width:100%; min-height:50px !important; padding:9px 12px !important;
@@ -1091,6 +1101,7 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
   .model-opt.tier-paid.is-available { opacity:.96 !important; }
   .model-available-check { width:16px; height:16px; flex:0 0 16px; margin:0; cursor:pointer; accent-color:#2f9e4f; }
   .model-opt.tier-paid .model-available-check { accent-color:#666666; }
+  .model-opt[draggable="true"] { cursor:grab !important; }
   .model-opt.is-locked { cursor:not-allowed !important; }
   .model-opt.is-locked .model-available-check { cursor:not-allowed; opacity:.55; }
   .ascii-fps-block { display:flex; flex-direction:column; gap:12px; }
@@ -1858,6 +1869,12 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
   html[data-theme] .section-title { font-size:14.5px !important; font-weight:600 !important; letter-spacing:-.01em !important; color:#f5f5f5 !important; }
   html[data-theme] .section-desc { font-size:12px !important; line-height:1.55 !important; color:#808080 !important; max-width:72ch; }
   html[data-theme] .provider-grid { display:grid !important; grid-template-columns:220px minmax(0,1fr) !important; gap:16px !important; align-items:start !important; }
+  html[data-theme] .provider-grid .field { display:flex !important; flex-direction:column !important; gap:8px !important; min-width:0; }
+  html[data-theme] .provider-grid .field > .label { display:flex !important; align-items:center !important; min-height:24px !important; margin:0 !important; }
+  html[data-theme] .provider-grid .provider-select-trigger,
+  html[data-theme] .provider-grid .input-wrap.has-actions .input { height:44px !important; min-height:44px !important; box-sizing:border-box !important; }
+  html[data-theme] .provider-grid .provider-select-trigger { padding-top:0 !important; padding-bottom:0 !important; }
+  html[data-theme] .provider-grid .input-wrap.has-actions { height:44px !important; }
   html[data-theme] .provider-grid .input-wrap.has-actions .input { padding-right:128px !important; }
   html[data-theme] .verify-row { display:flex !important; align-items:center !important; justify-content:space-between !important; gap:12px !important; flex-wrap:wrap !important; }
   html[data-theme] .verify-row .hint-small { flex:1 1 220px; }
@@ -1892,8 +1909,13 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
     overflow-y:auto !important; padding:1px 4px 1px 0 !important; grid-template-columns:none !important;
   }
   html[data-theme] .model-list-wrap::before {
+    background:linear-gradient(to bottom, rgba(0,0,0,.5) 0%, rgba(0,0,0,.26) 50%, rgba(0,0,0,0) 100%) !important;
+  }
+  html[data-theme] .model-list-wrap::after {
     background:linear-gradient(to top, rgba(0,0,0,.5) 0%, rgba(0,0,0,.26) 50%, rgba(0,0,0,0) 100%) !important;
   }
+  html[data-theme] .model-opt.dragging { opacity:.45 !important; }
+  html[data-theme] .model-opt.drag-over { outline:2px dashed #f5f5f5 !important; outline-offset:-2px; }
   html[data-theme] .model-opt, html[data-theme] .model-manager-panel .model-opt {
     display:flex !important; align-items:center !important; gap:11px !important;
     background:#0a0a0a !important; border:1px solid #2a2a2a !important; border-radius:0 !important;
@@ -2609,6 +2631,7 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
   html[data-theme] .update-header-notice:not([disabled]):hover { color:#ffe27a !important; text-decoration:underline !important; }
   html[data-theme] .update-header-notice:focus-visible { outline:2px solid #f5c542 !important; outline-offset:2px !important; }
   html[data-theme] .update-header-notice[disabled] { cursor:default !important; opacity:.86 !important; }
+  html[data-theme] .update-header-notice.is-progress { color:#f5c542 !important; }
   html[data-theme] .update-header-notice.is-current { color:#808080 !important; }
   html[data-theme] .update-header-notice[hidden] { display:none !important; }
 
@@ -3126,7 +3149,7 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
                       <button class="model-filter" type="button" data-model-tier-filter="free" aria-pressed="false">Free</button>
                       <button class="model-filter" type="button" data-model-tier-filter="paid" aria-pressed="false">Paid</button>
                     </div>
-                    <span class="model-manager-hint">Free models are checked automatically. Paid models are greyed out and locked on the Gemini free plan.</span>
+                    <span class="model-manager-hint">Free models are checked automatically. Drag available rows to change fallback order. Paid Gemini models are locked on the free plan.</span>
                   </div>
                   <div class="model-list-wrap" id="model-list-wrap">
                     <div class="model-list" id="model-list">
@@ -3744,6 +3767,7 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
     onboardingComplete: true,
     sessions: { default: { questions_solved: 0 }, profiles: {} },
     selectedModel: '',
+    modelDragKey: '',
     modelTierFilter: 'all',
     modelSearch: '',
     preferredBrowser: 'auto',
@@ -4696,13 +4720,10 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
       ? (compact ? 'v' + latest : 'update v' + latest)
       : (compact ? 'update' : 'update');
     const phase = String((u && u.progress_phase) || '');
-    const total = Math.max(0, Number(u && u.total_bytes) || 0);
-    const done = Math.max(0, Number(u && u.downloaded_bytes) || 0);
     const pct = Math.max(0, Math.min(100, Math.round(Number(u && u.progress_percent) || 0)));
     if (phase === 'staging') return 'Staging ' + ver + '... ' + pct + '%';
     if (phase === 'downloading') {
-      if (total > 0) return 'Downloading ' + ver + '... ' + pct + '%';
-      return 'Downloading ' + ver + '... ' + (done / 1048576).toFixed(1) + ' MB';
+      return 'Downloading ' + ver + '... ' + pct + '%';
     }
     return 'Preparing ' + ver + '...';
   }
@@ -4742,7 +4763,8 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
         noticeHidden = false;
       } else if (applying) {
         noticeText = updateProgressText(u, latest, true);
-        noticeTitle = 'Preparing the update';
+        noticeTitle = noticeText;
+        noticeClass = 'update-header-notice is-progress';
         noticeHidden = false;
       } else if (ready) {
         noticeText = 'Update ready (v' + latest + ') \u2014 click to restart & install';
@@ -5278,10 +5300,34 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
     return (entries || []).slice().sort(compareModelPriority);
   }
 
+  function modelFallbackIndex(entry) {
+    const order = (state.aiConfig && state.aiConfig.model_order) || [];
+    return order.findIndex(item => item && item.provider === entry.provider && item.model === entry.model);
+  }
+  function modelFallbackRank(entry) {
+    const order = (state.aiConfig && state.aiConfig.model_order) || [];
+    let rank = 0;
+    for (const item of order) {
+      if (!item || item.provider !== entry.provider) continue;
+      rank += 1;
+      if (item.model === entry.model) return rank;
+    }
+    return 0;
+  }
+  function compareModelDisplay(a, b) {
+    const ai = modelFallbackIndex(a), bi = modelFallbackIndex(b);
+    const aAvailable = ai >= 0 && !isModelLocked(a);
+    const bAvailable = bi >= 0 && !isModelLocked(b);
+    if (aAvailable && bAvailable && ai !== bi) return ai - bi;
+    if (aAvailable !== bAvailable) return aAvailable ? -1 : 1;
+    return compareModelPriority(a, b);
+  }
+
   function updateModelListFade() {
     const list = document.getElementById('model-list');
     const wrap = document.getElementById('model-list-wrap') || (list && list.closest('.model-list-wrap'));
     if (!wrap || !list) return;
+    wrap.classList.toggle('has-scroll-top', list.scrollTop > 2);
     wrap.classList.toggle('has-scroll-bottom', list.scrollTop + list.clientHeight < list.scrollHeight - 2);
   }
 
@@ -5348,6 +5394,29 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
     renderModelOrder(); refreshApiKeyBadge();
   }
 
+  async function saveModelFallbackOrder(previousOrder, provider) {
+    try {
+      const res = await fetch('/api/save_ai_config', {
+        method:'POST', headers:{'Content-Type':'application/json'},
+        body: JSON.stringify({ provider, model_order: state.aiConfig.model_order,
+          smart_save: document.getElementById('f-smart-save').checked,
+          layout: document.getElementById('f-layout').value })
+      });
+      const data = await res.json();
+      if (data.ok && data.ai_config) {
+        state.aiConfig = data.ai_config;
+        setSettingsToast('Model fallback order saved.');
+      } else {
+        state.aiConfig = Object.assign({}, state.aiConfig, {model_order: previousOrder});
+        setSettingsToast(data.error || 'Could not save model order', true);
+      }
+    } catch (error) {
+      state.aiConfig = Object.assign({}, state.aiConfig, {model_order: previousOrder});
+      setSettingsToast('Could not save model order', true);
+    }
+    renderModelOrder(); refreshApiKeyBadge();
+  }
+
   async function refreshModelsAutomatically() {
     if (refreshModelsAutomatically.busy) return;
     refreshModelsAutomatically.busy = true;
@@ -5375,7 +5444,7 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
     const provider = document.getElementById('f-provider')?.value || 'gemini';
     const providerLabels = {gemini:'Google Gemini', openai:'OpenAI', deepseek:'DeepSeek'};
     const entries = modelCatalogueEntries(provider);
-    const availableEntries = sortModelEntries(entries.filter(entry => entry.available));
+    const availableEntries = entries.filter(entry => entry.available && !isModelLocked(entry)).sort(compareModelDisplay);
     const providerCaption = document.getElementById('model-provider-caption');
     if (providerCaption) {
       providerCaption.textContent = 'Showing ' + (providerLabels[provider] || provider) + ' models only'
@@ -5392,7 +5461,7 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
       const tier = modelTier(entry);
       const searchMatch = !searchText || (String(entry.name || '') + ' ' + String(entry.model || '')).toLowerCase().includes(searchText);
       return (tierFilter === 'all' || tier === tierFilter) && searchMatch;
-    });
+    }).sort(compareModelDisplay);
     if (!entries.length) {
       list.innerHTML = '<div class="model-note model-empty">No ' + provider.toUpperCase() + ' models loaded. Add its API key, then choose <b>Verify &amp; load</b>.</div>';
       refreshDashboardAiSummary();
@@ -5414,7 +5483,8 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
       row.tabIndex = 0;
       row.dataset.model = entry.provider + ':' + entry.model;
       row.dataset.available = available ? '1' : '0';
-      row.title = locked ? 'Paid models are locked on the free plan.' : (available ? 'Click to use this model. Tick the box to include or exclude it.' : 'Tick the box to make this paid model available.');
+      row.draggable = available;
+      row.title = locked ? 'Paid models are locked on the free plan.' : (available ? 'Click to use this model. Tick the box to include or exclude it. Drag to change fallback order.' : 'Tick the box to make this paid model available.');
       const checkbox = document.createElement('input');
       checkbox.type = 'checkbox';
       checkbox.className = 'model-available-check';
@@ -5430,7 +5500,9 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
       row.appendChild(checkbox);
       const rank = document.createElement('span');
       rank.className = 'model-order-num';
-      rank.textContent = String(index + 1).padStart(2, '0');
+      const fallbackRank = modelFallbackRank(entry);
+      rank.textContent = String(fallbackRank || (index + 1)).padStart(2, '0');
+      rank.title = fallbackRank ? 'Fallback order ' + fallbackRank : '';
       row.appendChild(rank);
       const copy = document.createElement('div');
       copy.className = 'model-copy';
@@ -5471,6 +5543,50 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
         event.preventDefault();
         selectRow();
       });
+      if (available) {
+        row.addEventListener('dragstart', event => {
+          state.modelDragKey = entry.provider + ':' + entry.model;
+          row.classList.add('dragging');
+          if (event.dataTransfer) {
+            event.dataTransfer.effectAllowed = 'move';
+            try { event.dataTransfer.setData('text/plain', state.modelDragKey); } catch (err) {}
+          }
+        });
+        row.addEventListener('dragover', event => {
+          if (!state.modelDragKey || state.modelDragKey === entry.provider + ':' + entry.model) return;
+          event.preventDefault();
+          if (event.dataTransfer) event.dataTransfer.dropEffect = 'move';
+          row.classList.add('drag-over');
+        });
+        row.addEventListener('dragleave', () => row.classList.remove('drag-over'));
+        row.addEventListener('drop', event => {
+          event.preventDefault();
+          row.classList.remove('drag-over');
+          const sourceKey = state.modelDragKey;
+          const targetKey = entry.provider + ':' + entry.model;
+          state.modelDragKey = '';
+          if (!sourceKey || sourceKey === targetKey || !state.aiConfig) return;
+          const previousOrder = (state.aiConfig.model_order || []).slice();
+          const next = previousOrder.slice();
+          const from = next.findIndex(item => item && (item.provider + ':' + item.model) === sourceKey);
+          if (from < 0) return;
+          const [moved] = next.splice(from, 1);
+          const targetIndex = next.findIndex(item => item && (item.provider + ':' + item.model) === targetKey);
+          if (targetIndex < 0) return;
+          next.splice(targetIndex, 0, moved);
+          state.aiConfig = Object.assign({}, state.aiConfig, {model_order: next});
+          document.querySelectorAll('#model-list .drag-over, #model-list .dragging').forEach(el => {
+            el.classList.remove('drag-over', 'dragging');
+          });
+          renderModelOrder();
+          saveModelFallbackOrder(previousOrder, entry.provider);
+        });
+        row.addEventListener('dragend', () => {
+          state.modelDragKey = '';
+          row.classList.remove('dragging');
+          document.querySelectorAll('#model-list .drag-over').forEach(el => el.classList.remove('drag-over'));
+        });
+      }
       list.appendChild(row);
     });
     const selectedStillAvailable = availableEntries.some(entry => (entry.provider + ':' + entry.model) === state.selectedModel);

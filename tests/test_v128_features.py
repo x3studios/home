@@ -28,7 +28,7 @@ def _index() -> str:
 
 def test_v128_changelog_and_version_notes_remain_available():
     bot = _read("TurboSparx/app/turbosparx_bot.py")
-    assert bot.count('APP_VERSION = "1.3.6"') == 1
+    assert bot.count('APP_VERSION = "1.3.7"') == 1
     start = bot.index('"1.2.8": [')
     end = bot.index('"1.2.7": [', start)
     notes = bot[start:end]
@@ -47,7 +47,7 @@ def test_v128_changelog_and_version_notes_remain_available():
 
 def test_v130_changelog_describes_interface_and_idle_performance_updates():
     bot = _read("TurboSparx/app/turbosparx_bot.py")
-    assert bot.count('APP_VERSION = "1.3.6"') == 1
+    assert bot.count('APP_VERSION = "1.3.7"') == 1
     start = bot.index('"1.3.0": [')
     end = bot.index('"1.2.9": [', start)
     notes = bot[start:end]
@@ -224,7 +224,7 @@ def test_provider_logos_are_full_colour_and_stale_icons_refresh_automatically():
         "'provider-openai.svg' { return ($Text -match 'fill=\"#FFFFFF\"') }",
         "'provider-deepseek.svg' { return ($Text -match '#4D6BFE' -and $Text -match 'gradient') }",
         "'provider-claude.svg' { return ($Text -match '#D97757') }",
-        "TurboSparx-Setup/1.3.6",
+        "TurboSparx-Setup/1.3.7",
     ):
         assert needle in downloader, needle
     assert "Test-IconFile (Join-Path $TargetDir $name) $name" in downloader
@@ -504,7 +504,7 @@ def test_dashboard_defers_heavy_optional_imports_until_needed():
 
 def test_v131_changelog_documents_gemini_delivery_and_low_idle_work():
     bot = _read("TurboSparx/app/turbosparx_bot.py")
-    assert bot.count('APP_VERSION = "1.3.6"') == 1
+    assert bot.count('APP_VERSION = "1.3.7"') == 1
     start = bot.index('"1.3.1": [')
     end = bot.index('"1.3.0": [', start)
     notes = bot[start:end]
@@ -520,7 +520,7 @@ def test_v131_changelog_documents_gemini_delivery_and_low_idle_work():
 
 def test_v132_changelog_documents_60_fps_default_and_settings_control():
     bot = _read("TurboSparx/app/turbosparx_bot.py")
-    assert bot.count('APP_VERSION = "1.3.6"') == 1
+    assert bot.count('APP_VERSION = "1.3.7"') == 1
     start = bot.index('"1.3.2": [')
     end = bot.index('"1.3.1": [', start)
     notes = bot[start:end]
@@ -539,21 +539,25 @@ def test_v135_model_list_top_fade_gradient():
     for needle in (
         'class="model-list-wrap" id="model-list-wrap"',
         ".model-list-wrap { position:relative; }",
-        ".model-list-wrap::before {",
-        "bottom:0; height:36px;",
+        ".model-list-wrap::before, .model-list-wrap::after {",
+        "background:linear-gradient(to bottom, rgba(0,0,0,.5) 0%, rgba(0,0,0,.26) 50%, rgba(0,0,0,0) 100%);",
+        ".model-list-wrap::before { top:0; }",
+        ".model-list-wrap::after {",
         "background:linear-gradient(to top, rgba(0,0,0,.5) 0%, rgba(0,0,0,.26) 50%, rgba(0,0,0,0) 100%);",
         "html[data-theme] .model-list-wrap::before {",
+        "html[data-theme] .model-list-wrap::after {",
         "pointer-events:none;",
         "function updateModelListFade()",
+        "wrap.classList.toggle('has-scroll-top', list.scrollTop > 2);",
         "wrap.classList.toggle('has-scroll-bottom', list.scrollTop + list.clientHeight < list.scrollHeight - 2);",
-        ".model-list-wrap.has-scroll-bottom::before { opacity:1; }",
+        ".model-list-wrap.has-scroll-top::before { opacity:1; }",
+        ".model-list-wrap.has-scroll-bottom::after { opacity:1; }",
         "modelListEl.addEventListener('scroll', updateModelListFade, { passive: true });",
     ):
         assert needle in ui, needle
-    assert "has-scroll-top" not in ui
     assert "linear-gradient(to bottom, #000 0%" not in ui
     bot = _read("TurboSparx/app/turbosparx_bot.py")
-    assert bot.count('APP_VERSION = "1.3.6"') == 1
+    assert bot.count('APP_VERSION = "1.3.7"') == 1
     start = bot.index('"1.3.5": [')
     end = bot.index('"1.3.4": [', start)
     notes = bot[start:end]
@@ -565,7 +569,7 @@ def test_v135_model_list_top_fade_gradient():
 
 def test_v134_models_and_background_settings_controls():
     bot = _read("TurboSparx/app/turbosparx_bot.py")
-    assert bot.count('APP_VERSION = "1.3.6"') == 1
+    assert bot.count('APP_VERSION = "1.3.7"') == 1
     start = bot.index('"1.3.4": [')
     end = bot.index('"1.3.3": [', start)
     notes = bot[start:end]
@@ -682,9 +686,53 @@ def test_v136_bottom_gradient_square_fps_and_free_plan_model_locking():
     assert "v1.3.5 RELEASE DETAILS" in manifest
 
 
+def test_v137_update_progress_gradient_drag_order_and_provider_alignment():
+    ui = _ui()
+    for needle in (
+        "if (phase === 'downloading') {",
+        "return 'Downloading ' + ver + '... ' + pct + '%';",
+        "noticeClass = 'update-header-notice is-progress';",
+        "html[data-theme] .update-header-notice.is-progress { color:#f5c542 !important; }",
+        ".model-list-wrap::before, .model-list-wrap::after {",
+        ".model-list-wrap::before { top:0; }",
+        ".model-list-wrap::after {",
+        "wrap.classList.toggle('has-scroll-top', list.scrollTop > 2);",
+        "wrap.classList.toggle('has-scroll-bottom', list.scrollTop + list.clientHeight < list.scrollHeight - 2);",
+        ".model-list-wrap.has-scroll-top::before { opacity:1; }",
+        ".model-list-wrap.has-scroll-bottom::after { opacity:1; }",
+        "html[data-theme] .model-list-wrap::before {",
+        "html[data-theme] .model-list-wrap::after {",
+        "function modelFallbackIndex(entry)",
+        "function modelFallbackRank(entry)",
+        "function compareModelDisplay(a, b)",
+        "function saveModelFallbackOrder(previousOrder, provider)",
+        "row.draggable = available;",
+        "row.addEventListener('dragstart', event => {",
+        "row.addEventListener('dragover', event => {",
+        "row.addEventListener('drop', event => {",
+        "next.splice(targetIndex, 0, moved);",
+        "Drag available rows to change fallback order.",
+        "html[data-theme] .provider-grid .field > .label { display:flex !important; align-items:center !important; min-height:24px !important; margin:0 !important; }",
+        "html[data-theme] .provider-grid .provider-select-trigger,",
+        "height:44px !important; min-height:44px !important; box-sizing:border-box !important;",
+        "html[data-theme] .provider-grid .input-wrap.has-actions { height:44px !important; }",
+    ):
+        assert needle in ui, needle
+    bot = _read("TurboSparx/app/turbosparx_bot.py")
+    assert bot.count('APP_VERSION = "1.3.7"') == 1
+    start = bot.index('"1.3.7": [')
+    end = bot.index('"1.3.6": [', start)
+    notes = bot[start:end].lower()
+    for phrase in ("download percentage", "top and bottom", "drag", "fallback order", "line up"):
+        assert phrase in notes, phrase
+    manifest = _read("TurboSparx/launcher/INSTALLER_FILES.txt")
+    assert "v1.3.7 RELEASE DETAILS" in manifest
+    assert "v1.3.6 RELEASE DETAILS" in manifest
+
+
 def test_v133_release_metadata_has_a_changelog_entry():
     bot = _read("TurboSparx/app/turbosparx_bot.py")
-    assert bot.count('APP_VERSION = "1.3.6"') == 1
+    assert bot.count('APP_VERSION = "1.3.7"') == 1
     start = bot.index('"1.3.3": [')
     end = bot.index('"1.3.2": [', start)
     notes = bot[start:end]

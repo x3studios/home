@@ -86,7 +86,7 @@ from pricing import (
 from theme_data import SINGLE_THEME, THEME_MODAL_PALETTES, VALID_THEMES
 
 
-APP_VERSION = "1.3.6"
+APP_VERSION = "1.3.7"
 GEMINI_PROVIDER_ICON_SVG = """<svg role="img" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg" aria-label="Google Gemini">
   <title>Google Gemini</title>
   <defs>
@@ -238,6 +238,13 @@ def _apply_update_check_to_state(update_state, result):
 
 CHANGELOG_MARKER_NAME = "last_version.txt"
 CHANGELOG_NOTES = {
+    "1.3.7": [
+        "The top-right update notice is yellow while downloading and shows the download percentage.",
+        "The Available models list fades at both the top and bottom edges as you scroll.",
+        "Drag available models to change the AI fallback order.",
+        "The Provider and API key boxes and labels now line up.",
+        "Updated the application and installer release metadata to v1.3.7.",
+    ],
     "1.3.6": [
         "Available models now fade at the bottom edge with a fainter gradient.",
         "On the Gemini free plan only free models can be checked; paid checkboxes are locked, and newly added provider models refresh automatically (new Gemini Flash models are detected as free).",
