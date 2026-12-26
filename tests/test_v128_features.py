@@ -28,7 +28,7 @@ def _index() -> str:
 
 def test_v128_changelog_and_version_notes_remain_available():
     bot = _read("TurboSparx/app/turbosparx_bot.py")
-    assert bot.count('APP_VERSION = "1.3.0"') == 1
+    assert bot.count('APP_VERSION = "1.3.1"') == 1
     start = bot.index('"1.2.8": [')
     end = bot.index('"1.2.7": [', start)
     notes = bot[start:end]
@@ -47,7 +47,7 @@ def test_v128_changelog_and_version_notes_remain_available():
 
 def test_v130_changelog_describes_interface_and_idle_performance_updates():
     bot = _read("TurboSparx/app/turbosparx_bot.py")
-    assert bot.count('APP_VERSION = "1.3.0"') == 1
+    assert bot.count('APP_VERSION = "1.3.1"') == 1
     start = bot.index('"1.3.0": [')
     end = bot.index('"1.2.9": [', start)
     notes = bot[start:end]
@@ -220,7 +220,7 @@ def test_provider_logos_are_full_colour_and_stale_icons_refresh_automatically():
         "'provider-openai.svg' { return ($Text -match 'fill=\"#FFFFFF\"') }",
         "'provider-deepseek.svg' { return ($Text -match '#4D6BFE' -and $Text -match 'gradient') }",
         "'provider-claude.svg' { return ($Text -match '#D97757') }",
-        "TurboSparx-Setup/1.3.0",
+        "TurboSparx-Setup/1.3.1",
     ):
         assert needle in downloader, needle
     assert "Test-IconFile (Join-Path $TargetDir $name) $name" in downloader
@@ -355,27 +355,27 @@ fs.writeFileSync(process.argv[3], JSON.stringify(results));
         {
             "key": "current",
             "state": {
-                "version": "1.2.9",
+                "version": "1.3.0",
                 "autoUpdate": True,
-                "update": {**base_update, "checked": True, "status": "up_to_date", "latest_version": "1.2.9"},
+                "update": {**base_update, "checked": True, "status": "up_to_date", "latest_version": "1.3.1"},
             },
         },
         {
             "key": "available",
             "state": {
-                "version": "1.2.9",
+                "version": "1.3.0",
                 "autoUpdate": True,
-                "update": {**base_update, "checked": True, "available": True, "status": "available", "latest_version": "1.3.0"},
+                "update": {**base_update, "checked": True, "available": True, "status": "available", "latest_version": "1.3.1"},
             },
         },
         {
             "key": "unchecked",
-            "state": {"version": "1.2.9", "autoUpdate": True, "update": dict(base_update)},
+            "state": {"version": "1.3.0", "autoUpdate": True, "update": dict(base_update)},
         },
         {
             "key": "checking",
             "state": {
-                "version": "1.2.9",
+                "version": "1.3.0",
                 "autoUpdate": True,
                 "update": {**base_update, "checking": True, "status": "checking"},
             },
@@ -383,7 +383,7 @@ fs.writeFileSync(process.argv[3], JSON.stringify(results));
         {
             "key": "error",
             "state": {
-                "version": "1.2.9",
+                "version": "1.3.0",
                 "autoUpdate": True,
                 "update": {**base_update, "checked": True, "status": "error", "error": "offline"},
             },
@@ -411,14 +411,14 @@ fs.writeFileSync(process.argv[3], JSON.stringify(results));
     assert current["hidden"] is False
     assert current["disabled"] is True
     assert current["className"] == "update-header-notice is-current"
-    assert current["textContent"] == "Up to date \u00b7 v1.2.9"
-    assert current["title"] == "TurboSparx is up to date on v1.2.9"
+    assert current["textContent"] == "Up to date \\u00b7 v1.3.0"
+    assert current["title"] == "TurboSparx is up to date on v1.3.0"
 
     available = results["available"]
     assert available["hidden"] is False
     assert available["disabled"] is False
     assert available["className"] == "update-header-notice"
-    assert "Update available (v1.3.0)" in available["textContent"]
+    assert "Update available (v1.3.1)" in available["textContent"]
 
     for key in ("unchecked", "checking", "error"):
         item = results[key]
@@ -479,3 +479,20 @@ def test_dashboard_defers_heavy_optional_imports_until_needed():
     dashboard = bot[dashboard_start:dashboard_end]
     assert 'await page.wait_for_load_state("load", timeout=3000)' not in dashboard
     assert "await page.wait_for_timeout(300)" not in dashboard
+
+def test_v131_changelog_documents_gemini_delivery_and_low_idle_work():
+    bot = _read("TurboSparx/app/turbosparx_bot.py")
+    assert bot.count('APP_VERSION = "1.3.1"') == 1
+    start = bot.index('"1.3.1": [')
+    end = bot.index('"1.3.0": [', start)
+    notes = bot[start:end]
+    assert notes.count("\\n        \\"") == 4
+    for phrase in (
+        "Gemini provider icon endpoint",
+        "30 minutes",
+        "5 FPS",
+        "redundant second Python",
+        "window closes",
+    ):
+        assert phrase.lower() in notes.lower(), phrase
+
