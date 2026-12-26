@@ -62,7 +62,6 @@ from pricing import (
     MODEL_PRICING_PER_1M,
     compute_call_cost_and_credits,
     ensure_pricing_loaded,
-    sync_pricing_async,
 )
 from theme_data import SINGLE_THEME, THEME_MODAL_PALETTES, VALID_THEMES
 
@@ -5155,6 +5154,7 @@ async def launch_app_screen():
     ]
     ctx = None
     fallback_browser = None
+    auto_update_thread = None
 
     try:
         async with async_playwright() as pw:
@@ -5248,9 +5248,10 @@ async def launch_app_screen():
 
             page.on("close", _on_dashboard_closed)
             ctx.on("close", _on_dashboard_closed)
-            threading.Thread(
+            auto_update_thread = threading.Thread(
                 target=_auto_update_worker, name="TurboSparxAutoUpdate", daemon=True
-            ).start()
+            )
+            auto_update_thread.start()
             wait_tasks = [asyncio.create_task(launch_event.wait()), asyncio.create_task(closed_event.wait())]
             done, pending = await asyncio.wait(wait_tasks, return_when=asyncio.FIRST_COMPLETED)
             for task in pending:
@@ -5273,6 +5274,11 @@ async def launch_app_screen():
                     print(f"[Shutdown] Fallback browser close note: {close_error}")
     finally:
         worker_stop.set()
+        if auto_update_thread is not None and auto_update_thread.is_alive():
+            try:
+                await asyncio.to_thread(auto_update_thread.join, 2.0)
+            except Exception:
+                pass
         # shutdown() waits for serve_forever() to leave its loop. Run it off the
         # event-loop thread and bound the wait so a stuck HTTP handler cannot
         # keep TurboSparx open after the dashboard is closed.
@@ -11799,11 +11805,9 @@ async def async_main():
 
 def main():
     try:
-        # Apply the cached pricing manifest offline, then refresh it in the
-        # background so cost estimates stay accurate without a full release.
+        # Load cached pricing offline without starting a background sync.
         try:
             ensure_pricing_loaded(cache_path=PRICING_CACHE_FILE)
-            sync_pricing_async(cache_path=PRICING_CACHE_FILE)
         except Exception:
             pass
         asyncio.run(async_main())
