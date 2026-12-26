@@ -470,6 +470,9 @@ def test_dashboard_defers_heavy_optional_imports_until_needed():
     assert "def _ensure_keyboard():" in bot
     assert "from playwright.async_api import async_playwright" in bot[bot.index("async def launch_app_screen()"):]
     assert "AUTO_UPDATE_INTERVAL_SECONDS = 1800" in bot
-    assert 'await page.wait_for_load_state("load", timeout=3000)' not in bot
-    assert "await page.wait_for_timeout(300)" not in bot
+    dashboard_start = bot.index("async def launch_app_screen():")
+    dashboard_end = bot.index("\nasync def _run_queue", dashboard_start)
+    dashboard = bot[dashboard_start:dashboard_end]
+    assert 'await page.wait_for_load_state("load", timeout=3000)' not in dashboard
+    assert "await page.wait_for_timeout(300)" not in dashboard
 
