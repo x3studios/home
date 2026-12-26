@@ -235,7 +235,7 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
   .cap-bar-track { width:100%; height:8px; border-radius:999px; background:var(--card); overflow:hidden; border:1px solid var(--card-border); }
   .cap-bar-fill { height:100%; width:0%; border-radius:999px; background:linear-gradient(90deg in oklch, var(--mint), var(--indigo), var(--coral)); transition:width .35s ease; }
 
-  .modal-footer { display:flex; align-items:center; justify-content:space-between; gap:12px; padding-top:10px; border-top:1px solid var(--card-border); }
+  .modal-footer { display:flex; align-items:center; justify-content:space-between; gap:12px; padding-top:10px; border-top:0; }
   .hint-small { font-size:11.5px; color:var(--muted); line-height:1.45; }
 
   /* ── INTERRUPTIBLE AI LAUNCH ANIMATION OVERLAY ── */
@@ -561,7 +561,7 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
   .cap-presets { gap:5px; }
   .chip-btn { border:1px solid #e5e9ed; border-radius:5px; background:#f8f9fb; color:#687483; }
   .chip-btn:hover { background:#edf1f4; color:#394e61; }
-  .modal-footer { padding-top:13px; border-top:1px solid #e9edf0; }
+  .modal-footer { padding-top:13px; border-top:0; }
   .info-tip { width:14px; height:14px; margin-left:4px; border-color:#a4adb7; color:#7f8994; font-size:9px; }
   .info-tip::after { border:1px solid rgba(0,0,0,.07); border-radius:6px; background:#26323d; color:#fff; box-shadow:0 6px 18px rgba(25,36,48,.14); }
 
@@ -1046,11 +1046,11 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
   .model-list { display:flex !important; flex-direction:column !important; grid-template-columns:none !important; gap:6px !important; max-height:360px !important; overflow-y:auto !important; padding:1px 4px 1px 0 !important; }
   .model-list-wrap { position:relative; }
   .model-list-wrap::before {
-    content:""; position:absolute; left:0; right:4px; top:0; height:44px; z-index:2;
-    background:linear-gradient(to bottom, #000 0%, rgba(0,0,0,.72) 45%, rgba(0,0,0,0) 100%);
+    content:""; position:absolute; left:0; right:4px; bottom:0; height:36px; z-index:2;
+    background:linear-gradient(to top, rgba(0,0,0,.5) 0%, rgba(0,0,0,.26) 50%, rgba(0,0,0,0) 100%);
     pointer-events:none; opacity:0; transition:opacity .15s ease;
   }
-  .model-list-wrap.has-scroll-top::before { opacity:1; }
+  .model-list-wrap.has-scroll-bottom::before { opacity:1; }
   .model-opt, .model-manager-panel .model-opt {
     display:flex !important; align-items:center !important; justify-content:flex-start !important;
     gap:11px !important; width:100%; min-height:50px !important; padding:9px 12px !important;
@@ -1091,11 +1091,11 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
   .model-opt.tier-paid.is-available { opacity:.96 !important; }
   .model-available-check { width:16px; height:16px; flex:0 0 16px; margin:0; cursor:pointer; accent-color:#2f9e4f; }
   .model-opt.tier-paid .model-available-check { accent-color:#666666; }
+  .model-opt.is-locked { cursor:not-allowed !important; }
+  .model-opt.is-locked .model-available-check { cursor:not-allowed; opacity:.55; }
   .ascii-fps-block { display:flex; flex-direction:column; gap:12px; }
-  .ascii-fps-label-row { display:flex; align-items:center; justify-content:space-between; gap:12px; }
-  .ascii-fps-current { font-family:var(--mono); font-size:11px; color:var(--muted); white-space:nowrap; }
   .ascii-fps-options { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:6px; }
-  .ascii-fps-option { min-height:34px; padding:7px 9px; border:1px solid var(--card-border); border-radius:8px; background:var(--surface); color:var(--text); font:600 11px var(--mono); cursor:pointer; }
+  .ascii-fps-option { min-height:34px; padding:7px 9px; border:1px solid var(--card-border); border-radius:0; background:var(--surface); color:var(--text); font:600 11px var(--mono); cursor:pointer; }
   .ascii-fps-option:hover { border-color:var(--muted); }
   .ascii-fps-option.active { border-color:var(--indigo); background:var(--pill-soft-bg); }
   .ascii-fps-option[hidden] { display:none; }
@@ -1103,7 +1103,7 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
   .ascii-custom-fps-row { display:flex; gap:8px; align-items:center; }
   .ascii-custom-fps-row .input { max-width:180px; }
   .ascii-custom-fps-row .btn-pill { min-height:38px; }
-  .ascii-reactivity-row { cursor:pointer; }
+  .ascii-reactivity-row { cursor:pointer; grid-column:1 / -1; align-self:stretch; width:100%; }
 
   @media (max-width:560px) {
     .profile-item { grid-template-columns:36px minmax(0,1fr); }
@@ -1892,7 +1892,7 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
     overflow-y:auto !important; padding:1px 4px 1px 0 !important; grid-template-columns:none !important;
   }
   html[data-theme] .model-list-wrap::before {
-    background:linear-gradient(to bottom, #000 0%, rgba(0,0,0,.72) 45%, rgba(0,0,0,0) 100%) !important;
+    background:linear-gradient(to top, rgba(0,0,0,.5) 0%, rgba(0,0,0,.26) 50%, rgba(0,0,0,0) 100%) !important;
   }
   html[data-theme] .model-opt, html[data-theme] .model-manager-panel .model-opt {
     display:flex !important; align-items:center !important; gap:11px !important;
@@ -1920,8 +1920,8 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
   html[data-theme] .model-opt.tier-paid.is-available { opacity:1 !important; }
   html[data-theme] .model-available-check { accent-color:#6bd586 !important; }
   html[data-theme] .model-opt.tier-paid .model-available-check { accent-color:#5a5a5a !important; }
-  html[data-theme] .ascii-fps-current { font-family:var(--mono) !important; color:#808080 !important; }
-  html[data-theme] .ascii-fps-option { background:#0f0f0f !important; border:1px solid #2a2a2a !important; color:#f5f5f5 !important; border-radius:8px !important; }
+  html[data-theme] .ascii-fps-option { background:#0f0f0f !important; border:1px solid #2a2a2a !important; color:#f5f5f5 !important; border-radius:0 !important; }
+  html[data-theme] .toggle-input-row.ascii-reactivity-row { align-self:stretch !important; width:100% !important; justify-content:space-between !important; }
   html[data-theme] .ascii-fps-option:hover { border-color:#484848 !important; background:#1a1a1a !important; }
   html[data-theme] .ascii-fps-option.active { border-color:#f2f2f2 !important; background:#1e1e1e !important; color:#ffffff !important; }
   html[data-theme] .ascii-custom-fps .input { min-height:38px !important; height:38px !important; }
@@ -1956,7 +1956,7 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
   html[data-theme] .toggle-input-row:hover > input[type="checkbox"] { border-color:#f5f5f5 !important; }
   html[data-theme] .modal-footer {
     display:flex !important; align-items:center !important; justify-content:space-between !important; gap:14px !important; flex-wrap:wrap !important;
-    padding-top:18px !important; margin-top:0 !important; border-top:1px solid #242424 !important;
+    padding-top:18px !important; margin-top:0 !important; border-top:0 !important;
   }
   html[data-theme] .modal-footer-actions { display:flex !important; gap:8px !important; margin-left:auto !important; }
   html[data-theme] #settings-toast { flex:1 1 120px; }
@@ -3126,7 +3126,7 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
                       <button class="model-filter" type="button" data-model-tier-filter="free" aria-pressed="false">Free</button>
                       <button class="model-filter" type="button" data-model-tier-filter="paid" aria-pressed="false">Paid</button>
                     </div>
-                    <span class="model-manager-hint">Tick a box to make a model available. Free models are green; paid models are greyed out until ticked.</span>
+                    <span class="model-manager-hint">Free models are checked automatically. Paid models are greyed out and locked on the Gemini free plan.</span>
                   </div>
                   <div class="model-list-wrap" id="model-list-wrap">
                     <div class="model-list" id="model-list">
@@ -3242,10 +3242,7 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
                 </div>
                 <div class="form-grid">
                   <div class="field ascii-fps-block">
-                    <div class="ascii-fps-label-row">
-                      <span class="label" id="ascii-fps-label">Animation frame rate</span>
-                      <span id="f-ascii-fps-current" class="ascii-fps-current">60 FPS</span>
-                    </div>
+                    <span class="label" id="ascii-fps-label">Animation frame rate</span>
                     <input id="f-ascii-fps" type="hidden" value="60" />
                     <div id="ascii-fps-options" class="ascii-fps-options" role="group" aria-labelledby="ascii-fps-label">
                       <button class="ascii-fps-option" type="button" data-ascii-fps="off" aria-pressed="false">Off</button>
@@ -3254,7 +3251,6 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
                       <button class="ascii-fps-option" type="button" data-ascii-fps="24" aria-pressed="false">24 FPS</button>
                       <button class="ascii-fps-option" type="button" data-ascii-fps="30" aria-pressed="false">30 FPS</button>
                       <button class="ascii-fps-option" type="button" data-ascii-fps="60" aria-pressed="false">60 FPS</button>
-                      <button id="ascii-monitor-fps-option" class="ascii-fps-option" type="button" data-ascii-fps="monitor" aria-pressed="false" hidden>Monitor Auto</button>
                     </div>
                     <div class="ascii-custom-fps">
                       <label class="label" for="f-ascii-custom-fps">Custom FPS</label>
@@ -3271,7 +3267,6 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
                       </span>
                       <input id="f-ascii-mouse-reactivity" type="checkbox" checked />
                     </label>
-                    <div id="ascii-monitor-note" class="hint-small">Detecting your display refresh rate...</div>
                     <div class="hint-small">Changes apply immediately and are saved with Settings. Animation pauses automatically when the app is hidden or unfocused.</div>
                   </div>
                 </div>
@@ -3754,8 +3749,6 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
     preferredBrowser: 'auto',
     asciiFps: 60,
     asciiMouseReactivity: true,
-    asciiMonitorRate: 60,
-    asciiMonitorDetected: false,
     recentActivity: [],
     aiConfig: { providers: {}, model_order: [], smart_save: true, layout: 'corner' },
     resume: false,
@@ -3836,7 +3829,6 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
   function normaliseAsciiFps(value) {
     if (typeof value === 'string') {
       const text = value.trim().toLowerCase();
-      if (text === 'monitor') return 'monitor';
       if (text === 'off') return 0;
       value = text;
     }
@@ -3879,7 +3871,6 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
     let pointerStrength = 0;
     let targetPointerStrength = 0;
     let mouseReactivity = true;
-    let monitorRefreshRate = 60;
     let staticFrameT = Math.random() * Math.PI * 8;
 
     function trackPointer(event) {
@@ -4140,10 +4131,7 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
 
     return {
       setFps(value) {
-        const mode = normaliseAsciiFps(value);
-        targetFps = mode === 'monitor'
-          ? Math.max(1, Math.round(monitorRefreshRate || 60))
-          : mode;
+        targetFps = normaliseAsciiFps(value);
         frameInterval = targetFps > 0 ? 1000 / targetFps : Infinity;
         nextFrameAt = 0;
         cancelScheduledFrame();
@@ -4158,17 +4146,6 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
         if (!mouseReactivity) {
           pointerStrength = 0;
           targetPointerStrength = 0;
-        }
-      },
-      setMonitorRefreshRate(rate) {
-        const value = Number(rate);
-        if (!Number.isFinite(value) || value <= 0) return;
-        monitorRefreshRate = Math.max(1, Math.round(value));
-        if (normaliseAsciiFps(state.asciiFps) === 'monitor') {
-          targetFps = monitorRefreshRate;
-          frameInterval = 1000 / targetFps;
-          nextFrameAt = 0;
-          requestFrame();
         }
       },
       start(isInverted) {
@@ -4198,86 +4175,21 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
   })();
 
   const ASCII_FPS_PRESETS = [5, 15, 24, 30, 60];
-  let asciiMonitorProbeStarted = false;
-
-  function measureAsciiMonitorRate(callback) {
-    const samples = [];
-    let last = 0;
-    let start = 0;
-    function step(ts) {
-      if (!last) {
-        last = ts;
-        start = ts;
-        requestAnimationFrame(step);
-        return;
-      }
-      samples.push(ts - last);
-      last = ts;
-      if (ts - start < 450) {
-        requestAnimationFrame(step);
-        return;
-      }
-      const sorted = samples.slice().sort((a, b) => a - b);
-      const usable = sorted.slice(0, Math.max(1, Math.ceil(sorted.length * 0.6)));
-      const avg = usable.reduce((a, b) => a + b, 0) / usable.length;
-      let rate = avg > 0 ? 1000 / avg : 60;
-      const known = [24, 25, 30, 48, 50, 60, 72, 75, 90, 100, 120, 144, 165, 170, 180, 200, 240, 280, 300, 360];
-      const near = known.find(item => Math.abs(item - rate) <= Math.max(1.5, item * 0.04));
-      rate = Math.round(near || rate);
-      if (!Number.isFinite(rate) || rate < 1 || rate > 360) rate = 60;
-      callback(rate);
-    }
-    requestAnimationFrame(step);
-  }
-
-  function detectAsciiMonitorRate() {
-    if (state.asciiMonitorDetected || asciiMonitorProbeStarted) return;
-    asciiMonitorProbeStarted = true;
-    measureAsciiMonitorRate((rate) => {
-      asciiMonitorProbeStarted = false;
-      state.asciiMonitorRate = rate;
-      state.asciiMonitorDetected = true;
-      asciiEngine.setMonitorRefreshRate(rate);
-      refreshAsciiFpsControls();
-    });
-  }
-
-  function updateAsciiMonitorButton() {
-    const button = document.getElementById('ascii-monitor-fps-option');
-    if (!button) return;
-    const rate = Math.round(state.asciiMonitorRate || 60);
-    const listed = ASCII_FPS_PRESETS.some(preset => Math.abs(preset - rate) <= 1.5);
-    button.hidden = false;
-    button.textContent = listed ? ('Monitor Auto (' + rate + ' Hz)') : (rate + ' Hz · Monitor Auto');
-    const note = document.getElementById('ascii-monitor-note');
-    if (note) note.textContent = state.asciiMonitorDetected
-      ? ('Detected display refresh rate: ' + rate + ' Hz. Monitor Auto follows your display.')
-      : 'Detecting your display refresh rate...';
-  }
-
-  function describeAsciiFps(mode) {
-    if (mode === 'monitor') return 'Monitor Auto · ' + Math.round(state.asciiMonitorRate || 60) + ' FPS';
-    if (mode === 0) return 'Off · random still frame';
-    return mode + ' FPS' + (ASCII_FPS_PRESETS.includes(mode) ? '' : ' · custom');
-  }
 
   function refreshAsciiFpsControls() {
     const mode = normaliseAsciiFps(state.asciiFps);
-    const key = mode === 'monitor' ? 'monitor' : String(mode);
+    const key = String(mode);
     const hidden = document.getElementById('f-ascii-fps');
-    if (hidden) hidden.value = String(mode);
+    if (hidden) hidden.value = key;
     document.querySelectorAll('.ascii-fps-option').forEach(button => {
       const active = button.dataset.asciiFps === key || (mode === 0 && button.dataset.asciiFps === 'off');
       button.classList.toggle('active', active);
       button.setAttribute('aria-pressed', active ? 'true' : 'false');
     });
-    const current = document.getElementById('f-ascii-fps-current');
-    if (current) current.textContent = describeAsciiFps(mode);
     const customInput = document.getElementById('f-ascii-custom-fps');
     if (customInput) customInput.value = (typeof mode === 'number' && mode > 0 && !ASCII_FPS_PRESETS.includes(mode)) ? String(mode) : '';
     const reactivity = document.getElementById('f-ascii-mouse-reactivity');
     if (reactivity) reactivity.checked = state.asciiMouseReactivity !== false;
-    updateAsciiMonitorButton();
   }
 
   function applyAsciiFpsMode(value) {
@@ -5289,12 +5201,12 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
     document.getElementById('f-apikey').placeholder = providerInfo.has_key ? 'Enter a new key to replace the saved key' : 'Paste your provider API key...';
     renderModelOrder();
     refreshApiKeyBadge();
+    refreshModelsAutomatically();
     document.getElementById('f-smart-save').checked = !state.aiConfig || state.aiConfig.smart_save !== false;
     document.getElementById('f-layout').value = normalizeHudLayout((state.aiConfig && state.aiConfig.layout) || 'corner');
     document.getElementById('f-browser').value = state.preferredBrowser || 'auto';
     document.getElementById('f-ascii-fps').value = String(normaliseAsciiFps(state.asciiFps));
     refreshAsciiFpsControls();
-    detectAsciiMonitorRate();
     const u = state.usage || {};
     document.getElementById('f-token-cap').value = u.token_cap || 0;
     document.getElementById('f-spend-cap').value = u.spending_cap_usd || 0;
@@ -5331,9 +5243,14 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
 
   const MODEL_FREE_ORDER = ['gemini-3.8-flash', 'gemini-3.6-flash', 'gemini-2.5-flash-lite'];
   function modelTier(entry) {
-    if (entry.tier) return entry.tier;
     const lower = String(entry.model || '').toLowerCase();
-    return (entry.provider === 'gemini' && MODEL_FREE_ORDER.includes(lower)) ? 'free' : 'paid';
+    if (entry.provider === 'gemini' && (MODEL_FREE_ORDER.includes(lower) || (lower.includes('flash') && !lower.includes('pro')))) return 'free';
+    if (entry.tier) return entry.tier;
+    return 'paid';
+  }
+  function isModelLocked(entry) {
+    // Gemini is the free-plan provider: paid models stay visible but locked.
+    return entry.provider === 'gemini' && modelTier(entry) !== 'free';
   }
   function modelPriorityKey(entry) {
     const lower = String(entry.model || '').toLowerCase();
@@ -5365,7 +5282,7 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
     const list = document.getElementById('model-list');
     const wrap = document.getElementById('model-list-wrap') || (list && list.closest('.model-list-wrap'));
     if (!wrap || !list) return;
-    wrap.classList.toggle('has-scroll-top', list.scrollTop > 2);
+    wrap.classList.toggle('has-scroll-bottom', list.scrollTop + list.clientHeight < list.scrollHeight - 2);
   }
 
   function modelCatalogueEntries(provider) {
@@ -5401,6 +5318,11 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
 
   async function saveModelAvailability(entry, available) {
     if (!state.aiConfig) return;
+    if (isModelLocked(entry)) {
+      setSettingsToast('Paid models are locked on the free plan.', true);
+      renderModelOrder();
+      return;
+    }
     const key = entry.provider + ':' + entry.model;
     const next = (state.aiConfig.model_order || []).filter(item => (item.provider + ':' + item.model) !== key);
     if (available) {
@@ -5424,6 +5346,26 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
       setSettingsToast('Could not update available models', true);
     }
     renderModelOrder(); refreshApiKeyBadge();
+  }
+
+  async function refreshModelsAutomatically() {
+    if (refreshModelsAutomatically.busy) return;
+    refreshModelsAutomatically.busy = true;
+    try {
+      const res = await fetch('/api/refresh_models', {
+        method: 'POST', headers: {'Content-Type': 'application/json'}, body: '{}'
+      });
+      const data = await res.json();
+      if (data && data.ok && data.ai_config) {
+        state.aiConfig = data.ai_config;
+        if (document.getElementById('model-list')) renderModelOrder();
+        refreshApiKeyBadge();
+      }
+    } catch (error) {
+      // Keep the saved catalogue when the automatic refresh cannot run.
+    } finally {
+      refreshModelsAutomatically.busy = false;
+    }
   }
 
   function renderModelOrder() {
@@ -5464,19 +5406,21 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
     }
     visibleEntries.forEach((entry, index) => {
       const tier = modelTier(entry);
-      const available = Boolean(entry.available);
+      const locked = isModelLocked(entry);
+      const available = Boolean(entry.available) && !locked;
       const row = document.createElement('div');
-      row.className = 'model-opt tier-' + tier + (available ? ' is-available' : '');
+      row.className = 'model-opt tier-' + tier + (available ? ' is-available' : '') + (locked ? ' is-locked' : '');
       row.setAttribute('role', 'button');
       row.tabIndex = 0;
       row.dataset.model = entry.provider + ':' + entry.model;
       row.dataset.available = available ? '1' : '0';
-      row.title = available ? 'Click to use this model. Tick the box to include or exclude it.' : 'Tick the box to make this paid model available.';
+      row.title = locked ? 'Paid models are locked on the free plan.' : (available ? 'Click to use this model. Tick the box to include or exclude it.' : 'Tick the box to make this paid model available.');
       const checkbox = document.createElement('input');
       checkbox.type = 'checkbox';
       checkbox.className = 'model-available-check';
       checkbox.checked = available;
-      checkbox.title = available ? 'Model is available' : 'Make this model available';
+      checkbox.disabled = locked;
+      checkbox.title = locked ? 'Paid models are locked on the free plan.' : (available ? 'Model is available' : 'Make this model available');
       checkbox.setAttribute('aria-label', 'Make ' + (entry.name || entry.model) + ' available');
       checkbox.addEventListener('click', event => event.stopPropagation());
       checkbox.addEventListener('change', event => {
@@ -5509,6 +5453,10 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
       badge.textContent = 'In use';
       row.appendChild(badge);
       const selectRow = () => {
+        if (locked) {
+          setSettingsToast('Paid models are locked on the free plan.', true);
+          return;
+        }
         if (!available) {
           setSettingsToast('Tick this paid model first to make it available.', true);
           return;
@@ -7066,6 +7014,7 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
     document.getElementById('f-apikey').placeholder = info.has_key ? 'Enter a new key to replace the saved key' : 'Paste your provider API key...';
     refreshApiKeyBadge();
     renderModelOrder();
+    refreshModelsAutomatically();
   });
   document.querySelectorAll('[data-model-tier-filter]').forEach(button => {
     button.addEventListener('click', () => {
@@ -8240,7 +8189,6 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
     state.asciiMouseReactivity = data.ascii_mouse_reactivity !== false;
     asciiEngine.setMouseReactivity(state.asciiMouseReactivity);
     asciiEngine.setFps(state.asciiFps);
-    detectAsciiMonitorRate();
     refreshAsciiFpsControls();
     state.update = Object.assign({ checked: false, checking: false, applying: false, restarting: false, ready: false, available: false, latest_version: '', status: '', message: '', error: '' }, data.update || {});
     state.changelog = Object.assign({ show: false, seen: true, version: '', previous_version: '', title: '', notes: [] }, data.changelog || {});
@@ -8264,6 +8212,7 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
     applyTheme();
     refreshApiKeyBadge();
     renderModelOrder();
+    refreshModelsAutomatically();
     refreshUsageUI();
 
     document.getElementById('f-apikey').value = '';

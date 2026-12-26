@@ -2345,13 +2345,13 @@ def test_save_settings_ascii_fps_round_trips_and_rejects_unsupported_values(serv
     assert bot.normalise_ascii_fps("invalid") == 60
     assert bot.normalise_ascii_fps(-1) == 60
     assert bot.normalise_ascii_fps(361) == 60
-    assert bot.normalise_ascii_fps("monitor") == "monitor"
+    assert bot.normalise_ascii_fps("monitor") == 60
     assert bot.normalise_ascii_fps("off") == 0
     assert bot.normalise_ascii_mouse_reactivity(None) is True
     assert bot.normalise_ascii_mouse_reactivity(False) is False
     assert bot.normalise_ascii_mouse_reactivity("off") is False
     for requested, expected in ((0, 0), (5, 5), (15, 15), (24, 24), (30, 30), (60, 60),
-                                (144, 144), ("monitor", "monitor")):
+                                (144, 144), ("monitor", 60)):
         status, _, raw = _post_json(server, "/api/save_settings", {"ascii_fps": requested})
         assert status == 200
         assert _json(raw)["ascii_fps"] == expected

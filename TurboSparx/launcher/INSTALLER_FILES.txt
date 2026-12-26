@@ -1,4 +1,4 @@
-TurboSparx [v1.3.5] installer package
+TurboSparx [v1.3.6] installer package
 =======================================
 
 RELEASE ZIP TOP LEVEL (exactly these five entries)
@@ -49,6 +49,13 @@ SETUP / RUNTIME
 - The Playwright Chromium backup engine is downloaded only when the chosen browser is unusable or Chromium is the selected browser; otherwise setup skips it.
 - One launcher/browser_state.ps1 probe reports the preference and installed/usable browser state for run.bat, so the "Checking browser downloads..." stage always advances and does not stall on repeated probes.
 - Python installer SHA-256 and Authenticode signer checks, get-pip.py SHA-256 pinning (commit-pinned raw GitHub URL) and Brave's Authenticode check are performed by download_file.ps1.
+
+v1.3.6 RELEASE DETAILS
+- The Available models list now fades at its bottom edge with a fainter gradient.
+- On the Gemini free plan only free models can be checked; paid model checkboxes are locked, and newly added provider models refresh automatically.
+- Animation frame rate buttons are square, the changing FPS label and Monitor Auto controls are removed, and React to mouse spans the full row.
+- The grey divider line in Settings below Save schedules is removed.
+- Application and installer version metadata are aligned at v1.3.6.
 
 v1.3.5 RELEASE DETAILS
 - The Available models list now shows a black-to-transparent gradient at its top edge while scrolled, so rows fade cleanly as they move upward.

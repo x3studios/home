@@ -86,7 +86,7 @@ from pricing import (
 from theme_data import SINGLE_THEME, THEME_MODAL_PALETTES, VALID_THEMES
 
 
-APP_VERSION = "1.3.5"
+APP_VERSION = "1.3.6"
 GEMINI_PROVIDER_ICON_SVG = """<svg role="img" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg" aria-label="Google Gemini">
   <title>Google Gemini</title>
   <defs>
@@ -238,6 +238,13 @@ def _apply_update_check_to_state(update_state, result):
 
 CHANGELOG_MARKER_NAME = "last_version.txt"
 CHANGELOG_NOTES = {
+    "1.3.6": [
+        "Available models now fade at the bottom edge with a fainter gradient.",
+        "On the Gemini free plan only free models can be checked; paid checkboxes are locked, and newly added provider models refresh automatically (new Gemini Flash models are detected as free).",
+        "Animation frame rate buttons are square, the changing FPS label and Monitor Auto controls are removed, and React to mouse now spans the full row.",
+        "The grey divider line in Settings below Save schedules is removed.",
+        "Updated the application and installer release metadata to v1.3.6.",
+    ],
     "1.3.5": [
         "Available models now fade under a black-to-transparent gradient at the top of the scrolling list.",
         "Updated the application and installer release metadata to v1.3.5.",
@@ -1011,15 +1018,19 @@ HIGHEST_FREE_MODELS = ("gemini-3.8-flash", "gemini-3.6-flash", "gemini-2.5-flash
 FREE_GEMINI_MODEL_IDS = frozenset(x.lower() for x in HIGHEST_FREE_MODELS)
 
 def model_access_tier(provider, model_id):
-    """Return free only for Gemini models explicitly listed as free-tier eligible.
+    """Return the billing tier for a model.
 
-    Provider model-list endpoints do not publish billing-tier metadata. OpenAI and
-    DeepSeek API inference is usage-billed; unknown Gemini models are conservatively
-    labelled paid rather than incorrectly advertising them as free.
+    Provider model-list endpoints do not publish billing-tier metadata. Every
+    Gemini Flash / Flash-Lite model is free-tier eligible, so newly added Flash
+    models are detected automatically; Pro and other Gemini models are paid.
+    OpenAI and DeepSeek API inference is usage-billed (paid).
     """
     provider = str(provider or "").lower().strip()
     model_id = str(model_id or "").lower().strip().removeprefix("models/")
-    if provider == "gemini" and model_id in FREE_GEMINI_MODEL_IDS:
+    if provider == "gemini" and (
+        model_id in FREE_GEMINI_MODEL_IDS
+        or ("flash" in model_id and "pro" not in model_id)
+    ):
         return "free"
     return "paid"
 
@@ -1058,6 +1069,57 @@ def model_priority_key(item):
 
 def sort_model_entries(entries):
     return sorted([dict(item) for item in entries if isinstance(item, dict)], key=model_priority_key)
+
+
+def merge_discovered_models(current_ai, provider, models):
+    """Replace one provider's catalogue and auto-check newly found models.
+
+    Gemini is treated as the free plan: only its free models join the model
+    order and existing paid Gemini entries are removed from it. Paid providers
+    (OpenAI, DeepSeek) auto-check every model they list.
+    """
+    provider = str(provider or "").lower().strip()
+    clean = []
+    seen = set()
+    for item in models or []:
+        if not isinstance(item, dict):
+            continue
+        model_id = str(item.get("id", "")).strip()
+        if not model_id or model_id in seen:
+            continue
+        seen.add(model_id)
+        entry = dict(item)
+        entry["id"] = model_id
+        entry["name"] = str(item.get("name") or model_id)
+        entry["vision"] = bool(item.get("vision", True))
+        entry["tier"] = model_access_tier(provider, model_id)
+        clean.append(entry)
+    providers = current_ai.setdefault("providers", {})
+    existing = providers.get(provider) or {}
+    providers[provider] = {"key": existing.get("key", ""), "models": clean}
+    model_ids = {m["id"] for m in clean}
+    old_order = []
+    for entry in current_ai.get("model_order", []) or []:
+        if not isinstance(entry, dict):
+            continue
+        if entry.get("provider") != provider:
+            old_order.append(entry)
+            continue
+        if entry.get("model") not in model_ids:
+            continue
+        if provider == "gemini" and model_access_tier(provider, entry.get("model", "")) != "free":
+            continue
+        old_order.append(entry)
+    known = {(x.get("provider"), x.get("model")) for x in old_order}
+    for m in clean:
+        tier = model_access_tier(provider, m["id"])
+        if (provider, m["id"]) in known:
+            continue
+        if tier == "free" or provider != "gemini":
+            old_order.append({"provider": provider, "model": m["id"], "name": m["name"],
+                              "vision": m["vision"], "tier": tier})
+    current_ai["model_order"] = old_order
+    return current_ai
 
 
 def normalize_theme(theme_val=None, fallback=None):
@@ -1893,7 +1955,6 @@ DEFAULT_HOTKEYS = {
 }
 DEFAULT_ASCII_FPS = 60
 ASCII_FPS_PRESETS = (5, 15, 24, 30, 60)
-ASCII_FPS_MONITOR = "monitor"
 MIN_CUSTOM_ASCII_FPS = 1
 MAX_CUSTOM_ASCII_FPS = 360
 
@@ -1901,14 +1962,11 @@ MAX_CUSTOM_ASCII_FPS = 360
 def normalise_ascii_fps(raw):
     """Return a background frame rate choice.
 
-    0 disables motion (one random still frame per app open), 1-360 is a fixed
-    frame rate (presets 5, 15, 24, 30 and 60 plus any custom value), and
-    ``"monitor"`` follows the detected display refresh rate.
+    0 disables motion (one random still frame per app open), and 1-360 is a
+    fixed frame rate (presets 5, 15, 24, 30 and 60 plus any custom value).
     """
     if isinstance(raw, str):
         text = raw.strip().lower()
-        if text == ASCII_FPS_MONITOR:
-            return ASCII_FPS_MONITOR
         if text == "off":
             return 0
         raw = text
@@ -4548,22 +4606,35 @@ def make_app_handler(store, session_store, usage_store, app_token, on_launched=N
                 try:
                     models = discover_provider_models(provider, key)
                     current_ai["providers"][provider] = {"key": key, "models": models}
-                    model_ids = {m["id"] for m in models}
-                    old_order = [x for x in current_ai.get("model_order", [])
-                                 if x.get("provider") != provider or x.get("model") in model_ids]
-                    known = {(x.get("provider"), x.get("model")) for x in old_order}
-                    for m in models:
-                        tier = model_access_tier(provider, m["id"])
-                        # Free models start available; paid models stay in the
-                        # catalogue but need an explicit tick in the UI.
-                        if (provider, m["id"]) not in known and tier == "free":
-                            old_order.append({"provider":provider,"model":m["id"],"name":m["name"],"vision":m["vision"],
-                                              "tier":tier})
-                    current_ai["model_order"] = old_order
+                    current_ai = merge_discovered_models(current_ai, provider, models)
                     current_ai = save_ai_config(current_ai)
                     self._send_json({"ok":True,"models":models,"ai_config":public_ai_config(current_ai)})
                 except Exception as e:
                     self._send_json({"ok":False,"error":f"{AI_PROVIDERS.get(provider,{}).get('label','Provider')} check failed: {str(e)[:350]}"}, 400)
+
+            elif self.path == "/api/refresh_models":
+                current_ai = load_ai_config()
+                changed = False
+                results = {}
+                for provider in AI_PROVIDERS:
+                    key = str((current_ai.get("providers", {}).get(provider) or {}).get("key", "")).strip()
+                    if not key:
+                        continue
+                    try:
+                        models = discover_provider_models(provider, key)
+                    except Exception as e:
+                        results[provider] = {"ok": False, "error": str(e)[:200]}
+                        continue
+                    if not models:
+                        results[provider] = {"ok": True, "count": 0}
+                        continue
+                    current_ai["providers"].setdefault(provider, {})["key"] = key
+                    current_ai = merge_discovered_models(current_ai, provider, models)
+                    results[provider] = {"ok": True, "count": len(models)}
+                    changed = True
+                if changed:
+                    current_ai = save_ai_config(current_ai)
+                self._send_json({"ok": True, "ai_config": public_ai_config(current_ai), "providers": results})
 
             elif self.path == "/api/save_ai_config":
                 current_ai = load_ai_config()

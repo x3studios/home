@@ -28,7 +28,7 @@ def _index() -> str:
 
 def test_v128_changelog_and_version_notes_remain_available():
     bot = _read("TurboSparx/app/turbosparx_bot.py")
-    assert bot.count('APP_VERSION = "1.3.5"') == 1
+    assert bot.count('APP_VERSION = "1.3.6"') == 1
     start = bot.index('"1.2.8": [')
     end = bot.index('"1.2.7": [', start)
     notes = bot[start:end]
@@ -47,7 +47,7 @@ def test_v128_changelog_and_version_notes_remain_available():
 
 def test_v130_changelog_describes_interface_and_idle_performance_updates():
     bot = _read("TurboSparx/app/turbosparx_bot.py")
-    assert bot.count('APP_VERSION = "1.3.5"') == 1
+    assert bot.count('APP_VERSION = "1.3.6"') == 1
     start = bot.index('"1.3.0": [')
     end = bot.index('"1.2.9": [', start)
     notes = bot[start:end]
@@ -224,7 +224,7 @@ def test_provider_logos_are_full_colour_and_stale_icons_refresh_automatically():
         "'provider-openai.svg' { return ($Text -match 'fill=\"#FFFFFF\"') }",
         "'provider-deepseek.svg' { return ($Text -match '#4D6BFE' -and $Text -match 'gradient') }",
         "'provider-claude.svg' { return ($Text -match '#D97757') }",
-        "TurboSparx-Setup/1.3.5",
+        "TurboSparx-Setup/1.3.6",
     ):
         assert needle in downloader, needle
     assert "Test-IconFile (Join-Path $TargetDir $name) $name" in downloader
@@ -465,8 +465,9 @@ def test_idle_ui_pauses_animation_and_does_not_spawn_pricing_worker():
     assert 'id="background-performance-section"' in ui
     assert '<input id="f-ascii-fps" type="hidden" value="60" />' in ui
     for option in ('data-ascii-fps="off"', 'data-ascii-fps="5"', 'data-ascii-fps="15"', 'data-ascii-fps="24"',
-                   'data-ascii-fps="30"', 'data-ascii-fps="60"', 'data-ascii-fps="monitor"'):
+                   'data-ascii-fps="30"', 'data-ascii-fps="60"'):
         assert option in ui
+    assert 'data-ascii-fps="monitor"' not in ui
     assert 'id="f-ascii-custom-fps"' in ui
     assert 'id="f-ascii-mouse-reactivity"' in ui
     assert "ascii_fps:normaliseAsciiFps(document.getElementById('f-ascii-fps').value)" in ui
@@ -503,7 +504,7 @@ def test_dashboard_defers_heavy_optional_imports_until_needed():
 
 def test_v131_changelog_documents_gemini_delivery_and_low_idle_work():
     bot = _read("TurboSparx/app/turbosparx_bot.py")
-    assert bot.count('APP_VERSION = "1.3.5"') == 1
+    assert bot.count('APP_VERSION = "1.3.6"') == 1
     start = bot.index('"1.3.1": [')
     end = bot.index('"1.3.0": [', start)
     notes = bot[start:end]
@@ -519,7 +520,7 @@ def test_v131_changelog_documents_gemini_delivery_and_low_idle_work():
 
 def test_v132_changelog_documents_60_fps_default_and_settings_control():
     bot = _read("TurboSparx/app/turbosparx_bot.py")
-    assert bot.count('APP_VERSION = "1.3.5"') == 1
+    assert bot.count('APP_VERSION = "1.3.6"') == 1
     start = bot.index('"1.3.2": [')
     end = bot.index('"1.3.1": [', start)
     notes = bot[start:end]
@@ -539,17 +540,20 @@ def test_v135_model_list_top_fade_gradient():
         'class="model-list-wrap" id="model-list-wrap"',
         ".model-list-wrap { position:relative; }",
         ".model-list-wrap::before {",
-        "background:linear-gradient(to bottom, #000 0%, rgba(0,0,0,.72) 45%, rgba(0,0,0,0) 100%);",
+        "bottom:0; height:36px;",
+        "background:linear-gradient(to top, rgba(0,0,0,.5) 0%, rgba(0,0,0,.26) 50%, rgba(0,0,0,0) 100%);",
         "html[data-theme] .model-list-wrap::before {",
         "pointer-events:none;",
         "function updateModelListFade()",
-        "wrap.classList.toggle('has-scroll-top', list.scrollTop > 2);",
-        ".model-list-wrap.has-scroll-top::before { opacity:1; }",
+        "wrap.classList.toggle('has-scroll-bottom', list.scrollTop + list.clientHeight < list.scrollHeight - 2);",
+        ".model-list-wrap.has-scroll-bottom::before { opacity:1; }",
         "modelListEl.addEventListener('scroll', updateModelListFade, { passive: true });",
     ):
         assert needle in ui, needle
+    assert "has-scroll-top" not in ui
+    assert "linear-gradient(to bottom, #000 0%" not in ui
     bot = _read("TurboSparx/app/turbosparx_bot.py")
-    assert bot.count('APP_VERSION = "1.3.5"') == 1
+    assert bot.count('APP_VERSION = "1.3.6"') == 1
     start = bot.index('"1.3.5": [')
     end = bot.index('"1.3.4": [', start)
     notes = bot[start:end]
@@ -561,7 +565,7 @@ def test_v135_model_list_top_fade_gradient():
 
 def test_v134_models_and_background_settings_controls():
     bot = _read("TurboSparx/app/turbosparx_bot.py")
-    assert bot.count('APP_VERSION = "1.3.5"') == 1
+    assert bot.count('APP_VERSION = "1.3.6"') == 1
     start = bot.index('"1.3.4": [')
     end = bot.index('"1.3.3": [', start)
     notes = bot[start:end]
@@ -576,19 +580,19 @@ def test_v134_models_and_background_settings_controls():
         "tier-free",
         "tier-paid",
         "font-family:var(--mono) !important;",
-        "function measureAsciiMonitorRate(callback)",
-        "function detectAsciiMonitorRate()",
         "function refreshAsciiFpsControls()",
         "function drawRandomStaticFrame()",
         "function drawStaticField(seedT, threshold, alphaBoost)",
         "setMouseReactivity(enabled)",
-        "setMonitorRefreshRate(rate)",
         "ascii_mouse_reactivity",
         "data-ascii-fps=\"off\"",
         "data-ascii-fps=\"24\"",
-        "data-ascii-fps=\"monitor\"",
     ):
         assert needle in ui, needle
+    assert "measureAsciiMonitorRate" not in ui
+    assert "detectAsciiMonitorRate" not in ui
+    assert "setMonitorRefreshRate" not in ui
+    assert "ascii-monitor" not in ui
     assert 'id="refresh-background"' not in ui
     assert "Refresh background" not in ui
     assert 'select id="f-ascii-fps"' not in ui
@@ -601,8 +605,8 @@ def test_v134_models_and_background_settings_controls():
     assert "drawRandomStaticFrame();" in engine
     assert "redrawStaticFrame();" in engine
 
-    # Backend accepts presets, custom values up to 360, monitor auto and the
-    # saved mouse-reactivity flag.
+    # Backend accepts presets, custom values up to 360 and the saved
+    # mouse-reactivity flag.
     assert "ASCII_FPS_PRESETS = (5, 15, 24, 30, 60)" in bot
     assert "MIN_CUSTOM_ASCII_FPS = 1" in bot
     assert "MAX_CUSTOM_ASCII_FPS = 360" in bot
@@ -614,9 +618,73 @@ def test_v134_models_and_background_settings_controls():
 
 
 
+def test_v136_bottom_gradient_square_fps_and_free_plan_model_locking():
+    import turbosparx_bot as bot_mod
+
+    ui = _ui()
+    bot_text = _read("TurboSparx/app/turbosparx_bot.py")
+    for needle in (
+        "background:linear-gradient(to top, rgba(0,0,0,.5) 0%, rgba(0,0,0,.26) 50%, rgba(0,0,0,0) 100%);",
+        "wrap.classList.toggle('has-scroll-bottom', list.scrollTop + list.clientHeight < list.scrollHeight - 2);",
+        ".ascii-fps-option { min-height:34px; padding:7px 9px; border:1px solid var(--card-border); border-radius:0;",
+        "html[data-theme] .ascii-fps-option { background:#0f0f0f !important; border:1px solid #2a2a2a !important; color:#f5f5f5 !important; border-radius:0 !important; }",
+        "html[data-theme] .toggle-input-row.ascii-reactivity-row { align-self:stretch !important; width:100% !important; justify-content:space-between !important; }",
+        "padding-top:18px !important; margin-top:0 !important; border-top:0 !important;",
+        "function isModelLocked(entry)",
+        "checkbox.disabled = locked;",
+        "function refreshModelsAutomatically()",
+        "fetch('/api/refresh_models'",
+        "Paid models are locked on the free plan.",
+    ):
+        assert needle in ui, needle
+    for removed in ("f-ascii-fps-current", "describeAsciiFps", "ascii-monitor-fps-option",
+                    "ascii-monitor-note", "Off · random still frame"):
+        assert removed not in ui, removed
+    for needle in (
+        '"1.3.6": [',
+        "def merge_discovered_models(current_ai, provider, models):",
+        'elif self.path == "/api/refresh_models":',
+        '"flash" in model_id and "pro" not in model_id',
+        "def normalise_ascii_fps(raw):",
+    ):
+        assert needle in bot_text, needle
+    assert bot_mod.normalise_ascii_fps("monitor") == 60
+    assert bot_mod.model_access_tier("gemini", "gemini-9.0-flash") == "free"
+    assert bot_mod.model_access_tier("gemini", "gemini-9.0-flash-lite") == "free"
+    assert bot_mod.model_access_tier("gemini", "gemini-9.0-pro") == "paid"
+
+    ai = {
+        "providers": {"gemini": {"key": "k", "models": []}},
+        "model_order": [
+            {"provider": "gemini", "model": "gemini-3.8-flash", "name": "old", "tier": "free"},
+            {"provider": "gemini", "model": "gemini-4-argon", "name": "paid", "tier": "paid"},
+            {"provider": "openai", "model": "gpt-old", "name": "openai", "tier": "paid"},
+        ],
+    }
+    merged = bot_mod.merge_discovered_models(ai, "gemini", [
+        {"id": "gemini-3.8-flash", "name": "old"},
+        {"id": "gemini-4-argon", "name": "paid"},
+        {"id": "gemini-9.0-flash", "name": "new free"},
+    ])
+    gemini_order = [m["model"] for m in merged["model_order"] if m["provider"] == "gemini"]
+    assert gemini_order == ["gemini-3.8-flash", "gemini-9.0-flash"]
+    assert [m["id"] for m in merged["providers"]["gemini"]["models"]] == [
+        "gemini-3.8-flash", "gemini-4-argon", "gemini-9.0-flash"
+    ]
+    assert any(m["model"] == "gpt-old" for m in merged["model_order"])
+    merged = bot_mod.merge_discovered_models(merged, "openai", [
+        {"id": "gpt-new", "name": "new paid"},
+    ])
+    assert any(m["provider"] == "openai" and m["model"] == "gpt-new" for m in merged["model_order"])
+
+    manifest = _read("TurboSparx/launcher/INSTALLER_FILES.txt")
+    assert "v1.3.6 RELEASE DETAILS" in manifest
+    assert "v1.3.5 RELEASE DETAILS" in manifest
+
+
 def test_v133_release_metadata_has_a_changelog_entry():
     bot = _read("TurboSparx/app/turbosparx_bot.py")
-    assert bot.count('APP_VERSION = "1.3.5"') == 1
+    assert bot.count('APP_VERSION = "1.3.6"') == 1
     start = bot.index('"1.3.3": [')
     end = bot.index('"1.3.2": [', start)
     notes = bot[start:end]
