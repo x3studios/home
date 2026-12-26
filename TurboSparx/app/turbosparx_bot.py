@@ -66,7 +66,7 @@ from pricing import (
 from theme_data import SINGLE_THEME, THEME_MODAL_PALETTES, VALID_THEMES
 
 
-APP_VERSION = "1.2.9"
+APP_VERSION = "1.3.0"
 GEMINI_PROVIDER_ICON_SVG = """<svg role="img" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg" aria-label="Google Gemini">
   <title>Google Gemini</title>
   <defs>
@@ -218,6 +218,13 @@ def _apply_update_check_to_state(update_state, result):
 
 CHANGELOG_MARKER_NAME = "last_version.txt"
 CHANGELOG_NOTES = {
+    "1.3.0": [
+        "Changelog, AI provider dropdowns and the setup error screen now use square corners and the same monochrome theme.",
+        "Available models keep the v1.2.5 layout with normal thin outlines and no heavy selection stripe; the up-to-date label is grey and the saved-runs divider is gone.",
+        "Google Gemini now uses the full-colour Google mark on the website and in the app, including existing installations.",
+        "Lower idle CPU use: the ASCII background runs at 10 FPS and pauses when hidden, update status refreshes less often, and background pricing sync is disabled.",
+        "The updater worker is stopped when the dashboard closes so TurboSparx does not keep doing background work.",
+    ],
     "1.2.9": [
         "The AI providers card now uses each provider’s full-colour logo instead of a redundant status dot beside the name.",
     ],
