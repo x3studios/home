@@ -475,7 +475,7 @@ def test_dashboard_defers_heavy_optional_imports_until_needed():
     assert "from maintenance_script import _POST_EXIT_MAINTENANCE_SCRIPT" in bot[bot.index("def schedule_post_exit_action"):]
     assert "AUTO_UPDATE_INTERVAL_SECONDS = 1800" in bot
     dashboard_start = bot.index("async def launch_app_screen():")
-    dashboard_end = bot.index("\\nasync def _run_queue", dashboard_start)
+    dashboard_end = bot.index("\nasync def _run_queue", dashboard_start)
     dashboard = bot[dashboard_start:dashboard_end]
     assert 'await page.wait_for_load_state("load", timeout=3000)' not in dashboard
     assert "await page.wait_for_timeout(300)" not in dashboard
