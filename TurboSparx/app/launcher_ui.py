@@ -2809,10 +2809,10 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
   <div class="app-shell">
     <aside class="sidebar" aria-label="Primary navigation">
       <div class="sidebar-brand">
-        <img id="brand-img" class="brand-icon" alt="__APP_NAME__" style="display:none;" onload="this.style.display='block';document.getElementById('brand-icon-fallback').style.display='none';var f=document.getElementById('app-favicon');if(f)f.href='/image.png';" onerror="this.style.display='none';document.getElementById('brand-icon-fallback').style.display='block';" />
+        <img id="brand-img" class="brand-icon" alt="__APP_BRAND__" style="display:none;" onload="this.style.display='block';document.getElementById('brand-icon-fallback').style.display='none';var f=document.getElementById('app-favicon');if(f)f.href='/image.png';" onerror="this.style.display='none';document.getElementById('brand-icon-fallback').style.display='block';" />
         <span id="brand-icon-fallback" class="brand-icon icon-mask icon-brand" aria-hidden="true"></span>
         <div class="sidebar-brand-copy">
-          <div class="brand-title">__APP_NAME__</div>
+          <div class="brand-title">__APP_BRAND__</div>
         </div>
       </div>
 
@@ -3616,7 +3616,7 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
           <span class="setup-brand-tile" aria-hidden="true"><span class="icon-mask icon-brand"></span></span>
           <div>
             <div class="setup-kicker">Quick setup</div>
-            <div class="setup-brand-name" id="setup-wizard-title">__APP_NAME__</div>
+            <div class="setup-brand-name" id="setup-wizard-title">__APP_BRAND__</div>
           </div>
         </div>
         <div class="setup-step-count">Step <b id="setup-step-now">1</b> of <span id="setup-step-total">5</span></div>
@@ -4264,10 +4264,36 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
     if (reactivity) reactivity.checked = state.asciiMouseReactivity !== false;
   }
 
-  function applyAsciiFpsMode(value) {
-    state.asciiFps = normaliseAsciiFps(value);
-    asciiEngine.setFps(state.asciiFps);
+  async function persistAsciiFps(value) {
+    const mode = normaliseAsciiFps(value);
+    const previous = state.asciiFps;
+    state.asciiFps = mode;
+    asciiEngine.setFps(mode);
     refreshAsciiFpsControls();
+    try {
+      const res = await fetch('/api/save_settings', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ ascii_fps: mode })
+      });
+      const data = await res.json().catch(() => null);
+      if (!res.ok || !data || !data.ok) {
+        throw new Error((data && data.error) || 'Could not save frame rate.');
+      }
+      state.asciiFps = normaliseAsciiFps(data.ascii_fps);
+      asciiEngine.setFps(state.asciiFps);
+      refreshAsciiFpsControls();
+      return true;
+    } catch (err) {
+      state.asciiFps = previous;
+      asciiEngine.setFps(previous);
+      refreshAsciiFpsControls();
+      setSettingsToast((err && err.message) || 'Could not save frame rate.', true);
+      return false;
+    }
+  }
+
+  function applyAsciiFpsMode(value) {
+    return persistAsciiFps(value);
   }
 
   function cleanBrandLogo(img) {
@@ -6774,7 +6800,7 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
       applyAsciiFpsMode(value);
     });
   });
-  function applyCustomAsciiFps() {
+  async function applyCustomAsciiFps() {
     const input = document.getElementById('f-ascii-custom-fps');
     if (!input) return;
     const raw = (input.value || '').trim();
@@ -6788,8 +6814,8 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
       }
       return;
     }
-    applyAsciiFpsMode(parsed);
-    setSettingsToast('Custom frame rate set to ' + parsed + ' FPS.');
+    const saved = await applyAsciiFpsMode(parsed);
+    if (saved) setSettingsToast('Custom frame rate saved at ' + parsed + ' FPS.');
   }
   const customFpsApply = document.getElementById('btn-apply-custom-fps');
   if (customFpsApply) customFpsApply.addEventListener('click', applyCustomAsciiFps);
@@ -6816,6 +6842,14 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
     const provider = document.getElementById('f-provider').value || 'gemini';
     const typedKey = document.getElementById('f-apikey').value.trim();
     const geminiPlan = document.getElementById('f-gemini-plan')?.value === 'paid' ? 'paid' : 'free';
+    let asciiFps = normaliseAsciiFps(document.getElementById('f-ascii-fps').value);
+    const customFpsRaw = (document.getElementById('f-ascii-custom-fps')?.value || '').trim();
+    if (customFpsRaw) {
+      const parsedCustomFps = Number(customFpsRaw);
+      if (Number.isInteger(parsedCustomFps) && parsedCustomFps >= 1 && parsedCustomFps <= 360) {
+        asciiFps = parsedCustomFps;
+      }
+    }
     setSettingsToast('Saving settings...');
     try {
       const aiRes = await fetch('/api/save_ai_config', { method:'POST', headers:{'Content-Type':'application/json'},
@@ -6831,7 +6865,7 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
       const res = await fetch('/api/save_settings', { method:'POST', headers:{'Content-Type':'application/json'},
         body:JSON.stringify({ token_cap:tokenCap, spending_cap_usd:spendCap, cap_action:capAction,
           preferred_browser:state.preferredBrowser,
-          ascii_fps:normaliseAsciiFps(document.getElementById('f-ascii-fps').value),
+          ascii_fps:asciiFps,
           ascii_mouse_reactivity:Boolean(document.getElementById('f-ascii-mouse-reactivity')?.checked),
           hotkeys:collectHotkeyInputs() }) });
       const data = await res.json().catch(() => null);

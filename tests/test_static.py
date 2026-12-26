@@ -90,18 +90,19 @@ def test_readme_matches_repository_layout():
 
 def test_version_and_dependencies_agree_across_sources():
     pyproject = tomllib.loads(_read("pyproject.toml"))
-    assert pyproject["project"]["version"] == "1.4.2"
+    assert pyproject["project"]["version"] == "1.4.3"
     assert pyproject["project"]["dependencies"] == ["google-genai==3.12.0", "playwright==1.66.1"]
     assert pyproject["tool"]["pytest"]["ini_options"]["testpaths"] == ["tests"]
     assert "TurboSparx" in pyproject["tool"]["ruff"]["extend-exclude"]
 
     bot = _read("TurboSparx/app/turbosparx_bot.py")
-    assert bot.count('APP_VERSION = "1.4.2"') == 1
-    assert 'APP_NAME = f"TurboSparx [v{APP_VERSION}]"' in bot
+    assert bot.count('APP_VERSION = "1.4.3"') == 1
+    assert 'APP_NAME = f"TurboSparx v{APP_VERSION}"' in bot
+    assert 'APP_BRAND = "TurboSparx"' in bot
     assert "latest published stable release" in bot.lower() or "latest GitHub release is not a stable release" in bot
 
     downloader = _read("TurboSparx/launcher/download_icons.ps1")
-    assert "TurboSparx-Setup/1.4.2" in downloader
+    assert "TurboSparx-Setup/1.4.3" in downloader
 
     task = _read("TurboSparx/launcher/run_task.ps1")
     assert "google-genai==3.12.0" in task
@@ -225,7 +226,7 @@ def test_package_readme_is_short_plain_text_and_separate_from_github_readme():
 
     assert package_readme != github_readme
     assert package_readme.strip() != github_readme.strip()
-    assert "TurboSparx [v1.4.2] - Quick Start" in package_readme
+    assert "TurboSparx [v1.4.3] - Quick Start" in package_readme
     assert "HOW TO RUN" in package_readme
     assert "run.bat" in package_readme
     assert "Extract the whole ZIP" in package_readme
@@ -280,7 +281,7 @@ def test_installer_manifest_lists_payload():
             assert f"app/{entry.name}" in manifest, entry.name
 
     readme = _read("TurboSparx/launcher/README.txt")
-    assert "TurboSparx [v1.4.2]" in readme
+    assert "TurboSparx [v1.4.3]" in readme
     assert "download_icons.ps1" in readme
     assert "ensure_folder_name.ps1" in readme
     assert "Queue mode" in readme
@@ -641,10 +642,10 @@ def test_launcher_feedback_validation_and_queue_updates_ui():
         "turbosparx.sound",
     ):
         assert forbidden not in ui, forbidden
-    assert "__APP_NAME__" in ui and "__APP_VERSION__" in ui
+    assert "__APP_NAME__" in ui and "__APP_BRAND__" in ui and "__APP_VERSION__" in ui
     # Existing markup placeholders are substituted from the backend constants.
     bot = _read("TurboSparx/app/turbosparx_bot.py")
-    for placeholder in ("__APP_VERSION__", "__APP_NAME__", "__APP_TOKEN__"):
+    for placeholder in ("__APP_VERSION__", "__APP_NAME__", "__APP_BRAND__", "__APP_TOKEN__"):
         assert placeholder in bot
 
 
@@ -1327,7 +1328,7 @@ def test_v0974_hud_controls_and_bot_feature_surface():
 
 def test_v0974_payload_scripts_and_manifest_cover_new_features():
     manifest = _read("TurboSparx/launcher/INSTALLER_FILES.txt")
-    assert "TurboSparx [v1.4.2]" in manifest
+    assert "TurboSparx [v1.4.3]" in manifest
     for entry in (
         "app/pricing.py",
         "app/pricing.json",
@@ -1439,16 +1440,16 @@ def test_v100_docs_describe_profiles_page_editing():
     assert "latest published **stable** release only" in readme
 
     package = _read("TurboSparx/README.txt")
-    assert "TurboSparx [v1.4.2] - Quick Start" in package
+    assert "TurboSparx [v1.4.3] - Quick Start" in package
     assert "create, edit and queue them on the Profiles" in package
     assert "dashboard shows the active profile read-only" in package
 
     launcher = _read("TurboSparx/launcher/README.txt")
-    assert "TurboSparx [v1.4.2] - Windows package" in launcher
+    assert "TurboSparx [v1.4.3] - Windows package" in launcher
     assert "profiles are created, edited (including rename, school, username, password and answer delay) and deleted on the Profiles page" in launcher
     assert "shows the active profile read-only" in launcher
 
     manifest = _read("TurboSparx/launcher/INSTALLER_FILES.txt")
-    assert "TurboSparx [v1.4.2] installer package" in manifest
+    assert "TurboSparx [v1.4.3] installer package" in manifest
     assert "v1.3.2 APP BEHAVIOUR" in manifest
     assert "Saved profiles are created, edited (including rename, school, username, password and answer delay) and deleted on the Profiles page." in manifest

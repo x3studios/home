@@ -28,7 +28,7 @@ def _index() -> str:
 
 def test_v128_changelog_and_version_notes_remain_available():
     bot = _read("TurboSparx/app/turbosparx_bot.py")
-    assert bot.count('APP_VERSION = "1.4.2"') == 1
+    assert bot.count('APP_VERSION = "1.4.3"') == 1
     start = bot.index('"1.2.8": [')
     end = bot.index('"1.2.7": [', start)
     notes = bot[start:end]
@@ -47,7 +47,7 @@ def test_v128_changelog_and_version_notes_remain_available():
 
 def test_v130_changelog_describes_interface_and_idle_performance_updates():
     bot = _read("TurboSparx/app/turbosparx_bot.py")
-    assert bot.count('APP_VERSION = "1.4.2"') == 1
+    assert bot.count('APP_VERSION = "1.4.3"') == 1
     start = bot.index('"1.3.0": [')
     end = bot.index('"1.2.9": [', start)
     notes = bot[start:end]
@@ -224,7 +224,7 @@ def test_provider_logos_are_full_colour_and_stale_icons_refresh_automatically():
         "'provider-openai.svg' { return ($Text -match 'fill=\"#FFFFFF\"') }",
         "'provider-deepseek.svg' { return ($Text -match '#4D6BFE' -and $Text -match 'gradient') }",
         "'provider-claude.svg' { return ($Text -match '#D97757') }",
-        "TurboSparx-Setup/1.4.2",
+        "TurboSparx-Setup/1.4.3",
     ):
         assert needle in downloader, needle
     assert "Test-IconFile (Join-Path $TargetDir $name) $name" in downloader
@@ -476,7 +476,8 @@ def test_idle_ui_pauses_animation_and_does_not_spawn_pricing_worker():
     assert 'data-ascii-fps="monitor"' not in ui
     assert 'id="f-ascii-custom-fps"' in ui
     assert 'id="f-ascii-mouse-reactivity"' in ui
-    assert "ascii_fps:normaliseAsciiFps(document.getElementById('f-ascii-fps').value)" in ui
+    assert "ascii_fps:asciiFps," in ui
+    assert "async function persistAsciiFps(value)" in ui
     assert "state.asciiFps = normaliseAsciiFps(data.ascii_fps);" in ui
     assert "window.setTimeout(refreshUpdateStateLoop, updateBusy ? 1000 : (document.hidden ? 30000 : 15000));" in ui
     bot = _read("TurboSparx/app/turbosparx_bot.py")
@@ -510,7 +511,7 @@ def test_dashboard_defers_heavy_optional_imports_until_needed():
 
 def test_v131_changelog_documents_gemini_delivery_and_low_idle_work():
     bot = _read("TurboSparx/app/turbosparx_bot.py")
-    assert bot.count('APP_VERSION = "1.4.2"') == 1
+    assert bot.count('APP_VERSION = "1.4.3"') == 1
     start = bot.index('"1.3.1": [')
     end = bot.index('"1.3.0": [', start)
     notes = bot[start:end]
@@ -526,7 +527,7 @@ def test_v131_changelog_documents_gemini_delivery_and_low_idle_work():
 
 def test_v132_changelog_documents_60_fps_default_and_settings_control():
     bot = _read("TurboSparx/app/turbosparx_bot.py")
-    assert bot.count('APP_VERSION = "1.4.2"') == 1
+    assert bot.count('APP_VERSION = "1.4.3"') == 1
     start = bot.index('"1.3.2": [')
     end = bot.index('"1.3.1": [', start)
     notes = bot[start:end]
@@ -563,7 +564,7 @@ def test_v135_model_list_top_fade_gradient():
         assert needle in ui, needle
     assert "linear-gradient(to bottom, #000 0%" not in ui
     bot = _read("TurboSparx/app/turbosparx_bot.py")
-    assert bot.count('APP_VERSION = "1.4.2"') == 1
+    assert bot.count('APP_VERSION = "1.4.3"') == 1
     start = bot.index('"1.3.5": [')
     end = bot.index('"1.3.4": [', start)
     notes = bot[start:end]
@@ -575,7 +576,7 @@ def test_v135_model_list_top_fade_gradient():
 
 def test_v134_models_and_background_settings_controls():
     bot = _read("TurboSparx/app/turbosparx_bot.py")
-    assert bot.count('APP_VERSION = "1.4.2"') == 1
+    assert bot.count('APP_VERSION = "1.4.3"') == 1
     start = bot.index('"1.3.4": [')
     end = bot.index('"1.3.3": [', start)
     notes = bot[start:end]
@@ -725,7 +726,7 @@ def test_v137_update_progress_gradient_drag_order_and_provider_alignment():
     ):
         assert needle in ui, needle
     bot = _read("TurboSparx/app/turbosparx_bot.py")
-    assert bot.count('APP_VERSION = "1.4.2"') == 1
+    assert bot.count('APP_VERSION = "1.4.3"') == 1
     start = bot.index('"1.3.7": [')
     end = bot.index('"1.3.6": [', start)
     notes = bot[start:end].lower()
@@ -964,9 +965,44 @@ def test_v142_profile_microsoft_login_and_browser_close_queue_handoff():
     assert "queue handoff" in readme
 
 
+def test_v143_custom_fps_saves_and_clean_titles():
+    ui = _read("TurboSparx/app/launcher_ui.py")
+    for needle in (
+        '<div class="brand-title">__APP_BRAND__</div>',
+        '<img id="brand-img" class="brand-icon" alt="__APP_BRAND__"',
+        'id="setup-wizard-title">__APP_BRAND__</div>',
+        '<title>__APP_NAME__</title>',
+        "async function persistAsciiFps(value)",
+        "body: JSON.stringify({ ascii_fps: mode })",
+        "const saved = await applyAsciiFpsMode(parsed);",
+        "Custom frame rate saved at ' + parsed + ' FPS.",
+        "const customFpsRaw = (document.getElementById('f-ascii-custom-fps')?.value || '').trim();",
+        "ascii_fps:asciiFps,",
+    ):
+        assert needle in ui, needle
+    bot_text = _read("TurboSparx/app/turbosparx_bot.py")
+    assert bot_text.count('APP_VERSION = "1.4.3"') == 1
+    for needle in (
+        'APP_NAME = f"TurboSparx v{APP_VERSION}"',
+        'APP_BRAND = "TurboSparx"',
+        '.replace("__APP_BRAND__", APP_BRAND)',
+        '"1.4.3": [',
+        "Custom background FPS now saves as soon as you click Apply",
+    ):
+        assert needle in bot_text, needle
+    assert 'APP_NAME = f"TurboSparx [v{APP_VERSION}]"' not in bot_text
+    pyproject = _read("pyproject.toml")
+    assert 'version = "1.4.3"' in pyproject
+    manifest = _read("TurboSparx/launcher/INSTALLER_FILES.txt")
+    assert "v1.4.3 RELEASE DETAILS" in manifest
+    assert "v1.4.2 RELEASE DETAILS" in manifest
+    smoke = _read("tests/test_ui_smoke.py")
+    assert "def test_ui_smoke_v143_custom_fps_saves_and_branding_is_clean" in smoke
+
+
 def test_v133_release_metadata_has_a_changelog_entry():
     bot = _read("TurboSparx/app/turbosparx_bot.py")
-    assert bot.count('APP_VERSION = "1.4.2"') == 1
+    assert bot.count('APP_VERSION = "1.4.3"') == 1
     start = bot.index('"1.3.3": [')
     end = bot.index('"1.3.2": [', start)
     notes = bot[start:end]

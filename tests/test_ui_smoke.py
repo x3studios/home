@@ -617,3 +617,45 @@ def test_ui_smoke_setup_creates_microsoft_profile_without_password(ui_env):
                 context.close()
     finally:
         _stop_ui_server(httpd, thread)
+
+def test_ui_smoke_v143_custom_fps_saves_and_branding_is_clean(ui_env):
+    _save_ui_ai_config()
+    httpd, base_url, thread = _start_ui_server(ui_env)
+    try:
+        with _playwright_browser() as browser:
+            context, page = _open_loaded_page(browser, base_url, 1366, 768, 1.0)
+            try:
+                assert page.title() == f"TurboSparx {VERSION_LABEL}"
+                assert "[" not in page.title() and "]" not in page.title()
+                assert page.locator(".brand-title").inner_text().strip() == "TurboSparx"
+                _open_settings(page)
+                custom = page.locator("#f-ascii-custom-fps")
+                custom.fill("45")
+                page.locator("#btn-apply-custom-fps").click()
+                page.wait_for_function(
+                    "() => document.getElementById('settings-toast').textContent.includes('saved at 45 FPS')"
+                )
+                assert bot.load_profiles_store()["ascii_fps"] == 45
+                assert page.locator("#f-ascii-fps").input_value() == "45"
+
+                page.reload(wait_until="domcontentloaded")
+                page.wait_for_function(
+                    "() => document.documentElement.hasAttribute('data-theme')"
+                    " && document.getElementById('update-header-notice').textContent.trim() !== 'v__APP_VERSION__'"
+                )
+                _open_settings(page)
+                assert page.locator("#f-ascii-custom-fps").input_value() == "45"
+                assert page.locator("#f-ascii-fps").input_value() == "45"
+
+                # A typed custom value is also kept when Save Settings is used directly.
+                page.locator("#f-ascii-custom-fps").fill("37")
+                page.locator("#btn-save-settings").click()
+                page.wait_for_function(
+                    "() => document.getElementById('settings-toast').textContent.includes('Settings saved')"
+                )
+                assert bot.load_profiles_store()["ascii_fps"] == 37
+                assert page.locator("#f-ascii-fps").input_value() == "37"
+            finally:
+                context.close()
+    finally:
+        _stop_ui_server(httpd, thread)

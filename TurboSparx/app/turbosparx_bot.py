@@ -86,7 +86,7 @@ from pricing import (
 from theme_data import SINGLE_THEME, THEME_MODAL_PALETTES, VALID_THEMES
 
 
-APP_VERSION = "1.4.2"
+APP_VERSION = "1.4.3"
 GEMINI_PROVIDER_ICON_SVG = """<svg role="img" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg" aria-label="Google Gemini">
   <title>Google Gemini</title>
   <defs>
@@ -103,7 +103,8 @@ GEMINI_PROVIDER_ICON_SVG = """<svg role="img" viewBox="0 0 24 24" xmlns="http://
     <path d="M0 12 6 6 12 12 6 18Z" fill="url(#gemini-left)"/>
   </g>
 </svg>"""
-APP_NAME = f"TurboSparx [v{APP_VERSION}]"
+APP_NAME = f"TurboSparx v{APP_VERSION}"
+APP_BRAND = "TurboSparx"
 GITHUB_REPO = "x3studios/home"
 GITHUB_LATEST_RELEASE_API = f"https://api.github.com/repos/{GITHUB_REPO}/releases/latest"
 GITHUB_RELEASES_LATEST_URL = f"https://github.com/{GITHUB_REPO}/releases/latest"
@@ -248,6 +249,12 @@ def _apply_update_check_to_state(update_state, result):
 
 CHANGELOG_MARKER_NAME = "last_version.txt"
 CHANGELOG_NOTES = {
+    "1.4.3": [
+        "Custom background FPS now saves as soon as you click Apply, and Save Settings also keeps a typed custom FPS.",
+        "The logo lockup now says just TurboSparx with no version number.",
+        "The app window and tab title now read TurboSparx v1.4.3 without square brackets.",
+        "Updated the application and installer release metadata to v1.4.3.",
+    ],
     "1.4.2": [
         "Each saved profile can use Sparx username and password or Microsoft sign in. Password profiles never click Microsoft, and Microsoft profiles never type a Sparx password.",
         "When the study browser closes, TurboSparx reopens the dashboard right away. Normal single sessions return to the dashboard.",
@@ -4448,6 +4455,7 @@ def make_app_handler(store, session_store, usage_store, app_token, on_launched=N
         .replace("__APP_TOKEN__", app_token)
         .replace("__APP_VERSION__", APP_VERSION)
         .replace("__APP_NAME__", APP_NAME)
+        .replace("__APP_BRAND__", APP_BRAND)
         .replace("__AUTO_RESUME_QUEUE__", "true" if auto_resume_queue else "false")
     )
     schedule_action = schedule_action or schedule_post_exit_action
