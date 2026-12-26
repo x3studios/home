@@ -8756,17 +8756,28 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
   }
 
 
+  const supportsNativeSelectOpen = (() => {
+    try {
+      return Boolean(window.CSS && CSS.supports('selector(select:open)') && CSS.supports('selector(:has(*))'));
+    } catch (error) {
+      return false;
+    }
+  })();
   function initNativeSelectArrows() {
+    // Modern browsers follow the real popup state with :has(select:open), so
+    // the arrow turns back when the popup closes by any route, including a second click.
+    if (supportsNativeSelectOpen) return;
     document.querySelectorAll('.ts-select-wrap').forEach(wrap => {
       const select = wrap.querySelector('select');
       if (!select) return;
       const setOpen = open => wrap.classList.toggle('is-open', open);
-      const open = () => setOpen(true);
-      select.addEventListener('pointerdown', open);
-      select.addEventListener('mousedown', open);
+      select.addEventListener('pointerdown', () => {
+        if (wrap.classList.contains('is-open')) setOpen(false);
+        else setOpen(true);
+      });
       select.addEventListener('keydown', event => {
         if (event.key === 'Escape' || event.key === 'Tab') setOpen(false);
-        else if (event.key === 'ArrowDown' || event.key === 'ArrowUp' || event.key === 'Enter' || event.key === ' ') open();
+        else if (event.key === 'ArrowDown' || event.key === 'ArrowUp' || event.key === 'Enter' || event.key === ' ') setOpen(true);
       });
       select.addEventListener('change', () => setOpen(false));
       select.addEventListener('blur', () => setOpen(false));

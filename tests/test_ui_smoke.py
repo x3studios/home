@@ -669,19 +669,25 @@ def test_ui_smoke_v146_dropdown_arrows_are_wide_and_rotate(ui_env):
             try:
                 _open_settings(page)
                 plan = page.locator("#f-gemini-plan")
+                plan.scroll_into_view_if_needed()
                 wrap = plan.locator("xpath=..")
                 arrow = wrap.locator(":scope > .ts-select-chevron")
                 box = arrow.bounding_box()
                 assert box and 16 <= box["width"] <= 20 and 8 <= box["height"] <= 12, box
                 assert plan.evaluate("el => getComputedStyle(el).appearance") == "none"
                 closed = arrow.evaluate("el => getComputedStyle(el).transform")
-                plan.dispatch_event("pointerdown")
+                plan_box = plan.bounding_box()
+                assert plan_box
+                click_x = plan_box["x"] + plan_box["width"] / 2
+                click_y = plan_box["y"] + plan_box["height"] / 2
+                page.mouse.click(click_x, click_y)
                 page.wait_for_timeout(320)
-                assert "is-open" in (wrap.get_attribute("class") or "")
+                assert plan.evaluate("el => el.matches(':open')") is True
                 opened = arrow.evaluate("el => getComputedStyle(el).transform")
                 assert opened != closed, (closed, opened)
-                plan.dispatch_event("change")
+                page.mouse.click(click_x, click_y)
                 page.wait_for_timeout(320)
+                assert plan.evaluate("el => el.matches(':open')") is False
                 assert "is-open" not in (wrap.get_attribute("class") or "")
                 assert arrow.evaluate("el => getComputedStyle(el).transform") == closed
 
