@@ -1044,6 +1044,13 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
   .model-manager-controls { min-height:34px; }
   .model-manager-hint { font-size:10px; color:var(--muted); white-space:nowrap; }
   .model-list { display:flex !important; flex-direction:column !important; grid-template-columns:none !important; gap:6px !important; max-height:360px !important; overflow-y:auto !important; padding:1px 4px 1px 0 !important; }
+  .model-list-wrap { position:relative; }
+  .model-list-wrap::before {
+    content:""; position:absolute; left:0; right:4px; top:0; height:44px; z-index:2;
+    background:linear-gradient(to bottom, #000 0%, rgba(0,0,0,.72) 45%, rgba(0,0,0,0) 100%);
+    pointer-events:none; opacity:0; transition:opacity .15s ease;
+  }
+  .model-list-wrap.has-scroll-top::before { opacity:1; }
   .model-opt, .model-manager-panel .model-opt {
     display:flex !important; align-items:center !important; justify-content:flex-start !important;
     gap:11px !important; width:100%; min-height:50px !important; padding:9px 12px !important;
@@ -1883,6 +1890,9 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
   html[data-theme] .model-list {
     display:flex !important; flex-direction:column !important; gap:5px !important; max-height:236px !important;
     overflow-y:auto !important; padding:1px 4px 1px 0 !important; grid-template-columns:none !important;
+  }
+  html[data-theme] .model-list-wrap::before {
+    background:linear-gradient(to bottom, #000 0%, rgba(0,0,0,.72) 45%, rgba(0,0,0,0) 100%) !important;
   }
   html[data-theme] .model-opt, html[data-theme] .model-manager-panel .model-opt {
     display:flex !important; align-items:center !important; gap:11px !important;
@@ -3118,8 +3128,10 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
                     </div>
                     <span class="model-manager-hint">Tick a box to make a model available. Free models are green; paid models are greyed out until ticked.</span>
                   </div>
-                  <div class="model-list" id="model-list">
-                    <div class="model-note model-empty">Connect a provider key to see its models.</div>
+                  <div class="model-list-wrap" id="model-list-wrap">
+                    <div class="model-list" id="model-list">
+                      <div class="model-note model-empty">Connect a provider key to see its models.</div>
+                    </div>
                   </div>
                 </section>
               </section>
@@ -5349,6 +5361,13 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
     return (entries || []).slice().sort(compareModelPriority);
   }
 
+  function updateModelListFade() {
+    const list = document.getElementById('model-list');
+    const wrap = document.getElementById('model-list-wrap') || (list && list.closest('.model-list-wrap'));
+    if (!wrap || !list) return;
+    wrap.classList.toggle('has-scroll-top', list.scrollTop > 2);
+  }
+
   function modelCatalogueEntries(provider) {
     const order = (state.aiConfig && state.aiConfig.model_order) || [];
     const providerEntries = order.filter(entry => entry.provider === provider);
@@ -5509,6 +5528,7 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
     const selectedStillAvailable = availableEntries.some(entry => (entry.provider + ':' + entry.model) === state.selectedModel);
     if (!selectedStillAvailable && availableEntries.length) state.selectedModel = availableEntries[0].provider + ':' + availableEntries[0].model;
     list.querySelectorAll('.model-opt').forEach(el => el.classList.toggle('selected', el.dataset.model === state.selectedModel));
+    updateModelListFade();
     refreshDashboardAiSummary();
   }
 
@@ -7031,6 +7051,11 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
     finally { btn.disabled = false; btn.innerText = 'Verify & load'; }
   });
   document.getElementById('model-search').addEventListener('input', () => renderModelOrder());
+  const modelListEl = document.getElementById('model-list');
+  if (modelListEl) {
+    modelListEl.addEventListener('scroll', updateModelListFade, { passive: true });
+    updateModelListFade();
+  }
   document.getElementById('btn-open-model-settings').addEventListener('click', () => openSettingsModal());
   document.getElementById('f-provider').addEventListener('change', () => {
     const provider = document.getElementById('f-provider').value;
