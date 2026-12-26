@@ -216,20 +216,20 @@ def test_available_model_rows_use_normal_outlines_without_left_stripes():
     base_start = ui.index("  .model-opt, .model-manager-panel .model-opt {")
     base_end = ui.index("  .model-opt .model-order-num {", base_start)
     base = ui[base_start:base_end]
-    assert "border:1px solid var(--card-border) !important;" in base
+    assert "border:1px solid var(--ts-line) !important;" in base
     assert "border:0 !important;" not in base
     assert "box-shadow:none !important;" in base
-    assert ".model-opt:hover { background:var(--surface-hover) !important; border:1px solid var(--card-border) !important;" in base
+    assert ".model-opt:hover { background:var(--surface-hover) !important; border-color:color-mix(in srgb,var(--indigo) 28%,var(--ts-line)) !important;" in base
     assert "box-shadow:inset 3px 0 0" not in base
 
     theme_start = ui.index("  html[data-theme] .model-opt, html[data-theme] .model-manager-panel .model-opt {")
     theme_end = ui.index("  html[data-theme] .model-opt .model-order-num {", theme_start)
     theme = ui[theme_start:theme_end]
-    assert "border:1px solid #363636 !important;" in theme
+    assert "background:#0a0a0a !important; border:1px solid #2a2a2a !important; border-radius:0 !important;" in theme
     assert "border:0 !important;" not in theme
     assert "box-shadow:none !important;" in theme
-    assert "html[data-theme] .model-opt:hover { background:#1b1b1b !important; border:1px solid #484848 !important; transform:none !important; }" in theme
-    assert "html[data-theme] .model-opt.selected { background:#202020 !important; border:1px solid #e8e8e8 !important; box-shadow:none !important; }" in theme
+    assert "html[data-theme] .model-opt:hover { background:#1a1a1a !important; border-color:#484848 !important; transform:none !important; }" in theme
+    assert "html[data-theme] .model-opt.selected { background:rgba(220,220,220,.07) !important; border-color:rgba(220,220,220,.5) !important; box-shadow:none !important; }" in theme
 
     for needle in (
         ".model-opt .model-tag { display:inline-flex; align-items:center; padding:2px 7px; border:0; border-radius:5px;",
