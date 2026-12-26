@@ -3204,7 +3204,7 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
                       <option value="60">60 FPS - Smooth (recommended)</option>
                       <option value="30">30 FPS - Balanced</option>
                       <option value="15">15 FPS - Low CPU</option>
-                      <option value="0">Off - Static background</option>
+                      <option value="0">Off - No animation</option>
                     </select>
                     <div class="hint-small">Changes apply immediately and are saved with Settings. Animation pauses automatically when the app is hidden or unfocused.</div>
                   </div>
