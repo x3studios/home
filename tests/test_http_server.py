@@ -1303,6 +1303,8 @@ def test_update_restart_requires_ready_staged_update_and_surfaces_failure(app_en
 
 
 def test_apply_update_stages_and_persists_until_manual_restart(app_env, tmp_path, monkeypatch):
+    # Model an installed v1.2.8 client receiving the v1.2.9 update.
+    monkeypatch.setattr(bot, "APP_VERSION", "1.2.8")
     release = {
         "version": "1.2.9",
         "asset_name": "TurboSparx-v1.2.9.zip",
