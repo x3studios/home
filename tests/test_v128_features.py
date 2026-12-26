@@ -26,9 +26,9 @@ def _index() -> str:
     return _read("index.html")
 
 
-def test_v128_changelog_and_version_notes():
+def test_v128_changelog_and_version_notes_remain_available():
     bot = _read("TurboSparx/app/turbosparx_bot.py")
-    assert bot.count('APP_VERSION = "1.2.9"') == 1
+    assert bot.count('APP_VERSION = "1.3.0"') == 1
     start = bot.index('"1.2.8": [')
     end = bot.index('"1.2.7": [', start)
     notes = bot[start:end]
@@ -40,6 +40,24 @@ def test_v128_changelog_and_version_notes():
         "borderless",
         "Uses Windows Task Scheduler for every enabled run.",
         "Up to date",
+    ):
+        assert phrase.lower() in notes.lower(), phrase
+
+
+
+def test_v130_changelog_describes_interface_and_idle_performance_updates():
+    bot = _read("TurboSparx/app/turbosparx_bot.py")
+    assert bot.count('APP_VERSION = "1.3.0"') == 1
+    start = bot.index('"1.3.0": [')
+    end = bot.index('"1.2.9": [', start)
+    notes = bot[start:end]
+    assert notes.count("\n        \"") == 5
+    for phrase in (
+        "square corners",
+        "v1.2.5 layout",
+        "Google Gemini",
+        "10 FPS",
+        "updater worker",
     ):
         assert phrase.lower() in notes.lower(), phrase
 
@@ -201,7 +219,7 @@ def test_provider_logos_are_full_colour_and_stale_icons_refresh_automatically():
         "'provider-openai.svg' { return ($Text -match 'fill=\"#FFFFFF\"') }",
         "'provider-deepseek.svg' { return ($Text -match '#4D6BFE' -and $Text -match 'gradient') }",
         "'provider-claude.svg' { return ($Text -match '#D97757') }",
-        "TurboSparx-Setup/1.2.9",
+        "TurboSparx-Setup/1.3.0",
     ):
         assert needle in downloader, needle
     assert "Test-IconFile (Join-Path $TargetDir $name) $name" in downloader
@@ -334,27 +352,27 @@ fs.writeFileSync(process.argv[3], JSON.stringify(results));
         {
             "key": "current",
             "state": {
-                "version": "1.2.8",
+                "version": "1.2.9",
                 "autoUpdate": True,
-                "update": {**base_update, "checked": True, "status": "up_to_date", "latest_version": "1.2.8"},
+                "update": {**base_update, "checked": True, "status": "up_to_date", "latest_version": "1.2.9"},
             },
         },
         {
             "key": "available",
             "state": {
-                "version": "1.2.8",
+                "version": "1.2.9",
                 "autoUpdate": True,
-                "update": {**base_update, "checked": True, "available": True, "status": "available", "latest_version": "1.2.9"},
+                "update": {**base_update, "checked": True, "available": True, "status": "available", "latest_version": "1.3.0"},
             },
         },
         {
             "key": "unchecked",
-            "state": {"version": "1.2.8", "autoUpdate": True, "update": dict(base_update)},
+            "state": {"version": "1.2.9", "autoUpdate": True, "update": dict(base_update)},
         },
         {
             "key": "checking",
             "state": {
-                "version": "1.2.8",
+                "version": "1.2.9",
                 "autoUpdate": True,
                 "update": {**base_update, "checking": True, "status": "checking"},
             },
@@ -362,7 +380,7 @@ fs.writeFileSync(process.argv[3], JSON.stringify(results));
         {
             "key": "error",
             "state": {
-                "version": "1.2.8",
+                "version": "1.2.9",
                 "autoUpdate": True,
                 "update": {**base_update, "checked": True, "status": "error", "error": "offline"},
             },
@@ -390,14 +408,14 @@ fs.writeFileSync(process.argv[3], JSON.stringify(results));
     assert current["hidden"] is False
     assert current["disabled"] is True
     assert current["className"] == "update-header-notice is-current"
-    assert current["textContent"] == "Up to date \u00b7 v1.2.8"
-    assert current["title"] == "TurboSparx is up to date on v1.2.8"
+    assert current["textContent"] == "Up to date \u00b7 v1.2.9"
+    assert current["title"] == "TurboSparx is up to date on v1.2.9"
 
     available = results["available"]
     assert available["hidden"] is False
     assert available["disabled"] is False
     assert available["className"] == "update-header-notice"
-    assert "Update available (v1.2.9)" in available["textContent"]
+    assert "Update available (v1.3.0)" in available["textContent"]
 
     for key in ("unchecked", "checking", "error"):
         item = results[key]
