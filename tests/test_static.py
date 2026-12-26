@@ -1300,7 +1300,7 @@ def test_v0974_hud_controls_and_bot_feature_surface():
         "async def _label_control(self, page, label, timeout=180):",
         "async def _text_control(self, page, text, timeout=180, exact=False):",
         "async def _sync_hud_controls(self, page):",
-        "keyboard.add_hotkey(",
+        "keyboard_api.add_hotkey(",
         'elif self.path.startswith("/api/export_bookwork"):',
         'elif self.path == "/api/window_state":',
         'elif self.path == "/api/save_schedules":',
