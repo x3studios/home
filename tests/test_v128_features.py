@@ -359,7 +359,7 @@ fs.writeFileSync(process.argv[3], JSON.stringify(results));
         {
             "key": "current",
             "state": {
-                "version": "1.3.1",
+                "version": "1.3.2",
                 "autoUpdate": True,
                 "update": {**base_update, "checked": True, "status": "up_to_date", "latest_version": "1.3.2"},
             },
@@ -415,8 +415,8 @@ fs.writeFileSync(process.argv[3], JSON.stringify(results));
     assert current["hidden"] is False
     assert current["disabled"] is True
     assert current["className"] == "update-header-notice is-current"
-    assert current["textContent"] == "Up to date · v1.3.1"
-    assert current["title"] == "TurboSparx is up to date on v1.3.1"
+    assert current["textContent"] == "Up to date · v1.3.2"
+    assert current["title"] == "TurboSparx is up to date on v1.3.2"
 
     available = results["available"]
     assert available["hidden"] is False
