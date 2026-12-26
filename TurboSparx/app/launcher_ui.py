@@ -1795,8 +1795,6 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
   html[data-theme] .provider-status-row { display:flex !important; align-items:center !important; justify-content:space-between !important; gap:12px !important; padding:11px 0 !important; border-bottom:1px solid #242424 !important; }
   html[data-theme] .provider-status-row:last-child { border-bottom:0 !important; }
   html[data-theme] .provider-status-name { display:inline-flex !important; align-items:center !important; gap:9px !important; font-size:13px !important; font-weight:500 !important; color:#f5f5f5 !important; }
-  html[data-theme] .provider-status-name i { width:7px !important; height:7px !important; display:inline-block !important; background:#ffffff !important; }
-  html[data-theme] .provider-status-row.is-off .provider-status-name i { background:#4f4f4f !important; }
   html[data-theme] .provider-status-meta { font-family:var(--sans) !important; font-size:12px !important; color:#808080 !important; }
   html[data-theme] .provider-status-empty { font-family:var(--sans) !important; font-size:12.5px !important; color:#808080 !important; padding:2px 0 !important; border:0 !important; background:transparent !important; }
 
@@ -5096,8 +5094,6 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
         logo.setAttribute('aria-hidden', 'true');
         name.appendChild(logo);
       }
-      const dot = document.createElement('i');
-      name.appendChild(dot);
       name.appendChild(document.createTextNode(labels[key] || p.label || key));
       const meta = document.createElement('span');
       meta.className = 'provider-status-meta';
