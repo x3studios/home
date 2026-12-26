@@ -3192,6 +3192,25 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
                 </div>
               </section>
 
+              <section class="settings-section" id="background-performance-section">
+                <div class="section-heading">
+                  <div class="section-title">Background animation</div>
+                  <div class="section-desc">Choose how smoothly the animated background runs. 60 FPS is the normal setting; lower rates or Off reduce CPU use.</div>
+                </div>
+                <div class="form-grid">
+                  <div class="field">
+                    <label class="label" for="f-ascii-fps">Animation frame rate</label>
+                    <select id="f-ascii-fps" class="input">
+                      <option value="60">60 FPS - Smooth (recommended)</option>
+                      <option value="30">30 FPS - Balanced</option>
+                      <option value="15">15 FPS - Low CPU</option>
+                      <option value="0">Off - Static background</option>
+                    </select>
+                    <div class="hint-small">Changes apply immediately and are saved with Settings. Animation pauses automatically when the app is hidden or unfocused.</div>
+                  </div>
+                </div>
+              </section>
+
               <section class="settings-section">
                 <div class="section-heading">
                   <div class="section-title">Question HUD</div>
@@ -3667,6 +3686,7 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
     modelTierFilter: 'all',
     modelSearch: '',
     preferredBrowser: 'auto',
+    asciiFps: 60,
     recentActivity: [],
     aiConfig: { providers: {}, model_order: [], smart_save: true, layout: 'corner' },
     resume: false,
@@ -3744,9 +3764,14 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
   document.addEventListener('pointerdown', () => { tsUserActive = true; }, { capture: true, passive: true });
   document.addEventListener('keydown', () => { tsUserActive = true; }, { capture: true, passive: true });
 
+  function normaliseAsciiFps(value) {
+    const fps = Number(value);
+    return [0, 15, 30, 60].includes(fps) ? fps : 60;
+  }
+
   const asciiEngine = (() => {
     const canvas = document.getElementById('bg-ascii-canvas');
-    const ctx = canvas ? canvas.getContext('2d') : null;
+    const ctx = canvas ? canvas.getContext('2d', { alpha: true, desynchronized: true }) : null;
     const glyphs = [' ', '.', '·', ':', '-', '+', '*', '%', '#', '@', '/'];
     // Glyph indices 0-2 are never reached because cells with norm < 0.28 are
     // skipped, so the sprite atlas only stores the visible ones.
@@ -3754,9 +3779,11 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
     const CELL_W = 16;
     const CELL_H = 20;
     const POINTER_RADIUS = 245;
-    const FRAME_MS = 200;
     const ALPHA_LEVELS = 29; // 0.00 .. 0.28 in 0.01 steps
-    let frameTimer = null;
+    let rafId = null;
+    let targetFps = 60;
+    let frameInterval = 1000 / targetFps;
+    let lastDraw = 0;
     let running = false;
     let inverted = false;
     let resizeTimer = 0;
@@ -3783,11 +3810,12 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
     window.addEventListener('pointerleave', () => { targetPointerStrength = 0; });
     window.addEventListener('blur', () => {
       targetPointerStrength = 0;
-      if (frameTimer !== null) clearTimeout(frameTimer);
-      frameTimer = null;
+      if (rafId !== null) cancelAnimationFrame(rafId);
+      rafId = null;
     });
     window.addEventListener('focus', () => {
-      if (running && !document.hidden && frameTimer === null) draw(performance.now());
+      lastDraw = 0;
+      requestFrame();
     });
 
     // Pre-render every visible glyph at every alpha step once. Each frame then
@@ -3825,7 +3853,10 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
       const h = Math.max(1, window.innerHeight);
       canvas.width = w;
       canvas.height = h;
-      if (ctx) ctx.setTransform(1, 0, 0, 1, 0, 0);
+      if (ctx) {
+        ctx.setTransform(1, 0, 0, 1, 0, 0);
+        ctx.imageSmoothingEnabled = false;
+      }
       cols = Math.ceil(w / CELL_W) + 1;
       rows = Math.ceil(h / CELL_H) + 1;
       colWave = new Float64Array(cols);
@@ -3833,24 +3864,22 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
       diagWave = new Float64Array(cols + rows);
     }
 
-    function scheduleNextFrame() {
-      if (!running || document.hidden || !document.hasFocus() || frameTimer !== null) return;
-      frameTimer = window.setTimeout(() => {
-        frameTimer = null;
-        draw(performance.now());
-      }, FRAME_MS);
+    function requestFrame() {
+      if (!running || targetFps <= 0 || document.hidden || !document.hasFocus() || rafId !== null) return;
+      rafId = requestAnimationFrame(draw);
     }
 
     function draw(ts) {
-      if (!running || !ctx || !canvas || document.hidden || !document.hasFocus()) {
-        frameTimer = null;
+      rafId = null;
+      if (!running || targetFps <= 0 || !ctx || !canvas || document.hidden || !document.hasFocus()) return;
+      if (lastDraw && ts - lastDraw + 0.75 < frameInterval) {
+        requestFrame();
         return;
       }
+      lastDraw = ts;
+      requestFrame();
       ensureAtlas();
-      if (!atlas || !colWave || !rowWave || !diagWave) {
-        scheduleNextFrame();
-        return;
-      }
+      if (!atlas || !colWave || !rowWave || !diagWave) return;
 
       const w = window.innerWidth;
       const h = window.innerHeight;
@@ -3932,14 +3961,23 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
     });
     document.addEventListener('visibilitychange', () => {
       if (document.hidden) {
-        if (frameTimer !== null) clearTimeout(frameTimer);
-        frameTimer = null;
+        if (rafId !== null) cancelAnimationFrame(rafId);
+        rafId = null;
         return;
       }
-      if (running && document.hasFocus() && frameTimer === null) draw(performance.now());
+      lastDraw = 0;
+      requestFrame();
     });
 
     return {
+      setFps(value) {
+        targetFps = normaliseAsciiFps(value);
+        frameInterval = targetFps > 0 ? 1000 / targetFps : Infinity;
+        lastDraw = 0;
+        if (rafId !== null) cancelAnimationFrame(rafId);
+        rafId = null;
+        requestFrame();
+      },
       start(isInverted) {
         inverted = Boolean(isInverted);
         if (!canvas || !ctx) return;
@@ -3948,15 +3986,16 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
           running = true;
           resize();
           ensureAtlas();
-          if (frameTimer === null && !document.hidden && document.hasFocus()) draw(performance.now());
         } else if (atlasInverted !== inverted) {
           ensureAtlas();
         }
+        lastDraw = 0;
+        requestFrame();
       },
       stop() {
         running = false;
-        if (frameTimer !== null) clearTimeout(frameTimer);
-        frameTimer = null;
+        if (rafId !== null) cancelAnimationFrame(rafId);
+        rafId = null;
         if (canvas) canvas.classList.remove('active');
       }
     };
@@ -4968,6 +5007,7 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
     document.getElementById('f-smart-save').checked = !state.aiConfig || state.aiConfig.smart_save !== false;
     document.getElementById('f-layout').value = normalizeHudLayout((state.aiConfig && state.aiConfig.layout) || 'corner');
     document.getElementById('f-browser').value = state.preferredBrowser || 'auto';
+    document.getElementById('f-ascii-fps').value = String(normaliseAsciiFps(state.asciiFps));
     const u = state.usage || {};
     document.getElementById('f-token-cap').value = u.token_cap || 0;
     document.getElementById('f-spend-cap').value = u.spending_cap_usd || 0;
@@ -4980,6 +5020,9 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
   }
 
   function closeSettingsModal() {
+    asciiEngine.setFps(state.asciiFps);
+    const fpsInput = document.getElementById('f-ascii-fps');
+    if (fpsInput) fpsInput.value = String(state.asciiFps);
     showPage('dashboard');
     setSettingsToast('');
   }
@@ -6073,6 +6116,10 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
     }
   });
 
+  document.getElementById('f-ascii-fps').addEventListener('change', (event) => {
+    asciiEngine.setFps(normaliseAsciiFps(event.target.value));
+  });
+
   document.getElementById('btn-save-settings').addEventListener('click', async () => {
     const tokenCap = Math.max(0, parseInt(document.getElementById('f-token-cap').value || '0', 10) || 0);
     const spendCap = Math.max(0, parseFloat(document.getElementById('f-spend-cap').value || '0') || 0);
@@ -6088,10 +6135,14 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
     if (aiData.ai_config) state.aiConfig = aiData.ai_config;
     const res = await fetch('/api/save_settings', { method:'POST', headers:{'Content-Type':'application/json'},
       body:JSON.stringify({ token_cap:tokenCap, spending_cap_usd:spendCap, cap_action:capAction,
-        preferred_browser:state.preferredBrowser, hotkeys:collectHotkeyInputs() }) });
+        preferred_browser:state.preferredBrowser,
+        ascii_fps:normaliseAsciiFps(document.getElementById('f-ascii-fps').value),
+        hotkeys:collectHotkeyInputs() }) });
     const data = await res.json();
     if (data.ok) {
       if (data.usage) state.usage = data.usage;
+      state.asciiFps = normaliseAsciiFps(data.ascii_fps);
+      asciiEngine.setFps(state.asciiFps);
       if (data.hotkeys) { state.hotkeys = Object.assign(defaultHotkeys(), data.hotkeys); hydrateHotkeyInputs(); }
       renderModelOrder(); refreshApiKeyBadge(); refreshUsageUI();
       setSettingsToast('Settings saved'); setToast('Settings saved');
@@ -7745,6 +7796,8 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
     state.hotkeys = Object.assign(defaultHotkeys(), data.hotkeys && typeof data.hotkeys === 'object' ? data.hotkeys : {});
     state.schedules = Array.isArray(data.schedules) ? data.schedules.map(item => Object.assign({}, item)) : [];
     state.autoUpdate = data.auto_update !== false;
+    state.asciiFps = normaliseAsciiFps(data.ascii_fps);
+    asciiEngine.setFps(state.asciiFps);
     state.update = Object.assign({ checked: false, checking: false, applying: false, restarting: false, ready: false, available: false, latest_version: '', status: '', message: '', error: '' }, data.update || {});
     state.changelog = Object.assign({ show: false, seen: true, version: '', previous_version: '', title: '', notes: [] }, data.changelog || {});
     sanitiseQueue();
