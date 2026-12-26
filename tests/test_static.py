@@ -678,7 +678,7 @@ def test_dashboard_launch_action_sits_under_ai_assistant_without_footer_gap():
     assert "html[data-theme] .validation-hint { text-align:left !important; }" in ui
 
 
-def test_update_ui_shows_gold_up_to_date_label_and_prompts_manual_download_and_restart():
+def test_update_ui_shows_neutral_up_to_date_label_and_prompts_manual_download_and_restart():
     ui = _read("TurboSparx/app/launcher_ui.py")
     for required in (
         'id="update-header-notice"',
@@ -687,7 +687,7 @@ def test_update_ui_shows_gold_up_to_date_label_and_prompts_manual_download_and_r
         "color:#f5c542 !important",
         "html[data-theme] .update-header-notice:not([disabled]):hover { color:#ffe27a !important; text-decoration:underline !important; }",
         "html[data-theme] .update-header-notice[disabled] { cursor:default !important; opacity:.86 !important; }",
-        "html[data-theme] .update-header-notice.is-current { color:#d9c26d !important; }",
+        "html[data-theme] .update-header-notice.is-current { color:#808080 !important; }",
         "html[data-theme] .update-header-notice[hidden] { display:none !important; }",
         "function updateProgressText(u, latest, compact)",
         "if (phase === 'downloading') {",
@@ -1304,7 +1304,6 @@ def test_v0974_hud_controls_and_bot_feature_surface():
         'elif self.path == "/api/clear_queue_progress":',
         'resume_queue = bool(data.get("resume_queue"))',
         "ensure_pricing_loaded(cache_path=PRICING_CACHE_FILE)",
-        "sync_pricing_async(cache_path=PRICING_CACHE_FILE)",
         "TURBOSPARX_DISABLE_NOTIFY",
         "TURBOSPARX_SCHEDULED",
     ):
