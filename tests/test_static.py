@@ -711,7 +711,7 @@ def test_update_ui_shows_neutral_up_to_date_label_and_prompts_manual_download_an
         "document.getElementById('update-header-notice').addEventListener('click', () => {",
         "if (state.update && state.update.ready) restartToInstallUpdate();",
         "else applyPendingUpdate();",
-        "setInterval(() => { refreshUpdateState(); }, 1000);",
+        "setInterval(() => { if (!document.hidden) refreshUpdateState(); }, 5000);",
         "window.addEventListener('focus', () => { refreshUpdateState(); });",
         "document.addEventListener('visibilitychange', () => { if (!document.hidden) refreshUpdateState(); });",
         "setSettingsToast('Update staged. Click Restart to install it.');",
