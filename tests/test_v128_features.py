@@ -28,7 +28,7 @@ def _index() -> str:
 
 def test_v128_changelog_and_version_notes_remain_available():
     bot = _read("TurboSparx/app/turbosparx_bot.py")
-    assert bot.count('APP_VERSION = "1.3.1"') == 1
+    assert bot.count('APP_VERSION = "1.3.2"') == 1
     start = bot.index('"1.2.8": [')
     end = bot.index('"1.2.7": [', start)
     notes = bot[start:end]
@@ -47,7 +47,7 @@ def test_v128_changelog_and_version_notes_remain_available():
 
 def test_v130_changelog_describes_interface_and_idle_performance_updates():
     bot = _read("TurboSparx/app/turbosparx_bot.py")
-    assert bot.count('APP_VERSION = "1.3.1"') == 1
+    assert bot.count('APP_VERSION = "1.3.2"') == 1
     start = bot.index('"1.3.0": [')
     end = bot.index('"1.2.9": [', start)
     notes = bot[start:end]
@@ -136,11 +136,9 @@ def test_ascii_background_uses_precomputed_waves_and_sprite_atlas_without_per_ce
         "const CELL_W = 16;",
         "const CELL_H = 20;",
         "const POINTER_RADIUS = 245;",
-        "const FRAME_MS = 200;",
+        "let targetFps = 60;",
+        "let frameInterval = 1000 / targetFps;",
         "const ALPHA_LEVELS = 29;",
-        "let colWave = null;",
-        "let rowWave = null;",
-        "let diagWave = null;",
         "function buildAtlas(isInverted) {",
         "sheet.width = count * CELL_W;",
         "sheet.height = ALPHA_LEVELS * CELL_H;",
@@ -151,20 +149,17 @@ def test_ascii_background_uses_precomputed_waves_and_sprite_atlas_without_per_ce
         "for (let c = 0; c < cols; c++) colWave[c] = Math.sin(c * 0.16 + t * 1.3);",
         "for (let r = 0; r < rows; r++) rowWave[r] = Math.cos(r * 0.21 - t * 0.9);",
         "for (let k = 0, n = cols + rows; k < n; k++) diagWave[k] = Math.sin(k * 0.11 + t * 0.7);",
-        "cMin = Math.max(0, Math.floor((pointerX - POINTER_RADIUS) / CELL_W));",
-        "cMax = Math.min(cols - 1, Math.ceil((pointerX + POINTER_RADIUS) / CELL_W));",
-        "rMin = Math.max(0, Math.floor((pointerY - POINTER_RADIUS) / CELL_H));",
-        "rMax = Math.min(rows - 1, Math.ceil((pointerY + POINTER_RADIUS) / CELL_H));",
-        "resizeTimer = setTimeout(resize, 120);",
-        "document.addEventListener('visibilitychange', () => {",
-        "let frameTimer = null;",
-        "function scheduleNextFrame() {",
+        "function cancelScheduledFrame() {",
+        "function requestFrame() {",
+        "if (targetFps === 60) {",
+        "rafId = requestAnimationFrame(draw);",
         "frameTimer = window.setTimeout(() => {",
-        "}, FRAME_MS);",
+        "}, Math.max(0, frameInterval - 4));",
         "if (frameTimer !== null) clearTimeout(frameTimer);",
         "if (document.hidden) {",
-        "if (running && document.hasFocus() && frameTimer === null) draw(performance.now());",
+        "document.hasFocus()",
         "ctx.drawImage(",
+        "ctx.imageSmoothingEnabled = false;",
     ):
         assert needle in engine, needle
 
@@ -172,11 +167,12 @@ def test_ascii_background_uses_precomputed_waves_and_sprite_atlas_without_per_ce
     assert "fillText" not in draw_fn
     assert "ctx.font" not in draw_fn
     assert "ctx.fillStyle" not in draw_fn
-    assert "scheduleNextFrame();" in draw_fn
+    assert "requestFrame();" in draw_fn
     assert "requestAnimationFrame(draw)" not in draw_fn
     assert "const rowCos = rowWave[r];" in draw_fn
     assert "let v = (colWave[c] + rowCos + diagWave[c + r]) * 0.333;" in draw_fn
     assert "devicePixelRatio" not in engine
+    assert "scheduleNextFrame" not in engine
     # Pointer-distance math only runs inside the pointer's bounding box.
     assert "if (rowPointerActive && c >= cMin && c <= cMax) {" in draw_fn
     assert "if (pointerActive) {" in draw_fn
@@ -225,7 +221,7 @@ def test_provider_logos_are_full_colour_and_stale_icons_refresh_automatically():
         "'provider-openai.svg' { return ($Text -match 'fill=\"#FFFFFF\"') }",
         "'provider-deepseek.svg' { return ($Text -match '#4D6BFE' -and $Text -match 'gradient') }",
         "'provider-claude.svg' { return ($Text -match '#D97757') }",
-        "TurboSparx-Setup/1.3.1",
+        "TurboSparx-Setup/1.3.2",
     ):
         assert needle in downloader, needle
     assert "Test-IconFile (Join-Path $TargetDir $name) $name" in downloader
@@ -360,27 +356,27 @@ fs.writeFileSync(process.argv[3], JSON.stringify(results));
         {
             "key": "current",
             "state": {
-                "version": "1.3.0",
+                "version": "1.3.1",
                 "autoUpdate": True,
-                "update": {**base_update, "checked": True, "status": "up_to_date", "latest_version": "1.3.1"},
+                "update": {**base_update, "checked": True, "status": "up_to_date", "latest_version": "1.3.2"},
             },
         },
         {
             "key": "available",
             "state": {
-                "version": "1.3.0",
+                "version": "1.3.1",
                 "autoUpdate": True,
-                "update": {**base_update, "checked": True, "available": True, "status": "available", "latest_version": "1.3.1"},
+                "update": {**base_update, "checked": True, "available": True, "status": "available", "latest_version": "1.3.2"},
             },
         },
         {
             "key": "unchecked",
-            "state": {"version": "1.3.0", "autoUpdate": True, "update": dict(base_update)},
+            "state": {"version": "1.3.1", "autoUpdate": True, "update": dict(base_update)},
         },
         {
             "key": "checking",
             "state": {
-                "version": "1.3.0",
+                "version": "1.3.1",
                 "autoUpdate": True,
                 "update": {**base_update, "checking": True, "status": "checking"},
             },
@@ -388,7 +384,7 @@ fs.writeFileSync(process.argv[3], JSON.stringify(results));
         {
             "key": "error",
             "state": {
-                "version": "1.3.0",
+                "version": "1.3.1",
                 "autoUpdate": True,
                 "update": {**base_update, "checked": True, "status": "error", "error": "offline"},
             },
@@ -416,14 +412,14 @@ fs.writeFileSync(process.argv[3], JSON.stringify(results));
     assert current["hidden"] is False
     assert current["disabled"] is True
     assert current["className"] == "update-header-notice is-current"
-    assert current["textContent"] == "Up to date · v1.3.0"
-    assert current["title"] == "TurboSparx is up to date on v1.3.0"
+    assert current["textContent"] == "Up to date · v1.3.1"
+    assert current["title"] == "TurboSparx is up to date on v1.3.1"
 
     available = results["available"]
     assert available["hidden"] is False
     assert available["disabled"] is False
     assert available["className"] == "update-header-notice"
-    assert "Update available (v1.3.1)" in available["textContent"]
+    assert "Update available (v1.3.2)" in available["textContent"]
 
     for key in ("unchecked", "checking", "error"):
         item = results[key]
@@ -453,18 +449,27 @@ def test_changelog_and_provider_dropdowns_have_square_corners():
 
 def test_idle_ui_pauses_animation_and_does_not_spawn_pricing_worker():
     ui = _ui()
-    assert "const FRAME_MS = 200;" in ui
-    assert "if (!running || !ctx || !canvas || document.hidden || !document.hasFocus())" in ui
-    assert "frameTimer = window.setTimeout(() => {" in ui
-    assert "}, FRAME_MS);" in ui
-    assert "if (frameTimer !== null) clearTimeout(frameTimer);" in ui
-    assert "window.addEventListener('blur', () => {" in ui
-    assert "window.addEventListener('focus', () => {" in ui
-    assert "requestAnimationFrame(draw)" not in ui
+    engine = ui[ui.index("  const asciiEngine = (() => {"):ui.index("  function cleanBrandLogo(img)")]
+    assert "let targetFps = 60;" in engine
+    assert "if (targetFps === 60)" in engine
+    assert "rafId = requestAnimationFrame(draw);" in engine
+    assert "if (targetFps <= 0)" in engine
+    assert "cancelScheduledFrame();" in engine
+    assert "document.addEventListener('visibilitychange', () => {" in engine
+    assert "window.addEventListener('blur', () => {" in engine
+    assert "window.addEventListener('focus', () => {" in engine
+    assert "requestAnimationFrame(draw)" in engine
+    assert 'id="background-performance-section"' in ui
+    assert '<select id="f-ascii-fps" class="input">' in ui
+    for option in ('value="60"', 'value="30"', 'value="15"', 'value="0"'):
+        assert option in ui
+    assert "ascii_fps:normaliseAsciiFps(document.getElementById('f-ascii-fps').value)" in ui
+    assert "state.asciiFps = normaliseAsciiFps(data.ascii_fps);" in ui
     assert "window.setTimeout(refreshUpdateStateLoop, updateBusy ? 1000 : (document.hidden ? 30000 : 15000));" in ui
     bot = _read("TurboSparx/app/turbosparx_bot.py")
     assert "sync_pricing_async(cache_path=PRICING_CACHE_FILE)" not in bot
     assert "await asyncio.to_thread(auto_update_thread.join, 2.0)" in bot
+
 
 def test_dashboard_defers_heavy_optional_imports_until_needed():
     bot = _read("TurboSparx/app/turbosparx_bot.py")
@@ -492,7 +497,7 @@ def test_dashboard_defers_heavy_optional_imports_until_needed():
 
 def test_v131_changelog_documents_gemini_delivery_and_low_idle_work():
     bot = _read("TurboSparx/app/turbosparx_bot.py")
-    assert bot.count('APP_VERSION = "1.3.1"') == 1
+    assert bot.count('APP_VERSION = "1.3.2"') == 1
     start = bot.index('"1.3.1": [')
     end = bot.index('"1.3.0": [', start)
     notes = bot[start:end]
@@ -505,4 +510,18 @@ def test_v131_changelog_documents_gemini_delivery_and_low_idle_work():
         "window closes",
     ):
         assert phrase.lower() in notes.lower(), phrase
+
+def test_v132_changelog_documents_60_fps_default_and_settings_control():
+    bot = _read("TurboSparx/app/turbosparx_bot.py")
+    assert bot.count('APP_VERSION = "1.3.2"') == 1
+    start = bot.index('"1.3.2": [')
+    end = bot.index('"1.3.1": [', start)
+    notes = bot[start:end]
+    assert "60 FPS" in notes
+    assert "15 FPS" in notes
+    assert "30 FPS" in notes
+    ui = _ui()
+    assert 'id="f-ascii-fps"' in ui
+    assert "targetFps = 60" in ui
+
 
