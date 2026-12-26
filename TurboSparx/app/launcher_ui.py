@@ -3879,12 +3879,13 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
       } else {
         // Lower-rate choices use a timer so they do not wake the renderer at
         // the monitor refresh rate just to skip most frames.
+        const remaining = nextFrameAt ? nextFrameAt - performance.now() : frameInterval;
         frameTimer = window.setTimeout(() => {
           frameTimer = null;
           if (running && targetFps > 0 && !document.hidden && document.hasFocus()) {
             rafId = requestAnimationFrame(draw);
           }
-        }, Math.max(0, frameInterval - 4));
+        }, Math.max(0, remaining - 4));
       }
     }
 
