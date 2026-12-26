@@ -136,7 +136,7 @@ def test_ascii_background_uses_precomputed_waves_and_sprite_atlas_without_per_ce
         "const CELL_W = 16;",
         "const CELL_H = 20;",
         "const POINTER_RADIUS = 245;",
-        "const FRAME_MS = 100;",
+        "const FRAME_MS = 200;",
         "const ALPHA_LEVELS = 29;",
         "let colWave = null;",
         "let rowWave = null;",
