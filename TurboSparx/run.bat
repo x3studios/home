@@ -88,6 +88,8 @@ rem Fast launch: when setup has already completed for this runtime, verify the
 rem ready stamp and local payload files in batch (no PowerShell, no pip probes)
 rem and start the dashboard immediately.
 if not exist "%READY_STAMP%" goto :normal_setup
+findstr /c:"icons-v2" "%READY_STAMP%" >nul 2>&1
+if errorlevel 1 goto :normal_setup
 if not exist "%PYDIR%\python.exe" goto :normal_setup
 for %%F in (app\turbosparx_bot.py app\launcher_ui.py app\hud_script.py app\maintenance_script.py app\pricing.py app\pricing.json app\theme_data.py launcher\startup.ps1 launcher\startup_splash.ps1 launcher\run_task.ps1 launcher\download_file.ps1 launcher\download_icons.ps1 launcher\browser_state.ps1 launcher\restore_update_backup.ps1 launcher\notify_done.ps1) do (
     if not exist "%ROOT%%%F" goto :normal_setup
@@ -379,7 +381,7 @@ if defined PAYLOAD_MISSING (
     call :failed "TS-1012" "TurboSparx installation files are incomplete. Re-extract the full ZIP and relaunch run.bat."
     exit /b 1
 )
-> "%READY_STAMP%" echo ready
+> "%READY_STAMP%" echo ready icons-v2
 :run_app
 set "SPARX_ROOT=%ROOT%"
 "%PYTHON%" -W ignore::SyntaxWarning "%ROOT%app\turbosparx_bot.py" >> "%STARTUP_LOG%" 2>&1

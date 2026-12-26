@@ -110,7 +110,7 @@ def test_schedule_panel_markup_keeps_saved_queue_hidden_and_compatible():
         '<input id="schedule-queue" type="checkbox" checked hidden />',
         '<div id="schedule-status" class="hint-small" role="status"></div>',
         '<div class="schedule-panel-foot">',
-        '<div class="schedule-foot-note">Saving updates Windows Task Scheduler for every enabled run.</div>',
+        '<div class="schedule-foot-note">Uses Windows Task Scheduler for every enabled run.</div>',
         '<button id="btn-save-schedules" class="btn-pill btn-dark" type="button">Save schedules</button>',
     ):
         assert required in ui, required
@@ -354,7 +354,7 @@ def test_v0975_docs_cover_auto_update_choice_exports_and_package_limits():
     readme = raw.decode("utf-8")
     assert readme.isascii()
     assert len(readme.splitlines()) <= 60
-    assert "TurboSparx [v1.2.7] - Quick Start" in readme
+    assert "TurboSparx [v1.2.8] - Quick Start" in readme
     assert "with Automatic updates on" in readme
     assert "installed automatically when TurboSparx opens" in readme
     assert "session history with per-session bookwork .txt downloads" in readme
@@ -362,7 +362,7 @@ def test_v0975_docs_cover_auto_update_choice_exports_and_package_limits():
     assert "click-to-record hotkeys" in readme
 
     launcher = _read("TurboSparx/launcher/README.txt")
-    assert "TurboSparx [v1.2.7] - Windows package" in launcher
+    assert "TurboSparx [v1.2.8] - Windows package" in launcher
     assert "whether Automatic updates is on" in launcher
     assert "never stages, restarts or installs anything on its own" in launcher
     assert "Each completed session, including every profile in a queued run, can be reviewed on the History page" in launcher
@@ -372,8 +372,8 @@ def test_v0975_docs_cover_auto_update_choice_exports_and_package_limits():
     assert "sharp corners" in launcher
 
     manifest = _read("TurboSparx/launcher/INSTALLER_FILES.txt")
-    assert "TurboSparx [v1.2.7] installer package" in manifest
-    assert "v1.2.7 APP BEHAVIOUR" in manifest
+    assert "TurboSparx [v1.2.8] installer package" in manifest
+    assert "v1.2.8 APP BEHAVIOUR" in manifest
     assert "With Automatic updates on" in manifest
     assert "With Automatic updates off" in manifest
     assert "per-session .txt downloads" in manifest

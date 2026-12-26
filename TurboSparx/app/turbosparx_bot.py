@@ -67,7 +67,7 @@ from pricing import (
 from theme_data import SINGLE_THEME, THEME_MODAL_PALETTES, VALID_THEMES
 
 
-APP_VERSION = "1.2.7"
+APP_VERSION = "1.2.8"
 APP_NAME = f"TurboSparx [v{APP_VERSION}]"
 GITHUB_REPO = "x3studios/home"
 GITHUB_LATEST_RELEASE_API = f"https://api.github.com/repos/{GITHUB_REPO}/releases/latest"
@@ -203,6 +203,14 @@ def _apply_update_check_to_state(update_state, result):
 
 CHANGELOG_MARKER_NAME = "last_version.txt"
 CHANGELOG_NOTES = {
+    "1.2.8": [
+        "The landing page Download Installer and View on GitHub buttons now stay greyed out and inactive until the release countdown finishes.",
+        "The dynamic ASCII background was optimised and no longer lags while keeping the same drifting glyph movement.",
+        "Provider logos now show their full-colour artwork for Google Gemini, OpenAI, DeepSeek and Claude, and stale monochrome icons refresh automatically on launch.",
+        "Available model rows and their Vision, Free and Paid tags are now borderless soft-filled rows instead of outlined boxes.",
+        "The scheduled runs footer now reads \"Uses Windows Task Scheduler for every enabled run.\"",
+        "The header now shows a subtle gold \"Up to date · v1.2.8\" label left of Settings whenever no update is pending.",
+    ],
     "1.2.7": [
         "Startup is now almost instant: TurboSparx opens without waiting for slow background checks.",
         "Updates are fully click-to-install. A new release found when TurboSparx opens downloads and stages automatically (with Auto updates on); TurboSparx never closes or restarts by itself.",
@@ -4265,6 +4273,7 @@ def make_app_handler(store, session_store, usage_store, app_token, on_launched=N
                         raw = icon_path.read_bytes()
                         self.send_response(200)
                         self.send_header("Content-Type", "image/svg+xml; charset=utf-8")
+                        self.send_header("Cache-Control", "no-store")
                         self.send_header("X-Content-Type-Options", "nosniff")
                         self.send_header("Content-Length", str(len(raw)))
                         self.end_headers()

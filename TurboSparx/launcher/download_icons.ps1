@@ -5,10 +5,12 @@ param(
     [switch]$CheckOnly
 )
 
-# Downloads the small set of local Lucide SVG icons, the three AI provider
-# marks (plus attribution) during setup so the release ZIP itself only contains
-# run.bat, image.png, README.md, launcher/ and app/. Existing valid files are
-# reused on later launches.
+# Downloads the small set of local Lucide SVG icons, the four full-colour AI
+# provider marks (plus attribution) during setup so the release ZIP itself only
+# contains run.bat, image.png, README.md, launcher/ and app/. Existing files
+# are reused on later launches only when their contents still validate; the
+# provider marks must carry their full-colour artwork so older monochrome SVGs
+# are replaced.
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
 try { [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12 } catch { }
@@ -41,15 +43,27 @@ $files = @(
     'README.txt'
 )
 
+function Test-IconContent([string]$Name, [string]$Text) {
+    if ($Text.Length -lt 40 -or $Text.Length -gt 65536) { return $false }
+    if ($Name.EndsWith('.svg')) {
+        if (-not ($Text -match '^\s*<svg\b' -and $Text -match '</svg>\s*$')) { return $false }
+        # Provider marks must be the full-colour artwork, not the older flat
+        # monochrome SVGs that would render black in the picker.
+        switch ($Name) {
+            'provider-gemini.svg' { return ($Text -match '#4285F4' -and $Text -match '#F4AF4C' -and $Text -match 'gradient') }
+            'provider-openai.svg' { return ($Text -match 'fill="#FFFFFF"') }
+            'provider-deepseek.svg' { return ($Text -match '#4D6BFE' -and $Text -match 'gradient') }
+            'provider-claude.svg' { return ($Text -match '#D97757') }
+        }
+    }
+    return $true
+}
+
 function Test-IconFile([string]$Path, [string]$Name) {
     try {
         if (-not [System.IO.File]::Exists($Path)) { return $false }
         $text = [System.IO.File]::ReadAllText($Path)
-        if ($text.Length -lt 40 -or $text.Length -gt 65536) { return $false }
-        if ($Name.EndsWith('.svg')) {
-            return ($text -match '^\s*<svg\b' -and $text -match '</svg>\s*$')
-        }
-        return $true
+        return (Test-IconContent $Name $text)
     } catch {
         return $false
     }
@@ -89,7 +103,7 @@ foreach ($name in $files) {
             $uri = "$BaseUrl/$name"
             $request = [System.Net.HttpWebRequest]::Create($uri)
             $request.Method = 'GET'
-            $request.UserAgent = 'TurboSparx-Setup/1.2.7'
+            $request.UserAgent = 'TurboSparx-Setup/1.2.8'
             $request.Timeout = 15000
             $request.ReadWriteTimeout = 15000
             $response = [System.Net.HttpWebResponse]$request.GetResponse()
@@ -105,10 +119,7 @@ foreach ($name in $files) {
             }
             $bytes = $memory.ToArray()
             $text = [System.Text.Encoding]::UTF8.GetString($bytes)
-            $valid = ($bytes.Length -ge 40 -and $bytes.Length -le 65536)
-            if ($name.EndsWith('.svg')) {
-                $valid = $valid -and ($text -match '^\s*<svg\b') -and ($text -match '</svg>\s*$')
-            }
+            $valid = ($bytes.Length -ge 40 -and $bytes.Length -le 65536) -and (Test-IconContent $name $text)
             if (-not $valid) { throw "Response was not a valid $name file." }
             [System.IO.File]::WriteAllBytes($partial, $bytes)
             Move-Item -LiteralPath $partial -Destination $destination -Force

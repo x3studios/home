@@ -1,0 +1,399 @@
+"""Offline feature tests for the v1.2.8 UI, icon and performance fixes."""
+
+from __future__ import annotations
+
+import json
+import shutil
+import subprocess
+import tempfile
+from pathlib import Path
+
+import pytest
+
+ROOT = Path(__file__).resolve().parents[1]
+TURBOSPARX = ROOT / "TurboSparx"
+
+
+def _read(relative: str) -> str:
+    return (ROOT / relative).read_text(encoding="utf-8")
+
+
+def _ui() -> str:
+    return _read("TurboSparx/app/launcher_ui.py")
+
+
+def _index() -> str:
+    return _read("index.html")
+
+
+def test_v128_changelog_and_version_notes():
+    bot = _read("TurboSparx/app/turbosparx_bot.py")
+    assert bot.count('APP_VERSION = "1.2.8"') == 1
+    start = bot.index('"1.2.8": [')
+    end = bot.index('"1.2.7": [', start)
+    notes = bot[start:end]
+    assert notes.count("\n        \"") == 6
+    for phrase in (
+        "Download Installer",
+        "ASCII background",
+        "Provider logos",
+        "borderless",
+        "Uses Windows Task Scheduler for every enabled run.",
+        "Up to date",
+    ):
+        assert phrase.lower() in notes.lower(), phrase
+
+
+def test_landing_download_and_github_buttons_stay_locked_until_countdown_ends():
+    html = _index()
+    dl_tag = html[html.index('<button id="dl-btn"'):]
+    dl_tag = dl_tag[:dl_tag.index(">") + 1]
+    assert 'disabled aria-disabled="true"' in dl_tag
+
+    github_tag = html[html.index('<a id="github-btn"'):]
+    github_tag = github_tag[:github_tag.index(">") + 1]
+    assert 'data-href="https://github.com/x3studios/home"' in github_tag
+    assert 'aria-disabled="true"' in github_tag
+    assert 'tabindex="-1"' in github_tag
+    assert " href=" not in github_tag
+
+    style_start = html.index(".btn-github:hover")
+    style = html[style_start:html.index("INTERACTIVE MINI-FAQ TABS", style_start)]
+    assert '.btn-primary:disabled,' in style
+    assert '.btn-github[aria-disabled="true"] {' in style
+    for needle in ("cursor: not-allowed;", "opacity: 0.46;", "filter: grayscale(1);"):
+        assert needle in style, needle
+    assert "html[data-theme] .btn-primary:disabled" not in style
+
+    # Only the countdown tick unlocks the controls, and only once diff <= 0.
+    assert html.count("setReleaseLocked(false);") == 1
+    tick_start = html.index("function tick()")
+    tick_body = html[tick_start:html.index("function armExactUnlockTimer", tick_start)]
+    unlock_at = tick_body.index("setReleaseLocked(false);")
+    assert unlock_at > tick_body.index("if (diff <= 0)")
+    assert unlock_at < tick_body.index("const sec = Math.floor(diff / 1000);")
+    assert tick_body.count("setReleaseLocked(true);") == 1
+    assert tick_body.index("setReleaseLocked(true);") > tick_body.index("if (diff <= 0)")
+    assert tick_body.index("setReleaseLocked(true);") < tick_body.index("const sec = Math.floor(diff / 1000);")
+
+    # The hidden fireworks test shortcut only starts confetti and never unlocks.
+    shortcut_start = html.index("const isCtrlQ =")
+    shortcut = html[shortcut_start:html.index("/* =========================================================", shortcut_start)]
+    assert "startConfetti();" in shortcut
+    assert "setReleaseLocked" not in shortcut
+    assert "releaseControlsUnlocked" not in shortcut
+
+    # Confetti code has no reference to the release lock at all.
+    confetti_start = html.index("1b. RELEASE CONFETTI")
+    confetti_end = html.index("2. COUNTDOWN", confetti_start)
+    confetti = html[confetti_start:confetti_end]
+    assert "setReleaseLocked" not in confetti
+    assert "releaseControlsUnlocked" not in confetti
+
+    # Both controls block activation while locked and work normally after unlock.
+    lock_fn = html[html.index("function setReleaseLocked(locked)"):html.index("async function resolveLatestStableZipUrl()")]
+    assert 'githubBtn.removeAttribute("href");' in lock_fn
+    assert 'githubBtn.setAttribute("aria-disabled", "true");' in lock_fn
+    assert 'githubBtn.setAttribute("href", githubBtn.getAttribute("data-href") || "https://github.com/x3studios/home");' in lock_fn
+    assert 'githubBtn.setAttribute("aria-disabled", "false");' in lock_fn
+    assert "githubBtn.removeAttribute(\"tabindex\");" in lock_fn
+    assert "applyDownloadButtonState();" in lock_fn
+    assert "dlBtn.disabled = locked || downloadBusy;" in html
+    github_click = html[html.index('githubBtn.addEventListener("click"'):]
+    assert "if (!releaseControlsUnlocked" in github_click[:260]
+    assert "event.preventDefault();" in github_click[:320]
+    dl_click = html[html.index('dlBtn.addEventListener("click"'):]
+    assert "if (dlBtn.disabled) return;" in dl_click[:120]
+    assert "if (!releaseControlsUnlocked) return;" in dl_click[:240]
+
+
+def test_ascii_background_uses_precomputed_waves_and_sprite_atlas_without_per_cell_text():
+    ui = _ui()
+    start = ui.index("  const asciiEngine = (() => {")
+    end = ui.index("  function cleanBrandLogo(img)", start)
+    engine = ui[start:end]
+
+    for needle in (
+        "const MIN_GLYPH_IDX = 3;",
+        "const CELL_W = 16;",
+        "const CELL_H = 20;",
+        "const POINTER_RADIUS = 245;",
+        "const FRAME_MS = 50;",
+        "const ALPHA_LEVELS = 29;",
+        "let colWave = null;",
+        "let rowWave = null;",
+        "let diagWave = null;",
+        "function buildAtlas(isInverted) {",
+        "sheet.width = count * CELL_W;",
+        "sheet.height = ALPHA_LEVELS * CELL_H;",
+        "octx.fillText(glyphs[MIN_GLYPH_IDX + gi], gi * CELL_W, level * CELL_H);",
+        "colWave = new Float64Array(cols);",
+        "rowWave = new Float64Array(rows);",
+        "diagWave = new Float64Array(cols + rows);",
+        "for (let c = 0; c < cols; c++) colWave[c] = Math.sin(c * 0.16 + t * 1.3);",
+        "for (let r = 0; r < rows; r++) rowWave[r] = Math.cos(r * 0.21 - t * 0.9);",
+        "for (let k = 0, n = cols + rows; k < n; k++) diagWave[k] = Math.sin(k * 0.11 + t * 0.7);",
+        "cMin = Math.max(0, Math.floor((pointerX - POINTER_RADIUS) / CELL_W));",
+        "cMax = Math.min(cols - 1, Math.ceil((pointerX + POINTER_RADIUS) / CELL_W));",
+        "rMin = Math.max(0, Math.floor((pointerY - POINTER_RADIUS) / CELL_H));",
+        "rMax = Math.min(rows - 1, Math.ceil((pointerY + POINTER_RADIUS) / CELL_H));",
+        "if (document.hidden) return;",
+        "resizeTimer = setTimeout(resize, 120);",
+        "document.addEventListener('visibilitychange', () => {",
+        "if (!document.hidden) lastDraw = 0;",
+        "ctx.drawImage(",
+    ):
+        assert needle in engine, needle
+
+    draw_fn = engine[engine.index("function draw(ts) {"):engine.index("window.addEventListener('resize'")]
+    assert "fillText" not in draw_fn
+    assert "ctx.font" not in draw_fn
+    assert "ctx.fillStyle" not in draw_fn
+    assert "requestAnimationFrame(draw)" in draw_fn
+    assert "const rowCos = rowWave[r];" in draw_fn
+    assert "let v = (colWave[c] + rowCos + diagWave[c + r]) * 0.333;" in draw_fn
+    assert "devicePixelRatio" not in engine
+    # Pointer-distance math only runs inside the pointer's bounding box.
+    assert "if (rowPointerActive && c >= cMin && c <= cMax) {" in draw_fn
+    assert "if (pointerActive) {" in draw_fn
+
+
+def test_provider_logos_are_full_colour_and_stale_icons_refresh_automatically():
+    icons = TURBOSPARX / "icons"
+    expected_colours = {
+        "provider-gemini.svg": ("#4285F4", "#F4AF4C", "gradient"),
+        "provider-openai.svg": ('fill="#FFFFFF"',),
+        "provider-deepseek.svg": ("#4D6BFE", "gradient"),
+        "provider-claude.svg": ("#D97757",),
+    }
+    for name, markers in expected_colours.items():
+        svg = (icons / name).read_text(encoding="utf-8")
+        for marker in markers:
+            assert marker in svg, (name, marker)
+
+    ui = _ui()
+    for provider in ("gemini", "openai", "deepseek", "claude"):
+        assert f"--provider-image:url('/icons/provider-{provider}.svg?v=2');" in ui
+    assert "url('/icons/provider-gemini.svg?v=2')" in ui
+    assert "url('/icons/provider-gemini.svg')" not in ui
+    assert "url('/icons/provider-openai.svg')" not in ui
+    assert "url('/icons/provider-deepseek.svg')" not in ui
+    assert "url('/icons/provider-claude.svg')" not in ui
+
+    bot = _read("TurboSparx/app/turbosparx_bot.py")
+    icon_handler = bot[bot.index('elif self.path.startswith("/icons/"):'):]
+    icon_handler = icon_handler[:icon_handler.index("elif self.path == \"/api/state\":")]
+    assert 'self.send_header("Cache-Control", "no-store")' in icon_handler
+    assert icon_handler.index('self.send_header("Cache-Control", "no-store")') < icon_handler.index("self.wfile.write(raw)")
+
+    downloader = _read("TurboSparx/launcher/download_icons.ps1")
+    for needle in (
+        "function Test-IconContent([string]$Name, [string]$Text) {",
+        "function Test-IconFile([string]$Path, [string]$Name) {",
+        "return (Test-IconContent $Name $text)",
+        "Test-IconContent $name $text",
+        "'provider-gemini.svg' { return ($Text -match '#4285F4' -and $Text -match '#F4AF4C' -and $Text -match 'gradient') }",
+        "'provider-openai.svg' { return ($Text -match 'fill=\"#FFFFFF\"') }",
+        "'provider-deepseek.svg' { return ($Text -match '#4D6BFE' -and $Text -match 'gradient') }",
+        "'provider-claude.svg' { return ($Text -match '#D97757') }",
+        "TurboSparx-Setup/1.2.8",
+    ):
+        assert needle in downloader, needle
+    assert "Test-IconFile (Join-Path $TargetDir $name) $name" in downloader
+
+    run_bat = _read("TurboSparx/run.bat")
+    fast_start = run_bat.index("rem Fast launch:")
+    fast_end = run_bat.index("\n:normal_setup", fast_start)
+    fast_path = run_bat[fast_start:fast_end]
+    assert 'findstr /c:"icons-v2" "%READY_STAMP%" >nul 2>&1' in fast_path
+    assert "if errorlevel 1 goto :normal_setup" in fast_path
+    assert fast_path.index('findstr /c:"icons-v2"') < fast_path.index('if errorlevel 1 goto :normal_setup')
+    assert '> "%READY_STAMP%" echo ready icons-v2' in run_bat
+
+
+def test_available_model_rows_and_tags_are_borderless_soft_pills():
+    ui = _ui()
+    base_start = ui.index("  .model-opt, .model-manager-panel .model-opt {")
+    base_end = ui.index("  .model-opt .model-order-num {", base_start)
+    base = ui[base_start:base_end]
+    assert "border:0 !important;" in base
+    assert "border:1px solid" not in base
+    assert "box-shadow:none !important;" in base
+    assert ".model-opt:hover { background:var(--surface-hover) !important; border:0 !important;" in base
+    assert "box-shadow:inset 3px 0 0 var(--indigo) !important;" in base
+
+    theme_start = ui.index("  html[data-theme] .model-opt, html[data-theme] .model-manager-panel .model-opt {")
+    theme_end = ui.index("  html[data-theme] .model-opt .model-order-num {", theme_start)
+    theme = ui[theme_start:theme_end]
+    assert "border:0 !important;" in theme
+    assert "border:1px solid" not in theme
+    assert "box-shadow:none !important;" in theme
+    assert "html[data-theme] .model-opt:hover { background:#1b1b1b !important; border:0 !important;" in theme
+    assert "html[data-theme] .model-opt.selected { background:#202020 !important; border:0 !important; box-shadow:inset 3px 0 0 #e8e8e8 !important; }" in theme
+
+    for needle in (
+        ".model-opt .model-tag { display:inline-flex; align-items:center; padding:2px 7px; border:0; border-radius:5px;",
+        ".model-opt .model-tier { display:inline-flex !important; align-items:center; width:auto !important; margin:0 !important; padding:2px 7px !important; border:0 !important; border-radius:5px !important;",
+        ".model-selected-badge { display:none; align-items:center; padding:3px 8px; border:0; border-radius:5px;",
+        ".model-note.model-empty { display:flex !important; align-items:center; justify-content:center; width:100%; min-height:78px; padding:16px !important; border:0 !important; border-radius:10px !important;",
+        "html[data-theme] .model-opt .model-tag { background:#1d1d1d !important; border:0 !important;",
+        "html[data-theme] .model-opt .model-tier { border-radius:5px !important;",
+        "html[data-theme] .model-opt .model-tier.tier-free { color:#d2d2d2 !important; background:#1e1e1e !important; border:0 !important; }",
+        "html[data-theme] .model-opt .model-tier.tier-paid { color:#f2f2f2 !important; background:#2a2a2a !important; border:0 !important; }",
+        "html[data-theme] .model-selected-badge { background:#2a2a2a !important; color:#ededed !important; border:0 !important;",
+        "html[data-theme] .model-note.model-empty { background:#101010 !important; border:0 !important; border-radius:8px !important;",
+    ):
+        assert needle in ui, needle
+    assert "border:1px dashed #363636" not in base
+    assert "border:1px dashed #363636" not in theme
+
+
+def test_schedule_footer_uses_new_task_scheduler_wording():
+    ui = _ui()
+    assert '<div class="schedule-foot-note">Uses Windows Task Scheduler for every enabled run.</div>' in ui
+    assert "Saving updates Windows Task Scheduler for every enabled run." not in ui
+    assert ui.count("Uses Windows Task Scheduler for every enabled run.") == 1
+
+
+def test_up_to_date_header_notice_is_subtle_gold_disabled_and_only_when_current():
+    ui = _ui()
+    assert ".update-header-notice.is-current { color:#d9c26d; }" in ui
+    assert "html[data-theme] .update-header-notice.is-current { color:#d9c26d !important; }" in ui
+    assert "noticeText = 'Up to date \\u00b7 v' + (state.version || latest);" in ui
+    assert "noticeTitle = 'TurboSparx is up to date on v' + (state.version || latest);" in ui
+    assert "noticeClass = 'update-header-notice is-current';" in ui
+    assert "noticeDisabled = true;" in ui
+    render_fn = ui[ui.index("  function renderUpdateUI() {"):ui.index("  async function refreshUpdateState()")]
+    assert "const upToDate = Boolean(" in render_fn
+    assert "u.checked && !u.checking && !u.applying && !u.restarting && !ready && !available" in render_fn
+    assert "&& !u.error && u.status !== 'error'" in render_fn
+    assert "} else if (upToDate) {" in render_fn
+    assert "noticeHidden = false;" in render_fn
+    assert "noticeTitle = 'TurboSparx is up to date on v' + (state.version || latest);" in render_fn
+    assert "notice.hidden = false;" not in render_fn
+
+    node = shutil.which("node")
+    if not node:
+        pytest.skip("Node.js is required for the offline update-notice render simulation")
+
+    runner = """
+const fs = require('fs');
+const vm = require('vm');
+const payload = JSON.parse(fs.readFileSync(process.argv[2], 'utf8'));
+const results = {};
+for (const spec of payload.specs) {
+  const nodes = {};
+  function node(id) {
+    if (!nodes[id]) nodes[id] = { hidden: false, disabled: false, className: '', textContent: '', title: '', innerHTML: '', checked: false, attrs: {}, setAttribute: function (name, value) { this.attrs[name] = value; } };
+    return nodes[id];
+  }
+  const sandbox = {
+    document: { getElementById: node },
+    state: JSON.parse(JSON.stringify(spec.state)),
+    setFeedbackMessage: function () {},
+  };
+  vm.createContext(sandbox);
+  vm.runInContext(payload.source, sandbox);
+  const notice = nodes['update-header-notice'];
+  results[spec.key] = {
+    hidden: notice.hidden,
+    disabled: notice.disabled,
+    className: notice.className,
+    textContent: notice.textContent,
+    title: notice.title,
+    statusText: (nodes['update-status-text'] || {}).textContent || '',
+  };
+}
+fs.writeFileSync(process.argv[3], JSON.stringify(results));
+"""
+    base_update = {
+        "checked": False,
+        "checking": False,
+        "applying": False,
+        "restarting": False,
+        "ready": False,
+        "available": False,
+        "error": "",
+        "status": "",
+        "latest_version": "",
+        "progress_phase": "",
+        "progress_percent": 0,
+        "downloaded_bytes": 0,
+        "total_bytes": 0,
+        "message": "",
+    }
+    specs = [
+        {
+            "key": "current",
+            "state": {
+                "version": "1.2.8",
+                "autoUpdate": True,
+                "update": {**base_update, "checked": True, "status": "up_to_date", "latest_version": "1.2.8"},
+            },
+        },
+        {
+            "key": "available",
+            "state": {
+                "version": "1.2.8",
+                "autoUpdate": True,
+                "update": {**base_update, "checked": True, "available": True, "status": "available", "latest_version": "1.2.9"},
+            },
+        },
+        {
+            "key": "unchecked",
+            "state": {"version": "1.2.8", "autoUpdate": True, "update": dict(base_update)},
+        },
+        {
+            "key": "checking",
+            "state": {
+                "version": "1.2.8",
+                "autoUpdate": True,
+                "update": {**base_update, "checking": True, "status": "checking"},
+            },
+        },
+        {
+            "key": "error",
+            "state": {
+                "version": "1.2.8",
+                "autoUpdate": True,
+                "update": {**base_update, "checked": True, "status": "error", "error": "offline"},
+            },
+        },
+    ]
+    source = ui[ui.index("  function renderUpdateUI() {"):ui.index("  async function refreshUpdateState()")] + "\nrenderUpdateUI();"
+    with tempfile.TemporaryDirectory(prefix="ts_v128_update_") as tmp:
+        tmpdir = Path(tmp)
+        runner_path = tmpdir / "runner.js"
+        payload_path = tmpdir / "payload.json"
+        out_path = tmpdir / "out.json"
+        runner_path.write_text(runner, encoding="utf-8")
+        payload_path.write_text(json.dumps({"source": source, "specs": specs}), encoding="utf-8")
+        completed = subprocess.run(
+            [node, str(runner_path), str(payload_path), str(out_path)],
+            capture_output=True,
+            text=True,
+            timeout=60,
+            check=False,
+        )
+        assert completed.returncode == 0, completed.stdout + completed.stderr
+        results = json.loads(out_path.read_text(encoding="utf-8"))
+
+    current = results["current"]
+    assert current["hidden"] is False
+    assert current["disabled"] is True
+    assert current["className"] == "update-header-notice is-current"
+    assert current["textContent"] == "Up to date \u00b7 v1.2.8"
+    assert current["title"] == "TurboSparx is up to date on v1.2.8"
+
+    available = results["available"]
+    assert available["hidden"] is False
+    assert available["disabled"] is False
+    assert available["className"] == "update-header-notice"
+    assert "Update available (v1.2.9)" in available["textContent"]
+
+    for key in ("unchecked", "checking", "error"):
+        item = results[key]
+        assert item["hidden"] is True, key
+        assert item["className"] == "update-header-notice", key
+        assert item["textContent"] == "", key
+        assert item["disabled"] is True, key

@@ -35,20 +35,20 @@ def _flat(text: str) -> str:
 
 
 def test_v120_version_pins_and_docs():
-    assert 'version = "1.2.7"' in _read("pyproject.toml")
+    assert 'version = "1.2.8"' in _read("pyproject.toml")
     bot = _read("TurboSparx/app/turbosparx_bot.py")
-    assert bot.count('APP_VERSION = "1.2.7"') == 1
-    assert "TurboSparx-Setup/1.2.7" in _read("TurboSparx/launcher/download_icons.ps1")
+    assert bot.count('APP_VERSION = "1.2.8"') == 1
+    assert "TurboSparx-Setup/1.2.8" in _read("TurboSparx/launcher/download_icons.ps1")
 
     for path in (
         "TurboSparx/README.txt",
         "TurboSparx/launcher/README.txt",
         "TurboSparx/launcher/INSTALLER_FILES.txt",
     ):
-        assert "TurboSparx [v1.2.7]" in _read(path), path
+        assert "TurboSparx [v1.2.8]" in _read(path), path
 
     github = _read("README.md")
-    assert "v1.2.7" in github
+    assert "v1.2.8" in github
     for phrase in (
         "provider's logo",
         "Discord",
@@ -74,7 +74,7 @@ def test_package_readme_stays_short_ascii_and_mentions_v120_behaviour():
     assert len(raw.splitlines()) <= 60
     assert raw.count(b"\r\n") == raw.count(b"\n")
     text = raw.decode("ascii")
-    assert "TurboSparx [v1.2.7] - Quick Start" in text
+    assert "TurboSparx [v1.2.8] - Quick Start" in text
     for phrase in (
         "provider logos",
         "installed automatically when TurboSparx opens",
@@ -144,12 +144,16 @@ def test_usage_empty_state_is_rendered_once_and_history_adds_rows_only():
     assert "usage-history-empty" not in script
 
 
-def test_update_ui_hides_up_to_date_text_and_prompts_are_yellow():
+def test_update_ui_shows_gold_up_to_date_label_and_prompts_are_yellow():
     ui = _ui()
-    # No grey "up to date" label or message is rendered anywhere.
-    assert "Up to date" not in ui
-    assert "upToDate" not in ui
-    assert "TurboSparx is up to date" not in ui
+    # A subtle gold, non-clickable "Up to date · vX" label is rendered in the
+    # header once a check confirms nothing is pending; actionable prompts stay yellow.
+    assert "Up to date" in ui
+    assert "upToDate" in ui
+    assert "noticeText = 'Up to date \\u00b7 v' + (state.version || latest);" in ui
+    assert "noticeClass = 'update-header-notice is-current';" in ui
+    assert "html[data-theme] .update-header-notice.is-current { color:#d9c26d !important; }" in ui
+    assert "TurboSparx is up to date on v" in ui
     assert "noticeText = 'Update available (v' + latest + ') \\u2014 click to download';" in ui
     assert "noticeText = 'Update ready (v' + latest + ') \\u2014 click to restart & install';" in ui
     assert "notice.hidden = noticeHidden;" in ui
@@ -231,6 +235,7 @@ def test_provider_logos_exist_and_are_wired_into_setup_settings_dashboard_and_st
         "provider-gemini.svg": "M11.04 19.32",
         "provider-openai.svg": "M22.2819 9.8211",
         "provider-deepseek.svg": "M23.748 4.651",
+        "provider-claude.svg": "m4.7144 15.9555",
     }
     for name, path_prefix in expected.items():
         svg = (TURBOSPARX / "icons" / name).read_text(encoding="utf-8")
@@ -242,14 +247,15 @@ def test_provider_logos_exist_and_are_wired_into_setup_settings_dashboard_and_st
         ".provider-logo {",
         "width:18px; height:18px;",
         "background-image:var(--provider-image);",
-        ".provider-logo-gemini { --provider-image:url('/icons/provider-gemini.svg'); }",
-        ".provider-logo-openai { --provider-image:url('/icons/provider-openai.svg'); }",
-        ".provider-logo-deepseek { --provider-image:url('/icons/provider-deepseek.svg'); }",
+        ".provider-logo-gemini { --provider-image:url('/icons/provider-gemini.svg?v=2'); }",
+        ".provider-logo-openai { --provider-image:url('/icons/provider-openai.svg?v=2'); }",
+        ".provider-logo-deepseek { --provider-image:url('/icons/provider-deepseek.svg?v=2'); }",
+        ".provider-logo-claude { --provider-image:url('/icons/provider-claude.svg?v=2'); }",
         ".provider-select-trigger {",
         "html[data-theme] .provider-select-wrap #f-provider { padding-left:10px !important; }",
         "id=\"provider-select-menu\"",
         "data-provider=\"gemini\"",
-        "url('/icons/provider-gemini.svg')",
+        "url('/icons/provider-gemini.svg?v=2')",
         '<span id="key-provider-logo" class="provider-logo provider-logo-gemini" aria-hidden="true"></span>',
         '<span id="f-provider-logo" class="provider-logo provider-logo-gemini" aria-hidden="true"></span>',
         '<button class="setup-provider-btn active" type="button" data-setup-provider="gemini"><span class="provider-logo provider-logo-gemini" aria-hidden="true"></span>Google Gemini <small>Recommended</small></button>',
@@ -271,7 +277,7 @@ def test_provider_logos_exist_and_are_wired_into_setup_settings_dashboard_and_st
     downloader = _read("TurboSparx/launcher/download_icons.ps1")
     for name in expected:
         assert f"'{name}'," in downloader, name
-    assert "TurboSparx-Setup/1.2.7" in downloader
+    assert "TurboSparx-Setup/1.2.8" in downloader
     assert "Simple Icons" in _read("TurboSparx/icons/README.txt")
 
 

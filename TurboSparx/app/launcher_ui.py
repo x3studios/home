@@ -827,7 +827,7 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
   .dashboard-ai-provider { margin-top:5px; font-size:12px; color:var(--muted); display:flex; align-items:center; gap:6px; }
   #dashboard-ai-provider::before {
     content:""; display:inline-block; flex:0 0 14px; width:14px; height:14px;
-    background-image:var(--provider-image,url('/icons/provider-gemini.svg'));
+    background-image:var(--provider-image,url('/icons/provider-gemini.svg?v=2'));
     background-repeat:no-repeat; background-position:center; background-size:contain;
   }
   .status-chip { display:inline-flex; flex:none; padding:5px 9px; border-radius:999px; font-size:9px; font-weight:700; letter-spacing:.2px; }
@@ -1047,16 +1047,17 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
   .model-opt, .model-manager-panel .model-opt {
     display:flex !important; align-items:center !important; justify-content:flex-start !important;
     gap:11px !important; width:100%; min-height:50px !important; padding:9px 12px !important;
-    border:1px solid var(--ts-line) !important; border-radius:10px !important;
-    background:color-mix(in srgb,var(--card) 72%,transparent) !important;
+    border:0 !important; border-radius:10px !important;
+    background:color-mix(in srgb,var(--surface) 72%,transparent) !important;
     color:var(--text) !important; cursor:pointer; transform:none !important; text-align:left;
-    transition:background .15s ease,border-color .15s ease !important;
-  }
-  .model-opt:hover { background:var(--surface-hover) !important; border-color:color-mix(in srgb,var(--indigo) 28%,var(--ts-line)) !important; transform:none !important; }
-  .model-opt.selected {
-    background:color-mix(in srgb,var(--indigo) 10%,var(--card)) !important;
-    border-color:color-mix(in srgb,var(--indigo) 62%,var(--ts-line)) !important;
     box-shadow:none !important;
+    transition:background .15s ease !important;
+  }
+  .model-opt:hover { background:var(--surface-hover) !important; border:0 !important; transform:none !important; }
+  .model-opt.selected {
+    background:color-mix(in srgb,var(--indigo) 12%,var(--surface)) !important;
+    border:0 !important;
+    box-shadow:inset 3px 0 0 var(--indigo) !important;
   }
   .model-opt .model-order-num {
     display:inline-flex !important; align-items:center; justify-content:center; flex:0 0 26px !important;
@@ -1068,14 +1069,14 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
   .model-opt .model-copy { display:flex; flex-direction:column; align-items:flex-start; gap:4px; flex:1; min-width:0; }
   .model-opt .model-name { display:block; max-width:100%; margin:0 !important; font-size:12.5px !important; font-weight:650 !important; line-height:1.25; color:var(--text) !important; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
   .model-meta { display:flex; align-items:center; gap:5px; flex-wrap:wrap; }
-  .model-opt .model-tag { display:inline-flex; align-items:center; padding:2px 7px; border-radius:6px; background:var(--surface); color:var(--muted) !important; font-size:9px !important; font-weight:650; line-height:1.35; }
+  .model-opt .model-tag { display:inline-flex; align-items:center; padding:2px 7px; border:0; border-radius:5px; background:var(--surface); color:var(--muted) !important; font-size:9px !important; font-weight:650; line-height:1.35; }
   .model-opt .model-tag.tag-vision { color:color-mix(in srgb,var(--mint) 80%,var(--text)) !important; background:color-mix(in srgb,var(--mint) 12%,var(--surface)); }
-  .model-opt .model-tier { display:inline-flex !important; align-items:center; width:auto !important; margin:0 !important; padding:2px 7px !important; border-radius:6px !important; font-size:9px !important; font-weight:700 !important; line-height:1.35 !important; }
+  .model-opt .model-tier { display:inline-flex !important; align-items:center; width:auto !important; margin:0 !important; padding:2px 7px !important; border:0 !important; border-radius:5px !important; font-size:9px !important; font-weight:700 !important; line-height:1.35 !important; }
   .model-opt .model-tier.tier-free { color:#6bd586 !important; background:rgba(107,213,134,.13) !important; }
   .model-opt .model-tier.tier-paid { color:#f2cf76 !important; background:rgba(242,207,118,.13) !important; }
-  .model-selected-badge { display:none; align-items:center; padding:3px 8px; border-radius:6px; background:color-mix(in srgb,var(--indigo) 17%,transparent); color:var(--indigo); font-size:9px; font-weight:700; letter-spacing:.25px; white-space:nowrap; }
+  .model-selected-badge { display:none; align-items:center; padding:3px 8px; border:0; border-radius:5px; background:color-mix(in srgb,var(--indigo) 17%,transparent); color:var(--indigo); font-size:9px; font-weight:700; letter-spacing:.25px; white-space:nowrap; }
   .model-opt.selected .model-selected-badge { display:inline-flex; }
-  .model-note.model-empty { display:flex !important; align-items:center; justify-content:center; width:100%; min-height:78px; padding:16px !important; border:1px dashed var(--ts-line); border-radius:10px; background:color-mix(in srgb,var(--surface) 35%,transparent); text-align:center; line-height:1.5; }
+  .model-note.model-empty { display:flex !important; align-items:center; justify-content:center; width:100%; min-height:78px; padding:16px !important; border:0 !important; border-radius:10px !important; background:color-mix(in srgb,var(--surface) 55%,transparent) !important; text-align:center; line-height:1.5; }
 
   @media (max-width:560px) {
     .profile-item { grid-template-columns:36px minmax(0,1fr); }
@@ -1130,10 +1131,10 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
     background-repeat:no-repeat; background-position:center; background-size:contain;
     background-color:transparent;
   }
-  .provider-logo-gemini { --provider-image:url('/icons/provider-gemini.svg'); }
-  .provider-logo-openai { --provider-image:url('/icons/provider-openai.svg'); }
-  .provider-logo-deepseek { --provider-image:url('/icons/provider-deepseek.svg'); }
-  .provider-logo-claude { --provider-image:url('/icons/provider-claude.svg'); }
+  .provider-logo-gemini { --provider-image:url('/icons/provider-gemini.svg?v=2'); }
+  .provider-logo-openai { --provider-image:url('/icons/provider-openai.svg?v=2'); }
+  .provider-logo-deepseek { --provider-image:url('/icons/provider-deepseek.svg?v=2'); }
+  .provider-logo-claude { --provider-image:url('/icons/provider-claude.svg?v=2'); }
   .provider-select-wrap { position:relative; display:block; width:100%; }
   .provider-native-select {
     position:absolute !important; width:1px !important; height:1px !important;
@@ -1867,23 +1868,24 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
   }
   html[data-theme] .model-opt, html[data-theme] .model-manager-panel .model-opt {
     display:flex !important; align-items:center !important; gap:11px !important;
-    background:#0a0a0a !important; border:1px solid #2a2a2a !important; border-radius:0 !important;
+    background:#101010 !important; border:0 !important; border-radius:8px !important;
     min-height:48px !important; padding:8px 12px !important; cursor:pointer !important; text-align:left !important; flex:0 0 auto !important;
+    box-shadow:none !important;
   }
-  html[data-theme] .model-opt:hover { background:#1a1a1a !important; border-color:#484848 !important; transform:none !important; }
-  html[data-theme] .model-opt.selected { background:rgba(220,220,220,.07) !important; border-color:rgba(220,220,220,.5) !important; box-shadow:inset 2px 0 0 #e0e0e0 !important; }
+  html[data-theme] .model-opt:hover { background:#1b1b1b !important; border:0 !important; transform:none !important; }
+  html[data-theme] .model-opt.selected { background:#202020 !important; border:0 !important; box-shadow:inset 3px 0 0 #e8e8e8 !important; }
   html[data-theme] .model-opt .model-order-num { background:transparent !important; color:#808080 !important; border-radius:0 !important; font-family:var(--mono) !important; font-size:10px !important; min-width:18px !important; }
   html[data-theme] .model-copy { flex:1 1 auto; min-width:0; display:flex; flex-direction:column; gap:4px; }
   html[data-theme] .model-opt .model-name { font-size:12.5px !important; font-weight:500 !important; color:#f5f5f5 !important; }
   html[data-theme] .model-opt .model-meta { display:flex !important; align-items:center !important; gap:5px !important; margin:0 !important; }
-  html[data-theme] .model-opt .model-tag { background:#141414 !important; border:1px solid #2a2a2a !important; color:#959595 !important; border-radius:0 !important; font-family:var(--sans) !important; font-size:10.5px !important; letter-spacing:0 !important; padding:1px 6px !important; margin:0 !important; }
-  html[data-theme] .model-opt .model-tag.tag-vision { color:#ffffff !important; background:rgba(255,255,255,.06) !important; border-color:rgba(255,255,255,.22) !important; }
-  html[data-theme] .model-opt .model-tier { border-radius:0 !important; font-family:var(--sans) !important; font-size:10.5px !important; letter-spacing:0 !important; padding:1px 6px !important; margin:0 !important; border:1px solid transparent !important; background:transparent !important; }
-  html[data-theme] .model-opt .model-tier.tier-free { color:#ffffff !important; background:rgba(255,255,255,.06) !important; border-color:rgba(255,255,255,.22) !important; }
-  html[data-theme] .model-opt .model-tier.tier-paid { color:#f2f2f2 !important; background:rgba(255,255,255,.06) !important; border-color:rgba(255,255,255,.2) !important; }
-  html[data-theme] .model-selected-badge { background:rgba(220,220,220,.1) !important; color:#e0e0e0 !important; border:1px solid rgba(220,220,220,.3) !important; border-radius:0 !important; font-family:var(--sans) !important; font-size:10.5px !important; letter-spacing:0 !important; text-transform:none !important; padding:2px 7px !important; font-weight:500 !important; }
+  html[data-theme] .model-opt .model-tag { background:#1d1d1d !important; border:0 !important; color:#9a9a9a !important; border-radius:5px !important; font-family:var(--sans) !important; font-size:10.5px !important; letter-spacing:0 !important; padding:2px 7px !important; margin:0 !important; }
+  html[data-theme] .model-opt .model-tag.tag-vision { color:#e8e8e8 !important; background:#262626 !important; border:0 !important; }
+  html[data-theme] .model-opt .model-tier { border-radius:5px !important; font-family:var(--sans) !important; font-size:10.5px !important; letter-spacing:0 !important; padding:2px 7px !important; margin:0 !important; border:0 !important; background:#1d1d1d !important; }
+  html[data-theme] .model-opt .model-tier.tier-free { color:#d2d2d2 !important; background:#1e1e1e !important; border:0 !important; }
+  html[data-theme] .model-opt .model-tier.tier-paid { color:#f2f2f2 !important; background:#2a2a2a !important; border:0 !important; }
+  html[data-theme] .model-selected-badge { background:#2a2a2a !important; color:#ededed !important; border:0 !important; border-radius:5px !important; font-family:var(--sans) !important; font-size:10.5px !important; letter-spacing:0 !important; text-transform:none !important; padding:2px 7px !important; font-weight:500 !important; }
   html[data-theme] .model-opt:not(.selected) .model-selected-badge { display:none !important; }
-  html[data-theme] .model-note.model-empty { background:transparent !important; border:1px dashed #363636 !important; border-radius:0 !important; font-family:var(--sans) !important; font-size:12px !important; padding:14px !important; text-align:center; }
+  html[data-theme] .model-note.model-empty { background:#101010 !important; border:0 !important; border-radius:8px !important; font-family:var(--sans) !important; font-size:12px !important; padding:14px !important; text-align:center; }
   html[data-theme] .cap-action-field { max-width:340px; }
   html[data-theme] .usage-panel {
     background:#0f0f0f !important; border:1px solid #2a2a2a !important; border-radius:0 !important; padding:18px !important;
@@ -2540,9 +2542,10 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
   }
 
   /* Update status in the top-right header, directly to the left of Settings.
-     Hidden when there is nothing to do; yellow and clickable when an update
-     is available (click to download), downloading/staging (shows the exact
-     percentage) or staged (click to restart & install). */
+     Yellow and clickable when an update is available (click to download),
+     downloading/staging (shows the exact percentage) or staged (click to
+     restart & install); shows a subtle gold non-clickable "Up to date · vX"
+     label once a check confirms there is nothing to install. */
   .update-header-notice {
     appearance:none; -webkit-appearance:none;
     display:inline-flex; align-items:center; flex:0 0 auto;
@@ -2554,6 +2557,7 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
   .update-header-notice:not([disabled]):hover { color:#ffe27a; text-decoration:underline; }
   .update-header-notice:focus-visible { outline:2px solid #f5c542; outline-offset:2px; }
   .update-header-notice[disabled] { cursor:default; opacity:.86; }
+  .update-header-notice.is-current { color:#d9c26d; }
   .update-header-notice[hidden] { display:none !important; }
   html[data-theme] .update-header-notice {
     display:inline-flex !important; align-items:center !important; flex:0 0 auto !important;
@@ -2566,6 +2570,7 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
   html[data-theme] .update-header-notice:not([disabled]):hover { color:#ffe27a !important; text-decoration:underline !important; }
   html[data-theme] .update-header-notice:focus-visible { outline:2px solid #f5c542 !important; outline-offset:2px !important; }
   html[data-theme] .update-header-notice[disabled] { cursor:default !important; opacity:.86 !important; }
+  html[data-theme] .update-header-notice.is-current { color:#d9c26d !important; }
   html[data-theme] .update-header-notice[hidden] { display:none !important; }
 
   /* Queue page, resume banner, filters, history list, schedules and shortcuts */
@@ -3320,7 +3325,7 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
                     <div id="schedule-status" class="hint-small" role="status"></div>
                   </div>
                   <div class="schedule-panel-foot">
-                    <div class="schedule-foot-note">Saving updates Windows Task Scheduler for every enabled run.</div>
+                    <div class="schedule-foot-note">Uses Windows Task Scheduler for every enabled run.</div>
                     <button id="btn-save-schedules" class="btn-pill btn-dark" type="button">Save schedules</button>
                   </div>
                 </div>
@@ -3745,10 +3750,26 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
     const canvas = document.getElementById('bg-ascii-canvas');
     const ctx = canvas ? canvas.getContext('2d') : null;
     const glyphs = [' ', '.', '·', ':', '-', '+', '*', '%', '#', '@', '/'];
+    // Glyph indices 0-2 are never reached because cells with norm < 0.28 are
+    // skipped, so the sprite atlas only stores the visible ones.
+    const MIN_GLYPH_IDX = 3;
+    const CELL_W = 16;
+    const CELL_H = 20;
+    const POINTER_RADIUS = 245;
+    const FRAME_MS = 50;
+    const ALPHA_LEVELS = 29; // 0.00 .. 0.28 in 0.01 steps
     let rafId = null;
     let running = false;
     let inverted = false;
     let lastDraw = 0;
+    let resizeTimer = 0;
+    let cols = 0;
+    let rows = 0;
+    let colWave = null;
+    let rowWave = null;
+    let diagWave = null;
+    let atlas = null;
+    let atlasInverted = null;
     let pointerX = window.innerWidth * 0.5;
     let pointerY = window.innerHeight * 0.5;
     let targetPointerX = pointerX;
@@ -3765,70 +3786,138 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
     window.addEventListener('pointerleave', () => { targetPointerStrength = 0; });
     window.addEventListener('blur', () => { targetPointerStrength = 0; });
 
+    // Pre-render every visible glyph at every alpha step once. Each frame then
+    // only blits tiles instead of shaping text and formatting rgba() per cell.
+    function buildAtlas(isInverted) {
+      const count = glyphs.length - MIN_GLYPH_IDX;
+      const sheet = document.createElement('canvas');
+      sheet.width = count * CELL_W;
+      sheet.height = ALPHA_LEVELS * CELL_H;
+      const octx = sheet.getContext('2d');
+      if (!octx) return null;
+      octx.font = '12px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace';
+      octx.textBaseline = 'top';
+      const rgb = isInverted ? '255,255,255' : '18,18,18';
+      for (let level = 0; level < ALPHA_LEVELS; level++) {
+        octx.fillStyle = 'rgba(' + rgb + ',' + (level / 100) + ')';
+        for (let gi = 0; gi < count; gi++) {
+          octx.fillText(glyphs[MIN_GLYPH_IDX + gi], gi * CELL_W, level * CELL_H);
+        }
+      }
+      return sheet;
+    }
+
+    function ensureAtlas() {
+      if (atlas && atlasInverted === inverted) return;
+      atlas = buildAtlas(inverted);
+      atlasInverted = inverted;
+    }
+
     function resize() {
       if (!canvas) return;
-      const dpr = Math.min(window.devicePixelRatio || 1, 2);
-      canvas.width = Math.floor(window.innerWidth * dpr);
-      canvas.height = Math.floor(window.innerHeight * dpr);
-      if (ctx) ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      // The glyph field is a faint background, so a 1x backing store keeps fill
+      // cost low on HiDPI/4K displays without visibly changing the drift.
+      const w = Math.max(1, window.innerWidth);
+      const h = Math.max(1, window.innerHeight);
+      canvas.width = w;
+      canvas.height = h;
+      if (ctx) ctx.setTransform(1, 0, 0, 1, 0, 0);
+      cols = Math.ceil(w / CELL_W) + 1;
+      rows = Math.ceil(h / CELL_H) + 1;
+      colWave = new Float64Array(cols);
+      rowWave = new Float64Array(rows);
+      diagWave = new Float64Array(cols + rows);
     }
 
     function draw(ts) {
       if (!running || !ctx || !canvas) return;
       rafId = requestAnimationFrame(draw);
-      if (ts - lastDraw < 65) return;
+      if (document.hidden) return;
+      if (ts - lastDraw < FRAME_MS) return;
       lastDraw = ts;
+      ensureAtlas();
+      if (!atlas || !colWave || !rowWave || !diagWave) return;
 
       const w = window.innerWidth;
       const h = window.innerHeight;
       ctx.clearRect(0, 0, w, h);
 
-      const cellW = 16;
-      const cellH = 20;
-      const cols = Math.ceil(w / cellW) + 1;
-      const rows = Math.ceil(h / cellH) + 1;
       const t = ts * 0.00055;
+      // One trig call per column, row and diagonal instead of three per cell.
+      for (let c = 0; c < cols; c++) colWave[c] = Math.sin(c * 0.16 + t * 1.3);
+      for (let r = 0; r < rows; r++) rowWave[r] = Math.cos(r * 0.21 - t * 0.9);
+      for (let k = 0, n = cols + rows; k < n; k++) diagWave[k] = Math.sin(k * 0.11 + t * 0.7);
+
       pointerX += (targetPointerX - pointerX) * 0.22;
       pointerY += (targetPointerY - pointerY) * 0.22;
       pointerStrength += (targetPointerStrength - pointerStrength) * 0.14;
+      const pointerActive = pointerStrength > 0.015;
+      let cMin = 0;
+      let cMax = -1;
+      let rMin = 0;
+      let rMax = -1;
+      if (pointerActive) {
+        // Pointer influence is zero outside its radius, so only cells inside
+        // the pointer's bounding box pay for the distance calculation.
+        cMin = Math.max(0, Math.floor((pointerX - POINTER_RADIUS) / CELL_W));
+        cMax = Math.min(cols - 1, Math.ceil((pointerX + POINTER_RADIUS) / CELL_W));
+        rMin = Math.max(0, Math.floor((pointerY - POINTER_RADIUS) / CELL_H));
+        rMax = Math.min(rows - 1, Math.ceil((pointerY + POINTER_RADIUS) / CELL_H));
+      }
 
-      ctx.font = '12px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace';
-      ctx.textBaseline = 'top';
-
+      const glyphCount = glyphs.length;
       for (let r = 0; r < rows; r++) {
+        const rowCos = rowWave[r];
+        const y = r * CELL_H;
+        const rowPointerActive = pointerActive && r >= rMin && r <= rMax;
+        const dy = y + CELL_H * 0.5 - pointerY;
+        const dy2 = dy * dy;
         for (let c = 0; c < cols; c++) {
-          let v = (
-            Math.sin(c * 0.16 + t * 1.3) +
-            Math.cos(r * 0.21 - t * 0.9) +
-            Math.sin((c + r) * 0.11 + t * 0.7)
-          ) * 0.333;
-          const px = c * cellW + cellW * 0.5;
-          const py = r * cellH + cellH * 0.5;
-          const dx = px - pointerX;
-          const dy = py - pointerY;
-          const distance = Math.sqrt(dx * dx + dy * dy);
-          const pointerInfluence = Math.max(0, 1 - distance / 245) * pointerStrength;
+          let v = (colWave[c] + rowCos + diagWave[c + r]) * 0.333;
+          let pointerInfluence = 0;
+          let distance = 0;
+          if (rowPointerActive && c >= cMin && c <= cMax) {
+            const dx = c * CELL_W + CELL_W * 0.5 - pointerX;
+            distance = Math.sqrt(dx * dx + dy2);
+            pointerInfluence = Math.max(0, 1 - distance / POINTER_RADIUS) * pointerStrength;
+          }
           if (pointerInfluence > 0.015) {
             v += Math.sin(distance * 0.045 - t * 5) * 0.38 * pointerInfluence;
           }
           const norm = (v + 1) * 0.5;
           if (norm < 0.28) continue;
-          const idx = Math.min(glyphs.length - 1, Math.floor(norm * glyphs.length));
-          const ch = glyphs[idx];
-          if (ch === ' ') continue;
-          const alpha = (0.06 + norm * 0.18).toFixed(3);
+          let idx = (norm * glyphCount) | 0;
+          if (idx >= glyphCount) idx = glyphCount - 1;
+          if (idx < MIN_GLYPH_IDX) continue;
+          let alpha = 0.06 + norm * 0.18;
           if (pointerInfluence > 0.04) {
-            const lifted = Math.min(0.28, Number(alpha) + pointerInfluence * 0.1).toFixed(3);
-            ctx.fillStyle = inverted ? `rgba(255,255,255,${lifted})` : `rgba(18,18,18,${lifted})`;
-          } else {
-            ctx.fillStyle = inverted ? `rgba(255,255,255,${alpha})` : `rgba(18,18,18,${alpha})`;
+            alpha = Math.min(0.28, alpha + pointerInfluence * 0.1);
           }
-          ctx.fillText(ch, c * cellW, r * cellH);
+          let level = (alpha * 100 + 0.5) | 0;
+          if (level >= ALPHA_LEVELS) level = ALPHA_LEVELS - 1;
+          ctx.drawImage(
+            atlas,
+            (idx - MIN_GLYPH_IDX) * CELL_W,
+            level * CELL_H,
+            CELL_W,
+            CELL_H,
+            c * CELL_W,
+            y,
+            CELL_W,
+            CELL_H
+          );
         }
       }
     }
 
-      window.addEventListener('resize', () => { if (running) resize(); });
+    window.addEventListener('resize', () => {
+      if (!running) return;
+      clearTimeout(resizeTimer);
+      resizeTimer = setTimeout(resize, 120);
+    });
+    document.addEventListener('visibilitychange', () => {
+      if (!document.hidden) lastDraw = 0;
+    });
 
     return {
       start(isInverted) {
@@ -3838,7 +3927,10 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
         if (!running) {
           running = true;
           resize();
+          ensureAtlas();
           rafId = requestAnimationFrame(draw);
+        } else if (atlasInverted !== inverted) {
+          ensureAtlas();
         }
       },
       stop() {
@@ -4375,11 +4467,14 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
     const restarting = Boolean(u.restarting);
     const ready = Boolean(u.ready && !restarting && !applying);
     const available = Boolean(u.available && latest && !ready && !applying && !restarting);
+    const upToDate = Boolean(
+      u.checked && !u.checking && !u.applying && !u.restarting && !ready && !available
+      && !u.error && u.status !== 'error'
+    );
     if (notice) {
-      // Hidden unless there is something actionable: yellow prompts the user
-      // to click to download, shows exact download/staging percentages, and
-      // changes to click to restart & install once staged. There is no
-      // greyed-out "up to date" label at all.
+      // Subtle non-clickable "Up to date · vX" once a check confirms there is
+      // nothing to install; yellow clickable states prompt to download, show
+      // exact staging percentages, or restart & install.
       let noticeText = '';
       let noticeTitle = '';
       let noticeClass = 'update-header-notice';
@@ -4403,6 +4498,11 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
         noticeTitle = 'Download TurboSparx v' + latest + ' now';
         noticeHidden = false;
         noticeDisabled = false;
+      } else if (upToDate) {
+        noticeText = 'Up to date \u00b7 v' + (state.version || latest);
+        noticeTitle = 'TurboSparx is up to date on v' + (state.version || latest);
+        noticeHidden = false;
+        noticeClass = 'update-header-notice is-current';
       }
       notice.hidden = noticeHidden;
       notice.disabled = noticeDisabled;

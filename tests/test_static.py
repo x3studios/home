@@ -90,18 +90,18 @@ def test_readme_matches_repository_layout():
 
 def test_version_and_dependencies_agree_across_sources():
     pyproject = tomllib.loads(_read("pyproject.toml"))
-    assert pyproject["project"]["version"] == "1.2.7"
+    assert pyproject["project"]["version"] == "1.2.8"
     assert pyproject["project"]["dependencies"] == ["google-genai==3.12.0", "playwright==1.66.1"]
     assert pyproject["tool"]["pytest"]["ini_options"]["testpaths"] == ["tests"]
     assert "TurboSparx" in pyproject["tool"]["ruff"]["extend-exclude"]
 
     bot = _read("TurboSparx/app/turbosparx_bot.py")
-    assert bot.count('APP_VERSION = "1.2.7"') == 1
+    assert bot.count('APP_VERSION = "1.2.8"') == 1
     assert 'APP_NAME = f"TurboSparx [v{APP_VERSION}]"' in bot
     assert "latest published stable release" in bot.lower() or "latest GitHub release is not a stable release" in bot
 
     downloader = _read("TurboSparx/launcher/download_icons.ps1")
-    assert "TurboSparx-Setup/1.2.7" in downloader
+    assert "TurboSparx-Setup/1.2.8" in downloader
 
     task = _read("TurboSparx/launcher/run_task.ps1")
     assert "google-genai==3.12.0" in task
@@ -222,7 +222,7 @@ def test_package_readme_is_short_plain_text_and_separate_from_github_readme():
 
     assert package_readme != github_readme
     assert package_readme.strip() != github_readme.strip()
-    assert "TurboSparx [v1.2.7] - Quick Start" in package_readme
+    assert "TurboSparx [v1.2.8] - Quick Start" in package_readme
     assert "HOW TO RUN" in package_readme
     assert "run.bat" in package_readme
     assert "Extract the whole ZIP" in package_readme
@@ -277,7 +277,7 @@ def test_installer_manifest_lists_payload():
             assert f"app/{entry.name}" in manifest, entry.name
 
     readme = _read("TurboSparx/launcher/README.txt")
-    assert "TurboSparx [v1.2.7]" in readme
+    assert "TurboSparx [v1.2.8]" in readme
     assert "download_icons.ps1" in readme
     assert "ensure_folder_name.ps1" in readme
     assert "Queue mode" in readme
@@ -462,7 +462,9 @@ def test_launcher_fills_window_width_without_saved_status_chip():
         '      <button id="btn-settings"'
     ) in ui
     assert "is-up-to-date" not in ui
-    assert "Up to date" not in ui
+    assert "Up to date" in ui
+    assert "upToDate" in ui
+    assert "update-header-notice is-current" in ui
     for required in (
         ".page-content { width:100%; max-width:none; margin:0; }",
         ".page-header {\n    max-width:none;",
@@ -534,17 +536,23 @@ def test_landing_release_date_locked_controls_and_ios_platform():
         ".chip.ios svg",
     ):
         assert needle in html, needle
-    # Download and GitHub are always enabled and clickable, whatever the date.
+    # Download and GitHub start greyed out and inert until the countdown ends.
     github_tag = html[html.index('<a id="github-btn"'):]
     github_tag = github_tag[:github_tag.index(">") + 1]
-    assert 'href="https://github.com/x3studios/home"' in github_tag
-    assert "disabled" not in github_tag and "aria-disabled" not in github_tag
+    assert 'data-href="https://github.com/x3studios/home"' in github_tag
+    assert 'aria-disabled="true"' in github_tag
+    assert 'tabindex="-1"' in github_tag
+    assert " href=" not in github_tag
     dl_tag = html[html.index('<button id="dl-btn"'):]
     dl_tag = dl_tag[:dl_tag.index(">") + 1]
-    assert "disabled" not in dl_tag and "aria-disabled" not in dl_tag
+    assert "disabled" in dl_tag and 'aria-disabled="true"' in dl_tag
     assert ".btn-github.is-locked" not in html
-    assert ".btn-primary:disabled" not in html
-    assert "githubBtn.classList" not in html
+    assert '.btn-primary:disabled,' in html
+    assert '.btn-github[aria-disabled="true"] {' in html
+    assert 'let releaseControlsUnlocked = false;' in html
+    assert "function setReleaseLocked(locked)" in html
+    assert "setReleaseLocked(false);" in html
+    assert "githubBtn.addEventListener(\"click\"" in html
 
 
 def test_sparx_browser_opens_as_normal_maximized_window():
@@ -670,7 +678,7 @@ def test_dashboard_launch_action_sits_under_ai_assistant_without_footer_gap():
     assert "html[data-theme] .validation-hint { text-align:left !important; }" in ui
 
 
-def test_update_ui_prompts_manual_download_and_restart_and_hides_up_to_date():
+def test_update_ui_shows_gold_up_to_date_label_and_prompts_manual_download_and_restart():
     ui = _read("TurboSparx/app/launcher_ui.py")
     for required in (
         'id="update-header-notice"',
@@ -679,6 +687,7 @@ def test_update_ui_prompts_manual_download_and_restart_and_hides_up_to_date():
         "color:#f5c542 !important",
         "html[data-theme] .update-header-notice:not([disabled]):hover { color:#ffe27a !important; text-decoration:underline !important; }",
         "html[data-theme] .update-header-notice[disabled] { cursor:default !important; opacity:.86 !important; }",
+        "html[data-theme] .update-header-notice.is-current { color:#d9c26d !important; }",
         "html[data-theme] .update-header-notice[hidden] { display:none !important; }",
         "function updateProgressText(u, latest, compact)",
         "if (phase === 'downloading') {",
@@ -710,16 +719,24 @@ def test_update_ui_prompts_manual_download_and_restart_and_hides_up_to_date():
         "progress_phase: '', progress_percent: 0, downloaded_bytes: 0, total_bytes: 0",
     ):
         assert required in ui, required
-    assert "Up to date" not in ui
+    assert "Up to date" in ui
+    assert "upToDate" in ui
+    assert "noticeText = 'Up to date \\u00b7 v' + (state.version || latest);" in ui
+    assert "noticeClass = 'update-header-notice is-current';" in ui
     assert "is-up-to-date" not in ui
     assert "Restarting to finish" not in ui
-    # The notice stays hidden until an update is available, applying or staged;
-    # it is never a permanent grey up-to-date label.
+    # The notice stays hidden until a check confirms up to date, or an update
+    # is available, applying, staged or restarting; up to date is a subtle gold
+    # non-clickable label, never a grey permanent chip.
     render_fn = ui[ui.index("function renderUpdateUI()"):ui.index("async function refreshUpdateState()")]
+    assert "const upToDate = Boolean(" in render_fn
+    assert "u.checked && !u.checking && !u.applying && !u.restarting && !ready && !available" in render_fn
+    assert "&& !u.error && u.status !== 'error'" in render_fn
+    assert "let noticeText = '';" in render_fn
     assert "let noticeHidden = true;" in render_fn
     assert "notice.hidden = noticeHidden;" in render_fn
     assert "noticeDisabled = false;" in render_fn
-    assert "u.status === 'up_to_date'" not in render_fn
+    assert "noticeHidden = false;" in render_fn
     assert "notice.hidden = false;" not in render_fn
     # The notice sits directly to the left of the Settings button.
     assert ui.index('id="update-header-notice"') < ui.index('id="btn-settings"')
@@ -985,21 +1002,31 @@ def test_v0974_landing_confetti_and_exact_time_unlock():
     assert "Math.sin(angle) * speed" in burst
     assert "-upSpeed" not in burst
     # Release celebrations are gated to release time through three days after;
-    # download and GitHub never catch up a countdown or block clicks.
+    # only the countdown unlocks Download and GitHub, and the hidden fireworks
+    # test shortcut never touches lock state.
     tick_start = html.index("function tick()")
     tick_body = html[tick_start:html.index("function armExactUnlockTimer", tick_start)]
     assert "startConfetti();" in tick_body
     assert "if (exactUnlockTimer)" in tick_body
     assert "if (!unlocked)" not in html
-    assert 'githubBtn.addEventListener("click"' not in html
+    assert "setReleaseLocked(false);" in tick_body
+    assert "setReleaseLocked(true);" in tick_body
+    shortcut = html[html.index("const isCtrlQ ="):html.index("/* =========================================================", html.index("const isCtrlQ ="))]
+    assert "startConfetti();" in shortcut
+    assert "setReleaseLocked" not in shortcut
+    github_click = html[html.index('githubBtn.addEventListener("click"'):]
+    assert "preventDefault();" in github_click[:400]
+    assert "releaseControlsUnlocked" in github_click[:400]
     dl_click = html[html.index("dlBtn.addEventListener(\"click\""):]
     assert "if (dlBtn.disabled) return;" in dl_click[:120]
-    assert "tick();" not in dl_click[:160]
+    assert "if (!releaseControlsUnlocked) return;" in dl_click[:220]
+    assert "tick();" not in dl_click[:260]
 
-    # The update header notice is an empty hidden button until there is an
-    # actionable update, and it never renders any up-to-date text.
+    # The update header notice shows the subtle gold up-to-date label once a
+    # check confirms the installed version and nothing is pending.
     ui = _read("TurboSparx/app/launcher_ui.py")
-    assert "Up to date" not in ui
+    assert "Up to date" in ui
+    assert "is-current" in ui
     assert "is-up-to-date" not in ui
 
 
@@ -1298,7 +1325,7 @@ def test_v0974_hud_controls_and_bot_feature_surface():
 
 def test_v0974_payload_scripts_and_manifest_cover_new_features():
     manifest = _read("TurboSparx/launcher/INSTALLER_FILES.txt")
-    assert "TurboSparx [v1.2.7]" in manifest
+    assert "TurboSparx [v1.2.8]" in manifest
     for entry in (
         "app/pricing.py",
         "app/pricing.json",
@@ -1410,16 +1437,16 @@ def test_v100_docs_describe_profiles_page_editing():
     assert "latest published **stable** release only" in readme
 
     package = _read("TurboSparx/README.txt")
-    assert "TurboSparx [v1.2.7] - Quick Start" in package
+    assert "TurboSparx [v1.2.8] - Quick Start" in package
     assert "create, edit and queue them on the Profiles" in package
     assert "dashboard shows the active profile read-only" in package
 
     launcher = _read("TurboSparx/launcher/README.txt")
-    assert "TurboSparx [v1.2.7] - Windows package" in launcher
+    assert "TurboSparx [v1.2.8] - Windows package" in launcher
     assert "profiles are created, edited (including rename, school, username, password and answer delay) and deleted on the Profiles page" in launcher
     assert "shows the active profile read-only" in launcher
 
     manifest = _read("TurboSparx/launcher/INSTALLER_FILES.txt")
-    assert "TurboSparx [v1.2.7] installer package" in manifest
-    assert "v1.2.7 APP BEHAVIOUR" in manifest
+    assert "TurboSparx [v1.2.8] installer package" in manifest
+    assert "v1.2.8 APP BEHAVIOUR" in manifest
     assert "Saved profiles are created, edited (including rename, school, username, password and answer delay) and deleted on the Profiles page." in manifest
