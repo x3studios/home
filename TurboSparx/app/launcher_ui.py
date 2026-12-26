@@ -3784,7 +3784,7 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
     let frameTimer = null;
     let targetFps = 60;
     let frameInterval = 1000 / targetFps;
-    let lastDraw = 0;
+    let nextFrameAt = 0;
     let running = false;
     let inverted = false;
     let resizeTimer = 0;
@@ -3814,7 +3814,7 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
       cancelScheduledFrame();
     });
     window.addEventListener('focus', () => {
-      lastDraw = 0;
+      nextFrameAt = 0;
       requestFrame();
     });
 
@@ -3891,11 +3891,13 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
     function draw(ts) {
       rafId = null;
       if (!running || targetFps <= 0 || !ctx || !canvas || document.hidden || !document.hasFocus()) return;
-      if (lastDraw && ts - lastDraw + 0.75 < frameInterval) {
+      if (nextFrameAt && ts + 0.75 < nextFrameAt) {
         requestFrame();
         return;
       }
-      lastDraw = ts;
+      if (!nextFrameAt) nextFrameAt = ts;
+      nextFrameAt += frameInterval;
+      while (nextFrameAt <= ts) nextFrameAt += frameInterval;
       ensureAtlas();
       if (!atlas || !colWave || !rowWave || !diagWave) {
         requestFrame();
