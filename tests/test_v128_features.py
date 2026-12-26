@@ -187,6 +187,9 @@ def test_provider_logos_are_full_colour_and_stale_icons_refresh_automatically():
     icon_handler = icon_handler[:icon_handler.index("elif self.path == \"/api/state\":")]
     assert 'self.send_header("Cache-Control", "no-store")' in icon_handler
     assert icon_handler.index('self.send_header("Cache-Control", "no-store")') < icon_handler.index("self.wfile.write(raw)")
+    assert 'if icon_name == "provider-gemini.svg":' in icon_handler
+    assert 'raw = GEMINI_PROVIDER_ICON_SVG.encode("utf-8")' in icon_handler
+    assert 'GEMINI_PROVIDER_ICON_SVG = """' in bot
 
     downloader = _read("TurboSparx/launcher/download_icons.ps1")
     for needle in (
