@@ -203,17 +203,27 @@ def _auth(server, *, origin=True):
     return headers
 
 
-def _wait_for_launches(server, count, timeout=2.0):
-    """Wait until the server thread has run ``on_launched`` ``count`` times.
+def _wait_for_calls(calls, key, count, timeout=2.0):
+    """Wait until a callback counter reaches ``count``.
 
-    The handler replies before invoking ``on_launched`` so the dashboard gets
-    its acknowledgement before it closes; tests therefore cannot assume the
-    callback record is already appended when the response arrives.
+    The handler replies and flushes before running its close/launch callbacks,
+    so the acknowledgement can arrive before the callback record is updated.
     """
+    def _count():
+        value = calls.get(key, 0)
+        if isinstance(value, (list, tuple)):
+            return len(value)
+        return int(value or 0)
+
     deadline = time.monotonic() + timeout
-    while len(server["calls"]["launched"]) < count and time.monotonic() < deadline:
+    while _count() < count and time.monotonic() < deadline:
         time.sleep(0.005)
-    assert len(server["calls"]["launched"]) >= count, "launch callback was not called"
+    assert _count() >= count, f"{key} callback was not called"
+
+
+def _wait_for_launches(server, count, timeout=2.0):
+    """Wait until the server thread has run ``on_launched`` ``count`` times."""
+    _wait_for_calls(server["calls"], "launched", count, timeout)
 
 
 def test_gemini_provider_icon_route_serves_the_embedded_full_colour_svg(server):
@@ -380,6 +390,7 @@ def test_uninstall_requires_typed_confirmation(server):
     assert status == 200
     assert _json(raw) == {"ok": True, "action": "uninstall", "closing": True}
     assert calls["scheduled"] == ["uninstall"]
+    _wait_for_calls(calls, "maintenance", 1)
     assert calls["maintenance"] == 1
 
 
@@ -396,6 +407,7 @@ def test_clear_cache_starts_maintenance_without_typed_confirmation(server):
     assert status == 200
     assert _json(raw) == {"ok": True, "action": "clear-cache", "closing": True}
     assert calls["scheduled"] == ["clear-cache"]
+    _wait_for_calls(calls, "maintenance", 1)
     assert calls["maintenance"] == 1
 
 
@@ -1262,6 +1274,7 @@ def test_update_api_reports_available_and_applies(app_env):
         restarted = _json(raw)
         assert restarted["ok"] is True and restarted["closing"] is True and restarted["restarting"] is True
         assert restarted["version"] == "0.10.0"
+        _wait_for_calls(calls, "started", 1)
         assert calls["restarts"] == 1 and calls["started"] == 1
         assert state["ready"] is True and state["restarting"] is True and state["status"] == "restarting"
 
@@ -2946,3 +2959,61 @@ def test_changelog_api_state_and_seen_endpoint(app_env):
         httpd.shutdown()
         httpd.server_close()
         thread.join(timeout=5)
+
+
+def test_update_progress_without_content_length_reports_downloaded_mb_and_finishing(app_env):
+    state = bot._empty_update_state()
+    state["applying"] = True
+    state["latest_version"] = "0.10.0"
+    progress = bot._record_update_progress(state)
+    progress("downloading", 0, 0)
+    assert state["message"] == "Downloading TurboSparx v0.10.0..."
+    assert state["progress_percent"] == 0
+    progress("downloading", 2 * 1048576 + 512 * 1024, 0)
+    assert state["message"] == "Downloading TurboSparx v0.10.0... 2.5 MB"
+    assert state["downloaded_bytes"] == 2621440 and state["total_bytes"] == 0
+    progress("downloading", 25, 100)
+    assert state["message"] == "Downloading TurboSparx v0.10.0... 25%"
+    progress("downloading", 100, 100)
+    assert state["message"] == "Finishing TurboSparx v0.10.0..."
+    assert state["progress_percent"] == 100
+
+
+def test_v138_ai_config_keeps_fallback_order_and_gemini_plan(app_env):
+    ai = {
+        "providers": {"gemini": {"key": "", "models": [
+            {"id": "gemini-3.8-flash", "name": "3.8 Flash"},
+            {"id": "gemini-3.6-flash", "name": "3.6 Flash"},
+            {"id": "gemini-2.5-flash-lite", "name": "2.5 Flash Lite"},
+            {"id": "gemini-4-argon", "name": "4 Argon"},
+        ]}},
+        "model_order": [
+            {"provider": "gemini", "model": "gemini-2.5-flash-lite", "name": "2.5 Flash Lite"},
+            {"provider": "gemini", "model": "gemini-4-argon", "name": "4 Argon"},
+            {"provider": "gemini", "model": "gemini-3.8-flash", "name": "3.8 Flash"},
+        ],
+        "gemini_plan": "paid",
+        "smart_save": True,
+        "layout": "corner",
+    }
+    saved = bot.save_ai_config(ai)
+    expected = ["gemini-2.5-flash-lite", "gemini-4-argon", "gemini-3.8-flash"]
+    assert [m["model"] for m in saved["model_order"]] == expected
+    assert saved["gemini_plan"] == "paid"
+    loaded = bot.load_ai_config()
+    assert [m["model"] for m in loaded["model_order"]] == expected
+    assert loaded["gemini_plan"] == "paid"
+    assert bot.public_ai_config(loaded)["gemini_plan"] == "paid"
+    merged = bot.merge_discovered_models(loaded, "gemini", [
+        {"id": "gemini-3.8-flash", "name": "3.8 Flash"},
+        {"id": "gemini-3.6-flash", "name": "3.6 Flash"},
+        {"id": "gemini-2.5-flash-lite", "name": "2.5 Flash Lite"},
+        {"id": "gemini-4-argon", "name": "4 Argon"},
+        {"id": "gemini-9.0-pro", "name": "9 Pro"},
+    ])
+    order = [m["model"] for m in merged["model_order"] if m["provider"] == "gemini"]
+    assert order[:3] == expected
+    assert "gemini-3.6-flash" in order and "gemini-9.0-pro" in order
+    assert bot.normalise_gemini_plan(None) == "free"
+    assert bot.normalise_gemini_plan("paid") == "paid"
+    assert bot.normalise_gemini_plan(" FREE ") == "free"

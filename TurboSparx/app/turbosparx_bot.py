@@ -86,7 +86,7 @@ from pricing import (
 from theme_data import SINGLE_THEME, THEME_MODAL_PALETTES, VALID_THEMES
 
 
-APP_VERSION = "1.3.7"
+APP_VERSION = "1.3.8"
 GEMINI_PROVIDER_ICON_SVG = """<svg role="img" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg" aria-label="Google Gemini">
   <title>Google Gemini</title>
   <defs>
@@ -216,7 +216,15 @@ def _record_update_progress(update_state):
                 update_state["message"] = f"{label}... {percent}%"
             else:
                 label = f"Downloading TurboSparx v{version}" if version else "Downloading update"
-                update_state["message"] = f"{label}... {percent}%"
+                if total_value <= 0:
+                    if done_value > 0:
+                        update_state["message"] = f"{label}... {done_value / 1048576:.1f} MB"
+                    else:
+                        update_state["message"] = f"{label}..."
+                elif done_value >= total_value:
+                    update_state["message"] = f"Finishing {label.removeprefix('Downloading ')}..."
+                else:
+                    update_state["message"] = f"{label}... {percent}%"
     return _progress
 
 
@@ -238,6 +246,13 @@ def _apply_update_check_to_state(update_state, result):
 
 CHANGELOG_MARKER_NAME = "last_version.txt"
 CHANGELOG_NOTES = {
+    "1.3.8": [
+        "The AI fallback order now stays as you drag it and is kept after saving and reloading.",
+        "Gemini now has a plan option: Free plan locks paid models, Paid plan lets you tick paid Gemini models.",
+        "Update progress shows downloaded MB when the download size is unknown, and shows Finishing near the end.",
+        "The update and uninstall release tests now wait for callbacks, so timing races no longer fail them.",
+        "Updated the application and installer release metadata to v1.3.8.",
+    ],
     "1.3.7": [
         "The top-right update notice is yellow while downloading and shows the download percentage.",
         "The Available models list fades at both the top and bottom edges as you scroll.",
@@ -1086,6 +1101,7 @@ def merge_discovered_models(current_ai, provider, models):
     (OpenAI, DeepSeek) auto-check every model they list.
     """
     provider = str(provider or "").lower().strip()
+    gemini_paid = normalise_gemini_plan(current_ai.get("gemini_plan")) == "paid"
     clean = []
     seen = set()
     for item in models or []:
@@ -1114,7 +1130,7 @@ def merge_discovered_models(current_ai, provider, models):
             continue
         if entry.get("model") not in model_ids:
             continue
-        if provider == "gemini" and model_access_tier(provider, entry.get("model", "")) != "free":
+        if provider == "gemini" and not gemini_paid and model_access_tier(provider, entry.get("model", "")) != "free":
             continue
         old_order.append(entry)
     known = {(x.get("provider"), x.get("model")) for x in old_order}
@@ -1122,7 +1138,7 @@ def merge_discovered_models(current_ai, provider, models):
         tier = model_access_tier(provider, m["id"])
         if (provider, m["id"]) in known:
             continue
-        if tier == "free" or provider != "gemini":
+        if tier == "free" or provider != "gemini" or gemini_paid:
             old_order.append({"provider": provider, "model": m["id"], "name": m["name"],
                               "vision": m["vision"], "tier": tier})
     current_ai["model_order"] = old_order
@@ -1531,6 +1547,11 @@ def normalise_hud_layout(value):
     return key if key in HUD_LAYOUT_IDS else "corner"
 
 
+def normalise_gemini_plan(value):
+    """Return 'paid' only when explicitly chosen; free is the default."""
+    return "paid" if str(value or "").strip().lower() == "paid" else "free"
+
+
 def load_ai_config():
     """Load provider credentials and model priority. API keys are decrypted only in memory."""
     raw = {}
@@ -1582,9 +1603,10 @@ def load_ai_config():
 
     return {
         "providers": providers,
-        "model_order": sort_model_entries(clean_order),
+        "model_order": clean_order,
         "smart_save": bool(raw.get("smart_save", True)),
         "layout": normalise_hud_layout(raw.get("layout", "corner")),
+        "gemini_plan": normalise_gemini_plan(raw.get("gemini_plan")),
     }
 
 
@@ -1594,7 +1616,8 @@ def save_ai_config(config):
     incoming = config if isinstance(config, dict) else {}
     prov_in = incoming.get("providers", {}) if isinstance(incoming.get("providers"), dict) else {}
     stored = {"providers": {}, "model_order": [], "smart_save": bool(incoming.get("smart_save", current["smart_save"])),
-              "layout": normalise_hud_layout(incoming.get("layout", current["layout"]))}
+              "layout": normalise_hud_layout(incoming.get("layout", current["layout"])),
+              "gemini_plan": normalise_gemini_plan(incoming.get("gemini_plan", current.get("gemini_plan")))}
     for provider in AI_PROVIDERS:
         existing_key = current["providers"].get(provider, {}).get("key", "")
         item = prov_in.get(provider, {}) if isinstance(prov_in.get(provider), dict) else {}
@@ -1627,7 +1650,6 @@ def save_ai_config(config):
                 "tier": model_access_tier(provider, model),
             })
     stored["layout"] = normalise_hud_layout(stored.get("layout"))
-    stored["model_order"] = sort_model_entries(stored["model_order"])
     AI_CONFIG_FILE.write_text(json.dumps(stored, indent=2), encoding="utf-8")
     try:
         os.chmod(AI_CONFIG_FILE, 0o600)
@@ -1648,7 +1670,8 @@ def public_ai_config(config=None):
             "models": item.get("models", []),
         }
     return {"providers": public_providers, "model_order": config.get("model_order", []),
-            "smart_save": config.get("smart_save", True), "layout": config.get("layout", "corner")}
+            "smart_save": config.get("smart_save", True), "layout": config.get("layout", "corner"),
+            "gemini_plan": normalise_gemini_plan(config.get("gemini_plan"))}
 
 
 def _provider_http_json(provider, api_key, path, method="GET", payload=None):

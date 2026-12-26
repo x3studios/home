@@ -1,4 +1,4 @@
-TurboSparx [v1.3.7] installer package
+TurboSparx [v1.3.8] installer package
 =======================================
 
 RELEASE ZIP TOP LEVEL (exactly these five entries)
@@ -49,6 +49,13 @@ SETUP / RUNTIME
 - The Playwright Chromium backup engine is downloaded only when the chosen browser is unusable or Chromium is the selected browser; otherwise setup skips it.
 - One launcher/browser_state.ps1 probe reports the preference and installed/usable browser state for run.bat, so the "Checking browser downloads..." stage always advances and does not stall on repeated probes.
 - Python installer SHA-256 and Authenticode signer checks, get-pip.py SHA-256 pinning (commit-pinned raw GitHub URL) and Brave's Authenticode check are performed by download_file.ps1.
+
+v1.3.8 RELEASE DETAILS
+- The AI fallback order now stays as dragged and is kept after saving and reloading.
+- Gemini has a plan option: Free plan locks paid models, Paid plan lets you tick paid Gemini models.
+- Update progress shows downloaded MB when the download size is unknown, and shows Finishing near the end.
+- Update and uninstall release tests wait for callbacks so timing races no longer fail them.
+- Application and installer version metadata are aligned at v1.3.8.
 
 v1.3.7 RELEASE DETAILS
 - The top-right update notice is yellow while downloading and shows the download percentage.

@@ -154,6 +154,10 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
   .provider-grid .field > .label { display:flex; align-items:center; min-height:24px; margin:0; }
   .provider-grid .provider-select-trigger,
   .provider-grid .input-wrap.has-actions .input { height:44px; min-height:44px; box-sizing:border-box; }
+  .gemini-plan-row { display:flex; align-items:flex-end; gap:12px; flex-wrap:wrap; }
+  .gemini-plan-row .field { min-width:180px; }
+  .gemini-plan-row .hint-small { flex:1 1 260px; padding-bottom:11px; }
+  .gemini-plan-row[hidden] { display:none !important; }
   .model-note { font-size:11px; line-height:1.45; color:var(--muted); }
   .toggle-input-row { display:flex; align-items:center; justify-content:space-between; gap:12px; border:1px solid var(--card-border); border-radius:13px; background:var(--surface); padding:10px 12px; }
   .toggle-input-row input { accent-color:var(--indigo); width:16px; height:16px; }
@@ -1876,6 +1880,10 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
   html[data-theme] .provider-grid .provider-select-trigger { padding-top:0 !important; padding-bottom:0 !important; }
   html[data-theme] .provider-grid .input-wrap.has-actions { height:44px !important; }
   html[data-theme] .provider-grid .input-wrap.has-actions .input { padding-right:128px !important; }
+  html[data-theme] .gemini-plan-row { display:flex !important; align-items:flex-end !important; gap:12px !important; flex-wrap:wrap !important; }
+  html[data-theme] .gemini-plan-row[hidden] { display:none !important; }
+  html[data-theme] .gemini-plan-row .field { min-width:180px !important; }
+  html[data-theme] .gemini-plan-row .hint-small { flex:1 1 260px; padding-bottom:12px; }
   html[data-theme] .verify-row { display:flex !important; align-items:center !important; justify-content:space-between !important; gap:12px !important; flex-wrap:wrap !important; }
   html[data-theme] .verify-row .hint-small { flex:1 1 220px; }
   html[data-theme] .sec-badge {
@@ -3130,6 +3138,16 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
                     <div id="key-masked-hint" class="hint-small">This is separate from a ChatGPT or Gemini app subscription.</div>
                   </div>
                 </div>
+                <div id="gemini-plan-row" class="gemini-plan-row">
+                  <div class="field">
+                    <label class="label" for="f-gemini-plan">Gemini plan</label>
+                    <select id="f-gemini-plan" class="input">
+                      <option value="free">Free plan</option>
+                      <option value="paid">Paid plan</option>
+                    </select>
+                  </div>
+                  <div id="gemini-plan-hint" class="hint-small">Free plan checks free Gemini models only. Paid Gemini models stay locked.</div>
+                </div>
                 <div class="verify-row">
                   <div id="provider-key-status" class="hint-small">No provider checked yet.</div>
                   <button id="btn-discover-models" class="btn-pill btn-soft" type="button">Verify &amp; load models</button>
@@ -3149,7 +3167,7 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
                       <button class="model-filter" type="button" data-model-tier-filter="free" aria-pressed="false">Free</button>
                       <button class="model-filter" type="button" data-model-tier-filter="paid" aria-pressed="false">Paid</button>
                     </div>
-                    <span class="model-manager-hint">Free models are checked automatically. Drag available rows to change fallback order. Paid Gemini models are locked on the free plan.</span>
+                    <span id="model-manager-hint" class="model-manager-hint">Free models are checked automatically. Drag available rows to change fallback order. Paid Gemini models are locked on the free plan.</span>
                   </div>
                   <div class="model-list-wrap" id="model-list-wrap">
                     <div class="model-list" id="model-list">
@@ -4720,10 +4738,15 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
       ? (compact ? 'v' + latest : 'update v' + latest)
       : (compact ? 'update' : 'update');
     const phase = String((u && u.progress_phase) || '');
+    const total = Math.max(0, Number(u && u.total_bytes) || 0);
+    const done = Math.max(0, Number(u && u.downloaded_bytes) || 0);
     const pct = Math.max(0, Math.min(100, Math.round(Number(u && u.progress_percent) || 0)));
     if (phase === 'staging') return 'Staging ' + ver + '... ' + pct + '%';
     if (phase === 'downloading') {
-      return 'Downloading ' + ver + '... ' + pct + '%';
+      if (total > 0 && done >= total) return 'Finishing ' + ver + '...';
+      if (total > 0) return 'Downloading ' + ver + '... ' + pct + '%';
+      if (done > 0) return 'Downloading ' + ver + '... ' + (done / 1048576).toFixed(1) + ' MB';
+      return 'Downloading ' + ver + '...';
     }
     return 'Preparing ' + ver + '...';
   }
@@ -4829,7 +4852,10 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
       else if (applying) {
         if (u.progress_phase === 'staging') applyBtn.textContent = 'Staging... ' + pct + '%';
         else if (u.progress_phase === 'downloading') {
-          applyBtn.textContent = Number(u.total_bytes) > 0 ? ('Downloading... ' + pct + '%') : 'Downloading...';
+          const doneBytes = Math.max(0, Number(u.downloaded_bytes) || 0);
+          if (Number(u.total_bytes) > 0) applyBtn.textContent = doneBytes >= Number(u.total_bytes) ? 'Finishing...' : ('Downloading... ' + pct + '%');
+          else if (doneBytes > 0) applyBtn.textContent = 'Downloading... ' + (doneBytes / 1048576).toFixed(1) + ' MB';
+          else applyBtn.textContent = 'Downloading...';
         } else applyBtn.textContent = 'Preparing...';
       } else if (ready) applyBtn.textContent = 'Restart to install';
       else applyBtn.textContent = 'Update now';
@@ -5270,9 +5296,27 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
     if (entry.tier) return entry.tier;
     return 'paid';
   }
+  function geminiPaidPlan() {
+    return ((state.aiConfig && state.aiConfig.gemini_plan) || 'free') === 'paid';
+  }
   function isModelLocked(entry) {
-    // Gemini is the free-plan provider: paid models stay visible but locked.
-    return entry.provider === 'gemini' && modelTier(entry) !== 'free';
+    // On the Gemini free plan paid models stay visible but locked.
+    return entry.provider === 'gemini' && !geminiPaidPlan() && modelTier(entry) !== 'free';
+  }
+  function refreshGeminiPlanUI() {
+    const row = document.getElementById('gemini-plan-row');
+    const select = document.getElementById('f-gemini-plan');
+    const provider = document.getElementById('f-provider')?.value || 'gemini';
+    if (row) row.hidden = provider !== 'gemini';
+    if (select) select.value = geminiPaidPlan() ? 'paid' : 'free';
+    const hint = document.getElementById('gemini-plan-hint');
+    if (hint) hint.textContent = geminiPaidPlan()
+      ? 'Paid plan lets you tick paid Gemini models. Free models stay checked automatically.'
+      : 'Free plan checks free Gemini models only. Paid Gemini models stay locked.';
+    const modelHint = document.getElementById('model-manager-hint');
+    if (modelHint) modelHint.textContent = geminiPaidPlan()
+      ? 'Free models are checked automatically. Drag available rows to change fallback order. Paid Gemini models can be ticked on the paid plan.'
+      : 'Free models are checked automatically. Drag available rows to change fallback order. Paid Gemini models are locked on the free plan.';
   }
   function modelPriorityKey(entry) {
     const lower = String(entry.model || '').toLowerCase();
@@ -5440,6 +5484,7 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
   function renderModelOrder() {
     const list = document.getElementById('model-list');
     if (!list) return;
+    refreshGeminiPlanUI();
     list.innerHTML = '';
     const provider = document.getElementById('f-provider')?.value || 'gemini';
     const providerLabels = {gemini:'Google Gemini', openai:'OpenAI', deepseek:'DeepSeek'};
@@ -7131,6 +7176,39 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
     refreshApiKeyBadge();
     renderModelOrder();
     refreshModelsAutomatically();
+  });
+  document.getElementById('f-gemini-plan').addEventListener('change', async () => {
+    const select = document.getElementById('f-gemini-plan');
+    const plan = select.value === 'paid' ? 'paid' : 'free';
+    const previous = (state.aiConfig && state.aiConfig.gemini_plan) || 'free';
+    if (!state.aiConfig) state.aiConfig = { providers: {}, model_order: [], smart_save: true, layout: 'corner', gemini_plan: 'free' };
+    const provider = document.getElementById('f-provider')?.value || 'gemini';
+    let order = (state.aiConfig.model_order || []).slice();
+    if (plan === 'free') {
+      order = order.filter(item => !(item && item.provider === 'gemini' && modelTier(item) !== 'free'));
+    }
+    state.aiConfig = Object.assign({}, state.aiConfig, { gemini_plan: plan, model_order: order });
+    renderModelOrder();
+    try {
+      const res = await fetch('/api/save_ai_config', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ provider, model_order: order, gemini_plan: plan,
+          smart_save: document.getElementById('f-smart-save').checked,
+          layout: document.getElementById('f-layout').value })
+      });
+      const data = await res.json();
+      if (data.ok && data.ai_config) {
+        state.aiConfig = data.ai_config;
+        setSettingsToast(plan === 'paid' ? 'Gemini paid plan saved. You can now tick paid models.' : 'Gemini free plan saved. Paid models are locked.');
+      } else {
+        state.aiConfig = Object.assign({}, state.aiConfig, { gemini_plan: previous });
+        setSettingsToast(data.error || 'Could not save Gemini plan', true);
+      }
+    } catch (error) {
+      state.aiConfig = Object.assign({}, state.aiConfig, { gemini_plan: previous });
+      setSettingsToast('Could not save Gemini plan', true);
+    }
+    renderModelOrder(); refreshApiKeyBadge();
   });
   document.querySelectorAll('[data-model-tier-filter]').forEach(button => {
     button.addEventListener('click', () => {
