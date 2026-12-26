@@ -28,7 +28,7 @@ def _index() -> str:
 
 def test_v128_changelog_and_version_notes():
     bot = _read("TurboSparx/app/turbosparx_bot.py")
-    assert bot.count('APP_VERSION = "1.2.8"') == 1
+    assert bot.count('APP_VERSION = "1.2.9"') == 1
     start = bot.index('"1.2.8": [')
     end = bot.index('"1.2.7": [', start)
     notes = bot[start:end]
@@ -397,3 +397,14 @@ fs.writeFileSync(process.argv[3], JSON.stringify(results));
         assert item["className"] == "update-header-notice", key
         assert item["textContent"] == "", key
         assert item["disabled"] is True, key
+
+
+def test_v129_provider_status_uses_logo_without_redundant_dot():
+    ui = _read("TurboSparx/app/launcher_ui.py")
+    start = ui.index("async function renderProviderStatus()")
+    end = ui.index("\n  function usageFilterValues()", start)
+    render = ui[start:end]
+    assert "provider-status-logo provider-logo provider-logo-" in render
+    assert "const dot = document.createElement('i')" not in render
+    assert "name.appendChild(dot)" not in render
+    assert ".provider-status-name i" not in ui
