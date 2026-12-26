@@ -827,7 +827,7 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
   .dashboard-ai-provider { margin-top:5px; font-size:12px; color:var(--muted); display:flex; align-items:center; gap:6px; }
   #dashboard-ai-provider::before {
     content:""; display:inline-block; flex:0 0 14px; width:14px; height:14px;
-    background-image:var(--provider-image,url('/icons/provider-gemini.svg?v=2'));
+    background-image:var(--provider-image,url('/icons/provider-gemini.svg?v=3'));
     background-repeat:no-repeat; background-position:center; background-size:contain;
   }
   .status-chip { display:inline-flex; flex:none; padding:5px 9px; border-radius:999px; font-size:9px; font-weight:700; letter-spacing:.2px; }
@@ -1131,7 +1131,7 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
     background-repeat:no-repeat; background-position:center; background-size:contain;
     background-color:transparent;
   }
-  .provider-logo-gemini { --provider-image:url('/icons/provider-gemini.svg?v=2'); }
+  .provider-logo-gemini { --provider-image:url('/icons/provider-gemini.svg?v=3'); }
   .provider-logo-openai { --provider-image:url('/icons/provider-openai.svg?v=2'); }
   .provider-logo-deepseek { --provider-image:url('/icons/provider-deepseek.svg?v=2'); }
   .provider-logo-claude { --provider-image:url('/icons/provider-claude.svg?v=2'); }
