@@ -59,57 +59,13 @@ jobs:
             if ($appVersion.Groups[1].Value -ne $projectVersion.Groups[1].Value) {
               throw "APP_VERSION and pyproject.toml version do not match."
             }
-            if ($appVersion.Groups[1].Value -notmatch '^\d+\.\d+\.\d+(?:\.\d+)?          $stage = Join-Path $env:RUNNER_TEMP "TurboSparx"
-          if (Test-Path $stage) { Remove-Item -LiteralPath $stage -Recurse -Force }
-          New-Item -ItemType Directory -Path $stage | Out-Null
-          # The extracted ZIP contains only run.bat, image.png, README.md,
-          # launcher/ and app/. README.md is the short plain-text Quick Start
-          # from TurboSparx/README.txt, not the GitHub Markdown README.md.
-          # Icons and dependencies are fetched by setup.
-          Copy-Item -Path "TurboSparx/app" -Destination (Join-Path $stage "app") -Recurse
-          Copy-Item -Path "TurboSparx/launcher" -Destination (Join-Path $stage "launcher") -Recurse
-          Copy-Item -Path "TurboSparx/run.bat" -Destination (Join-Path $stage "run.bat")
-          Copy-Item -Path "TurboSparx/image.png" -Destination (Join-Path $stage "image.png")
-          Copy-Item -Path "TurboSparx/README.txt" -Destination (Join-Path $stage "README.md")
-          $junkDirs = Get-ChildItem -Path $stage -Recurse -Directory -Force |
-            Where-Object { $_.Name -in @("runtime", "__pycache__", ".pytest_cache") }
-          foreach ($dir in $junkDirs) { Remove-Item -LiteralPath $dir.FullName -Recurse -Force -ErrorAction SilentlyContinue }
-          $junkFiles = Get-ChildItem -Path $stage -Recurse -File -Force |
-            Where-Object { $_.Extension -in @(".pyc", ".jsonl") -or $_.Name -in @("apikey.txt", "apikey.enc") }
-          foreach ($file in $junkFiles) { Remove-Item -LiteralPath $file.FullName -Force -ErrorAction SilentlyContinue }
-          $expected = @("app", "image.png", "launcher", "README.md", "run.bat") | Sort-Object
-          $actual = @(Get-ChildItem -LiteralPath $stage -Force | ForEach-Object { $_.Name } | Sort-Object)
-          if (Compare-Object -ReferenceObject $expected -DifferenceObject $actual) {
-            throw "Unexpected release payload: $($actual -join ', ')"
-          }
-          $zip = Join-Path $env:GITHUB_WORKSPACE "TurboSparx-$tag.zip"
-          Compress-Archive -Path (Join-Path $stage "*") -DestinationPath $zip -Force
-          "ZIP_PATH=$zip" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
-          "TAG=$tag" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
-          Write-Host "Packaged $zip"
-      - name: Publish GitHub Release
-        shell: pwsh
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          $tag = $env:TAG
-          $repo = $env:GITHUB_REPOSITORY
-          $zip = $env:ZIP_PATH
-          $existing = gh release view $tag --repo $repo 2>$null
-          if ($LASTEXITCODE -eq 0) {
-            if ($eventName -eq "push" -and $refType -eq "branch") {
-              Write-Host "Release $tag already exists; skipping this version-bump publish."
-              exit 0
-            }
-            gh release upload $tag $zip --repo $repo --clobber
-          } else {
-            gh release create $tag $zip --repo $repo --target main --title "TurboSparx $tag" --generate-notes
-          }
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-) {
+            if ($appVersion.Groups[1].Value -notmatch '^\d+\.\d+\.\d+(?:\.\d+)?$') {
               throw "The release version is not a valid stable version."
             }
             $tag = "v" + $appVersion.Groups[1].Value
+          }
+          if ($tag -notmatch '^v\d+\.\d+\.\d+(?:\.\d+)?$') {
+            throw "The release tag must be a stable version such as v1.3.0."
           }
           $stage = Join-Path $env:RUNNER_TEMP "TurboSparx"
           if (Test-Path $stage) { Remove-Item -LiteralPath $stage -Recurse -Force }
@@ -149,6 +105,10 @@ jobs:
           $zip = $env:ZIP_PATH
           $existing = gh release view $tag --repo $repo 2>$null
           if ($LASTEXITCODE -eq 0) {
+            if ("${{ github.event_name }}" -eq "push" -and "${{ github.ref_type }}" -eq "branch") {
+              Write-Host "Release $tag already exists; skipping this version-bump publish."
+              exit 0
+            }
             gh release upload $tag $zip --repo $repo --clobber
           } else {
             gh release create $tag $zip --repo $repo --target main --title "TurboSparx $tag" --generate-notes
