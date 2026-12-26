@@ -12,10 +12,9 @@ HOW TO RUN
 5. Finish setup, then start a session from the dashboard.
 
 WHAT YOU GET
-- Gemini, OpenAI or DeepSeek with your key; full-colour provider logos
-  appear in setup, Settings, dashboard and the AI providers card.
-- Landing confetti covers every screen: side cannons, bottom fans and
-  fireworks rise, cross and fall everywhere.
+- Gemini, OpenAI or DeepSeek with your key; provider logos show in setup,
+  Settings, dashboard and AI providers.
+- Landing confetti: side cannons, bottom fans and fireworks cover every screen.
 - Saved profiles and queue mode: create, edit and queue them on the Profiles
   page; the dashboard shows the active profile read-only.
 - Stable updates: with Automatic updates on, the latest ZIP is
