@@ -1077,6 +1077,26 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
   .model-selected-badge { display:none; align-items:center; padding:3px 8px; border:0; border-radius:5px; background:color-mix(in srgb,var(--indigo) 17%,transparent); color:var(--indigo); font-size:9px; font-weight:700; letter-spacing:.25px; white-space:nowrap; }
   .model-opt.selected .model-selected-badge { display:inline-flex; }
   .model-note.model-empty { display:flex !important; align-items:center; justify-content:center; width:100%; min-height:78px; padding:16px !important; border:0 !important; border-radius:10px !important; background:color-mix(in srgb,var(--surface) 55%,transparent) !important; text-align:center; line-height:1.5; }
+  .model-opt .model-name { font-family:var(--mono) !important; }
+  .model-opt.tier-free .model-name { color:#2f9e4f !important; }
+  .model-opt.tier-paid .model-name { color:#8b8b8b !important; }
+  .model-opt.tier-paid { opacity:.82 !important; }
+  .model-opt.tier-paid.is-available { opacity:.96 !important; }
+  .model-available-check { width:16px; height:16px; flex:0 0 16px; margin:0; cursor:pointer; accent-color:#2f9e4f; }
+  .model-opt.tier-paid .model-available-check { accent-color:#666666; }
+  .ascii-fps-block { display:flex; flex-direction:column; gap:12px; }
+  .ascii-fps-label-row { display:flex; align-items:center; justify-content:space-between; gap:12px; }
+  .ascii-fps-current { font-family:var(--mono); font-size:11px; color:var(--muted); white-space:nowrap; }
+  .ascii-fps-options { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:6px; }
+  .ascii-fps-option { min-height:34px; padding:7px 9px; border:1px solid var(--card-border); border-radius:8px; background:var(--surface); color:var(--text); font:600 11px var(--mono); cursor:pointer; }
+  .ascii-fps-option:hover { border-color:var(--muted); }
+  .ascii-fps-option.active { border-color:var(--indigo); background:var(--pill-soft-bg); }
+  .ascii-fps-option[hidden] { display:none; }
+  .ascii-custom-fps { display:flex; flex-direction:column; gap:6px; }
+  .ascii-custom-fps-row { display:flex; gap:8px; align-items:center; }
+  .ascii-custom-fps-row .input { max-width:180px; }
+  .ascii-custom-fps-row .btn-pill { min-height:38px; }
+  .ascii-reactivity-row { cursor:pointer; }
 
   @media (max-width:560px) {
     .profile-item { grid-template-columns:36px minmax(0,1fr); }
@@ -1874,7 +1894,7 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
   html[data-theme] .model-opt.selected { background:rgba(220,220,220,.07) !important; border-color:rgba(220,220,220,.5) !important; box-shadow:none !important; }
   html[data-theme] .model-opt .model-order-num { background:transparent !important; color:#808080 !important; border-radius:0 !important; font-family:var(--mono) !important; font-size:10px !important; min-width:18px !important; }
   html[data-theme] .model-copy { flex:1 1 auto; min-width:0; display:flex; flex-direction:column; gap:4px; }
-  html[data-theme] .model-opt .model-name { font-size:12.5px !important; font-weight:500 !important; color:#f5f5f5 !important; }
+  html[data-theme] .model-opt .model-name { font-family:var(--mono) !important; font-size:12.5px !important; font-weight:500 !important; color:#f5f5f5 !important; }
   html[data-theme] .model-opt .model-meta { display:flex !important; align-items:center !important; gap:5px !important; margin:0 !important; }
   html[data-theme] .model-opt .model-tag { background:#1d1d1d !important; border:0 !important; color:#9a9a9a !important; border-radius:5px !important; font-family:var(--sans) !important; font-size:10.5px !important; letter-spacing:0 !important; padding:2px 7px !important; margin:0 !important; }
   html[data-theme] .model-opt .model-tag.tag-vision { color:#e8e8e8 !important; background:#262626 !important; border:0 !important; }
@@ -1884,6 +1904,17 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
   html[data-theme] .model-selected-badge { background:#2a2a2a !important; color:#ededed !important; border:0 !important; border-radius:5px !important; font-family:var(--sans) !important; font-size:10.5px !important; letter-spacing:0 !important; text-transform:none !important; padding:2px 7px !important; font-weight:500 !important; }
   html[data-theme] .model-opt:not(.selected) .model-selected-badge { display:none !important; }
   html[data-theme] .model-note.model-empty { background:#101010 !important; border:0 !important; border-radius:8px !important; font-family:var(--sans) !important; font-size:12px !important; padding:14px !important; text-align:center; }
+  html[data-theme] .model-opt.tier-free .model-name { color:#6bd586 !important; }
+  html[data-theme] .model-opt.tier-paid .model-name { color:#7f7f7f !important; }
+  html[data-theme] .model-opt.tier-paid { background:#070707 !important; border-color:#1f1f1f !important; opacity:.82 !important; }
+  html[data-theme] .model-opt.tier-paid.is-available { opacity:1 !important; }
+  html[data-theme] .model-available-check { accent-color:#6bd586 !important; }
+  html[data-theme] .model-opt.tier-paid .model-available-check { accent-color:#5a5a5a !important; }
+  html[data-theme] .ascii-fps-current { font-family:var(--mono) !important; color:#808080 !important; }
+  html[data-theme] .ascii-fps-option { background:#0f0f0f !important; border:1px solid #2a2a2a !important; color:#f5f5f5 !important; border-radius:8px !important; }
+  html[data-theme] .ascii-fps-option:hover { border-color:#484848 !important; background:#1a1a1a !important; }
+  html[data-theme] .ascii-fps-option.active { border-color:#f2f2f2 !important; background:#1e1e1e !important; color:#ffffff !important; }
+  html[data-theme] .ascii-custom-fps .input { min-height:38px !important; height:38px !important; }
   html[data-theme] .cap-action-field { max-width:340px; }
   html[data-theme] .usage-panel {
     background:#0f0f0f !important; border:1px solid #2a2a2a !important; border-radius:0 !important; padding:18px !important;
@@ -3085,7 +3116,7 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
                       <button class="model-filter" type="button" data-model-tier-filter="free" aria-pressed="false">Free</button>
                       <button class="model-filter" type="button" data-model-tier-filter="paid" aria-pressed="false">Paid</button>
                     </div>
-                    <span class="model-manager-hint">Sorted automatically: free, vision, newest</span>
+                    <span class="model-manager-hint">Tick a box to make a model available. Free models are green; paid models are greyed out until ticked.</span>
                   </div>
                   <div class="model-list" id="model-list">
                     <div class="model-note model-empty">Connect a provider key to see its models.</div>
@@ -3195,17 +3226,40 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
               <section class="settings-section" id="background-performance-section">
                 <div class="section-heading">
                   <div class="section-title">Background animation</div>
-                  <div class="section-desc">Choose how smoothly the animated background runs. 60 FPS is the normal setting; lower rates or Off reduce CPU use.</div>
+                  <div class="section-desc">Choose how smoothly the animated background runs. 60 FPS is the normal setting; lower rates or Off reduce CPU use. Off shows one random still frame each time the app opens.</div>
                 </div>
                 <div class="form-grid">
-                  <div class="field">
-                    <label class="label" for="f-ascii-fps">Animation frame rate</label>
-                    <select id="f-ascii-fps" class="input">
-                      <option value="60">60 FPS - Smooth (recommended)</option>
-                      <option value="30">30 FPS - Balanced</option>
-                      <option value="15">15 FPS - Low CPU</option>
-                      <option value="0">Off - No animation</option>
-                    </select>
+                  <div class="field ascii-fps-block">
+                    <div class="ascii-fps-label-row">
+                      <span class="label" id="ascii-fps-label">Animation frame rate</span>
+                      <span id="f-ascii-fps-current" class="ascii-fps-current">60 FPS</span>
+                    </div>
+                    <input id="f-ascii-fps" type="hidden" value="60" />
+                    <div id="ascii-fps-options" class="ascii-fps-options" role="group" aria-labelledby="ascii-fps-label">
+                      <button class="ascii-fps-option" type="button" data-ascii-fps="off" aria-pressed="false">Off</button>
+                      <button class="ascii-fps-option" type="button" data-ascii-fps="5" aria-pressed="false">5 FPS</button>
+                      <button class="ascii-fps-option" type="button" data-ascii-fps="15" aria-pressed="false">15 FPS</button>
+                      <button class="ascii-fps-option" type="button" data-ascii-fps="24" aria-pressed="false">24 FPS</button>
+                      <button class="ascii-fps-option" type="button" data-ascii-fps="30" aria-pressed="false">30 FPS</button>
+                      <button class="ascii-fps-option" type="button" data-ascii-fps="60" aria-pressed="false">60 FPS</button>
+                      <button id="ascii-monitor-fps-option" class="ascii-fps-option" type="button" data-ascii-fps="monitor" aria-pressed="false" hidden>Monitor Auto</button>
+                    </div>
+                    <div class="ascii-custom-fps">
+                      <label class="label" for="f-ascii-custom-fps">Custom FPS</label>
+                      <div class="ascii-custom-fps-row">
+                        <input id="f-ascii-custom-fps" class="input" type="number" inputmode="numeric" min="1" max="360" step="1" placeholder="Enter 1-360" />
+                        <button id="btn-apply-custom-fps" class="btn-pill btn-soft" type="button">Apply</button>
+                      </div>
+                      <div class="hint-small">Enter any whole number from 1 to 360. Actual FPS cannot exceed your display or browser limit.</div>
+                    </div>
+                    <label class="toggle-input-row ascii-reactivity-row" for="f-ascii-mouse-reactivity">
+                      <span>
+                        <b>React to mouse</b>
+                        <span class="model-note">Let the background waves respond as your pointer moves.</span>
+                      </span>
+                      <input id="f-ascii-mouse-reactivity" type="checkbox" checked />
+                    </label>
+                    <div id="ascii-monitor-note" class="hint-small">Detecting your display refresh rate...</div>
                     <div class="hint-small">Changes apply immediately and are saved with Settings. Animation pauses automatically when the app is hidden or unfocused.</div>
                   </div>
                 </div>
@@ -3687,6 +3741,9 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
     modelSearch: '',
     preferredBrowser: 'auto',
     asciiFps: 60,
+    asciiMouseReactivity: true,
+    asciiMonitorRate: 60,
+    asciiMonitorDetected: false,
     recentActivity: [],
     aiConfig: { providers: {}, model_order: [], smart_save: true, layout: 'corner' },
     resume: false,
@@ -3765,8 +3822,16 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
   document.addEventListener('keydown', () => { tsUserActive = true; }, { capture: true, passive: true });
 
   function normaliseAsciiFps(value) {
+    if (typeof value === 'string') {
+      const text = value.trim().toLowerCase();
+      if (text === 'monitor') return 'monitor';
+      if (text === 'off') return 0;
+      value = text;
+    }
     const fps = Number(value);
-    return [0, 15, 30, 60].includes(fps) ? fps : 60;
+    if (!Number.isFinite(fps) || !Number.isInteger(fps)) return 60;
+    if (fps === 0) return 0;
+    return (fps >= 1 && fps <= 360) ? fps : 60;
   }
 
   const asciiEngine = (() => {
@@ -3801,8 +3866,12 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
     let targetPointerY = pointerY;
     let pointerStrength = 0;
     let targetPointerStrength = 0;
+    let mouseReactivity = true;
+    let monitorRefreshRate = 60;
+    let staticFrameT = Math.random() * Math.PI * 8;
 
     function trackPointer(event) {
+      if (!mouseReactivity) return;
       targetPointerX = event.clientX;
       targetPointerY = event.clientY;
       targetPointerStrength = 1;
@@ -3918,7 +3987,7 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
       pointerX += (targetPointerX - pointerX) * 0.22;
       pointerY += (targetPointerY - pointerY) * 0.22;
       pointerStrength += (targetPointerStrength - pointerStrength) * 0.14;
-      const pointerActive = pointerStrength > 0.015;
+      const pointerActive = mouseReactivity && pointerStrength > 0.015;
       let cMin = 0;
       let cMax = -1;
       let rMin = 0;
@@ -3978,10 +4047,75 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
       requestFrame();
     }
 
+    function drawStaticField(seedT, threshold, alphaBoost) {
+      const w = window.innerWidth;
+      const h = window.innerHeight;
+      const glyphCount = glyphs.length;
+      ctx.clearRect(0, 0, w, h);
+      for (let c = 0; c < cols; c++) colWave[c] = Math.sin(c * 0.16 + seedT * 1.3);
+      for (let r = 0; r < rows; r++) rowWave[r] = Math.cos(r * 0.21 - seedT * 0.9);
+      for (let k = 0, n = cols + rows; k < n; k++) diagWave[k] = Math.sin(k * 0.11 + seedT * 0.7);
+      let drawn = 0;
+      for (let r = 0; r < rows; r++) {
+        const rowCos = rowWave[r];
+        const y = r * CELL_H;
+        for (let c = 0; c < cols; c++) {
+          const v = (colWave[c] + rowCos + diagWave[c + r]) * 0.333;
+          const norm = (v + 1) * 0.5;
+          if (norm < threshold) continue;
+          let idx = (norm * glyphCount) | 0;
+          if (idx >= glyphCount) idx = glyphCount - 1;
+          if (idx < MIN_GLYPH_IDX) continue;
+          let alpha = 0.06 + norm * 0.18 + alphaBoost;
+          if (alpha > 0.28) alpha = 0.28;
+          let level = (alpha * 100 + 0.5) | 0;
+          if (level >= ALPHA_LEVELS) level = ALPHA_LEVELS - 1;
+          ctx.drawImage(
+            atlas,
+            (idx - MIN_GLYPH_IDX) * CELL_W,
+            level * CELL_H,
+            CELL_W,
+            CELL_H,
+            c * CELL_W,
+            y,
+            CELL_W,
+            CELL_H
+          );
+          drawn++;
+        }
+      }
+      return drawn;
+    }
+
+    function drawRandomStaticFrame() {
+      if (!ctx || !canvas || !colWave || !rowWave || !diagWave) return;
+      ensureAtlas();
+      if (!atlas) return;
+      const minimumVisible = Math.ceil(cols * rows * 0.24);
+      // Off picks a different random still frame each time the app opens.
+      for (let attempt = 0; attempt < 16; attempt++) {
+        staticFrameT = Math.random() * Math.PI * 8;
+        if (drawStaticField(staticFrameT, 0.28, 0) >= minimumVisible) return;
+      }
+      // Last-resort density lift so the still frame is never almost blank.
+      drawStaticField(staticFrameT, 0.12, 0.08);
+    }
+
+    function redrawStaticFrame() {
+      if (!ctx || !canvas || !atlas || !colWave || !rowWave || !diagWave) return;
+      const minimumVisible = Math.ceil(cols * rows * 0.24);
+      if (drawStaticField(staticFrameT, 0.28, 0) < minimumVisible) {
+        drawStaticField(staticFrameT, 0.12, 0.08);
+      }
+    }
+
     window.addEventListener('resize', () => {
       if (!running) return;
       clearTimeout(resizeTimer);
-      resizeTimer = setTimeout(resize, 120);
+      resizeTimer = setTimeout(() => {
+        resize();
+        if (targetFps <= 0) redrawStaticFrame();
+      }, 120);
     });
     document.addEventListener('visibilitychange', () => {
       if (document.hidden) {
@@ -3994,11 +4128,36 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
 
     return {
       setFps(value) {
-        targetFps = normaliseAsciiFps(value);
+        const mode = normaliseAsciiFps(value);
+        targetFps = mode === 'monitor'
+          ? Math.max(1, Math.round(monitorRefreshRate || 60))
+          : mode;
         frameInterval = targetFps > 0 ? 1000 / targetFps : Infinity;
         nextFrameAt = 0;
         cancelScheduledFrame();
+        if (targetFps <= 0) {
+          if (running) drawRandomStaticFrame();
+          return;
+        }
         requestFrame();
+      },
+      setMouseReactivity(enabled) {
+        mouseReactivity = enabled !== false;
+        if (!mouseReactivity) {
+          pointerStrength = 0;
+          targetPointerStrength = 0;
+        }
+      },
+      setMonitorRefreshRate(rate) {
+        const value = Number(rate);
+        if (!Number.isFinite(value) || value <= 0) return;
+        monitorRefreshRate = Math.max(1, Math.round(value));
+        if (normaliseAsciiFps(state.asciiFps) === 'monitor') {
+          targetFps = monitorRefreshRate;
+          frameInterval = 1000 / targetFps;
+          nextFrameAt = 0;
+          requestFrame();
+        }
       },
       start(isInverted) {
         inverted = Boolean(isInverted);
@@ -4012,6 +4171,10 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
           ensureAtlas();
         }
         nextFrameAt = 0;
+        if (targetFps <= 0) {
+          drawRandomStaticFrame();
+          return;
+        }
         requestFrame();
       },
       stop() {
@@ -4021,6 +4184,95 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
       }
     };
   })();
+
+  const ASCII_FPS_PRESETS = [5, 15, 24, 30, 60];
+  let asciiMonitorProbeStarted = false;
+
+  function measureAsciiMonitorRate(callback) {
+    const samples = [];
+    let last = 0;
+    let start = 0;
+    function step(ts) {
+      if (!last) {
+        last = ts;
+        start = ts;
+        requestAnimationFrame(step);
+        return;
+      }
+      samples.push(ts - last);
+      last = ts;
+      if (ts - start < 450) {
+        requestAnimationFrame(step);
+        return;
+      }
+      const sorted = samples.slice().sort((a, b) => a - b);
+      const usable = sorted.slice(0, Math.max(1, Math.ceil(sorted.length * 0.6)));
+      const avg = usable.reduce((a, b) => a + b, 0) / usable.length;
+      let rate = avg > 0 ? 1000 / avg : 60;
+      const known = [24, 25, 30, 48, 50, 60, 72, 75, 90, 100, 120, 144, 165, 170, 180, 200, 240, 280, 300, 360];
+      const near = known.find(item => Math.abs(item - rate) <= Math.max(1.5, item * 0.04));
+      rate = Math.round(near || rate);
+      if (!Number.isFinite(rate) || rate < 1 || rate > 360) rate = 60;
+      callback(rate);
+    }
+    requestAnimationFrame(step);
+  }
+
+  function detectAsciiMonitorRate() {
+    if (state.asciiMonitorDetected || asciiMonitorProbeStarted) return;
+    asciiMonitorProbeStarted = true;
+    measureAsciiMonitorRate((rate) => {
+      asciiMonitorProbeStarted = false;
+      state.asciiMonitorRate = rate;
+      state.asciiMonitorDetected = true;
+      asciiEngine.setMonitorRefreshRate(rate);
+      refreshAsciiFpsControls();
+    });
+  }
+
+  function updateAsciiMonitorButton() {
+    const button = document.getElementById('ascii-monitor-fps-option');
+    if (!button) return;
+    const rate = Math.round(state.asciiMonitorRate || 60);
+    const listed = ASCII_FPS_PRESETS.some(preset => Math.abs(preset - rate) <= 1.5);
+    button.hidden = false;
+    button.textContent = listed ? ('Monitor Auto (' + rate + ' Hz)') : (rate + ' Hz · Monitor Auto');
+    const note = document.getElementById('ascii-monitor-note');
+    if (note) note.textContent = state.asciiMonitorDetected
+      ? ('Detected display refresh rate: ' + rate + ' Hz. Monitor Auto follows your display.')
+      : 'Detecting your display refresh rate...';
+  }
+
+  function describeAsciiFps(mode) {
+    if (mode === 'monitor') return 'Monitor Auto · ' + Math.round(state.asciiMonitorRate || 60) + ' FPS';
+    if (mode === 0) return 'Off · random still frame';
+    return mode + ' FPS' + (ASCII_FPS_PRESETS.includes(mode) ? '' : ' · custom');
+  }
+
+  function refreshAsciiFpsControls() {
+    const mode = normaliseAsciiFps(state.asciiFps);
+    const key = mode === 'monitor' ? 'monitor' : String(mode);
+    const hidden = document.getElementById('f-ascii-fps');
+    if (hidden) hidden.value = String(mode);
+    document.querySelectorAll('.ascii-fps-option').forEach(button => {
+      const active = button.dataset.asciiFps === key || (mode === 0 && button.dataset.asciiFps === 'off');
+      button.classList.toggle('active', active);
+      button.setAttribute('aria-pressed', active ? 'true' : 'false');
+    });
+    const current = document.getElementById('f-ascii-fps-current');
+    if (current) current.textContent = describeAsciiFps(mode);
+    const customInput = document.getElementById('f-ascii-custom-fps');
+    if (customInput) customInput.value = (typeof mode === 'number' && mode > 0 && !ASCII_FPS_PRESETS.includes(mode)) ? String(mode) : '';
+    const reactivity = document.getElementById('f-ascii-mouse-reactivity');
+    if (reactivity) reactivity.checked = state.asciiMouseReactivity !== false;
+    updateAsciiMonitorButton();
+  }
+
+  function applyAsciiFpsMode(value) {
+    state.asciiFps = normaliseAsciiFps(value);
+    asciiEngine.setFps(state.asciiFps);
+    refreshAsciiFpsControls();
+  }
 
   function cleanBrandLogo(img) {
     if (!img || img.dataset.bgCleaned === '1') return;
@@ -5029,6 +5281,8 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
     document.getElementById('f-layout').value = normalizeHudLayout((state.aiConfig && state.aiConfig.layout) || 'corner');
     document.getElementById('f-browser').value = state.preferredBrowser || 'auto';
     document.getElementById('f-ascii-fps').value = String(normaliseAsciiFps(state.asciiFps));
+    refreshAsciiFpsControls();
+    detectAsciiMonitorRate();
     const u = state.usage || {};
     document.getElementById('f-token-cap').value = u.token_cap || 0;
     document.getElementById('f-spend-cap').value = u.spending_cap_usd || 0;
@@ -5043,7 +5297,8 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
   function closeSettingsModal() {
     asciiEngine.setFps(state.asciiFps);
     const fpsInput = document.getElementById('f-ascii-fps');
-    if (fpsInput) fpsInput.value = String(state.asciiFps);
+    if (fpsInput) fpsInput.value = String(normaliseAsciiFps(state.asciiFps));
+    refreshAsciiFpsControls();
     showPage('dashboard');
     setSettingsToast('');
   }
@@ -5094,18 +5349,76 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
     return (entries || []).slice().sort(compareModelPriority);
   }
 
+  function modelCatalogueEntries(provider) {
+    const order = (state.aiConfig && state.aiConfig.model_order) || [];
+    const providerEntries = order.filter(entry => entry.provider === provider);
+    const orderByModel = new Map(providerEntries.map(entry => [entry.model, entry]));
+    const providers = (state.aiConfig && state.aiConfig.providers) || {};
+    const catalogue = ((providers[provider] || {}).models) || [];
+    const entries = [];
+    const seen = new Set();
+    if (Array.isArray(catalogue) && catalogue.length) {
+      catalogue.forEach(item => {
+        if (!item || !item.id || seen.has(item.id)) return;
+        seen.add(item.id);
+        const existing = orderByModel.get(item.id) || {};
+        entries.push({
+          provider,
+          model: item.id,
+          name: item.name || item.id,
+          vision: Boolean(item.vision !== undefined ? item.vision : existing.vision),
+          tier: item.tier || existing.tier || modelTier({provider, model: item.id}),
+          available: orderByModel.has(item.id)
+        });
+      });
+    }
+    providerEntries.forEach(entry => {
+      if (!entry || !entry.model || seen.has(entry.model)) return;
+      seen.add(entry.model);
+      entries.push(Object.assign({}, entry, {tier: modelTier(entry), available: true}));
+    });
+    return sortModelEntries(entries);
+  }
+
+  async function saveModelAvailability(entry, available) {
+    if (!state.aiConfig) return;
+    const key = entry.provider + ':' + entry.model;
+    const next = (state.aiConfig.model_order || []).filter(item => (item.provider + ':' + item.model) !== key);
+    if (available) {
+      next.push({provider: entry.provider, model: entry.model, name: entry.name || entry.model,
+        vision: Boolean(entry.vision), tier: modelTier(entry)});
+    }
+    state.aiConfig = Object.assign({}, state.aiConfig, {model_order: next});
+    renderModelOrder();
+    const provider = entry.provider;
+    try {
+      const res = await fetch('/api/save_ai_config', {
+        method:'POST', headers:{'Content-Type':'application/json'},
+        body: JSON.stringify({ provider, model_order: next,
+          smart_save: document.getElementById('f-smart-save').checked,
+          layout: document.getElementById('f-layout').value })
+      });
+      const data = await res.json();
+      if (data.ok && data.ai_config) state.aiConfig = data.ai_config;
+      else setSettingsToast(data.error || 'Could not update available models', true);
+    } catch (error) {
+      setSettingsToast('Could not update available models', true);
+    }
+    renderModelOrder(); refreshApiKeyBadge();
+  }
+
   function renderModelOrder() {
     const list = document.getElementById('model-list');
     if (!list) return;
     list.innerHTML = '';
-    const order = (state.aiConfig && state.aiConfig.model_order) || [];
     const provider = document.getElementById('f-provider')?.value || 'gemini';
     const providerLabels = {gemini:'Google Gemini', openai:'OpenAI', deepseek:'DeepSeek'};
+    const entries = modelCatalogueEntries(provider);
+    const availableEntries = sortModelEntries(entries.filter(entry => entry.available));
     const providerCaption = document.getElementById('model-provider-caption');
-    const providerEntries = sortModelEntries(order.filter(entry => entry.provider === provider));
     if (providerCaption) {
       providerCaption.textContent = 'Showing ' + (providerLabels[provider] || provider) + ' models only'
-        + (providerEntries.length ? ' · ' + providerEntries.length + ' ranked automatically' : ' · none loaded');
+        + (entries.length ? ' · ' + availableEntries.length + ' of ' + entries.length + ' available' : ' · none loaded');
     }
     const tierFilter = state.modelTierFilter || 'all';
     const searchText = (document.getElementById('model-search')?.value || '').trim().toLowerCase();
@@ -5114,12 +5427,12 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
       button.classList.toggle('active', button.dataset.modelTierFilter === tierFilter);
       button.setAttribute('aria-pressed', button.dataset.modelTierFilter === tierFilter ? 'true' : 'false');
     });
-    const visibleEntries = providerEntries.filter(entry => {
+    const visibleEntries = entries.filter(entry => {
       const tier = modelTier(entry);
       const searchMatch = !searchText || (String(entry.name || '') + ' ' + String(entry.model || '')).toLowerCase().includes(searchText);
       return (tierFilter === 'all' || tier === tierFilter) && searchMatch;
     });
-    if (!providerEntries.length) {
+    if (!entries.length) {
       list.innerHTML = '<div class="model-note model-empty">No ' + provider.toUpperCase() + ' models loaded. Add its API key, then choose <b>Verify &amp; load</b>.</div>';
       refreshDashboardAiSummary();
       return;
@@ -5130,30 +5443,71 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
       refreshDashboardAiSummary();
       return;
     }
-    visibleEntries.forEach((entry, providerRankIndex) => {
+    visibleEntries.forEach((entry, index) => {
       const tier = modelTier(entry);
-      const row = document.createElement('button');
-      row.type = 'button';
-      row.className = 'model-opt';
+      const available = Boolean(entry.available);
+      const row = document.createElement('div');
+      row.className = 'model-opt tier-' + tier + (available ? ' is-available' : '');
+      row.setAttribute('role', 'button');
+      row.tabIndex = 0;
       row.dataset.model = entry.provider + ':' + entry.model;
-      row.title = 'Click to use this model. Priority is sorted automatically.';
-      row.innerHTML = `<span class="model-order-num"></span><div class="model-copy"><div class="model-name"></div><div class="model-meta"><span class="model-tag"></span><span class="model-tier"></span></div></div><span class="model-selected-badge">In use</span>`;
-      row.querySelector('.model-order-num').textContent = String(providerRankIndex + 1).padStart(2, '0');
-      row.querySelector('.model-name').textContent = entry.name || entry.model;
-      const tagEl = row.querySelector('.model-tag');
+      row.dataset.available = available ? '1' : '0';
+      row.title = available ? 'Click to use this model. Tick the box to include or exclude it.' : 'Tick the box to make this paid model available.';
+      const checkbox = document.createElement('input');
+      checkbox.type = 'checkbox';
+      checkbox.className = 'model-available-check';
+      checkbox.checked = available;
+      checkbox.title = available ? 'Model is available' : 'Make this model available';
+      checkbox.setAttribute('aria-label', 'Make ' + (entry.name || entry.model) + ' available');
+      checkbox.addEventListener('click', event => event.stopPropagation());
+      checkbox.addEventListener('change', event => {
+        event.stopPropagation();
+        saveModelAvailability(entry, checkbox.checked);
+      });
+      row.appendChild(checkbox);
+      const rank = document.createElement('span');
+      rank.className = 'model-order-num';
+      rank.textContent = String(index + 1).padStart(2, '0');
+      row.appendChild(rank);
+      const copy = document.createElement('div');
+      copy.className = 'model-copy';
+      const name = document.createElement('div');
+      name.className = 'model-name';
+      name.textContent = entry.name || entry.model;
+      const meta = document.createElement('div');
+      meta.className = 'model-meta';
+      const tagEl = document.createElement('span');
+      tagEl.className = 'model-tag' + (entry.vision ? ' tag-vision' : '');
       tagEl.textContent = entry.vision ? 'Vision' : 'Text only';
-      if (entry.vision) tagEl.classList.add('tag-vision');
-      const tierEl = row.querySelector('.model-tier');
+      const tierEl = document.createElement('span');
+      tierEl.className = 'model-tier ' + (tier === 'free' ? 'tier-free' : 'tier-paid');
       tierEl.textContent = tier === 'free' ? 'Free' : 'Paid';
-      tierEl.classList.add(tier === 'free' ? 'tier-free' : 'tier-paid');
-      row.addEventListener('click', () => {
+      meta.append(tagEl, tierEl);
+      copy.append(name, meta);
+      row.appendChild(copy);
+      const badge = document.createElement('span');
+      badge.className = 'model-selected-badge';
+      badge.textContent = 'In use';
+      row.appendChild(badge);
+      const selectRow = () => {
+        if (!available) {
+          setSettingsToast('Tick this paid model first to make it available.', true);
+          return;
+        }
         state.selectedModel = entry.provider + ':' + entry.model;
         list.querySelectorAll('.model-opt').forEach(el => el.classList.toggle('selected', el.dataset.model === state.selectedModel));
+      };
+      row.addEventListener('click', selectRow);
+      row.addEventListener('keydown', event => {
+        if (event.key !== 'Enter' && event.key !== ' ') return;
+        if (event.target !== row) return;
+        event.preventDefault();
+        selectRow();
       });
       list.appendChild(row);
     });
-    const selectedStillAvailable = providerEntries.some(entry => (entry.provider + ':' + entry.model) === state.selectedModel);
-    if (!selectedStillAvailable && providerEntries.length) state.selectedModel = providerEntries[0].provider + ':' + providerEntries[0].model;
+    const selectedStillAvailable = availableEntries.some(entry => (entry.provider + ':' + entry.model) === state.selectedModel);
+    if (!selectedStillAvailable && availableEntries.length) state.selectedModel = availableEntries[0].provider + ':' + availableEntries[0].model;
     list.querySelectorAll('.model-opt').forEach(el => el.classList.toggle('selected', el.dataset.model === state.selectedModel));
     refreshDashboardAiSummary();
   }
@@ -6137,9 +6491,45 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
     }
   });
 
-  document.getElementById('f-ascii-fps').addEventListener('change', (event) => {
-    asciiEngine.setFps(normaliseAsciiFps(event.target.value));
+  document.querySelectorAll('.ascii-fps-option').forEach(button => {
+    button.addEventListener('click', () => {
+      const value = button.dataset.asciiFps === 'off' ? 0 : button.dataset.asciiFps;
+      applyAsciiFpsMode(value);
+    });
   });
+  function applyCustomAsciiFps() {
+    const input = document.getElementById('f-ascii-custom-fps');
+    if (!input) return;
+    const raw = (input.value || '').trim();
+    const parsed = Number(raw);
+    if (!raw || !Number.isInteger(parsed) || parsed < 1 || parsed > 360) {
+      setSettingsToast('Enter a whole number from 1 to 360 for custom FPS.', true);
+      if (input.reportValidity) {
+        input.setCustomValidity('Enter a whole number from 1 to 360.');
+        input.reportValidity();
+        input.setCustomValidity('');
+      }
+      return;
+    }
+    applyAsciiFpsMode(parsed);
+    setSettingsToast('Custom frame rate set to ' + parsed + ' FPS.');
+  }
+  const customFpsApply = document.getElementById('btn-apply-custom-fps');
+  if (customFpsApply) customFpsApply.addEventListener('click', applyCustomAsciiFps);
+  const customFpsInput = document.getElementById('f-ascii-custom-fps');
+  if (customFpsInput) {
+    customFpsInput.addEventListener('keydown', (event) => {
+      if (event.key === 'Enter') { event.preventDefault(); applyCustomAsciiFps(); }
+    });
+    customFpsInput.addEventListener('input', () => customFpsInput.setCustomValidity(''));
+  }
+  const mouseReactivityInput = document.getElementById('f-ascii-mouse-reactivity');
+  if (mouseReactivityInput) {
+    mouseReactivityInput.addEventListener('change', () => {
+      state.asciiMouseReactivity = mouseReactivityInput.checked;
+      asciiEngine.setMouseReactivity(state.asciiMouseReactivity);
+    });
+  }
 
   document.getElementById('btn-save-settings').addEventListener('click', async () => {
     const tokenCap = Math.max(0, parseInt(document.getElementById('f-token-cap').value || '0', 10) || 0);
@@ -6158,12 +6548,16 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
       body:JSON.stringify({ token_cap:tokenCap, spending_cap_usd:spendCap, cap_action:capAction,
         preferred_browser:state.preferredBrowser,
         ascii_fps:normaliseAsciiFps(document.getElementById('f-ascii-fps').value),
+        ascii_mouse_reactivity:Boolean(document.getElementById('f-ascii-mouse-reactivity')?.checked),
         hotkeys:collectHotkeyInputs() }) });
     const data = await res.json();
     if (data.ok) {
       if (data.usage) state.usage = data.usage;
       state.asciiFps = normaliseAsciiFps(data.ascii_fps);
+      state.asciiMouseReactivity = data.ascii_mouse_reactivity !== false;
+      asciiEngine.setMouseReactivity(state.asciiMouseReactivity);
       asciiEngine.setFps(state.asciiFps);
+      refreshAsciiFpsControls();
       if (data.hotkeys) { state.hotkeys = Object.assign(defaultHotkeys(), data.hotkeys); hydrateHotkeyInputs(); }
       renderModelOrder(); refreshApiKeyBadge(); refreshUsageUI();
       setSettingsToast('Settings saved'); setToast('Settings saved');
@@ -6631,7 +7025,7 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
         state.aiConfig = data.ai_config || state.aiConfig;
         document.getElementById('f-apikey').value = '';
         renderModelOrder(); refreshApiKeyBadge();
-        setSettingsToast(`Loaded ${data.models.length} models for ${provider}. Drag to set priority.`);
+        setSettingsToast(`Loaded ${data.models.length} models for ${provider}. Tick the boxes to choose which models are available.`);
       }
     } catch (e) { setSettingsToast('Could not reach the provider. Check your connection and key.', true); }
     finally { btn.disabled = false; btn.innerText = 'Verify & load'; }
@@ -7818,7 +8212,11 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
     state.schedules = Array.isArray(data.schedules) ? data.schedules.map(item => Object.assign({}, item)) : [];
     state.autoUpdate = data.auto_update !== false;
     state.asciiFps = normaliseAsciiFps(data.ascii_fps);
+    state.asciiMouseReactivity = data.ascii_mouse_reactivity !== false;
+    asciiEngine.setMouseReactivity(state.asciiMouseReactivity);
     asciiEngine.setFps(state.asciiFps);
+    detectAsciiMonitorRate();
+    refreshAsciiFpsControls();
     state.update = Object.assign({ checked: false, checking: false, applying: false, restarting: false, ready: false, available: false, latest_version: '', status: '', message: '', error: '' }, data.update || {});
     state.changelog = Object.assign({ show: false, seen: true, version: '', previous_version: '', title: '', notes: [] }, data.changelog || {});
     sanitiseQueue();

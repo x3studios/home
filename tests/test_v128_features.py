@@ -28,7 +28,7 @@ def _index() -> str:
 
 def test_v128_changelog_and_version_notes_remain_available():
     bot = _read("TurboSparx/app/turbosparx_bot.py")
-    assert bot.count('APP_VERSION = "1.3.3"') == 1
+    assert bot.count('APP_VERSION = "1.3.4"') == 1
     start = bot.index('"1.2.8": [')
     end = bot.index('"1.2.7": [', start)
     notes = bot[start:end]
@@ -47,7 +47,7 @@ def test_v128_changelog_and_version_notes_remain_available():
 
 def test_v130_changelog_describes_interface_and_idle_performance_updates():
     bot = _read("TurboSparx/app/turbosparx_bot.py")
-    assert bot.count('APP_VERSION = "1.3.3"') == 1
+    assert bot.count('APP_VERSION = "1.3.4"') == 1
     start = bot.index('"1.3.0": [')
     end = bot.index('"1.2.9": [', start)
     notes = bot[start:end]
@@ -224,7 +224,7 @@ def test_provider_logos_are_full_colour_and_stale_icons_refresh_automatically():
         "'provider-openai.svg' { return ($Text -match 'fill=\"#FFFFFF\"') }",
         "'provider-deepseek.svg' { return ($Text -match '#4D6BFE' -and $Text -match 'gradient') }",
         "'provider-claude.svg' { return ($Text -match '#D97757') }",
-        "TurboSparx-Setup/1.3.3",
+        "TurboSparx-Setup/1.3.4",
     ):
         assert needle in downloader, needle
     assert "Test-IconFile (Join-Path $TargetDir $name) $name" in downloader
@@ -463,9 +463,12 @@ def test_idle_ui_pauses_animation_and_does_not_spawn_pricing_worker():
     assert "window.addEventListener('focus', () => {" in engine
     assert "requestAnimationFrame(draw)" in engine
     assert 'id="background-performance-section"' in ui
-    assert '<select id="f-ascii-fps" class="input">' in ui
-    for option in ('value="60"', 'value="30"', 'value="15"', 'value="0"'):
+    assert '<input id="f-ascii-fps" type="hidden" value="60" />' in ui
+    for option in ('data-ascii-fps="off"', 'data-ascii-fps="5"', 'data-ascii-fps="15"', 'data-ascii-fps="24"',
+                   'data-ascii-fps="30"', 'data-ascii-fps="60"', 'data-ascii-fps="monitor"'):
         assert option in ui
+    assert 'id="f-ascii-custom-fps"' in ui
+    assert 'id="f-ascii-mouse-reactivity"' in ui
     assert "ascii_fps:normaliseAsciiFps(document.getElementById('f-ascii-fps').value)" in ui
     assert "state.asciiFps = normaliseAsciiFps(data.ascii_fps);" in ui
     assert "window.setTimeout(refreshUpdateStateLoop, updateBusy ? 1000 : (document.hidden ? 30000 : 15000));" in ui
@@ -500,7 +503,7 @@ def test_dashboard_defers_heavy_optional_imports_until_needed():
 
 def test_v131_changelog_documents_gemini_delivery_and_low_idle_work():
     bot = _read("TurboSparx/app/turbosparx_bot.py")
-    assert bot.count('APP_VERSION = "1.3.3"') == 1
+    assert bot.count('APP_VERSION = "1.3.4"') == 1
     start = bot.index('"1.3.1": [')
     end = bot.index('"1.3.0": [', start)
     notes = bot[start:end]
@@ -516,7 +519,7 @@ def test_v131_changelog_documents_gemini_delivery_and_low_idle_work():
 
 def test_v132_changelog_documents_60_fps_default_and_settings_control():
     bot = _read("TurboSparx/app/turbosparx_bot.py")
-    assert bot.count('APP_VERSION = "1.3.3"') == 1
+    assert bot.count('APP_VERSION = "1.3.4"') == 1
     start = bot.index('"1.3.2": [')
     end = bot.index('"1.3.1": [', start)
     notes = bot[start:end]
@@ -530,9 +533,64 @@ def test_v132_changelog_documents_60_fps_default_and_settings_control():
 
 
 
+def test_v134_models_and_background_settings_controls():
+    bot = _read("TurboSparx/app/turbosparx_bot.py")
+    assert bot.count('APP_VERSION = "1.3.4"') == 1
+    start = bot.index('"1.3.4": [')
+    end = bot.index('"1.3.3": [', start)
+    notes = bot[start:end]
+    for phrase in ("checkbox", "monospace", "Monitor Auto", "React to mouse", "random non-blank still frame"):
+        assert phrase.lower() in notes.lower(), phrase
+
+    ui = _ui()
+    for needle in (
+        "model-available-check",
+        "saveModelAvailability",
+        "function modelCatalogueEntries(provider)",
+        "tier-free",
+        "tier-paid",
+        "font-family:var(--mono) !important;",
+        "function measureAsciiMonitorRate(callback)",
+        "function detectAsciiMonitorRate()",
+        "function refreshAsciiFpsControls()",
+        "function drawRandomStaticFrame()",
+        "function drawStaticField(seedT, threshold, alphaBoost)",
+        "setMouseReactivity(enabled)",
+        "setMonitorRefreshRate(rate)",
+        "ascii_mouse_reactivity",
+        "data-ascii-fps=\"off\"",
+        "data-ascii-fps=\"24\"",
+        "data-ascii-fps=\"monitor\"",
+    ):
+        assert needle in ui, needle
+    assert 'id="refresh-background"' not in ui
+    assert "Refresh background" not in ui
+    assert 'select id="f-ascii-fps"' not in ui
+
+    # Off picks a new random frame and protects it from being almost blank.
+    engine = ui[ui.index("  const asciiEngine = (() => {"):ui.index("  function cleanBrandLogo(img)")]
+    assert "staticFrameT = Math.random() * Math.PI * 8;" in engine
+    assert "for (let attempt = 0; attempt < 16; attempt++) {" in engine
+    assert "Math.ceil(cols * rows * 0.24)" in engine
+    assert "drawRandomStaticFrame();" in engine
+    assert "redrawStaticFrame();" in engine
+
+    # Backend accepts presets, custom values up to 360, monitor auto and the
+    # saved mouse-reactivity flag.
+    assert "ASCII_FPS_PRESETS = (5, 15, 24, 30, 60)" in bot
+    assert "MIN_CUSTOM_ASCII_FPS = 1" in bot
+    assert "MAX_CUSTOM_ASCII_FPS = 360" in bot
+    assert "def normalise_ascii_mouse_reactivity(raw):" in bot
+    assert '"ascii_mouse_reactivity": True' in bot
+
+    manifest = _read("TurboSparx/launcher/INSTALLER_FILES.txt")
+    assert "v1.3.4 RELEASE DETAILS" in manifest
+
+
+
 def test_v133_release_metadata_has_a_changelog_entry():
     bot = _read("TurboSparx/app/turbosparx_bot.py")
-    assert bot.count('APP_VERSION = "1.3.3"') == 1
+    assert bot.count('APP_VERSION = "1.3.4"') == 1
     start = bot.index('"1.3.3": [')
     end = bot.index('"1.3.2": [', start)
     notes = bot[start:end]

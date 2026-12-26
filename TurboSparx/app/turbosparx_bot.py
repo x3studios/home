@@ -86,7 +86,7 @@ from pricing import (
 from theme_data import SINGLE_THEME, THEME_MODAL_PALETTES, VALID_THEMES
 
 
-APP_VERSION = "1.3.3"
+APP_VERSION = "1.3.4"
 GEMINI_PROVIDER_ICON_SVG = """<svg role="img" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg" aria-label="Google Gemini">
   <title>Google Gemini</title>
   <defs>
@@ -238,6 +238,12 @@ def _apply_update_check_to_state(update_state, result):
 
 CHANGELOG_MARKER_NAME = "last_version.txt"
 CHANGELOG_NOTES = {
+    "1.3.4": [
+        "Available models now use a clean monospace name font and a checkbox per model so you can choose which models are available.",
+        "Free models are detected automatically and shown in green; paid models are greyed out and stay off until you tick them.",
+        "Background animation settings now offer Off, 5, 15, 24, 30 and 60 FPS, Monitor Auto (your display refresh rate), a custom 1-360 FPS field and a React to mouse checkbox.",
+        "Off mode shows a different random non-blank still frame every time the app opens, with no refresh button.",
+    ],
     "1.3.3": [
         "Updated the application and installer release metadata to v1.3.3.",
     ],
@@ -1882,16 +1888,44 @@ DEFAULT_HOTKEYS = {
     "screenshot": "alt+r",
 }
 DEFAULT_ASCII_FPS = 60
-VALID_ASCII_FPS = (0, 15, 30, 60)
+ASCII_FPS_PRESETS = (5, 15, 24, 30, 60)
+ASCII_FPS_MONITOR = "monitor"
+MIN_CUSTOM_ASCII_FPS = 1
+MAX_CUSTOM_ASCII_FPS = 360
 
 
 def normalise_ascii_fps(raw):
-    """Return a supported dashboard background frame rate (0 disables motion)."""
+    """Return a background frame rate choice.
+
+    0 disables motion (one random still frame per app open), 1-360 is a fixed
+    frame rate (presets 5, 15, 24, 30 and 60 plus any custom value), and
+    ``"monitor"`` follows the detected display refresh rate.
+    """
+    if isinstance(raw, str):
+        text = raw.strip().lower()
+        if text == ASCII_FPS_MONITOR:
+            return ASCII_FPS_MONITOR
+        if text == "off":
+            return 0
+        raw = text
+    if isinstance(raw, bool):
+        return DEFAULT_ASCII_FPS
     try:
         value = int(raw)
     except (TypeError, ValueError, OverflowError):
         return DEFAULT_ASCII_FPS
-    return value if value in VALID_ASCII_FPS else DEFAULT_ASCII_FPS
+    if value == 0 or MIN_CUSTOM_ASCII_FPS <= value <= MAX_CUSTOM_ASCII_FPS:
+        return value
+    return DEFAULT_ASCII_FPS
+
+
+def normalise_ascii_mouse_reactivity(raw):
+    """Return whether the background waves follow the mouse (on by default)."""
+    if raw is None:
+        return True
+    if isinstance(raw, str):
+        return raw.strip().lower() not in ("0", "false", "off", "no", "disabled")
+    return bool(raw)
 
 
 _WEEKDAY_NAMES = ("SUN", "MON", "TUE", "WED", "THU", "FRI", "SAT")
@@ -2390,6 +2424,7 @@ def load_profiles_store():
                "browser_support": [], "accent_color": "", "onboarding_complete": False,
                "queue": [], "queue_enabled": False, "auto_update": True,
                "ascii_fps": DEFAULT_ASCII_FPS,
+               "ascii_mouse_reactivity": True,
                "hotkeys": dict(DEFAULT_HOTKEYS), "schedules": [],
                "queue_progress": _empty_queue_progress()}
     if PROFILES_FILE.exists():
@@ -2429,6 +2464,8 @@ def load_profiles_store():
                 default["queue_enabled"] = bool(data.get("queue_enabled", False)) and bool(queue)
                 default["auto_update"] = bool(data.get("auto_update", True))
                 default["ascii_fps"] = normalise_ascii_fps(data.get("ascii_fps", DEFAULT_ASCII_FPS))
+                default["ascii_mouse_reactivity"] = normalise_ascii_mouse_reactivity(
+                    data.get("ascii_mouse_reactivity", True))
                 default["hotkeys"] = normalise_hotkeys(data.get("hotkeys"))
                 default["schedules"] = normalise_schedules(data.get("schedules"))
                 progress = normalise_queue_progress(data.get("queue_progress"))
@@ -4392,6 +4429,8 @@ def make_app_handler(store, session_store, usage_store, app_token, on_launched=N
                     "schedules": normalise_schedules(store.get("schedules")),
                     "auto_update": bool(store.get("auto_update", True)),
                     "ascii_fps": normalise_ascii_fps(store.get("ascii_fps", DEFAULT_ASCII_FPS)),
+                    "ascii_mouse_reactivity": normalise_ascii_mouse_reactivity(
+                        store.get("ascii_mouse_reactivity", True)),
                     "update": _update_state_snapshot(update_state),
                     "changelog": _changelog_snapshot(changelog_state),
                 })
@@ -4510,9 +4549,12 @@ def make_app_handler(store, session_store, usage_store, app_token, on_launched=N
                                  if x.get("provider") != provider or x.get("model") in model_ids]
                     known = {(x.get("provider"), x.get("model")) for x in old_order}
                     for m in models:
-                        if (provider, m["id"]) not in known:
+                        tier = model_access_tier(provider, m["id"])
+                        # Free models start available; paid models stay in the
+                        # catalogue but need an explicit tick in the UI.
+                        if (provider, m["id"]) not in known and tier == "free":
                             old_order.append({"provider":provider,"model":m["id"],"name":m["name"],"vision":m["vision"],
-                                              "tier":model_access_tier(provider, m["id"])})
+                                              "tier":tier})
                     current_ai["model_order"] = old_order
                     current_ai = save_ai_config(current_ai)
                     self._send_json({"ok":True,"models":models,"ai_config":public_ai_config(current_ai)})
@@ -4578,6 +4620,9 @@ def make_app_handler(store, session_store, usage_store, app_token, on_launched=N
                     store["auto_update"] = bool(data.get("auto_update"))
                 if "ascii_fps" in data:
                     store["ascii_fps"] = normalise_ascii_fps(data.get("ascii_fps"))
+                if "ascii_mouse_reactivity" in data:
+                    store["ascii_mouse_reactivity"] = normalise_ascii_mouse_reactivity(
+                        data.get("ascii_mouse_reactivity"))
                 if "hotkeys" in data:
                     store["hotkeys"] = normalise_hotkeys(data.get("hotkeys"))
                 save_profiles_store(store)
@@ -4593,6 +4638,8 @@ def make_app_handler(store, session_store, usage_store, app_token, on_launched=N
                     "browser_support": normalise_browser_support(store.get("browser_support", [])),
                     "auto_update": bool(store.get("auto_update", True)),
                     "ascii_fps": normalise_ascii_fps(store.get("ascii_fps", DEFAULT_ASCII_FPS)),
+                    "ascii_mouse_reactivity": normalise_ascii_mouse_reactivity(
+                        store.get("ascii_mouse_reactivity", True)),
                     "hotkeys": normalise_hotkeys(store.get("hotkeys")),
                 })
 

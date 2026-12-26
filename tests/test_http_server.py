@@ -2343,7 +2343,15 @@ def test_save_settings_auto_update_round_trips_to_state(server):
 def test_save_settings_ascii_fps_round_trips_and_rejects_unsupported_values(server):
     assert bot.normalise_ascii_fps(None) == 60
     assert bot.normalise_ascii_fps("invalid") == 60
-    for requested, expected in ((30, 30), (15, 15), (0, 0), (60, 60), (144, 60)):
+    assert bot.normalise_ascii_fps(-1) == 60
+    assert bot.normalise_ascii_fps(361) == 60
+    assert bot.normalise_ascii_fps("monitor") == "monitor"
+    assert bot.normalise_ascii_fps("off") == 0
+    assert bot.normalise_ascii_mouse_reactivity(None) is True
+    assert bot.normalise_ascii_mouse_reactivity(False) is False
+    assert bot.normalise_ascii_mouse_reactivity("off") is False
+    for requested, expected in ((0, 0), (5, 5), (15, 15), (24, 24), (30, 30), (60, 60),
+                                (144, 144), ("monitor", "monitor")):
         status, _, raw = _post_json(server, "/api/save_settings", {"ascii_fps": requested})
         assert status == 200
         assert _json(raw)["ascii_fps"] == expected
@@ -2354,6 +2362,16 @@ def test_save_settings_ascii_fps_round_trips_and_rejects_unsupported_values(serv
         )
         assert status == 200
         assert _json(raw)["ascii_fps"] == expected
+
+    status, _, raw = _post_json(server, "/api/save_settings", {"ascii_mouse_reactivity": False})
+    assert status == 200
+    assert _json(raw)["ascii_mouse_reactivity"] is False
+    assert server["store"]["ascii_mouse_reactivity"] is False
+    assert bot.load_profiles_store()["ascii_mouse_reactivity"] is False
+    status, _, raw = _post_json(server, "/api/save_settings", {"ascii_mouse_reactivity": True})
+    assert status == 200
+    assert _json(raw)["ascii_mouse_reactivity"] is True
+    assert bot.load_profiles_store()["ascii_mouse_reactivity"] is True
 
 
 def test_queue_save_clears_progress_only_when_queue_changes_and_clear_endpoint(server):
