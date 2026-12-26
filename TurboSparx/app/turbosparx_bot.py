@@ -241,7 +241,7 @@ CHANGELOG_NOTES = {
     "1.3.1": [
         "Fixed the Gemini provider icon endpoint so the full-colour Google logo is actually returned to the app.",
         "Reduced idle work: update checks now wait 30 minutes between checks, dashboard polling backs off, and the ASCII background runs at 5 FPS only while visible.",
-        "Faster startup: optional AI, keyboard, HUD and maintenance modules load only when needed; startup skips redundant Python and page-load checks.",
+        "Faster startup: optional AI, keyboard, HUD and maintenance modules load only when needed; startup skips the redundant second Python dependency probe and extra page-load waits.",
         "The updater and local dashboard server stop when the window closes; no persistent TurboSparx background process is left running.",
     ],
     "1.3.0": [
