@@ -86,7 +86,7 @@ from pricing import (
 from theme_data import SINGLE_THEME, THEME_MODAL_PALETTES, VALID_THEMES
 
 
-APP_VERSION = "1.3.1"
+APP_VERSION = "1.3.2"
 GEMINI_PROVIDER_ICON_SVG = """<svg role="img" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg" aria-label="Google Gemini">
   <title>Google Gemini</title>
   <defs>
@@ -238,6 +238,11 @@ def _apply_update_check_to_state(update_state, result):
 
 CHANGELOG_MARKER_NAME = "last_version.txt"
 CHANGELOG_NOTES = {
+    "1.3.2": [
+        "Restored smooth 60 FPS animation by default with display-synchronised rendering instead of the 5 FPS timer.",
+        "Added saved background animation choices in Settings: 60 FPS, 30 FPS, 15 FPS and Off.",
+        "Lower FPS modes use timer-based scheduling, while hidden and unfocused windows cancel all animation callbacks.",
+    ],
     "1.3.1": [
         "Fixed the Gemini provider icon endpoint so the full-colour Google logo is actually returned to the app.",
         "Reduced idle work: update checks now wait 30 minutes between checks, dashboard polling backs off, and the ASCII background runs at 5 FPS only while visible.",
