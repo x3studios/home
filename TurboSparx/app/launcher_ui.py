@@ -1291,7 +1291,15 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
   }
   .input-action-btn:hover { background:var(--surface-hover); color:var(--text); }
   .input-action-btn.input-action-danger:hover { color:var(--danger-text,#f17471); }
+  .input-action-btn.input-action-icon { display:inline-flex; align-items:center; justify-content:center; width:30px; min-width:30px; padding:0; }
+  .input-action-icon svg { width:15px; height:15px; fill:none; stroke:currentColor; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round; }
+  .input-action-icon .icon-eye-off { display:none; }
+  .input-action-icon.is-visible .icon-eye-open { display:none; }
+  .input-action-icon.is-visible .icon-eye-off { display:block; }
   .input-action-divider { width:1px; height:14px; background:var(--ts-line); }
+  .input-wrap.has-actions input[type="password"]::-ms-reveal,
+  .input-wrap.has-actions input[type="password"]::-ms-clear { display:none !important; width:0 !important; height:0 !important; }
+  .input-wrap.has-actions input::-webkit-credentials-auto-fill-button { display:none !important; visibility:hidden !important; pointer-events:none !important; }
   .btn-pill:disabled, .btn-launch:disabled { opacity:.46 !important; cursor:not-allowed !important; filter:saturate(.55); box-shadow:none !important; transform:none !important; }
   @media (max-width:820px) {
     .sidebar { border-right:0 !important; border-bottom:1px solid var(--ts-line) !important; }
@@ -1591,6 +1599,11 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
     text-transform:none !important; color:#d6d6d6 !important; border-radius:0 !important;
   }
   html[data-theme] .input-action-btn:hover { background:#2b2b2b !important; border-color:#505050 !important; color:#f5f5f5 !important; }
+  html[data-theme] .input-action-btn.input-action-icon { width:30px !important; min-width:30px !important; padding:0 !important; display:inline-flex !important; align-items:center !important; justify-content:center !important; }
+  html[data-theme] .input-action-icon svg { width:15px !important; height:15px !important; }
+  html[data-theme] .input-wrap.has-actions input[type="password"]::-ms-reveal,
+  html[data-theme] .input-wrap.has-actions input[type="password"]::-ms-clear { display:none !important; width:0 !important; height:0 !important; }
+  html[data-theme] .input-wrap.has-actions input::-webkit-credentials-auto-fill-button { display:none !important; visibility:hidden !important; pointer-events:none !important; }
   html[data-theme] .input-action-danger { color:#c8c8c8 !important; }
   html[data-theme] .input-action-danger:hover { color:#dcdcdc !important; border-color:rgba(200,200,200,.5) !important; }
   html[data-theme] .input-action-divider { display:none !important; }
@@ -3130,8 +3143,12 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
                   <div class="field">
                     <label class="label" for="f-apikey">API key <span id="key-storage-badge" class="sec-badge">Not configured</span></label>
                     <div class="input-wrap has-actions">
-                      <input id="f-apikey" class="input" type="password" placeholder="Paste your provider API key..." />
+                      <input id="f-apikey" class="input" type="password" placeholder="Paste your provider API key..." autocomplete="off" spellcheck="false" />
                       <div class="input-actions">
+                        <button id="btn-toggle-key" class="input-action-btn input-action-icon" type="button" aria-label="Show API key" aria-pressed="false" title="Show API key">
+                          <svg class="icon-eye-open" viewBox="0 0 24 24" aria-hidden="true"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path><circle cx="12" cy="12" r="3"></circle></svg>
+                          <svg class="icon-eye-off" viewBox="0 0 24 24" aria-hidden="true"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94"></path><path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19"></path><path d="M14.12 14.12a3 3 0 1 1-4.24-4.24"></path><line x1="1" y1="1" x2="23" y2="23"></line></svg>
+                        </button>
                         <button id="btn-clear-key" class="input-action-btn input-action-danger" type="button">Clear</button>
                       </div>
                     </div>
@@ -3742,6 +3759,7 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
             <input id="setup-auto-update" type="checkbox" checked />
           </label>
           <p class="setup-note">You can change any of this later in Settings.</p>
+          <div id="setup-save-message" class="setup-status" role="alert"></div>
         </section>
       </div>
       <div class="setup-foot">
@@ -5279,10 +5297,19 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
     }
     const activeProvider = providerSelect.value || 'gemini';
     const providerInfo = (state.aiConfig && state.aiConfig.providers && state.aiConfig.providers[activeProvider]) || {};
-    document.getElementById('f-apikey').value = '';
+    const keyInputEl = document.getElementById('f-apikey');
+    keyInputEl.value = '';
+    keyInputEl.type = 'password';
+    const keyToggleEl = document.getElementById('btn-toggle-key');
+    if (keyToggleEl) {
+      keyToggleEl.classList.remove('is-visible');
+      keyToggleEl.setAttribute('aria-pressed', 'false');
+      keyToggleEl.setAttribute('aria-label', 'Show API key');
+      keyToggleEl.title = 'Show API key';
+    }
     const modelSearch = document.getElementById('model-search'); if (modelSearch) modelSearch.value = '';
     state.modelSearch = '';
-    document.getElementById('f-apikey').placeholder = providerInfo.has_key ? 'Enter a new key to replace the saved key' : 'Paste your provider API key...';
+    keyInputEl.placeholder = providerInfo.has_key ? 'Enter a new key to replace the saved key' : 'Paste your provider API key...';
     renderModelOrder();
     refreshApiKeyBadge();
     refreshModelsAutomatically();
@@ -6616,14 +6643,40 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
     });
   });
 
+  document.getElementById('btn-toggle-key').addEventListener('click', () => {
+    const input = document.getElementById('f-apikey');
+    const toggle = document.getElementById('btn-toggle-key');
+    if (!input || !toggle) return;
+    const show = input.type === 'password';
+    input.type = show ? 'text' : 'password';
+    toggle.classList.toggle('is-visible', show);
+    toggle.setAttribute('aria-pressed', show ? 'true' : 'false');
+    toggle.setAttribute('aria-label', show ? 'Hide API key' : 'Show API key');
+    toggle.title = show ? 'Hide API key' : 'Show API key';
+    input.focus();
+  });
   document.getElementById('btn-clear-key').addEventListener('click', async () => {
     const provider = document.getElementById('f-provider').value || 'gemini';
     const res = await fetch('/api/save_ai_config', { method:'POST', headers:{'Content-Type':'application/json'},
       body:JSON.stringify({provider,clear_key:true}) });
     const data = await res.json();
-    if (data.ok) { state.aiConfig = data.ai_config || state.aiConfig; document.getElementById('f-apikey').value='';
-      refreshApiKeyBadge(); renderModelOrder(); setSettingsToast(provider.toUpperCase() + ' key cleared'); }
-    else setSettingsToast(data.error || 'Could not clear key', true);
+    if (data.ok) {
+      state.aiConfig = data.ai_config || state.aiConfig;
+      const keyInput = document.getElementById('f-apikey');
+      const keyToggle = document.getElementById('btn-toggle-key');
+      if (keyInput) {
+        keyInput.value = '';
+        keyInput.type = 'password';
+        keyInput.placeholder = 'Paste your provider API key...';
+      }
+      if (keyToggle) {
+        keyToggle.classList.remove('is-visible');
+        keyToggle.setAttribute('aria-pressed', 'false');
+        keyToggle.setAttribute('aria-label', 'Show API key');
+        keyToggle.title = 'Show API key';
+      }
+      refreshApiKeyBadge(); renderModelOrder(); setSettingsToast(provider.toUpperCase() + ' key cleared');
+    } else setSettingsToast(data.error || 'Could not clear key', true);
   });
 
   document.getElementById('btn-reset-session-usage').addEventListener('click', async () => {
@@ -6703,20 +6756,30 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
     state.preferredBrowser = document.getElementById('f-browser').value || 'auto';
     const provider = document.getElementById('f-provider').value || 'gemini';
     const typedKey = document.getElementById('f-apikey').value.trim();
-    const aiRes = await fetch('/api/save_ai_config', { method:'POST', headers:{'Content-Type':'application/json'},
-      body:JSON.stringify({ provider, api_key:typedKey, model_order:state.aiConfig.model_order,
-        smart_save:document.getElementById('f-smart-save').checked, layout:document.getElementById('f-layout').value }) });
-    const aiData = await aiRes.json();
-    if (!aiData.ok) { setSettingsToast(aiData.error || 'Could not save provider settings', true); return; }
-    if (aiData.ai_config) state.aiConfig = aiData.ai_config;
-    const res = await fetch('/api/save_settings', { method:'POST', headers:{'Content-Type':'application/json'},
-      body:JSON.stringify({ token_cap:tokenCap, spending_cap_usd:spendCap, cap_action:capAction,
-        preferred_browser:state.preferredBrowser,
-        ascii_fps:normaliseAsciiFps(document.getElementById('f-ascii-fps').value),
-        ascii_mouse_reactivity:Boolean(document.getElementById('f-ascii-mouse-reactivity')?.checked),
-        hotkeys:collectHotkeyInputs() }) });
-    const data = await res.json();
-    if (data.ok) {
+    const geminiPlan = document.getElementById('f-gemini-plan')?.value === 'paid' ? 'paid' : 'free';
+    setSettingsToast('Saving settings...');
+    try {
+      const aiRes = await fetch('/api/save_ai_config', { method:'POST', headers:{'Content-Type':'application/json'},
+        body:JSON.stringify({ provider, api_key:typedKey, model_order:state.aiConfig.model_order,
+          smart_save:document.getElementById('f-smart-save').checked, layout:document.getElementById('f-layout').value,
+          gemini_plan: geminiPlan }) });
+      const aiData = await aiRes.json().catch(() => null);
+      if (!aiRes.ok || !aiData || !aiData.ok) {
+        setSettingsToast((aiData && aiData.error) || 'Could not save provider settings', true);
+        return;
+      }
+      if (aiData.ai_config) state.aiConfig = aiData.ai_config;
+      const res = await fetch('/api/save_settings', { method:'POST', headers:{'Content-Type':'application/json'},
+        body:JSON.stringify({ token_cap:tokenCap, spending_cap_usd:spendCap, cap_action:capAction,
+          preferred_browser:state.preferredBrowser,
+          ascii_fps:normaliseAsciiFps(document.getElementById('f-ascii-fps').value),
+          ascii_mouse_reactivity:Boolean(document.getElementById('f-ascii-mouse-reactivity')?.checked),
+          hotkeys:collectHotkeyInputs() }) });
+      const data = await res.json().catch(() => null);
+      if (!res.ok || !data || !data.ok) {
+        setSettingsToast((data && data.error) || 'Could not save settings', true);
+        return;
+      }
       if (data.usage) state.usage = data.usage;
       state.asciiFps = normaliseAsciiFps(data.ascii_fps);
       state.asciiMouseReactivity = data.ascii_mouse_reactivity !== false;
@@ -6725,9 +6788,29 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
       refreshAsciiFpsControls();
       if (data.hotkeys) { state.hotkeys = Object.assign(defaultHotkeys(), data.hotkeys); hydrateHotkeyInputs(); }
       renderModelOrder(); refreshApiKeyBadge(); refreshUsageUI();
-      setSettingsToast('Settings saved'); setToast('Settings saved');
-      document.getElementById('f-apikey').value = '';
-    } else setSettingsToast(data.error || 'Could not save settings', true);
+      const providerInfo = (state.aiConfig.providers && state.aiConfig.providers[provider]) || {};
+      const keyInput = document.getElementById('f-apikey');
+      const keyToggle = document.getElementById('btn-toggle-key');
+      if (keyInput) {
+        keyInput.value = '';
+        keyInput.type = 'password';
+        keyInput.placeholder = providerInfo.has_key ? 'Enter a new key to replace the saved key' : 'Paste your provider API key...';
+      }
+      if (keyToggle) {
+        keyToggle.classList.remove('is-visible');
+        keyToggle.setAttribute('aria-pressed', 'false');
+        keyToggle.setAttribute('aria-label', 'Show API key');
+        keyToggle.title = 'Show API key';
+      }
+      if (typedKey && !(providerInfo.models || []).length) {
+        setSettingsToast('API key saved. Click Verify & load models to fetch available models.');
+      } else {
+        setSettingsToast('Settings saved');
+      }
+      setToast('Settings saved');
+    } catch (error) {
+      setSettingsToast((error && error.message) || 'Could not save settings', true);
+    }
   });
 
   // ---------- Hotkeys, schedules, shortcuts and bookwork export ----------
@@ -7718,6 +7801,24 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
       { baseClass: 'setup-status', resetText: '', resetClass: 'setup-status' }
     );
   }
+  function setupSaveMessage(text, kind) {
+    const el = document.getElementById('setup-save-message');
+    if (!el) return;
+    const msg = text || '';
+    if (!msg) {
+      cancelFeedbackFade(el);
+      if (el.dataset) delete el.dataset.tsFeedbackSig;
+      el.className = 'setup-status';
+      el.textContent = '';
+      return;
+    }
+    setFeedbackMessage(
+      el,
+      msg,
+      'setup-status' + (kind ? ' ' + kind : ''),
+      { baseClass: 'setup-status', resetText: '', resetClass: 'setup-status' }
+    );
+  }
   function setupProfileErrors() {
     const errors = {};
     SETUP_PROFILE_FIELDS.forEach(field => {
@@ -7789,7 +7890,8 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
     const values = {};
     SETUP_PROFILE_FIELDS.forEach(field => {
       const input = document.getElementById(field.id);
-      values[field.key] = input ? input.value.trim() : '';
+      const raw = input ? input.value : '';
+      values[field.key] = field.key === 'password' ? raw : raw.trim();
     });
     const firstEntry = (state.aiConfig && state.aiConfig.model_order && state.aiConfig.model_order[0]) || null;
     const firstModel = firstEntry ? (firstEntry.provider + ':' + firstEntry.model) : '';
@@ -7926,6 +8028,7 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
       browserSel.value = hasOption ? preferred : 'auto';
     }
     setupClearProfileFields();
+    setupSaveMessage('');
     setupRenderPips();
     setupRenderLayoutButtons();
     setupRenderHudPreview();
@@ -8013,38 +8116,55 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
   async function setupComplete() {
     if (setupState.busy) return;
     setupSetBusy(true);
+    setupSaveMessage('Saving your setup...', 'pending');
     const provider = setupState.provider || 'gemini';
     const layout = normalizeHudLayout(setupState.layout || 'corner');
     const browserSel = document.getElementById('setup-browser');
     const preferred = (browserSel && browserSel.value) || 'auto';
-    state.preferredBrowser = preferred;
     if (!state.aiConfig) state.aiConfig = { providers: {}, model_order: [], smart_save: true, layout: 'corner' };
-    state.aiConfig.layout = layout;
     const smartSave = state.aiConfig.smart_save !== false;
     const autoUpdate = setupState.autoUpdate !== false;
     applyTheme();
-    const jobs = [
-      fetch('/api/save_ai_config', {
-        method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ provider, model_order: state.aiConfig.model_order || [], smart_save: smartSave, layout })
-      }).catch(() => null),
-      fetch('/api/save_settings', {
-        method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ preferred_browser: state.preferredBrowser, auto_update: autoUpdate })
-      }).catch(() => null)
-    ];
-    await Promise.all(jobs);
-    state.autoUpdate = autoUpdate;
     try {
-      await fetch('/api/onboarding/complete', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
-    } catch (e) {}
-    state.onboardingComplete = true;
-    setupSetBusy(false);
-    document.getElementById('setup-wizard').classList.remove('open');
-    document.body.classList.remove('onboarding-open');
-    refreshApiKeyBadge(); renderModelOrder(); refreshUsageUI(); renderUpdateUI();
-    setToast('Setup complete');
-    enterWorkspace();
+      const [aiRes, settingsRes] = await Promise.all([
+        fetch('/api/save_ai_config', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ provider, model_order: state.aiConfig.model_order || [], smart_save: smartSave, layout })
+        }),
+        fetch('/api/save_settings', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ preferred_browser: preferred, auto_update: autoUpdate })
+        })
+      ]);
+      const aiData = await aiRes.json().catch(() => null);
+      const settingsData = await settingsRes.json().catch(() => null);
+      if (!aiRes.ok || !aiData || !aiData.ok) {
+        throw new Error((aiData && aiData.error) || 'Could not save AI provider settings.');
+      }
+      if (!settingsRes.ok || !settingsData || !settingsData.ok) {
+        throw new Error((settingsData && settingsData.error) || 'Could not save app settings.');
+      }
+      const onboardingRes = await fetch('/api/onboarding/complete', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
+      const onboardingData = await onboardingRes.json().catch(() => null);
+      if (!onboardingRes.ok || !onboardingData || !onboardingData.ok) {
+        throw new Error((onboardingData && onboardingData.error) || 'Could not finish setup.');
+      }
+      if (aiData.ai_config) state.aiConfig = aiData.ai_config;
+      state.preferredBrowser = settingsData.preferred_browser || preferred;
+      state.autoUpdate = settingsData.auto_update !== false;
+      state.onboardingComplete = true;
+      setupSaveMessage('');
+      setupSetBusy(false);
+      document.getElementById('setup-wizard').classList.remove('open');
+      document.body.classList.remove('onboarding-open');
+      refreshApiKeyBadge(); renderModelOrder(); refreshUsageUI(); renderUpdateUI();
+      setToast('Setup complete');
+      enterWorkspace();
+    } catch (error) {
+      setupSaveMessage((error && error.message) || 'Could not save setup. Please try again.', 'err');
+      setupSetBusy(false);
+      const next = document.getElementById('setup-next'); if (next) next.textContent = setupNextLabel();
+    }
   }
   function setupSkip() {
     if (setupState.busy) return;

@@ -220,6 +220,23 @@ def test_ui_smoke_main_layout_states_at_common_viewports(ui_server):
                     assert abs(provider_box["y"] - key_box["y"]) <= 2, f"{label} provider row is out of line"
                     assert abs(provider_box["height"] - key_box["height"]) <= 2, f"{label} provider boxes differ in height"
 
+                key_input = page.locator("#f-apikey")
+                assert key_input.get_attribute("type") == "password", label
+                eye = page.locator("#btn-toggle-key")
+                clear = page.locator("#btn-clear-key")
+                assert eye.is_visible() and clear.is_visible(), label
+                eye_box = eye.bounding_box()
+                clear_box = clear.bounding_box()
+                _assert_inside_width(eye_box, width, f"{label} API key view button")
+                _assert_inside_width(clear_box, width, f"{label} API key clear button")
+                gap = clear_box["x"] - (eye_box["x"] + eye_box["width"])
+                assert -1 <= gap <= 8, f"{label} eye button is not next to Clear: gap {gap}px"
+                assert eye_box["x"] >= key_box["x"] - 1, label
+                assert clear_box["x"] + clear_box["width"] <= key_box["x"] + key_box["width"] + 1, label
+                padding_right = key_input.evaluate("el => parseFloat(getComputedStyle(el).paddingRight)")
+                content_right = key_box["x"] + key_box["width"] - padding_right
+                assert content_right <= eye_box["x"] - 4, f"{label} API key text can run under the eye button"
+
                 model_rows = page.locator("#model-list .model-opt")
                 assert model_rows.count() >= 2, label
                 keys = model_rows.evaluate_all("els => els.map(el => el.dataset.model)")
@@ -321,6 +338,132 @@ def test_ui_smoke_model_drag_order_persists(ui_env):
                     "els => els.map(el => el.dataset.model)"
                 )
                 assert reloaded_keys[:2] == ["gemini:gemini-3.6-flash", "gemini:gemini-3.8-flash"]
+            finally:
+                context.close()
+    finally:
+        _stop_ui_server(httpd, thread)
+
+
+def test_ui_smoke_api_key_eye_toggle_and_settings_save_persist(ui_env, monkeypatch):
+    monkeypatch.setattr(bot, "discover_provider_models", lambda provider, key: list(UI_MODELS))
+    _save_ui_ai_config()
+    httpd, base_url, thread = _start_ui_server(ui_env)
+    try:
+        with _playwright_browser() as browser:
+            context, page = _open_loaded_page(browser, base_url, 1366, 768, 1.0)
+            try:
+                _open_settings(page)
+                key_input = page.locator("#f-apikey")
+                toggle = page.locator("#btn-toggle-key")
+                key_input.fill("AIzaSySAVEDKEY_0123456789")
+                assert key_input.get_attribute("type") == "password"
+                toggle.click()
+                assert key_input.get_attribute("type") == "text"
+                assert toggle.get_attribute("aria-pressed") == "true"
+                assert toggle.get_attribute("aria-label") == "Hide API key"
+                toggle.click()
+                assert key_input.get_attribute("type") == "password"
+                assert toggle.get_attribute("aria-pressed") == "false"
+
+                page.locator("#f-gemini-plan").select_option("paid")
+                page.wait_for_function(
+                    "() => document.getElementById('settings-toast').textContent.includes('Gemini paid plan saved')"
+                )
+                key_input.fill("AIzaSySAVEDKEY_0123456789")
+                page.locator("#btn-save-settings").click()
+                page.wait_for_function(
+                    "() => document.getElementById('settings-toast').textContent.includes('Settings saved')"
+                )
+                saved = bot.load_ai_config()
+                assert saved["providers"]["gemini"]["key"] == "AIzaSySAVEDKEY_0123456789"
+                assert saved["gemini_plan"] == "paid"
+                assert bot.load_api_key() == "AIzaSySAVEDKEY_0123456789"
+
+                page.reload(wait_until="domcontentloaded")
+                page.wait_for_function(
+                    "() => document.documentElement.hasAttribute('data-theme')"
+                    " && document.getElementById('update-header-notice').textContent.trim() !== 'v__APP_VERSION__'"
+                )
+                _open_settings(page)
+                assert page.locator("#f-gemini-plan").input_value() == "paid"
+                assert page.locator("#f-apikey").input_value() == ""
+                assert page.locator("#f-apikey").get_attribute("placeholder") == "Enter a new key to replace the saved key"
+                assert "Encrypted locally" in page.locator("#key-storage-badge").inner_text()
+
+                page.locator("#btn-clear-key").click()
+                page.wait_for_function(
+                    "() => document.getElementById('settings-toast').textContent.includes('key cleared')"
+                )
+                cleared = bot.load_ai_config()
+                assert cleared["providers"]["gemini"]["key"] == ""
+                assert cleared["providers"]["gemini"]["models"] == []
+                assert cleared["model_order"] == []
+                assert cleared["gemini_plan"] == "paid"
+                assert bot.load_api_key() == ""
+                assert not bot.API_KEY_ENC_FILE.exists()
+            finally:
+                context.close()
+    finally:
+        _stop_ui_server(httpd, thread)
+
+
+def test_ui_smoke_setup_saves_key_profile_and_choices(ui_env, monkeypatch):
+    monkeypatch.setattr(bot, "discover_provider_models", lambda provider, key: list(UI_MODELS))
+    ui_env["profiles"] = {}
+    ui_env["active_profile"] = ""
+    ui_env["onboarding_complete"] = False
+    bot.save_profiles_store(ui_env)
+    httpd, base_url, thread = _start_ui_server(ui_env)
+    try:
+        with _playwright_browser() as browser:
+            context, page = _open_loaded_page(browser, base_url, 1366, 768, 1.0)
+            try:
+                page.locator("#setup-apikey").wait_for(state="visible")
+                page.locator("#setup-apikey").fill("AIzaSySETUPKEY_0123456789")
+                page.locator("#setup-next").click()
+                page.locator("#setup-profile-name").wait_for(state="visible")
+                page.locator("#setup-profile-name").fill("Alex")
+                page.locator("#setup-profile-school").fill("Northgate High School")
+                page.locator("#setup-profile-username").fill("alex.student")
+                page.locator("#setup-profile-password").fill(" pass with spaces ")
+                page.locator("#setup-next").click()
+                page.locator("#setup-browser").wait_for(state="visible")
+                page.locator("#setup-browser").select_option("chrome")
+                page.locator("#setup-next").click()
+                page.locator('.setup-layout-btn[data-layout="top-wide"]').click()
+                page.locator("#setup-next").click()
+                page.locator("#setup-auto-update").uncheck()
+                page.locator("#setup-next").click()
+                page.wait_for_function(
+                    "() => !document.getElementById('setup-wizard').classList.contains('open')"
+                )
+
+                ai = bot.load_ai_config()
+                assert ai["providers"]["gemini"]["key"] == "AIzaSySETUPKEY_0123456789"
+                assert len(ai["providers"]["gemini"]["models"]) == len(UI_MODELS)
+                assert len(ai["model_order"]) == len(UI_MODELS)
+                assert ai["layout"] == "top-wide"
+                assert bot.load_api_key() == "AIzaSySETUPKEY_0123456789"
+                store = bot.load_profiles_store()
+                assert store["onboarding_complete"] is True
+                assert store["active_profile"] == "Alex"
+                assert store["preferred_browser"] == "chrome"
+                assert store["auto_update"] is False
+                assert store["profiles"]["Alex"]["school"] == "Northgate High School"
+                assert store["profiles"]["Alex"]["username"] == "alex.student"
+                assert store["profiles"]["Alex"]["password"] == " pass with spaces "
+
+                page.reload(wait_until="domcontentloaded")
+                page.wait_for_function(
+                    "() => document.documentElement.hasAttribute('data-theme')"
+                    " && document.getElementById('update-header-notice').textContent.trim() !== 'v__APP_VERSION__'"
+                )
+                assert page.locator("#f-profile-name").inner_text().strip() == "Alex"
+                _open_settings(page)
+                assert page.locator("#f-layout").input_value() == "top-wide"
+                assert page.locator("#f-browser").input_value() == "chrome"
+                assert page.locator("#f-auto-update").is_checked() is False
+                assert "Encrypted locally" in page.locator("#key-storage-badge").inner_text()
             finally:
                 context.close()
     finally:

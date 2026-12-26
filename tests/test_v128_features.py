@@ -28,7 +28,7 @@ def _index() -> str:
 
 def test_v128_changelog_and_version_notes_remain_available():
     bot = _read("TurboSparx/app/turbosparx_bot.py")
-    assert bot.count('APP_VERSION = "1.4.0"') == 1
+    assert bot.count('APP_VERSION = "1.4.1"') == 1
     start = bot.index('"1.2.8": [')
     end = bot.index('"1.2.7": [', start)
     notes = bot[start:end]
@@ -47,7 +47,7 @@ def test_v128_changelog_and_version_notes_remain_available():
 
 def test_v130_changelog_describes_interface_and_idle_performance_updates():
     bot = _read("TurboSparx/app/turbosparx_bot.py")
-    assert bot.count('APP_VERSION = "1.4.0"') == 1
+    assert bot.count('APP_VERSION = "1.4.1"') == 1
     start = bot.index('"1.3.0": [')
     end = bot.index('"1.2.9": [', start)
     notes = bot[start:end]
@@ -224,7 +224,7 @@ def test_provider_logos_are_full_colour_and_stale_icons_refresh_automatically():
         "'provider-openai.svg' { return ($Text -match 'fill=\"#FFFFFF\"') }",
         "'provider-deepseek.svg' { return ($Text -match '#4D6BFE' -and $Text -match 'gradient') }",
         "'provider-claude.svg' { return ($Text -match '#D97757') }",
-        "TurboSparx-Setup/1.4.0",
+        "TurboSparx-Setup/1.4.1",
     ):
         assert needle in downloader, needle
     assert "Test-IconFile (Join-Path $TargetDir $name) $name" in downloader
@@ -510,7 +510,7 @@ def test_dashboard_defers_heavy_optional_imports_until_needed():
 
 def test_v131_changelog_documents_gemini_delivery_and_low_idle_work():
     bot = _read("TurboSparx/app/turbosparx_bot.py")
-    assert bot.count('APP_VERSION = "1.4.0"') == 1
+    assert bot.count('APP_VERSION = "1.4.1"') == 1
     start = bot.index('"1.3.1": [')
     end = bot.index('"1.3.0": [', start)
     notes = bot[start:end]
@@ -526,7 +526,7 @@ def test_v131_changelog_documents_gemini_delivery_and_low_idle_work():
 
 def test_v132_changelog_documents_60_fps_default_and_settings_control():
     bot = _read("TurboSparx/app/turbosparx_bot.py")
-    assert bot.count('APP_VERSION = "1.4.0"') == 1
+    assert bot.count('APP_VERSION = "1.4.1"') == 1
     start = bot.index('"1.3.2": [')
     end = bot.index('"1.3.1": [', start)
     notes = bot[start:end]
@@ -563,7 +563,7 @@ def test_v135_model_list_top_fade_gradient():
         assert needle in ui, needle
     assert "linear-gradient(to bottom, #000 0%" not in ui
     bot = _read("TurboSparx/app/turbosparx_bot.py")
-    assert bot.count('APP_VERSION = "1.4.0"') == 1
+    assert bot.count('APP_VERSION = "1.4.1"') == 1
     start = bot.index('"1.3.5": [')
     end = bot.index('"1.3.4": [', start)
     notes = bot[start:end]
@@ -575,7 +575,7 @@ def test_v135_model_list_top_fade_gradient():
 
 def test_v134_models_and_background_settings_controls():
     bot = _read("TurboSparx/app/turbosparx_bot.py")
-    assert bot.count('APP_VERSION = "1.4.0"') == 1
+    assert bot.count('APP_VERSION = "1.4.1"') == 1
     start = bot.index('"1.3.4": [')
     end = bot.index('"1.3.3": [', start)
     notes = bot[start:end]
@@ -725,7 +725,7 @@ def test_v137_update_progress_gradient_drag_order_and_provider_alignment():
     ):
         assert needle in ui, needle
     bot = _read("TurboSparx/app/turbosparx_bot.py")
-    assert bot.count('APP_VERSION = "1.4.0"') == 1
+    assert bot.count('APP_VERSION = "1.4.1"') == 1
     start = bot.index('"1.3.7": [')
     end = bot.index('"1.3.6": [', start)
     notes = bot[start:end].lower()
@@ -848,9 +848,60 @@ def test_v140_short_retry_on_failed_check_and_browser_release_checks():
     assert "v1.3.9 RELEASE DETAILS" in manifest
 
 
+def test_v141_key_eye_next_to_clear_and_save_fixes():
+    ui = _ui()
+    for needle in (
+        'id="btn-toggle-key" class="input-action-btn input-action-icon"',
+        'id="btn-clear-key" class="input-action-btn input-action-danger"',
+        ".input-action-btn.input-action-icon { display:inline-flex; align-items:center; justify-content:center; width:30px; min-width:30px; padding:0; }",
+        "html[data-theme] .input-action-btn.input-action-icon { width:30px !important; min-width:30px !important; padding:0 !important; display:inline-flex !important; align-items:center !important; justify-content:center !important; }",
+        '.input-wrap.has-actions input[type="password"]::-ms-reveal',
+        '.input-wrap.has-actions input[type="password"]::-ms-clear',
+        "html[data-theme] .input-wrap.has-actions input::-webkit-credentials-auto-fill-button",
+        "document.getElementById('btn-toggle-key').addEventListener('click', () => {",
+        "const show = input.type === 'password';",
+        "gemini_plan: geminiPlan",
+        "setSettingsToast('Saving settings...');",
+        "if (!aiRes.ok || !aiData || !aiData.ok) {",
+        "if (!res.ok || !data || !data.ok) {",
+        "API key saved. Click Verify & load models to fetch available models.",
+        "values[field.key] = field.key === 'password' ? raw : raw.trim();",
+        "setupSaveMessage('Saving your setup...', 'pending');",
+        "if (!aiRes.ok || !aiData || !aiData.ok) {",
+        "if (!settingsRes.ok || !settingsData || !settingsData.ok) {",
+        "if (!onboardingRes.ok || !onboardingData || !onboardingData.ok) {",
+        "setupSaveMessage((error && error.message) || 'Could not save setup. Please try again.', 'err');",
+        "document.getElementById('setup-save-message')",
+    ):
+        assert needle in ui, needle
+    bot_text = _read("TurboSparx/app/turbosparx_bot.py")
+    for needle in (
+        '"1.4.1": [',
+        'if "gemini_plan" in data:',
+        'current_ai["gemini_plan"] = normalise_gemini_plan(data.get("gemini_plan"))',
+        'if provider == "gemini":\n                            save_api_key("")',
+        'elif provider == "gemini" and requested_key:\n                        save_api_key(requested_key)',
+        'if provider == "gemini" and key:\n                        save_api_key(key)',
+    ):
+        assert needle in bot_text, needle
+    smoke = _read("tests/test_ui_smoke.py")
+    for needle in (
+        "def test_ui_smoke_api_key_eye_toggle_and_settings_save_persist",
+        "def test_ui_smoke_setup_saves_key_profile_and_choices",
+        "API key text can run under the eye button",
+        "eye button is not next to Clear",
+        'assert toggle.get_attribute("aria-pressed") == "true"',
+        'assert store["profiles"]["Alex"]["password"] == " pass with spaces "',
+    ):
+        assert needle in smoke, needle
+    manifest = _read("TurboSparx/launcher/INSTALLER_FILES.txt")
+    assert "v1.4.1 RELEASE DETAILS" in manifest
+    assert "v1.4.0 RELEASE DETAILS" in manifest
+
+
 def test_v133_release_metadata_has_a_changelog_entry():
     bot = _read("TurboSparx/app/turbosparx_bot.py")
-    assert bot.count('APP_VERSION = "1.4.0"') == 1
+    assert bot.count('APP_VERSION = "1.4.1"') == 1
     start = bot.index('"1.3.3": [')
     end = bot.index('"1.3.2": [', start)
     notes = bot[start:end]

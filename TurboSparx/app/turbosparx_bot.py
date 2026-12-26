@@ -86,7 +86,7 @@ from pricing import (
 from theme_data import SINGLE_THEME, THEME_MODAL_PALETTES, VALID_THEMES
 
 
-APP_VERSION = "1.4.0"
+APP_VERSION = "1.4.1"
 GEMINI_PROVIDER_ICON_SVG = """<svg role="img" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg" aria-label="Google Gemini">
   <title>Google Gemini</title>
   <defs>
@@ -248,6 +248,13 @@ def _apply_update_check_to_state(update_state, result):
 
 CHANGELOG_MARKER_NAME = "last_version.txt"
 CHANGELOG_NOTES = {
+    "1.4.1": [
+        "The API key eye button now sits next to the Clear button, and typed keys stay clear of it.",
+        "Fixed saving the Gemini plan and clearing a saved Gemini key, including the legacy key file.",
+        "Setup now checks every save before closing, shows an error if saving fails, and keeps Sparx passwords exactly as typed.",
+        "Settings Save now reports save failures and refreshes the saved key state.",
+        "Updated the application and installer release metadata to v1.4.1.",
+    ],
     "1.4.0": [
         "Failed or offline update checks now use a short 15-second retry wait, while completed checks keep the 120-second cooldown.",
         "Added browser UI smoke checks for the grey version label, yellow download progress, Settings fields and model drag order.",
@@ -4714,6 +4721,8 @@ def make_app_handler(store, session_store, usage_store, app_token, on_launched=N
                     current_ai["providers"][provider] = {"key": key, "models": models}
                     current_ai = merge_discovered_models(current_ai, provider, models)
                     current_ai = save_ai_config(current_ai)
+                    if provider == "gemini" and key:
+                        save_api_key(key)
                     self._send_json({"ok":True,"models":models,"ai_config":public_ai_config(current_ai)})
                 except Exception as e:
                     self._send_json({"ok":False,"error":f"{AI_PROVIDERS.get(provider,{}).get('label','Provider')} check failed: {str(e)[:350]}"}, 400)
@@ -4745,19 +4754,26 @@ def make_app_handler(store, session_store, usage_store, app_token, on_launched=N
             elif self.path == "/api/save_ai_config":
                 current_ai = load_ai_config()
                 provider = str(data.get("provider", "")).lower().strip()
+                requested_key = str(data.get("api_key", "")).strip()
                 if provider in AI_PROVIDERS:
                     existing = current_ai["providers"].get(provider, {})
-                    key = "" if data.get("clear_key") else (str(data.get("api_key", "")).strip() or existing.get("key", ""))
+                    key = "" if data.get("clear_key") else (requested_key or existing.get("key", ""))
                     models = [] if data.get("clear_key") else existing.get("models", [])
                     current_ai["providers"][provider] = {"key":key,"models":models}
                     if data.get("clear_key"):
                         current_ai["model_order"] = [m for m in current_ai.get("model_order", []) if m.get("provider") != provider]
+                        if provider == "gemini":
+                            save_api_key("")
+                    elif provider == "gemini" and requested_key:
+                        save_api_key(requested_key)
                 if isinstance(data.get("model_order"), list):
                     current_ai["model_order"] = data["model_order"]
                 if "smart_save" in data:
                     current_ai["smart_save"] = bool(data.get("smart_save"))
                 if "layout" in data:
                     current_ai["layout"] = normalise_hud_layout(data.get("layout"))
+                if "gemini_plan" in data:
+                    current_ai["gemini_plan"] = normalise_gemini_plan(data.get("gemini_plan"))
                 saved = save_ai_config(current_ai)
                 self._send_json({"ok":True,"ai_config":public_ai_config(saved)})
 

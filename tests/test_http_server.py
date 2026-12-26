@@ -3060,20 +3060,20 @@ def test_check_update_endpoint_enforces_cooldown(app_env):
 
 
 def test_check_for_update_fast_avoids_api_when_up_to_date(monkeypatch):
-    monkeypatch.setattr(bot, "fetch_latest_stable_version", lambda: "1.4.0")
+    monkeypatch.setattr(bot, "fetch_latest_stable_version", lambda: "1.4.1")
 
     def no_api(*args, **kwargs):
         raise AssertionError("GitHub API should not be called when up to date")
 
     monkeypatch.setattr(bot, "fetch_latest_stable_release", no_api)
-    result = bot.check_for_update_fast("1.4.0")
+    result = bot.check_for_update_fast("1.4.1")
     assert result["ok"] is True and result["available"] is False
     assert result["status"] == "up_to_date"
 
     monkeypatch.setattr(bot, "fetch_latest_stable_version", lambda: "9.9.9")
     monkeypatch.setattr(bot, "fetch_latest_stable_release",
                         lambda *args, **kwargs: {"version": "9.9.9"})
-    result = bot.check_for_update_fast("1.4.0")
+    result = bot.check_for_update_fast("1.4.1")
     assert result["ok"] is True and result["available"] is True
     assert result["release"] == {"version": "9.9.9"}
 
@@ -3117,3 +3117,69 @@ def test_check_update_failed_check_uses_short_retry_cooldown(app_env):
         httpd.shutdown()
         httpd.server_close()
         thread.join(timeout=5)
+
+
+def test_v141_save_ai_config_persists_gemini_plan_and_clears_legacy_key(server, app_env):
+    status, _, raw = _post_json(server, "/api/save_ai_config", {
+        "provider": "gemini",
+        "api_key": "AIzaSyNEWKEY_0123456789abcdef",
+        "gemini_plan": "paid",
+    })
+    assert status == 200
+    first = _json(raw)
+    assert first["ok"] is True
+    assert first["ai_config"]["gemini_plan"] == "paid"
+    assert first["ai_config"]["providers"]["gemini"]["has_key"] is True
+    assert bot.load_ai_config()["gemini_plan"] == "paid"
+    assert bot.load_api_key() == "AIzaSyNEWKEY_0123456789abcdef"
+
+    # Seed a model catalogue, then clear the Gemini key. The old legacy
+    # apikey.enc fallback must not bring the cleared key back.
+    bot.save_ai_config({
+        "providers": {"gemini": {"key": "AIzaSyNEWKEY_0123456789abcdef",
+                                   "models": [{"id": "gemini-3.8-flash", "name": "Gemini 3.8 Flash"}]}},
+        "model_order": [{"provider": "gemini", "model": "gemini-3.8-flash", "name": "Gemini 3.8 Flash"}],
+        "gemini_plan": "paid",
+    })
+    assert bot.API_KEY_ENC_FILE.exists()
+    status, _, raw = _post_json(server, "/api/save_ai_config", {
+        "provider": "gemini",
+        "clear_key": True,
+    })
+    assert status == 200
+    cleared = _json(raw)
+    assert cleared["ok"] is True
+    assert cleared["ai_config"]["providers"]["gemini"]["has_key"] is False
+    assert cleared["ai_config"]["providers"]["gemini"]["models"] == []
+    assert cleared["ai_config"]["model_order"] == []
+    assert cleared["ai_config"]["gemini_plan"] == "paid"
+    loaded = bot.load_ai_config()
+    assert loaded["providers"]["gemini"]["key"] == ""
+    assert loaded["providers"]["gemini"]["models"] == []
+    assert loaded["model_order"] == []
+    assert loaded["gemini_plan"] == "paid"
+    assert bot.load_api_key() == ""
+    assert not bot.API_KEY_ENC_FILE.exists()
+
+    status, _, raw = _post_json(server, "/api/save_ai_config", {
+        "provider": "gemini",
+        "gemini_plan": "free",
+    })
+    assert status == 200
+    assert _json(raw)["ai_config"]["gemini_plan"] == "free"
+    assert bot.load_ai_config()["gemini_plan"] == "free"
+
+
+def test_v141_save_profile_keeps_password_spaces(server):
+    password = " pass with spaces "
+    status, _, raw = _post_json(server, "/api/save_profile", {
+        "profile_name": "Space User",
+        "school": "Test School",
+        "username": "space.user",
+        "password": password,
+        "delay_sec": 2,
+        "model": "gemini:gemini-3.8-flash",
+    })
+    assert status == 200 and _json(raw)["ok"] is True
+    saved = bot.load_profiles_store()["profiles"]["Space User"]
+    assert saved["password"] == password
