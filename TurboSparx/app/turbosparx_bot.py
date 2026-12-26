@@ -67,7 +67,7 @@ from pricing import (
 from theme_data import SINGLE_THEME, THEME_MODAL_PALETTES, VALID_THEMES
 
 
-APP_VERSION = "1.2.8"
+APP_VERSION = "1.2.9"
 APP_NAME = f"TurboSparx [v{APP_VERSION}]"
 GITHUB_REPO = "x3studios/home"
 GITHUB_LATEST_RELEASE_API = f"https://api.github.com/repos/{GITHUB_REPO}/releases/latest"
@@ -203,6 +203,9 @@ def _apply_update_check_to_state(update_state, result):
 
 CHANGELOG_MARKER_NAME = "last_version.txt"
 CHANGELOG_NOTES = {
+    "1.2.9": [
+        "The AI providers card now uses each provider’s full-colour logo instead of a redundant status dot beside the name.",
+    ],
     "1.2.8": [
         "The landing page Download Installer and View on GitHub buttons now stay greyed out and inactive until the release countdown finishes.",
         "The dynamic ASCII background was optimised and no longer lags while keeping the same drifting glyph movement.",
