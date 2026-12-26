@@ -216,6 +216,19 @@ def _wait_for_launches(server, count, timeout=2.0):
     assert len(server["calls"]["launched"]) >= count, "launch callback was not called"
 
 
+def test_gemini_provider_icon_route_serves_the_embedded_full_colour_svg(server):
+    status, headers, raw = _request(
+        server["port"], "GET", "/icons/provider-gemini.svg?v=3"
+    )
+    svg = raw.decode("utf-8")
+    assert status == 200
+    assert headers["content-type"].startswith("image/svg+xml")
+    assert headers["cache-control"] == "no-store"
+    assert "<title>Google Gemini</title>" in svg
+    for colour in ("#EA4335", "#4285F4", "#34A853", "#FBBC05"):
+        assert colour in svg
+
+
 def test_index_is_served_with_per_launch_token(server):
     status, headers, raw = _request(server["port"], "GET", "/")
     html = raw.decode("utf-8")
