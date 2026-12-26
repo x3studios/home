@@ -1002,7 +1002,7 @@ def test_auto_update_worker_reports_update_that_arrives_while_app_is_open():
     )
     assert probes == ["probe", "probe", "probe"]
     assert applies == []
-    assert stop.wait_calls == [1.0, 1.0, 1.0]
+    assert stop.wait_calls == [1800.0, 1800.0, 1800.0]
     assert state["checked"] is True
     assert state["available"] is True
     assert state["ready"] is False
@@ -1037,7 +1037,7 @@ def test_auto_update_worker_does_not_retry_a_failed_version_every_tick():
         current_version="0.9.3",
     )
     assert calls == {"probe": 3, "check": 1, "apply": 1}
-    assert stop.wait_calls == [1.0, 1.0, 1.0]
+    assert stop.wait_calls == [1800.0, 1800.0, 1800.0]
     assert state["ready"] is False
     assert state["applying"] is False
     assert state["available"] is True
@@ -1070,7 +1070,7 @@ def test_auto_update_worker_respects_toggle_stop_and_probe_errors():
     )
     assert probes == ["probe", "probe"]
     assert never == []
-    assert stop.wait_calls == [1.0, 1.0]
+    assert stop.wait_calls == [1800.0, 1800.0]
     assert state["checked"] is True
     assert state["available"] is True
     assert state["ready"] is False
@@ -1105,7 +1105,7 @@ def test_auto_update_worker_respects_toggle_stop_and_probe_errors():
         probe=failing_probe, current_version="0.9.3",
     )
     assert probe_errors == ["offline", "offline"]
-    assert stop.wait_calls == [1.0, 1.0]
+    assert stop.wait_calls == [1800.0, 1800.0]
     assert state["checked"] is True
     assert state["available"] is False
     assert state["status"] == "error"
