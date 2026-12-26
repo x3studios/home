@@ -3061,20 +3061,20 @@ def test_check_update_endpoint_enforces_cooldown(app_env):
 
 
 def test_check_for_update_fast_avoids_api_when_up_to_date(monkeypatch):
-    monkeypatch.setattr(bot, "fetch_latest_stable_version", lambda: "1.4.3")
+    monkeypatch.setattr(bot, "fetch_latest_stable_version", lambda: "1.4.4")
 
     def no_api(*args, **kwargs):
         raise AssertionError("GitHub API should not be called when up to date")
 
     monkeypatch.setattr(bot, "fetch_latest_stable_release", no_api)
-    result = bot.check_for_update_fast("1.4.3")
+    result = bot.check_for_update_fast("1.4.4")
     assert result["ok"] is True and result["available"] is False
     assert result["status"] == "up_to_date"
 
     monkeypatch.setattr(bot, "fetch_latest_stable_version", lambda: "9.9.9")
     monkeypatch.setattr(bot, "fetch_latest_stable_release",
                         lambda *args, **kwargs: {"version": "9.9.9"})
-    result = bot.check_for_update_fast("1.4.3")
+    result = bot.check_for_update_fast("1.4.4")
     assert result["ok"] is True and result["available"] is True
     assert result["release"] == {"version": "9.9.9"}
 

@@ -35,20 +35,20 @@ def _flat(text: str) -> str:
 
 
 def test_v120_version_pins_and_docs():
-    assert 'version = "1.4.3"' in _read("pyproject.toml")
+    assert 'version = "1.4.4"' in _read("pyproject.toml")
     bot = _read("TurboSparx/app/turbosparx_bot.py")
-    assert bot.count('APP_VERSION = "1.4.3"') == 1
-    assert "TurboSparx-Setup/1.4.3" in _read("TurboSparx/launcher/download_icons.ps1")
+    assert bot.count('APP_VERSION = "1.4.4"') == 1
+    assert "TurboSparx-Setup/1.4.4" in _read("TurboSparx/launcher/download_icons.ps1")
 
     for path in (
         "TurboSparx/README.txt",
         "TurboSparx/launcher/README.txt",
         "TurboSparx/launcher/INSTALLER_FILES.txt",
     ):
-        assert "TurboSparx [v1.4.3]" in _read(path), path
+        assert "TurboSparx [v1.4.4]" in _read(path), path
 
     github = _read("README.md")
-    assert "v1.4.3" in github
+    assert "v1.4.4" in github
     for phrase in (
         "provider's logo",
         "Discord",
@@ -74,7 +74,7 @@ def test_package_readme_stays_short_ascii_and_mentions_v120_behaviour():
     assert len(raw.splitlines()) <= 60
     assert raw.count(b"\r\n") == raw.count(b"\n")
     text = raw.decode("ascii")
-    assert "TurboSparx [v1.4.3] - Quick Start" in text
+    assert "TurboSparx [v1.4.4] - Quick Start" in text
     for phrase in (
         "provider logos",
         "installed automatically when TurboSparx opens",
@@ -128,20 +128,18 @@ def test_usage_empty_state_is_rendered_once_and_history_adds_rows_only():
     ui = _ui()
     assert "Daily usage will appear here after your first API request." not in ui
     assert ui.count("Usage history will appear after your first API request.") == 1
-    assert '<div id="usage-chart" class="usage-chart"><div class="usage-empty">Usage history will appear after your first request.</div></div>' in ui
+    assert '<div id="usage-chart" class="usage-chart"></div>' in ui
 
     render = ui[ui.index("function renderUsagePage() {"):ui.index("function showPage(page) {", ui.index("function renderUsagePage() {"))]
     chart_block = render[render.index("const chart=document.getElementById('usage-chart');"):render.index("const list=document.getElementById('usage-history-list');")]
     assert "chart.innerHTML='';" in chart_block
-    assert "if(!hist.length){chart.innerHTML='<div class=\"model-note\">' + (((u.history||[]).length) ? 'No usage history matches these filters.' : 'Usage history will appear after your first API request.') + '</div>';}" in chart_block
+    assert "Usage history will appear" not in chart_block
     list_block = render[render.index("const list=document.getElementById('usage-history-list');"):]
     assert "list.innerHTML='';" in list_block
+    assert "if(!filtered.length){" in list_block
+    assert "empty.className='usage-history-empty';" in list_block
+    assert "list.appendChild(empty);" in list_block
     assert "filtered.slice().reverse().forEach(item=>{" in list_block
-    assert "usage-history-empty" not in list_block
-    assert "usage-history-empty</div>" not in ui
-    # The stylesheet rule may remain, but no script/template may render it.
-    script = ui[ui.rindex("<script>"):ui.rindex("</script>")]
-    assert "usage-history-empty" not in script
 
 
 def test_update_ui_shows_grey_up_to_date_label_and_yellow_actionable_prompts():
@@ -277,7 +275,7 @@ def test_provider_logos_exist_and_are_wired_into_setup_settings_dashboard_and_st
     downloader = _read("TurboSparx/launcher/download_icons.ps1")
     for name in expected:
         assert f"'{name}'," in downloader, name
-    assert "TurboSparx-Setup/1.4.3" in downloader
+    assert "TurboSparx-Setup/1.4.4" in downloader
     assert "Simple Icons" in _read("TurboSparx/icons/README.txt")
 
 

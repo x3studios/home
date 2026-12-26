@@ -3082,7 +3082,7 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
               <label class="filter-date"><span>From</span><input id="usage-from" class="input" type="date" aria-label="Filter usage history from date" /></label>
               <label class="filter-date"><span>To</span><input id="usage-to" class="input" type="date" aria-label="Filter usage history to date" /></label>
             </div>
-            <div id="usage-chart" class="usage-chart"><div class="usage-empty">Usage history will appear after your first request.</div></div>
+            <div id="usage-chart" class="usage-chart"></div>
             <div id="usage-history-list" class="usage-history-list" aria-label="Daily usage list"></div>
           </div>
           <div class="card">
@@ -5821,7 +5821,6 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
     if(chart){
       const hist=filtered.slice(-14); const max=Math.max(1,...hist.map(x=>Number(x.tokens||0)));
       chart.innerHTML='';
-      if(!hist.length){chart.innerHTML='<div class="model-note">' + (((u.history||[]).length) ? 'No usage history matches these filters.' : 'Usage history will appear after your first API request.') + '</div>';}
       hist.forEach(item=>{
         const col=document.createElement('div'); col.className='usage-chart-col';
         const bar=document.createElement('div'); bar.className='usage-chart-bar';
@@ -5833,6 +5832,12 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
     const list=document.getElementById('usage-history-list');
     if(list){
       list.innerHTML='';
+      if(!filtered.length){
+        const empty=document.createElement('div');
+        empty.className='usage-history-empty';
+        empty.textContent=((u.history||[]).length) ? 'No usage history matches these filters.' : 'Usage history will appear after your first API request.';
+        list.appendChild(empty);
+      }
       filtered.slice().reverse().forEach(item=>{
         const row=document.createElement('div'); row.className='usage-history-row';
         const date=document.createElement('span'); date.className='usage-history-date'; date.textContent=item.date||'--';

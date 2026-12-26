@@ -659,3 +659,27 @@ def test_ui_smoke_v143_custom_fps_saves_and_branding_is_clean(ui_env):
                 context.close()
     finally:
         _stop_ui_server(httpd, thread)
+
+def test_ui_smoke_v144_usage_empty_hint_sits_below_chart_line(ui_env):
+    _save_ui_ai_config()
+    httpd, base_url, thread = _start_ui_server(ui_env)
+    try:
+        with _playwright_browser() as browser:
+            context, page = _open_loaded_page(browser, base_url, 1366, 768, 1.0)
+            try:
+                page.locator("#btn-usage-page").click()
+                page.locator("#usage-page.active").wait_for(state="visible")
+                hint = page.locator("#usage-history-list .usage-history-empty")
+                hint.wait_for(state="visible")
+                assert hint.inner_text().strip() == "Usage history will appear after your first API request."
+                assert page.locator("#usage-chart").inner_text().strip() == ""
+                chart_box = page.locator("#usage-chart").bounding_box()
+                hint_box = hint.bounding_box()
+                assert chart_box and hint_box
+                line_y = chart_box["y"] + chart_box["height"]
+                assert hint_box["y"] >= line_y - 1, (chart_box, hint_box)
+                assert hint_box["x"] <= chart_box["x"] + 4, (chart_box, hint_box)
+            finally:
+                context.close()
+    finally:
+        _stop_ui_server(httpd, thread)
