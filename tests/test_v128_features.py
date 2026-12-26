@@ -233,6 +233,8 @@ def test_provider_logos_are_full_colour_and_stale_icons_refresh_automatically():
     assert "if errorlevel 1 goto :normal_setup" in fast_path
     assert fast_path.index('findstr /c:"icons-v2"') < fast_path.index('if errorlevel 1 goto :normal_setup')
     assert '> "%READY_STAMP%" echo ready icons-v2' in run_bat
+    assert "find_spec(" not in fast_path
+    assert '"%PYTHON%" -c' not in fast_path
 
 
 def test_available_model_rows_use_normal_outlines_without_left_stripes():
