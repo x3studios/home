@@ -450,7 +450,8 @@ def test_idle_ui_pauses_animation_and_does_not_spawn_pricing_worker():
     ui = _ui()
     assert "const FRAME_MS = 200;" in ui
     assert "if (!running || !ctx || !canvas || document.hidden || !document.hasFocus())" in ui
-    assert "window.setTimeout(draw, FRAME_MS)" in ui
+    assert "frameTimer = window.setTimeout(() => {" in ui
+    assert "}, FRAME_MS);" in ui
     assert "if (frameTimer !== null) clearTimeout(frameTimer);" in ui
     assert "window.addEventListener('blur', () => {" in ui
     assert "window.addEventListener('focus', () => {" in ui
