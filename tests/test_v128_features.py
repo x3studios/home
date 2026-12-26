@@ -204,7 +204,8 @@ def test_provider_logos_are_full_colour_and_stale_icons_refresh_automatically():
     icon_handler = bot[bot.index('elif self.path.startswith("/icons/"):'):]
     icon_handler = icon_handler[:icon_handler.index("elif self.path == \"/api/state\":")]
     assert 'self.send_header("Cache-Control", "no-store")' in icon_handler
-    assert icon_handler.index('self.send_header("Cache-Control", "no-store")') < icon_handler.index("self.wfile.write(raw)")
+    assert icon_handler.index('raw = GEMINI_PROVIDER_ICON_SVG.encode("utf-8")') < icon_handler.index('self.send_response(200)') < icon_handler.index("self.wfile.write(raw)")
+    assert 'self.send_header("Content-Type", "image/svg+xml; charset=utf-8")' in icon_handler
     assert 'if icon_name == "provider-gemini.svg":' in icon_handler
     assert 'raw = GEMINI_PROVIDER_ICON_SVG.encode("utf-8")' in icon_handler
     assert 'GEMINI_PROVIDER_ICON_SVG = """' in bot
@@ -445,11 +446,25 @@ def test_changelog_and_provider_dropdowns_have_square_corners():
 
 def test_idle_ui_pauses_animation_and_does_not_spawn_pricing_worker():
     ui = _ui()
-    assert "const FRAME_MS = 100;" in ui
+    assert "const FRAME_MS = 200;" in ui
     assert "if (!running || !ctx || !canvas || document.hidden)" in ui
     assert "if (rafId !== null) cancelAnimationFrame(rafId);" in ui
-    assert "setInterval(() => { if (!document.hidden) refreshUpdateState(); }, 5000);" in ui
+    assert "window.setTimeout(refreshUpdateStateLoop, updateBusy ? 1000 : (document.hidden ? 30000 : 15000));" in ui
     bot = _read("TurboSparx/app/turbosparx_bot.py")
     assert "sync_pricing_async(cache_path=PRICING_CACHE_FILE)" not in bot
     assert "await asyncio.to_thread(auto_update_thread.join, 2.0)" in bot
+
+def test_dashboard_defers_heavy_optional_imports_until_needed():
+    bot = _read("TurboSparx/app/turbosparx_bot.py")
+    imports = bot[:bot.index("APP_VERSION =")]
+    assert "from google import genai" not in imports
+    assert "from google.genai import types" not in imports
+    assert "from playwright.async_api import async_playwright" not in imports
+    assert "import keyboard" not in imports
+    assert "def _ensure_genai_sdk():" in bot
+    assert "def _ensure_keyboard():" in bot
+    assert "from playwright.async_api import async_playwright" in bot[bot.index("async def launch_app_screen()"):]
+    assert "AUTO_UPDATE_INTERVAL_SECONDS = 1800" in bot
+    assert 'await page.wait_for_load_state("load", timeout=3000)' not in bot
+    assert "await page.wait_for_timeout(300)" not in bot
 
