@@ -133,8 +133,11 @@ def test_run_bat_checks_payload_and_downloads_icons_during_setup():
     for module in ("launcher_ui.py", "hud_script.py", "maintenance_script.py", "pricing.py", "theme_data.py"):
         assert f"app\\{module}" in run_bat
         assert (TURBOSPARX / "app" / module).is_file()
-    assert "find_spec('playwright')" in run_bat
-    assert "find_spec('google.genai')" in run_bat
+    fast_start = run_bat.index("rem Fast launch:")
+    fast_end = run_bat.index("\n:normal_setup", fast_start)
+    fast_path = run_bat[fast_start:fast_end]
+    assert "find_spec(" not in fast_path
+    assert '"%PYTHON%" -c' not in fast_path
     assert "find_spec('pip')" in run_bat
     assert "find_spec('keyboard')" in run_bat
     progress98 = run_bat.index('call :progress 98 "Launching your TurboSparx workspace..."')
