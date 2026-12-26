@@ -261,7 +261,7 @@ def test_async_main_reopens_dashboard_after_single_browser_close(monkeypatch):
     assert runs[0]["logout_after"] is False
 
 
-def test_async_main_does_not_reopen_after_a_normal_single_session(monkeypatch):
+def test_async_main_reopens_dashboard_after_a_normal_single_session(monkeypatch):
     launches = []
     runs = []
 
@@ -274,15 +274,15 @@ def test_async_main_does_not_reopen_after_a_normal_single_session(monkeypatch):
 
     async def fake_launcher():
         launches.append(True)
-        if len(launches) > 1:
-            raise AssertionError("normal completion must not reopen the dashboard")
-        return {"profile_name": "A"}
+        if len(launches) == 1:
+            return {"profile_name": "A"}
+        return None
 
     monkeypatch.delenv("TURBOSPARX_SCHEDULED", raising=False)
     monkeypatch.setattr(bot, "launch_app_screen", fake_launcher)
     monkeypatch.setattr(bot, "SparxBot", FakeBot)
     asyncio.run(bot.async_main())
-    assert launches == [True]
+    assert launches == [True, True]
     assert runs == [True]
 
 
@@ -320,15 +320,15 @@ def test_async_main_reopens_dashboard_after_queue_browser_close(monkeypatch):
     assert queue_calls == [([{"profile_name": "A"}], 1, 0)]
 
 
-def test_async_main_does_not_reopen_after_a_normal_queue_run(monkeypatch):
+def test_async_main_reopens_dashboard_after_a_normal_queue_run(monkeypatch):
     launches = []
     queue_calls = []
 
     async def fake_launcher():
         launches.append(True)
-        if len(launches) > 1:
-            raise AssertionError("normal queue completion must not reopen the dashboard")
-        return {"queue_mode": True, "queue": [{"profile_name": "A"}], "queue_total": 1}
+        if len(launches) == 1:
+            return {"queue_mode": True, "queue": [{"profile_name": "A"}], "queue_total": 1}
+        return None
 
     async def fake_queue(queue, *, total=None, start_index=0):
         queue_calls.append((total, start_index))
@@ -340,8 +340,99 @@ def test_async_main_does_not_reopen_after_a_normal_queue_run(monkeypatch):
     monkeypatch.setattr(bot, "launch_app_screen", fake_launcher)
     monkeypatch.setattr(bot, "_run_queue", fake_queue)
     asyncio.run(bot.async_main())
-    assert launches == [True]
+    assert launches == [True, True]
     assert queue_calls == [(1, 0)]
+
+
+def test_async_main_queue_handoff_opens_dashboard_and_auto_resumes_next(monkeypatch):
+    launches = []
+    auto_flags = []
+
+    async def fake_launcher():
+        auto_flags.append(bool(bot._QUEUE_HANDOFF_AUTO))
+        bot._QUEUE_HANDOFF_AUTO = False
+        launches.append(True)
+        if len(launches) == 1:
+            return {
+                "queue_mode": True,
+                "queue": [{"profile_name": "A"}, {"profile_name": "B"}],
+                "queue_total": 2,
+                "queue_start_index": 0,
+            }
+        if len(launches) == 2:
+            return {
+                "queue_mode": True,
+                "queue": [{"profile_name": "A"}, {"profile_name": "B"}],
+                "queue_total": 2,
+                "queue_start_index": 1,
+            }
+        return None
+
+    async def fake_queue(queue, *, total=None, start_index=0):
+        hook = bot._QUEUE_HANDOFF_HOOK
+        assert hook is not None
+        assert await hook() is True
+
+    monkeypatch.delenv("TURBOSPARX_SCHEDULED", raising=False)
+    monkeypatch.setattr(bot, "_QUEUE_HANDOFF_AUTO", False)
+    monkeypatch.setattr(bot, "_QUEUE_HANDOFF_CANCELLED", False)
+    monkeypatch.setattr(bot, "_QUEUE_HANDOFF_HOOK", None)
+    monkeypatch.setattr(bot, "launch_app_screen", fake_launcher)
+    monkeypatch.setattr(bot, "_run_queue", fake_queue)
+    asyncio.run(bot.async_main())
+    # User launches queue, handoff dashboard opens with auto-resume for the
+    # next profile, then the final dashboard opens normally.
+    assert launches == [True, True, True]
+    assert auto_flags == [False, True, False]
+    assert bot._QUEUE_HANDOFF_HOOK is None
+
+
+def test_run_queue_handoff_between_profiles_and_cancel(tmp_path, monkeypatch):
+    monkeypatch.setattr(bot, "PROFILES_FILE", tmp_path / "profiles.json")
+    monkeypatch.setattr(bot, "keyboard", None)
+    monkeypatch.setattr(bot, "add_live_log", lambda *args, **kwargs: None)
+    bot.save_profiles_store({"profiles": {}, "queue": [], "queue_enabled": False})
+
+    class FakeQueueBot:
+        instances = []
+
+        def __init__(self, cfg):
+            self.cfg = cfg
+            self.terminate_requested = False
+            self.browser_closed = False
+            FakeQueueBot.instances.append(cfg["profile_name"])
+
+        async def run(self):
+            return None
+
+    monkeypatch.setattr(bot, "SparxBot", FakeQueueBot)
+    calls = []
+
+    async def keep_going():
+        calls.append("handoff")
+        return True
+
+    monkeypatch.setattr(bot, "_QUEUE_HANDOFF_HOOK", keep_going)
+    queue = [
+        {"profile_name": name, "school": "s", "login_mode": "microsoft"}
+        for name in ("A", "B", "C")
+    ]
+    assert asyncio.run(bot._run_queue(queue)) is True
+    assert FakeQueueBot.instances == ["A", "B", "C"]
+    assert len(calls) == 2
+    assert bot.load_profiles_store()["queue_progress"] == bot._empty_queue_progress()
+
+    FakeQueueBot.instances = []
+    calls.clear()
+
+    async def cancel_queue():
+        calls.append("handoff")
+        return False
+
+    monkeypatch.setattr(bot, "_QUEUE_HANDOFF_HOOK", cancel_queue)
+    assert asyncio.run(bot._run_queue(queue)) is False
+    assert FakeQueueBot.instances == ["A"]
+    assert len(calls) == 1
 
 
 def test_run_queue_sets_browser_closed_flag_and_clears_it_for_the_next_run(tmp_path, monkeypatch):

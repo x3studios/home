@@ -100,13 +100,15 @@ def _save_ui_ai_config():
     })
 
 
-def _start_ui_server(store, update_state=None):
+def _start_ui_server(store, update_state=None, auto_resume_queue=False, on_launched=None):
     handler = bot.make_app_handler(
         store=store,
         session_store=bot.load_session_store(),
         usage_store=bot.load_usage_store(),
         app_token=APP_TOKEN,
         update_state=update_state,
+        auto_resume_queue=auto_resume_queue,
+        on_launched=on_launched,
     )
     httpd = ThreadingHTTPServer(("127.0.0.1", 0), handler)
     thread = threading.Thread(target=httpd.serve_forever, daemon=True)
@@ -464,6 +466,153 @@ def test_ui_smoke_setup_saves_key_profile_and_choices(ui_env, monkeypatch):
                 assert page.locator("#f-browser").input_value() == "chrome"
                 assert page.locator("#f-auto-update").is_checked() is False
                 assert "Encrypted locally" in page.locator("#key-storage-badge").inner_text()
+            finally:
+                context.close()
+    finally:
+        _stop_ui_server(httpd, thread)
+
+
+def test_ui_smoke_profile_login_mode_microsoft_is_optional_and_persists(ui_env):
+    _save_ui_ai_config()
+    httpd, base_url, thread = _start_ui_server(ui_env)
+    try:
+        with _playwright_browser() as browser:
+            context, page = _open_loaded_page(browser, base_url, 1366, 768, 1.0)
+            try:
+                page.locator("#btn-profiles-page").click()
+                page.locator("#btn-new-profile-page").click()
+                page.locator("#profile-create-panel").wait_for(state="visible")
+                page.locator("#new-profile-name").fill("MS Pupil")
+                page.locator("#new-profile-school").fill("Northgate High School")
+                page.locator("#new-profile-login-mode").select_option("microsoft")
+                assert not page.locator("#new-profile-username-field").is_visible()
+                assert not page.locator("#new-profile-password-field").is_visible()
+                assert "Microsoft" in page.locator("#new-profile-login-hint").inner_text()
+                create = page.locator("#btn-create-profile")
+                assert create.is_enabled()
+                create.click()
+                page.wait_for_function(
+                    "() => document.getElementById('profile-create-message').textContent.includes('Created profile')"
+                    " || [...document.querySelectorAll('.toast')].some(el => el.textContent.includes('Created profile'))"
+                )
+                store = bot.load_profiles_store()
+                saved = store["profiles"]["MS Pupil"]
+                assert saved["login_mode"] == "microsoft"
+                assert saved["username"] == "" and saved["password"] == ""
+                assert saved["school"] == "Northgate High School"
+                assert store["active_profile"] == "MS Pupil"
+
+                page.reload(wait_until="domcontentloaded")
+                page.wait_for_function(
+                    "() => document.documentElement.hasAttribute('data-theme')"
+                    " && document.getElementById('update-header-notice').textContent.trim() !== 'v__APP_VERSION__'"
+                )
+                assert "Microsoft sign in" in page.locator("#f-profile-meta").inner_text()
+                page.locator("#btn-profiles-page").click()
+                page.locator("#btn-edit-profile-page").click()
+                page.locator("#profile-create-panel").wait_for(state="visible")
+                assert page.locator("#new-profile-login-mode").input_value() == "microsoft"
+                assert not page.locator("#new-profile-username-field").is_visible()
+                assert not page.locator("#new-profile-password-field").is_visible()
+            finally:
+                context.close()
+    finally:
+        _stop_ui_server(httpd, thread)
+
+
+def test_ui_smoke_queue_handoff_banner_shows_next_and_auto_resume(ui_env):
+    _save_ui_ai_config()
+    ui_env["profiles"]["Second Pupil"] = {
+        "school": "Test School",
+        "username": "second",
+        "password": "secret2",
+        "login_mode": "password",
+        "delay_sec": 2,
+        "model": "gemini:gemini-3.8-flash",
+    }
+    ui_env["queue"] = ["Test", "Second Pupil"]
+    ui_env["queue_enabled"] = True
+    ui_env["queue_progress"] = bot.normalise_queue_progress({
+        "queue": ["Test", "Second Pupil"],
+        "next_index": 1,
+        "completed": 1,
+        "total": 2,
+    })
+    bot.save_profiles_store(ui_env)
+    ai = bot.load_ai_config()
+    ai["providers"]["gemini"]["key"] = "test-key"
+    bot.save_ai_config(ai)
+    launched = []
+    httpd, base_url, thread = _start_ui_server(
+        ui_env, auto_resume_queue=True, on_launched=lambda cfg: launched.append(cfg)
+    )
+    try:
+        with _playwright_browser() as browser:
+            context, page = _open_loaded_page(browser, base_url, 1366, 768, 1.0)
+            try:
+                page.wait_for_function(
+                    "() => document.getElementById('queue-resume-title')?.textContent.trim() === 'Queue continuing'"
+                )
+                banner = page.locator("#queue-resume-banner")
+                assert banner.is_visible()
+                text = page.locator("#queue-resume-text").inner_text()
+                assert "finished and signed out" in text
+                assert "Starting profile 2 of 2" in text
+                assert "Second Pupil" in text
+                assert page.evaluate("() => window.__TS_AUTO_RESUME_QUEUE__ === true")
+                deadline = 6.0
+                while not launched and deadline > 0:
+                    page.wait_for_timeout(100)
+                    deadline -= 0.1
+                assert launched, "queue handoff dashboard did not auto-start the next profile"
+                cfg = launched[0]
+                assert cfg["queue_mode"] is True
+                assert cfg["queue_start_index"] == 1
+                assert [item["profile_name"] for item in cfg["queue"]] == ["Test", "Second Pupil"]
+            finally:
+                context.close()
+    finally:
+        _stop_ui_server(httpd, thread)
+
+
+def test_ui_smoke_setup_creates_microsoft_profile_without_password(ui_env):
+    ui_env["profiles"] = {}
+    ui_env["active_profile"] = ""
+    ui_env["onboarding_complete"] = False
+    bot.save_profiles_store(ui_env)
+    httpd, base_url, thread = _start_ui_server(ui_env)
+    try:
+        with _playwright_browser() as browser:
+            context, page = _open_loaded_page(browser, base_url, 1366, 768, 1.0)
+            try:
+                page.locator("#setup-apikey").wait_for(state="visible")
+                page.locator("#setup-next").click()
+                page.locator("#setup-profile-name").wait_for(state="visible")
+                page.locator("#setup-profile-name").fill("MS Pupil")
+                page.locator("#setup-profile-school").fill("Northgate High School")
+                page.locator("#setup-profile-login-mode").select_option("microsoft")
+                assert not page.locator("#setup-profile-username-field").is_visible()
+                assert not page.locator("#setup-profile-password-field").is_visible()
+                page.locator("#setup-next").click()
+                page.locator("#setup-browser").wait_for(state="visible")
+                page.locator("#setup-next").click()
+                page.locator("#setup-next").click()
+                page.wait_for_function(
+                    "() => document.getElementById('setup-next').textContent.trim() === 'Finish setup'"
+                )
+                page.locator("#setup-auto-update").uncheck()
+                page.locator("#setup-next").click()
+                page.wait_for_function(
+                    "() => !document.getElementById('setup-wizard').classList.contains('open')"
+                )
+                store = bot.load_profiles_store()
+                assert store["onboarding_complete"] is True
+                assert store["active_profile"] == "MS Pupil"
+                saved = store["profiles"]["MS Pupil"]
+                assert saved["login_mode"] == "microsoft"
+                assert saved["school"] == "Northgate High School"
+                assert saved["username"] == "" and saved["password"] == ""
+                assert "Microsoft sign in" in page.locator("#f-profile-meta").inner_text()
             finally:
                 context.close()
     finally:

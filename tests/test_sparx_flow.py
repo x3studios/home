@@ -1233,3 +1233,91 @@ def test_wait_for_login_result_survives_transient_read_failure_then_succeeds(tmp
 
     page = FlakyAuthPage()
     assert asyncio.run(obj._wait_for_login_result(page, timeout_ms=1000)) == "success"
+
+
+# ---------------------------------------------------------------------------
+# Microsoft sign-in mode (per-profile)
+# ---------------------------------------------------------------------------
+
+
+def test_microsoft_mode_clicks_microsoft_and_never_uses_password_fields(tmp_path, monkeypatch):
+    obj = _make_bot(
+        tmp_path, monkeypatch,
+        cfg={"login_mode": "microsoft", "username": "pupil01", "password": "correcthorse"},
+    )
+    page, user, password, login, error = _auth_page()
+    ms = page.register(
+        "button:has-text('Microsoft'):visible",
+        FakeLocator(
+            page, "button:has-text('Microsoft'):visible",
+            visible=True, enabled=True, text="Log in with Microsoft",
+        ),
+    )
+
+    def go_to_microsoft(_locator):
+        page.url = "https://login.microsoftonline.com/common/oauth2/v2.0/authorize"
+
+    ms.on_click = go_to_microsoft
+    result = asyncio.run(obj._submit_login_form(page))
+    assert result == "pending"
+    assert len(ms.click_calls) == 1
+    assert user.typed == [] and password.typed == []
+    assert login.click_calls == []
+    assert "Opening Microsoft sign-in..." in obj.hud
+    assert obj.cfg["login_mode"] == "microsoft"
+
+
+def test_microsoft_mode_works_without_saved_credentials_and_waits_on_microsoft_page(tmp_path, monkeypatch):
+    obj = _make_bot(
+        tmp_path, monkeypatch,
+        cfg={"login_mode": "microsoft", "username": "", "password": ""},
+    )
+    page, user, password, login, error = _auth_page()
+    ms = page.register(
+        "button:has-text('Microsoft'):visible",
+        FakeLocator(
+            page, "button:has-text('Microsoft'):visible",
+            visible=True, enabled=True, text="Sign in with Microsoft",
+        ),
+    )
+
+    def go_to_microsoft(_locator):
+        page.url = "https://login.microsoftonline.com/common/oauth2/v2.0/authorize"
+        page.body = "Sign in to your account"
+
+    ms.on_click = go_to_microsoft
+    assert asyncio.run(obj._submit_login_form(page)) == "pending"
+    assert len(ms.click_calls) == 1
+    assert user.typed == [] and password.typed == [] and login.click_calls == []
+
+    state, _info = asyncio.run(obj._login_page_state(page))
+    assert state == "microsoft"
+    assert asyncio.run(obj._submit_login_form(page)) == "pending"
+    assert len(ms.click_calls) == 1
+    assert "Waiting for Microsoft sign-in to complete..." in obj.hud
+
+
+def test_password_mode_never_clicks_microsoft_even_when_button_is_visible(tmp_path, monkeypatch):
+    obj = _make_bot(tmp_path, monkeypatch, cfg={"login_mode": "password"})
+    page, user, password, login, error = _auth_page()
+    ms = page.register(
+        "button[aria-label*='Microsoft' i]:visible",
+        FakeLocator(
+            page, "button[aria-label*='Microsoft' i]:visible",
+            visible=True, enabled=True, text="Microsoft",
+        ),
+    )
+    password.on_typed = lambda locator: setattr(login, "enabled", True)
+
+    def succeed(_locator):
+        page.url = "https://maths.sparx-learning.com/student/homework"
+        page.body = "Homework due Friday"
+
+    login.on_click = succeed
+    assert asyncio.run(obj._submit_login_form(page)) == "success"
+    assert ms.click_calls == []
+    assert user.typed == ["pupil01"] and password.typed == ["correcthorse"]
+    assert len(login.click_calls) == 1
+    assert "Entering username..." in obj.hud
+    assert "Opening Microsoft sign-in..." not in obj.hud
+

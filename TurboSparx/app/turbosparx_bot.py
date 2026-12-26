@@ -86,7 +86,7 @@ from pricing import (
 from theme_data import SINGLE_THEME, THEME_MODAL_PALETTES, VALID_THEMES
 
 
-APP_VERSION = "1.4.1"
+APP_VERSION = "1.4.2"
 GEMINI_PROVIDER_ICON_SVG = """<svg role="img" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg" aria-label="Google Gemini">
   <title>Google Gemini</title>
   <defs>
@@ -248,6 +248,12 @@ def _apply_update_check_to_state(update_state, result):
 
 CHANGELOG_MARKER_NAME = "last_version.txt"
 CHANGELOG_NOTES = {
+    "1.4.2": [
+        "Each saved profile can use Sparx username and password or Microsoft sign in. Password profiles never click Microsoft, and Microsoft profiles never type a Sparx password.",
+        "When the study browser closes, TurboSparx reopens the dashboard right away. Normal single sessions return to the dashboard.",
+        "Finished queue profiles sign out, reopen the dashboard with the queue handoff, and start the next queued profile. Closing the browser partway leaves the queue ready to resume.",
+        "Updated the application and installer release metadata to v1.4.2.",
+    ],
     "1.4.1": [
         "The API key eye button now sits next to the Clear button, and typed keys stay clear of it.",
         "Fixed saving the Gemini plan and clearing a saved Gemini key, including the legacy key file.",
@@ -1057,6 +1063,39 @@ LOGIN_BUTTON_SELECTORS = (
     "button.login-button[type='submit']",
     "button.login-button",
 )
+MICROSOFT_LOGIN_SELECTORS = (
+    "button:has-text('Microsoft'):visible",
+    "a:has-text('Microsoft'):visible",
+    "[role='button']:has-text('Microsoft'):visible",
+    "button[aria-label*='Microsoft' i]:visible",
+    "a[aria-label*='Microsoft' i]:visible",
+    "button:has(img[alt*='Microsoft' i]):visible",
+    "a:has(img[alt*='Microsoft' i]):visible",
+)
+LOGIN_MODE_PASSWORD = "password"
+LOGIN_MODE_MICROSOFT = "microsoft"
+
+
+def normalise_login_mode(raw):
+    """Return the saved login method for a profile: password or microsoft."""
+    value = str(raw or "").strip().lower()
+    if value in ("microsoft", "microsoft_sso", "ms", "microsoft login", "microsoft sign in"):
+        return LOGIN_MODE_MICROSOFT
+    return LOGIN_MODE_PASSWORD
+
+
+def profile_missing_login_fields(profile):
+    """List the fields a profile needs before TurboSparx can start a session."""
+    profile = profile if isinstance(profile, dict) else {}
+    missing = []
+    if not str(profile.get("school", "")).strip():
+        missing.append("school name")
+    if normalise_login_mode(profile.get("login_mode")) != LOGIN_MODE_MICROSOFT:
+        if not str(profile.get("username", "")).strip():
+            missing.append("Sparx username")
+        if not str(profile.get("password", "")):
+            missing.append("Sparx password")
+    return missing
 
 HIGHEST_FREE_MODELS = ("gemini-3.8-flash", "gemini-3.6-flash", "gemini-2.5-flash-lite")
 FREE_GEMINI_MODEL_IDS = frozenset(x.lower() for x in HIGHEST_FREE_MODELS)
@@ -4396,7 +4435,7 @@ def make_app_handler(store, session_store, usage_store, app_token, on_launched=N
                      update_checker=None, update_applier=None, on_update_started=None,
                      update_state=None, update_restarter=None,
                      schedule_registrar=None, shortcut_creator=None,
-                     changelog_state=None):
+                     changelog_state=None, auto_resume_queue=False):
     """Build the dashboard ``BaseHTTPRequestHandler`` bound to the given state.
 
     Every ``/api/*`` request must present the per-launch token in ``X-App-Token``;
@@ -4409,6 +4448,7 @@ def make_app_handler(store, session_store, usage_store, app_token, on_launched=N
         .replace("__APP_TOKEN__", app_token)
         .replace("__APP_VERSION__", APP_VERSION)
         .replace("__APP_NAME__", APP_NAME)
+        .replace("__AUTO_RESUME_QUEUE__", "true" if auto_resume_queue else "false")
     )
     schedule_action = schedule_action or schedule_post_exit_action
     update_checker = update_checker or check_for_update_fast
@@ -5099,11 +5139,18 @@ def make_app_handler(store, session_store, usage_store, app_token, on_launched=N
                         }, 400)
                         return
                     existing = profiles[original_name] if isinstance(profiles[original_name], dict) else {}
+                if "login_mode" in data:
+                    login_mode = normalise_login_mode(data.get("login_mode"))
+                elif existing is not None:
+                    login_mode = normalise_login_mode(existing.get("login_mode"))
+                else:
+                    login_mode = LOGIN_MODE_PASSWORD
                 missing_fields = []
                 if not name: missing_fields.append("profile name")
                 if not str(data.get("school", "")).strip(): missing_fields.append("school name")
-                if not str(data.get("username", "")).strip(): missing_fields.append("Sparx username")
-                if not str(data.get("password", "")): missing_fields.append("Sparx password")
+                if login_mode != LOGIN_MODE_MICROSOFT:
+                    if not str(data.get("username", "")).strip(): missing_fields.append("Sparx username")
+                    if not str(data.get("password", "")): missing_fields.append("Sparx password")
                 if missing_fields:
                     self._send_json({"ok": False, "error": "Required: " + ", ".join(missing_fields) + "."}, 400)
                     return
@@ -5134,6 +5181,7 @@ def make_app_handler(store, session_store, usage_store, app_token, on_launched=N
                     profile["school"] = str(data.get("school", "")).strip()
                     profile["username"] = str(data.get("username", "")).strip()
                     profile["password"] = str(data.get("password", ""))
+                    profile["login_mode"] = login_mode
                     profile["delay_sec"] = delay_sec
                     if "model" in data and str(data.get("model", "") or "").strip():
                         profile["model"] = str(data.get("model")).strip()
@@ -5184,6 +5232,7 @@ def make_app_handler(store, session_store, usage_store, app_token, on_launched=N
                         "school": str(data.get("school", "")).strip(),
                         "username": str(data.get("username", "")).strip(),
                         "password": str(data.get("password", "")),
+                        "login_mode": login_mode,
                         "delay_sec": delay_sec,
                         "model": str(data.get("model", "gemini-3.5-flash-lite")),
                         "track_bookwork": bool(data.get("track_bookwork", True)),
@@ -5252,10 +5301,7 @@ def make_app_handler(store, session_store, usage_store, app_token, on_launched=N
                 if not isinstance(saved_profile, dict):
                     saved_profile = {}
                     profiles[pname] = saved_profile
-                launch_missing = []
-                if not str(saved_profile.get("school", "")).strip(): launch_missing.append("school name")
-                if not str(saved_profile.get("username", "")).strip(): launch_missing.append("Sparx username")
-                if not str(saved_profile.get("password", "")): launch_missing.append("Sparx password")
+                launch_missing = profile_missing_login_fields(saved_profile)
                 if launch_missing:
                     self._send_json({"ok": False, "error": "Complete the profile before launching: " + ", ".join(launch_missing) + "."}, 400)
                     return
@@ -5294,9 +5340,7 @@ def make_app_handler(store, session_store, usage_store, app_token, on_launched=N
                         qp = profiles.get(qname)
                         if not isinstance(qp, dict):
                             qp = {}
-                        if (not str(qp.get("school", "")).strip()
-                                or not str(qp.get("username", "")).strip()
-                                or not str(qp.get("password", ""))):
+                        if profile_missing_login_fields(qp):
                             incomplete.append(qname)
                     if incomplete:
                         self._send_json({
@@ -5343,6 +5387,7 @@ def make_app_handler(store, session_store, usage_store, app_token, on_launched=N
                         "profile_name":   profile_name,
                         "username":       str(saved.get("username", "")).strip(),
                         "password":       str(saved.get("password", "")),
+                        "login_mode":     normalise_login_mode(saved.get("login_mode")),
                         "school":         str(saved.get("school", "")).strip(),
                         "delay_sec":      saved_delay,
                         "model":          first_model,
@@ -5379,6 +5424,9 @@ def make_app_handler(store, session_store, usage_store, app_token, on_launched=N
 
 async def launch_app_screen():
     """Open the full-window desktop Launcher App and return the chosen session config (or None if closed)."""
+    global _QUEUE_HANDOFF_AUTO
+    auto_resume_queue = bool(_QUEUE_HANDOFF_AUTO)
+    _QUEUE_HANDOFF_AUTO = False
     ensure_api_key_file()
     store = load_profiles_store()
     session_store = load_session_store()
@@ -5444,6 +5492,7 @@ async def launch_app_screen():
         changelog_state=changelog_state,
         schedule_registrar=_schedule_registrar,
         shortcut_creator=_shortcut_creator,
+        auto_resume_queue=auto_resume_queue,
     )
 
 
@@ -5652,6 +5701,8 @@ class SparxBot:
         except (TypeError, ValueError):
             self.queue_total     = 0
         self.logout_after        = bool(cfg.get("logout_after", False))
+        self.login_mode          = normalise_login_mode(cfg.get("login_mode"))
+        self._microsoft_click_at = 0.0
         self.track_bookwork      = bool(cfg.get("track_bookwork", True))
         self.bookwork            = self._load_bookwork() if self.track_bookwork else {}
         self.session_bookwork    = {}
@@ -7081,6 +7132,13 @@ class SparxBot:
             ):
                 return "homework", info
             if (
+                host == "login.microsoftonline.com"
+                or host.endswith(".login.microsoftonline.com")
+                or host == "login.live.com"
+                or host.endswith(".login.live.com")
+            ):
+                return "microsoft", info
+            if (
                 "selectschool.sparx-learning.com" in host
                 or "select your school" in body_low
                 or ("find your school" in body_low and "log in as a student" not in body_low and "use your sparx login" not in body_low)
@@ -7180,8 +7238,10 @@ class SparxBot:
         return ""
 
     async def _find_login_button(self, page):
+        # Match only the plain Sparx Log in button. Never match a
+        # "Log in with Microsoft" button in username/password mode.
         loc = await self._role_control(
-            page, "button", re.compile(r"log\s*in", re.I),
+            page, "button", re.compile(r"^\s*(?:log\s*in|sign\s*in)\s*$", re.I),
             timeout=self._adaptive_ms(180, minimum=180, maximum=1500),
         )
         if loc is None:
@@ -7212,7 +7272,7 @@ class SparxBot:
         await self._handle_cookies(page)
         btn = await self._find_login_button(page)
         if btn is None:
-            login_re = re.compile(r"(?:^|\s)log\s*in(?:\s|$)", re.I)
+            login_re = re.compile(r"^\s*log\s*in\s*$", re.I)
             btn = await self._role_control(page, ("link", "button"), login_re, timeout=500)
             if btn is None:
                 btn = await self._text_control(page, login_re, timeout=500)
@@ -7509,6 +7569,92 @@ class SparxBot:
             await page.wait_for_timeout(250)
         return "pending"
 
+    async def _find_microsoft_login_button(self, page):
+        """Return the visible Microsoft sign-in control, or None."""
+        try:
+            loc = await self._role_control(
+                page, ("button", "link"), re.compile(r"microsoft", re.I),
+                timeout=self._adaptive_ms(180, minimum=180, maximum=1500),
+            )
+            if loc is not None:
+                return loc
+            return await self._first_visible_locator(
+                page, MICROSOFT_LOGIN_SELECTORS,
+                timeout=self._adaptive_ms(180, minimum=180, maximum=1500),
+            )
+        except Exception:
+            return None
+
+    async def _submit_microsoft_login(self, page):
+        """Open the Microsoft sign-in flow. Never types Sparx credentials.
+
+        Returns "success" when Sparx is open, or "pending" while the user
+        completes Microsoft sign-in in the browser.
+        """
+        if self.terminate_requested:
+            return "pending"
+        loop = asyncio.get_running_loop()
+        pacer = self._adaptive_timing()
+        await self._handle_cookies(page)
+        state, info = await self._login_page_state(page)
+        if state in ("homework", "app"):
+            return "success"
+        if state == "microsoft":
+            await self._update_hud(page, "Waiting for Microsoft sign-in to complete...")
+            return "pending"
+        if state != "auth":
+            return "pending"
+
+        btn = None
+        deadline = loop.time() + pacer.seconds(7.0, minimum=7.0, maximum=45.0)
+        hard_deadline = loop.time() + pacer.seconds(45.0, minimum=45.0, maximum=120.0)
+        while loop.time() < deadline and not self.terminate_requested:
+            state, info = await self._login_page_state(page)
+            if state in ("homework", "app"):
+                return "success"
+            if state == "microsoft":
+                await self._update_hud(page, "Waiting for Microsoft sign-in to complete...")
+                return "pending"
+            if state == "select_school":
+                return "pending"
+            if state == "auth":
+                btn = await self._find_microsoft_login_button(page)
+                if btn is not None:
+                    break
+                if info.get("loading") or await self._page_is_busy(page):
+                    deadline = min(hard_deadline, max(deadline, loop.time() + 1.5))
+            await page.wait_for_timeout(250)
+        if btn is None:
+            await self._update_hud(page, "Waiting for the Microsoft sign-in button...")
+            return "pending"
+
+        # Never click the same Microsoft button repeatedly while the redirect loads.
+        now = loop.time()
+        last_click = float(getattr(self, "_microsoft_click_at", 0.0) or 0.0)
+        if 0.0 <= now - last_click < 20.0:
+            return "pending"
+        await self._update_hud(page, "Opening Microsoft sign-in...")
+        self._begin_action("login:microsoft", "Click Sign in with Microsoft", page)
+        clicked = await self._safe_click(btn)
+        if not clicked:
+            return "pending"
+        self._microsoft_click_at = now
+        redirect_deadline = now + 8.0
+        while loop.time() < redirect_deadline and not self.terminate_requested:
+            state, info = await self._login_page_state(page)
+            if state in ("homework", "app"):
+                self._finish_action("login:microsoft", "Microsoft sign-in accepted")
+                return "success"
+            if state == "microsoft":
+                self._finish_action("login:microsoft", "Microsoft sign-in page opened")
+                await self._update_hud(page, "Continue Microsoft sign-in in the browser window...")
+                return "pending"
+            if state != "auth":
+                self._finish_action("login:microsoft", "Microsoft sign-in redirect opened")
+                return "pending"
+            await page.wait_for_timeout(250)
+        return "pending"
+
     async def _submit_login_form(self, page):
         """Fill the Sparx auth form (username + password) and submit it.
 
@@ -7516,6 +7662,8 @@ class SparxBot:
         "pending" (still processing / retry later) or "incomplete" (form not ready
         or credentials missing).
         """
+        if normalise_login_mode(self.cfg.get("login_mode")) == LOGIN_MODE_MICROSOFT:
+            return await self._submit_microsoft_login(page)
         username = str(self.cfg.get("username") or "")
         password = str(self.cfg.get("password") or "")
         if not username or not password:
@@ -7646,6 +7794,7 @@ class SparxBot:
         self.login_complete = True
         self._login_blocked_error = ""
         self._login_submit_sig = None
+        self._microsoft_click_at = 0.0
         self._pending_action = None
         self._save_flow_checkpoint("session:ready", "Logged in to Sparx", pending=False, page=page)
         await self._update_hud(page, "Signed in to Sparx.")
@@ -7756,6 +7905,14 @@ class SparxBot:
                     await page.wait_for_timeout(500)
                     continue
                 await page.wait_for_timeout(1000)
+                continue
+            if state == "microsoft":
+                # The user completes Microsoft sign-in in the browser window.
+                # Keep this waiting window open until Sparx returns.
+                deadline = max(deadline, loop.time() + 120.0)
+                max_deadline = max(max_deadline, deadline)
+                await self._update_hud(page, "Waiting for Microsoft sign-in to complete...")
+                await page.wait_for_timeout(900)
                 continue
             if state == "select_school":
                 if await self._select_school(page):
@@ -11649,7 +11806,7 @@ class SparxBot:
                         # _login() is idempotent: it redoes only the unfinished step, so an
                         # interrupted school choice, typing or Log in click is retried here.
                         login_state, _login_info = await self._login_page_state(page)
-                        if login_state in ("select_school", "auth", "landing") or (
+                        if login_state in ("select_school", "auth", "landing", "microsoft") or (
                             "login.microsoftonline.com" in url and "homework" not in body
                         ):
                             idle_cycles = 0
@@ -11660,7 +11817,7 @@ class SparxBot:
                                 await self._update_hud(page, "Waiting for login details / manual sign-in...")
                                 await page.wait_for_timeout(1000)
                                 continue
-                            if "login.microsoftonline.com" in url:
+                            if login_state == "microsoft" or "login.microsoftonline.com" in url:
                                 await self._update_hud(page, "Waiting for Microsoft sign-in to complete...")
                                 await page.wait_for_timeout(1200)
                                 continue
@@ -11951,6 +12108,11 @@ def _queue_profile_names(queue):
 # True when the latest queue run stopped because the study browser was closed
 # by the user; async_main then reopens the dashboard without the setup splash.
 _LAST_SESSION_BROWSER_CLOSED = False
+# Interactive queue runs reopen the dashboard after each finished profile and
+# auto-continue the queue. Scheduled runs leave this hook as None.
+_QUEUE_HANDOFF_HOOK = None
+_QUEUE_HANDOFF_AUTO = False
+_QUEUE_HANDOFF_CANCELLED = False
 
 
 async def _run_queue(queue, *, total=None, start_index=0):
@@ -12002,6 +12164,12 @@ async def _run_queue(queue, *, total=None, start_index=0):
                 print(f"[Queue] Stopped at profile {index + 1}/{total}; remaining profiles were not started.")
             return False
         save_queue_progress(names_all, index + 1, index + 1, total=total)
+        if index + 1 < len(queue):
+            handoff = _QUEUE_HANDOFF_HOOK
+            if handoff is not None:
+                keep_going = await handoff()
+                if not keep_going:
+                    return False
     clear_queue_progress()
     return True
 
@@ -12023,6 +12191,7 @@ def _build_scheduled_cfg(store, profile_name, ai_config, model_order, api_key,
         "profile_name": profile_name,
         "username": str(saved.get("username", "")).strip(),
         "password": str(saved.get("password", "")),
+        "login_mode": normalise_login_mode(saved.get("login_mode")),
         "school": str(saved.get("school", "")).strip(),
         "delay_sec": int(saved.get("delay_sec", 2) or 2),
         "model": first_model,
@@ -12074,9 +12243,7 @@ async def async_scheduled_main():
     runnable_names = []
     for qname in queue_names:
         profile = profiles.get(qname) or {}
-        if (not str(profile.get("school", "")).strip()
-                or not str(profile.get("username", "")).strip()
-                or not str(profile.get("password", ""))):
+        if profile_missing_login_fields(profile):
             continue
         queue_cfgs.append(_build_scheduled_cfg(
             store, qname, ai_config, model_order, api_key,
@@ -12105,7 +12272,20 @@ async def async_scheduled_main():
         notify_scheduled_done(f"Scheduled queue stopped after {done}/{total} profile(s).")
 
 
+async def _queue_handoff_dashboard():
+    """Open the dashboard between queued profiles and auto-resume the next one."""
+    global _QUEUE_HANDOFF_AUTO, _QUEUE_HANDOFF_CANCELLED
+    _QUEUE_HANDOFF_CANCELLED = False
+    _QUEUE_HANDOFF_AUTO = True
+    cfg = await launch_app_screen()
+    if not cfg:
+        _QUEUE_HANDOFF_CANCELLED = True
+        return False
+    return True
+
+
 async def async_main():
+    global _QUEUE_HANDOFF_HOOK, _QUEUE_HANDOFF_CANCELLED
     if is_scheduled_run():
         await async_scheduled_main()
         return
@@ -12116,25 +12296,29 @@ async def async_main():
             return
         queue = cfg.get("queue") if cfg.get("queue_mode") else None
         if isinstance(queue, list) and queue:
-            await _run_queue(
-                queue,
-                total=cfg.get("queue_total", len(queue)),
-                start_index=cfg.get("queue_start_index", 0),
-            )
-            if _LAST_SESSION_BROWSER_CLOSED:
-                # The study browser was closed while the queue was working:
-                # reopen the dashboard directly, without setup or the splash.
-                continue
-            return
+            _QUEUE_HANDOFF_HOOK = _queue_handoff_dashboard
+            try:
+                await _run_queue(
+                    queue,
+                    total=cfg.get("queue_total", len(queue)),
+                    start_index=cfg.get("queue_start_index", 0),
+                )
+            finally:
+                _QUEUE_HANDOFF_HOOK = None
+            if _QUEUE_HANDOFF_CANCELLED:
+                _QUEUE_HANDOFF_CANCELLED = False
+                return
+            # Reopen the dashboard when the queued browser closes. Between
+            # profiles the handoff already showed the next queue state.
+            continue
         run_cfg = dict(cfg)
         run_cfg["queue_mode"] = False
         run_cfg["logout_after"] = False
         bot = SparxBot(run_cfg)
         await bot.run()
-        if getattr(bot, "browser_closed", False):
-            # Same browser-close behaviour for a single saved-profile session.
-            continue
-        return
+        # The study browser has closed (finished or closed by the user):
+        # reopen TurboSparx immediately so the dashboard is ready again.
+        continue
 
 
 def main():

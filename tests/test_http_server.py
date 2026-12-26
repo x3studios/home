@@ -2623,6 +2623,7 @@ def test_save_profile_edit_preserves_hidden_fields_and_validates_input(server):
         "school": "Updated School",
         "username": "alice2",
         "password": "secret2",
+        "login_mode": "password",
         "delay_sec": 7,
         "model": "gemini:custom",
         "track_bookwork": False,
@@ -3060,20 +3061,20 @@ def test_check_update_endpoint_enforces_cooldown(app_env):
 
 
 def test_check_for_update_fast_avoids_api_when_up_to_date(monkeypatch):
-    monkeypatch.setattr(bot, "fetch_latest_stable_version", lambda: "1.4.1")
+    monkeypatch.setattr(bot, "fetch_latest_stable_version", lambda: "1.4.2")
 
     def no_api(*args, **kwargs):
         raise AssertionError("GitHub API should not be called when up to date")
 
     monkeypatch.setattr(bot, "fetch_latest_stable_release", no_api)
-    result = bot.check_for_update_fast("1.4.1")
+    result = bot.check_for_update_fast("1.4.2")
     assert result["ok"] is True and result["available"] is False
     assert result["status"] == "up_to_date"
 
     monkeypatch.setattr(bot, "fetch_latest_stable_version", lambda: "9.9.9")
     monkeypatch.setattr(bot, "fetch_latest_stable_release",
                         lambda *args, **kwargs: {"version": "9.9.9"})
-    result = bot.check_for_update_fast("1.4.1")
+    result = bot.check_for_update_fast("1.4.2")
     assert result["ok"] is True and result["available"] is True
     assert result["release"] == {"version": "9.9.9"}
 
@@ -3183,3 +3184,105 @@ def test_v141_save_profile_keeps_password_spaces(server):
     assert status == 200 and _json(raw)["ok"] is True
     saved = bot.load_profiles_store()["profiles"]["Space User"]
     assert saved["password"] == password
+
+
+def test_v142_microsoft_login_mode_profile_save_launch_and_queue(server):
+    port = server["port"]
+    bot.save_ai_config({
+        "providers": {"gemini": {"key": "test-key", "models": [{"id": "gemini-test"}]}},
+        "model_order": [{"provider": "gemini", "model": "gemini-test"}],
+    })
+
+    def post(path, payload):
+        return _request(
+            port, "POST", path, headers=_auth(server),
+            body=json.dumps(payload).encode("utf-8"),
+        )
+
+    # Password mode still requires username and password.
+    status, _, raw = post("/api/save_profile", {
+        "profile_name": "NoCreds",
+        "school": "Northgate",
+        "login_mode": "password",
+    })
+    assert status == 400
+    assert "Sparx username" in _json(raw)["error"]
+    assert "Sparx password" in _json(raw)["error"]
+
+    # Microsoft mode saves without Sparx username or password.
+    status, _, raw = post("/api/save_profile", {
+        "profile_name": "MS Pupil",
+        "school": "Northgate High School",
+        "username": "",
+        "password": "",
+        "login_mode": "microsoft",
+        "delay_sec": 3,
+    })
+    assert status == 200
+    saved = _json(raw)["profiles"]["MS Pupil"]
+    assert saved["login_mode"] == "microsoft"
+    assert saved["username"] == "" and saved["password"] == ""
+    assert bot.profile_missing_login_fields(saved) == []
+
+    # A password profile with full details plus a Microsoft profile can queue together.
+    status, _, raw = post("/api/save_profile", {
+        "profile_name": "Password Pupil",
+        "school": "Northgate High School",
+        "username": "pupil01",
+        "password": "secret",
+        "login_mode": "password",
+    })
+    assert status == 200
+    assert bot.profile_missing_login_fields(server["store"]["profiles"]["Password Pupil"]) == []
+    assert bot.normalise_login_mode("Microsoft") == "microsoft"
+    assert bot.normalise_login_mode("") == "password"
+
+    # Single Microsoft launch succeeds with no username or password.
+    status, _, raw = post("/api/launch", {
+        "profile_name": "MS Pupil", "queue_mode": False, "queue": [],
+    })
+    assert status == 200
+    _wait_for_launches(server, 1)
+    cfg = server["calls"]["launched"][-1]
+    assert cfg["login_mode"] == "microsoft"
+    assert cfg["username"] == "" and cfg["password"] == ""
+
+    # Queue launch accepts mixed login modes and keeps each profile's mode.
+    status, _, raw = post("/api/launch", {
+        "profile_name": "Password Pupil",
+        "queue_mode": True,
+        "queue": ["MS Pupil", "Password Pupil"],
+    })
+    assert status == 200
+    assert _json(raw)["queue_count"] == 2
+    _wait_for_launches(server, 2)
+    qcfg = server["calls"]["launched"][-1]
+    assert [item["profile_name"] for item in qcfg["queue"]] == ["MS Pupil", "Password Pupil"]
+    assert [item["login_mode"] for item in qcfg["queue"]] == ["microsoft", "password"]
+
+    # Switching a saved profile back to password mode requires both credentials.
+    status, _, raw = post("/api/save_profile", {
+        "original_name": "MS Pupil",
+        "profile_name": "MS Pupil",
+        "school": "Northgate High School",
+        "login_mode": "password",
+        "username": "",
+        "password": "",
+    })
+    assert status == 400
+    assert "Sparx username" in _json(raw)["error"] and "Sparx password" in _json(raw)["error"]
+    assert server["store"]["profiles"]["MS Pupil"]["login_mode"] == "microsoft"
+
+    # And switching it to password with credentials works.
+    status, _, raw = post("/api/save_profile", {
+        "original_name": "MS Pupil",
+        "profile_name": "MS Pupil",
+        "school": "Northgate High School",
+        "login_mode": "password",
+        "username": "ms.pupil",
+        "password": "secret",
+    })
+    assert status == 200
+    switched = _json(raw)["profiles"]["MS Pupil"]
+    assert switched["login_mode"] == "password"
+    assert switched["username"] == "ms.pupil"

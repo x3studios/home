@@ -28,7 +28,7 @@ def _index() -> str:
 
 def test_v128_changelog_and_version_notes_remain_available():
     bot = _read("TurboSparx/app/turbosparx_bot.py")
-    assert bot.count('APP_VERSION = "1.4.1"') == 1
+    assert bot.count('APP_VERSION = "1.4.2"') == 1
     start = bot.index('"1.2.8": [')
     end = bot.index('"1.2.7": [', start)
     notes = bot[start:end]
@@ -47,7 +47,7 @@ def test_v128_changelog_and_version_notes_remain_available():
 
 def test_v130_changelog_describes_interface_and_idle_performance_updates():
     bot = _read("TurboSparx/app/turbosparx_bot.py")
-    assert bot.count('APP_VERSION = "1.4.1"') == 1
+    assert bot.count('APP_VERSION = "1.4.2"') == 1
     start = bot.index('"1.3.0": [')
     end = bot.index('"1.2.9": [', start)
     notes = bot[start:end]
@@ -224,7 +224,7 @@ def test_provider_logos_are_full_colour_and_stale_icons_refresh_automatically():
         "'provider-openai.svg' { return ($Text -match 'fill=\"#FFFFFF\"') }",
         "'provider-deepseek.svg' { return ($Text -match '#4D6BFE' -and $Text -match 'gradient') }",
         "'provider-claude.svg' { return ($Text -match '#D97757') }",
-        "TurboSparx-Setup/1.4.1",
+        "TurboSparx-Setup/1.4.2",
     ):
         assert needle in downloader, needle
     assert "Test-IconFile (Join-Path $TargetDir $name) $name" in downloader
@@ -510,7 +510,7 @@ def test_dashboard_defers_heavy_optional_imports_until_needed():
 
 def test_v131_changelog_documents_gemini_delivery_and_low_idle_work():
     bot = _read("TurboSparx/app/turbosparx_bot.py")
-    assert bot.count('APP_VERSION = "1.4.1"') == 1
+    assert bot.count('APP_VERSION = "1.4.2"') == 1
     start = bot.index('"1.3.1": [')
     end = bot.index('"1.3.0": [', start)
     notes = bot[start:end]
@@ -526,7 +526,7 @@ def test_v131_changelog_documents_gemini_delivery_and_low_idle_work():
 
 def test_v132_changelog_documents_60_fps_default_and_settings_control():
     bot = _read("TurboSparx/app/turbosparx_bot.py")
-    assert bot.count('APP_VERSION = "1.4.1"') == 1
+    assert bot.count('APP_VERSION = "1.4.2"') == 1
     start = bot.index('"1.3.2": [')
     end = bot.index('"1.3.1": [', start)
     notes = bot[start:end]
@@ -563,7 +563,7 @@ def test_v135_model_list_top_fade_gradient():
         assert needle in ui, needle
     assert "linear-gradient(to bottom, #000 0%" not in ui
     bot = _read("TurboSparx/app/turbosparx_bot.py")
-    assert bot.count('APP_VERSION = "1.4.1"') == 1
+    assert bot.count('APP_VERSION = "1.4.2"') == 1
     start = bot.index('"1.3.5": [')
     end = bot.index('"1.3.4": [', start)
     notes = bot[start:end]
@@ -575,7 +575,7 @@ def test_v135_model_list_top_fade_gradient():
 
 def test_v134_models_and_background_settings_controls():
     bot = _read("TurboSparx/app/turbosparx_bot.py")
-    assert bot.count('APP_VERSION = "1.4.1"') == 1
+    assert bot.count('APP_VERSION = "1.4.2"') == 1
     start = bot.index('"1.3.4": [')
     end = bot.index('"1.3.3": [', start)
     notes = bot[start:end]
@@ -725,7 +725,7 @@ def test_v137_update_progress_gradient_drag_order_and_provider_alignment():
     ):
         assert needle in ui, needle
     bot = _read("TurboSparx/app/turbosparx_bot.py")
-    assert bot.count('APP_VERSION = "1.4.1"') == 1
+    assert bot.count('APP_VERSION = "1.4.2"') == 1
     start = bot.index('"1.3.7": [')
     end = bot.index('"1.3.6": [', start)
     notes = bot[start:end].lower()
@@ -899,9 +899,74 @@ def test_v141_key_eye_next_to_clear_and_save_fixes():
     assert "v1.4.0 RELEASE DETAILS" in manifest
 
 
+def test_v142_profile_microsoft_login_and_browser_close_queue_handoff():
+    ui = _read("TurboSparx/app/launcher_ui.py")
+    for needle in (
+        'id="new-profile-login-mode"',
+        '<option value="microsoft">Microsoft sign in</option>',
+        'id="setup-profile-login-mode"',
+        'id="new-profile-username-field"',
+        'id="new-profile-password-field"',
+        'id="setup-profile-username-field"',
+        'id="setup-profile-password-field"',
+        "function normaliseLoginMode(mode)",
+        "function profileDetailsComplete(profile)",
+        "function createLoginMode()",
+        "login_mode: createLoginMode()",
+        "function setupLoginMode()",
+        "login_mode: loginMode",
+        "profileLoginLabel(profile)",
+        "finished and signed out",
+        "Queue continuing",
+        "window.__TS_AUTO_RESUME_QUEUE__ = Boolean(__AUTO_RESUME_QUEUE__);",
+        "if (state.queueAutoResume && queueResumeState().active)",
+        "startSessionLaunch({ resumeQueue: true })",
+    ):
+        assert needle in ui, needle
+    bot_text = _read("TurboSparx/app/turbosparx_bot.py")
+    for needle in (
+        '"1.4.2": [',
+        "MICROSOFT_LOGIN_SELECTORS = (",
+        "def normalise_login_mode(raw):",
+        "def profile_missing_login_fields(profile):",
+        "LOGIN_MODE_MICROSOFT = \"microsoft\"",
+        "async def _find_microsoft_login_button(self, page):",
+        "async def _submit_microsoft_login(self, page):",
+        "if normalise_login_mode(self.cfg.get(\"login_mode\")) == LOGIN_MODE_MICROSOFT:",
+        "return await self._submit_microsoft_login(page)",
+        'return "microsoft", info',
+        "Waiting for Microsoft sign-in to complete...",
+        "async def _queue_handoff_dashboard():",
+        "_QUEUE_HANDOFF_HOOK",
+        "_QUEUE_HANDOFF_AUTO",
+        "_QUEUE_HANDOFF_CANCELLED",
+        "auto_resume_queue=auto_resume_queue",
+        "auto_resume_queue=False):",
+        ".replace(\"__AUTO_RESUME_QUEUE__\", \"true\" if auto_resume_queue else \"false\")",
+        "keep_going = await handoff()",
+    ):
+        assert needle in bot_text, needle
+    for needle in (
+        "def test_v142_microsoft_login_mode_profile_save_launch_and_queue",
+        "def test_microsoft_mode_clicks_microsoft_and_never_uses_password_fields",
+        "def test_password_mode_never_clicks_microsoft_even_when_button_is_visible",
+        "def test_ui_smoke_profile_login_mode_microsoft_is_optional_and_persists",
+        "def test_ui_smoke_queue_handoff_banner_shows_next_and_auto_resume",
+        "def test_ui_smoke_setup_creates_microsoft_profile_without_password",
+    ):
+        found = any(needle in _read(str(path)) for path in Path("tests").glob("*.py"))
+        assert found, needle
+    manifest = _read("TurboSparx/launcher/INSTALLER_FILES.txt")
+    assert "v1.4.2 RELEASE DETAILS" in manifest
+    assert "v1.4.1 RELEASE DETAILS" in manifest
+    readme = _read("README.md")
+    assert "Microsoft sign in" in readme
+    assert "queue handoff" in readme
+
+
 def test_v133_release_metadata_has_a_changelog_entry():
     bot = _read("TurboSparx/app/turbosparx_bot.py")
-    assert bot.count('APP_VERSION = "1.4.1"') == 1
+    assert bot.count('APP_VERSION = "1.4.2"') == 1
     start = bot.index('"1.3.3": [')
     end = bot.index('"1.3.2": [', start)
     notes = bot[start:end]

@@ -988,6 +988,8 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
   .profile-create-head .card-title { font-size:14px; font-weight:680; }
   .profile-create-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px 16px; }
   .profile-create-grid .field { min-width:0; }
+  .field.is-login-hidden, .setup-field.is-login-hidden { display:none !important; }
+  .login-mode-note { font-size:11px; color:var(--muted); line-height:1.45; margin-top:4px; }
   .required-mark { margin-left:5px; font-size:9px; font-weight:600; letter-spacing:.15px; color:var(--muted); text-transform:none; }
   .required-mark { color:#d6a8ff; }
   .profile-create-footer { padding-top:11px; border-top:1px solid var(--ts-line); }
@@ -2943,7 +2945,7 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
 
             <div id="queue-resume-banner" class="queue-resume-banner" hidden>
               <div class="queue-resume-copy">
-                <b>Queue paused partway</b>
+                <b id="queue-resume-title">Queue paused partway</b>
                 <span id="queue-resume-text" class="model-note"></span>
               </div>
               <div class="queue-resume-actions">
@@ -2975,8 +2977,9 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
               <div class="profile-create-grid">
                 <div class="field"><label class="label" for="new-profile-name">Profile name</label><input id="new-profile-name" class="input" type="text" maxlength="64" placeholder="e.g. School account" autocomplete="off" required /><div class="field-error" id="err-new-profile-name"></div></div>
                 <div class="field"><label class="label" for="new-profile-school">School name</label><input id="new-profile-school" class="input" type="text" placeholder="School or organisation" autocomplete="organization" required /><div class="field-error" id="err-new-profile-school"></div></div>
-                <div class="field"><label class="label" for="new-profile-username">Sparx username</label><input id="new-profile-username" class="input" type="text" placeholder="Username" autocomplete="username" required /><div class="field-error" id="err-new-profile-username"></div></div>
-                <div class="field"><label class="label" for="new-profile-password">Sparx password</label><input id="new-profile-password" class="input" type="password" placeholder="Password" autocomplete="new-password" required /><div class="field-error" id="err-new-profile-password"></div></div>
+                <div class="field"><label class="label" for="new-profile-login-mode">Login method</label><select id="new-profile-login-mode" class="input" autocomplete="off"><option value="password">Sparx username and password</option><option value="microsoft">Microsoft sign in</option></select><div class="login-mode-note" id="new-profile-login-hint">Use your saved Sparx username and password.</div><div class="field-error" id="err-new-profile-login-mode"></div></div>
+                <div class="field" id="new-profile-username-field"><label class="label" for="new-profile-username">Sparx username</label><input id="new-profile-username" class="input" type="text" placeholder="Username" autocomplete="username" required /><div class="field-error" id="err-new-profile-username"></div></div>
+                <div class="field" id="new-profile-password-field"><label class="label" for="new-profile-password">Sparx password</label><input id="new-profile-password" class="input" type="password" placeholder="Password" autocomplete="new-password" required /><div class="field-error" id="err-new-profile-password"></div></div>
                 <div class="field"><label class="label" for="new-profile-delay">Answer delay (seconds)</label><input id="new-profile-delay" class="input" type="number" min="0" max="60" step="1" value="2" autocomplete="off" required /><div class="field-error" id="err-new-profile-delay"></div></div>
               </div>
               <div class="profile-create-footer"><span id="profile-create-message" class="toast"></span><button id="btn-create-profile" class="btn-pill btn-dark" type="button" disabled>Create profile</button></div>
@@ -3670,12 +3673,20 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
                 <input id="setup-profile-school" class="setup-input" type="text" autocomplete="organization" placeholder="e.g. Northgate High School" />
                 <div id="setup-err-profile-school" class="setup-field-err" role="alert"></div>
               </div>
-              <div class="setup-field">
+              <div class="setup-field" id="setup-profile-login-mode-field">
+                <label class="setup-field-label" for="setup-profile-login-mode">Login method</label>
+                <select id="setup-profile-login-mode" class="setup-select" autocomplete="off">
+                  <option value="password">Sparx username and password</option>
+                  <option value="microsoft">Microsoft sign in</option>
+                </select>
+                <div id="setup-err-profile-login-mode" class="setup-field-err" role="alert"></div>
+              </div>
+              <div class="setup-field" id="setup-profile-username-field">
                 <label class="setup-field-label" for="setup-profile-username">Sparx username</label>
                 <input id="setup-profile-username" class="setup-input" type="text" autocomplete="off" spellcheck="false" placeholder="Sparx username" />
                 <div id="setup-err-profile-username" class="setup-field-err" role="alert"></div>
               </div>
-              <div class="setup-field">
+              <div class="setup-field" id="setup-profile-password-field">
                 <label class="setup-field-label" for="setup-profile-password">Sparx password</label>
                 <input id="setup-profile-password" class="setup-input" type="password" autocomplete="new-password" placeholder="Sparx password" />
                 <div id="setup-err-profile-password" class="setup-field-err" role="alert"></div>
@@ -3829,6 +3840,7 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
     queueSaving: false,
     queueProgress: { queue: [], next_index: 0, total: 0, completed: 0, updated_at: '' },
     queueResumeHidden: false,
+    queueAutoResume: false,
     queueDragName: '',
     editingProfile: '',
     hotkeys: { pause: 'alt+h', skip: 'alt+s', stop: 'ctrl+o', screenshot: 'alt+r' },
@@ -4388,11 +4400,19 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
     return state.queue;
   }
 
+  function normaliseLoginMode(mode) {
+    return String(mode || '').trim().toLowerCase() === 'microsoft' ? 'microsoft' : 'password';
+  }
+
+  function profileLoginLabel(profile) {
+    if (normaliseLoginMode(profile && profile.login_mode) === 'microsoft') return 'Microsoft sign in';
+    return String(profile && profile.username || '').trim() || 'No username saved';
+  }
+
   function profileDetailsComplete(profile) {
-    return Boolean(profile)
-      && Boolean(String(profile.school || '').trim())
-      && Boolean(String(profile.username || '').trim())
-      && Boolean(String(profile.password || ''));
+    if (!profile || !String(profile.school || '').trim()) return false;
+    if (normaliseLoginMode(profile.login_mode) === 'microsoft') return true;
+    return Boolean(String(profile.username || '').trim()) && Boolean(String(profile.password || ''));
   }
 
   function queuedProfileIncomplete(name) {
@@ -4416,7 +4436,7 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
       return;
     }
     const school = String(profile.school || '').trim() || 'No school saved';
-    const username = String(profile.username || '').trim() || 'No username saved';
+    const username = profileLoginLabel(profile);
     meta.textContent = school + ' / ' + username + ' / ' + profileDelaySeconds(profile) + 's delay';
   }
 
@@ -4476,11 +4496,20 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
     banner.hidden = !active;
     if (!active) return;
     const text = document.getElementById('queue-resume-text');
+    const title = document.getElementById('queue-resume-title');
     if (text) {
       const nextName = info.queue[info.nextIndex] || '';
       const remaining = info.queue.length - info.nextIndex;
-      text.textContent = 'Stopped before profile ' + (info.nextIndex + 1) + ' of ' + info.queue.length
-        + ' (' + nextName + '). ' + remaining + (remaining === 1 ? ' profile' : ' profiles') + ' left in the queue.';
+      if (state.queueAutoResume) {
+        if (title) title.textContent = 'Queue continuing';
+        text.textContent = 'Profile ' + info.nextIndex + ' of ' + info.queue.length
+          + ' finished and signed out. Starting profile ' + (info.nextIndex + 1) + ' of ' + info.queue.length
+          + ' (' + nextName + ') now...';
+      } else {
+        if (title) title.textContent = 'Queue paused partway';
+        text.textContent = 'Stopped before profile ' + (info.nextIndex + 1) + ' of ' + info.queue.length
+          + ' (' + nextName + '). ' + remaining + (remaining === 1 ? ' profile' : ' profiles') + ' left in the queue.';
+      }
     }
   }
 
@@ -4582,8 +4611,8 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
         row.querySelector('.queue-order').textContent = String(index + 1).padStart(2, '0');
         row.querySelector('.queue-name').textContent = name;
         row.querySelector('.queue-meta').textContent = incomplete
-          ? 'Incomplete: add school, username and password to this saved profile before queueing.'
-          : [p.school || 'No school', p.username || 'No username'].join(' \u00b7 ');
+          ? 'Incomplete: add the school and sign-in details to this saved profile before queueing.'
+          : [p.school || 'No school', profileLoginLabel(p)].join(' \u00b7 ');
         const up = row.querySelector('[data-queue-action="up"]');
         const down = row.querySelector('[data-queue-action="down"]');
         const remove = row.querySelector('[data-queue-action="remove"]');
@@ -6023,7 +6052,7 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
     applyProfileAccent(strip, name);
     avatar.textContent = profileInitials(name);
     summary.textContent = name;
-    meta.textContent = (profile.school || 'No school set') + ' · ' + (profile.username || 'No username saved') + ' · ' + solved + ' solved';
+    meta.textContent = (profile.school || 'No school set') + ' · ' + profileLoginLabel(profile) + ' · ' + solved + ' solved';
   }
 
   function renderProfilesPage() {
@@ -6056,7 +6085,7 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
       const profile = state.profiles[name] || {};
       item.querySelector('.avatar').textContent = profileInitials(name);
       item.querySelector('.profile-name').textContent = name;
-      item.querySelector('.profile-sub').textContent = [profile.school || 'No school set', profile.username || 'No username'].join(' · ');
+      item.querySelector('.profile-sub').textContent = [profile.school || 'No school set', profileLoginLabel(profile)].join(' · ');
       item.querySelector('.profile-solved strong').textContent = String(getSolvedForProfile(name));
       item.addEventListener('click', () => {
         loadFormFromProfile(name);
@@ -6084,9 +6113,28 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
     { id:'new-profile-delay', err:'err-new-profile-delay', msg:'Enter a whole number from 0 to 60.' }
   ];
 
+  function createLoginMode() {
+    const sel = document.getElementById('new-profile-login-mode');
+    return normaliseLoginMode(sel ? sel.value : 'password');
+  }
+
+  function refreshCreateLoginModeUI() {
+    const mode = createLoginMode();
+    ['new-profile-username-field', 'new-profile-password-field'].forEach(id => {
+      const el = document.getElementById(id);
+      if (el) el.classList.toggle('is-login-hidden', mode === 'microsoft');
+    });
+    const hint = document.getElementById('new-profile-login-hint');
+    if (hint) hint.textContent = mode === 'microsoft'
+      ? 'No Sparx password needed. TurboSparx clicks the Microsoft sign-in button and waits for you to finish in the browser.'
+      : 'Use your saved Sparx username and password. TurboSparx never clicks Microsoft in this mode.';
+  }
+
   function getCreateProfileErrors() {
     const errors = {};
+    const mode = createLoginMode();
     CREATE_PROFILE_FIELDS.forEach(field => {
+      if (mode === 'microsoft' && (field.id === 'new-profile-username' || field.id === 'new-profile-password')) return;
       const input = document.getElementById(field.id);
       const value = input ? input.value.trim() : '';
       if (!value) errors[field.id] = field.msg;
@@ -6167,6 +6215,12 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
       if (errEl) errEl.textContent = '';
     });
     document.getElementById('new-profile-password').type = editing ? 'text' : 'password';
+    const loginSelect = document.getElementById('new-profile-login-mode');
+    if (loginSelect) {
+      loginSelect.value = profile ? normaliseLoginMode(profile.login_mode) : 'password';
+      resetFieldInvalid(loginSelect);
+    }
+    refreshCreateLoginModeUI();
     document.getElementById('btn-create-profile').disabled = true;
     refreshCreateValidation();
     document.getElementById('new-profile-name').focus();
@@ -6194,6 +6248,9 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
     });
     const password = document.getElementById('new-profile-password');
     if (password) password.type = 'password';
+    const loginSelect = document.getElementById('new-profile-login-mode');
+    if (loginSelect) { loginSelect.value = 'password'; resetFieldInvalid(loginSelect); }
+    refreshCreateLoginModeUI();
     const button = document.getElementById('btn-create-profile');
     if (button) button.disabled = true;
     setFeedbackMessage(document.getElementById('profile-create-message'), '', 'toast', { resetClass: 'toast' });
@@ -6228,12 +6285,14 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
       school: document.getElementById('new-profile-school').value.trim(),
       username: document.getElementById('new-profile-username').value.trim(),
       password: document.getElementById('new-profile-password').value,
+      login_mode: createLoginMode(),
       delay_sec: delaySec
     } : {
       profile_name: name,
       school: document.getElementById('new-profile-school').value.trim(),
       username: document.getElementById('new-profile-username').value.trim(),
       password: document.getElementById('new-profile-password').value,
+      login_mode: createLoginMode(),
       delay_sec: delaySec,
       model: state.selectedModel || firstModel,
       resume: false,
@@ -7358,6 +7417,15 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
   document.getElementById('profile-search-page').addEventListener('input', renderProfilesPage);
   document.getElementById('btn-new-profile-page').addEventListener('click', () => openProfileCreate(false));
   document.getElementById('btn-create-profile').addEventListener('click', createProfileFromPage);
+  const createLoginSelect = document.getElementById('new-profile-login-mode');
+  if (createLoginSelect) createLoginSelect.addEventListener('change', () => {
+    refreshCreateLoginModeUI();
+    if (state.createTouched) {
+      state.createTouched['new-profile-username'] = true;
+      state.createTouched['new-profile-password'] = true;
+    }
+    refreshCreateValidation(true);
+  });
   CREATE_PROFILE_FIELDS.forEach(field => {
     const input = document.getElementById(field.id);
     if (!input) return;
@@ -7819,9 +7887,22 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
       { baseClass: 'setup-status', resetText: '', resetClass: 'setup-status' }
     );
   }
+  function setupLoginMode() {
+    const sel = document.getElementById('setup-profile-login-mode');
+    return normaliseLoginMode(sel ? sel.value : 'password');
+  }
+  function setupRefreshLoginModeUI() {
+    const mode = setupLoginMode();
+    ['setup-profile-username-field', 'setup-profile-password-field'].forEach(id => {
+      const el = document.getElementById(id);
+      if (el) el.classList.toggle('is-login-hidden', mode === 'microsoft');
+    });
+  }
   function setupProfileErrors() {
     const errors = {};
+    const mode = setupLoginMode();
     SETUP_PROFILE_FIELDS.forEach(field => {
+      if (mode === 'microsoft' && (field.key === 'username' || field.key === 'password')) return;
       const input = document.getElementById(field.id);
       const value = input ? input.value.trim() : '';
       if (!value) errors[field.key] = field.msg;
@@ -7853,6 +7934,9 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
     });
     const pw = document.getElementById('setup-profile-password');
     if (pw) pw.type = 'password';
+    const loginSel = document.getElementById('setup-profile-login-mode');
+    if (loginSel) { loginSel.value = 'password'; resetFieldInvalid(loginSel); }
+    setupRefreshLoginModeUI();
     setupState.profileTouched = false;
     setupProfileMessage('');
   }
@@ -7866,8 +7950,9 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
     const add = document.getElementById('setup-profile-add');
     if (title) title.textContent = forced ? 'Create your first profile' : 'Your profile';
     if (lede) lede.textContent = forced
-      ? 'Sparx needs a profile to sign in with. All four fields are required and stay on this PC.'
+      ? 'Sparx needs a profile to sign in with. Required details stay on this PC.'
       : 'Your saved profile is ready. Add another profile now, or leave the form blank and continue.';
+    setupRefreshLoginModeUI();
     if (saved) {
       saved.hidden = forced;
       if (!forced) {
@@ -7877,7 +7962,7 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
         if (nameEl) nameEl.textContent = current.active || 'Saved profile';
         const bits = [];
         if (current.profile && current.profile.school) bits.push(current.profile.school);
-        if (current.profile && current.profile.username) bits.push(current.profile.username);
+        if (current.profile) bits.push(profileLoginLabel(current.profile));
         if (subEl) subEl.textContent = bits.length ? bits.join(' · ') : 'Stored on this PC';
         if (add) add.hidden = editing;
       }
@@ -7895,11 +7980,13 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
     });
     const firstEntry = (state.aiConfig && state.aiConfig.model_order && state.aiConfig.model_order[0]) || null;
     const firstModel = firstEntry ? (firstEntry.provider + ':' + firstEntry.model) : '';
+    const loginMode = setupLoginMode();
     const payload = {
       profile_name: values.name,
       school: values.school,
       username: values.username,
       password: values.password,
+      login_mode: loginMode,
       delay_sec: 2,
       model: state.selectedModel || firstModel,
       resume: false,
@@ -7914,7 +8001,7 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
       });
       const data = await res.json();
       if (!data || !data.ok) throw new Error((data && data.error) || 'Could not create profile.');
-      const fallbackProfile = { school: values.school, username: values.username, password: values.password, delay_sec: 2, model: payload.model, track_bookwork: Boolean(state.trackBookwork), resume: false };
+      const fallbackProfile = { school: values.school, username: values.username, password: values.password, login_mode: loginMode, delay_sec: 2, model: payload.model, track_bookwork: Boolean(state.trackBookwork), resume: false };
       const saved = Object.assign({}, state.profiles, data.profiles || {});
       if (!saved[values.name]) saved[values.name] = fallbackProfile;
       state.profiles = saved;
@@ -7958,7 +8045,7 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
     if (current.profile) {
       const bits = [];
       if (current.profile.school) bits.push(current.profile.school);
-      if (current.profile.username) bits.push(current.profile.username);
+      bits.push(profileLoginLabel(current.profile));
       if (bits.length) profSub = bits.join(' · ');
     }
     const browserSel = document.getElementById('setup-browser');
@@ -8215,6 +8302,13 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
     setupProfileMessage('');
     setupRenderProfileStep();
     setTimeout(() => { try { document.getElementById('setup-profile-name').focus(); } catch (e) {} }, 30);
+  });
+  const setupLoginSelect = document.getElementById('setup-profile-login-mode');
+  if (setupLoginSelect) setupLoginSelect.addEventListener('change', () => {
+    setupRefreshLoginModeUI();
+    const next = document.getElementById('setup-next'); if (next) next.textContent = setupNextLabel();
+    if (setupState.profileTouched) setupRenderProfileErrors(setupProfileErrors(), true);
+    else resetFieldInvalid(setupLoginSelect);
   });
   SETUP_PROFILE_FIELDS.forEach(field => {
     const input = document.getElementById(field.id);
@@ -8532,6 +8626,7 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
     state.queueEnabled = Boolean(data.queue_enabled) && state.queue.length > 0;
     state.queueProgress = normaliseQueueProgress(data.queue_progress);
     state.queueResumeHidden = false;
+    state.queueAutoResume = Boolean(window.__TS_AUTO_RESUME_QUEUE__);
     state.hotkeys = Object.assign(defaultHotkeys(), data.hotkeys && typeof data.hotkeys === 'object' ? data.hotkeys : {});
     state.schedules = Array.isArray(data.schedules) ? data.schedules.map(item => Object.assign({}, item)) : [];
     state.autoUpdate = data.auto_update !== false;
@@ -8576,6 +8671,16 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
     }
     enterWorkspace();
     if (state.changelog && state.changelog.show) openChangelog(state.changelog);
+    if (state.queueAutoResume && queueResumeState().active) {
+      state.queueResumeHidden = false;
+      renderQueueResumeBanner();
+      const resumeInfo = queueResumeState();
+      const nextName = resumeInfo.queue[resumeInfo.nextIndex] || 'next profile';
+      setToast('Queue continuing with ' + nextName);
+      setTimeout(() => {
+        if (queueResumeState().active) startSessionLaunch({ resumeQueue: true });
+      }, 1600);
+    }
   }
 
 
@@ -8591,6 +8696,7 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
   }
   window.addEventListener('focus', () => { refreshUpdateState(); });
   document.addEventListener('visibilitychange', () => { if (!document.hidden) refreshUpdateState(); });
+  window.__TS_AUTO_RESUME_QUEUE__ = Boolean(__AUTO_RESUME_QUEUE__);
   init();
   window.setTimeout(refreshUpdateStateLoop, 15000);
 </script>
