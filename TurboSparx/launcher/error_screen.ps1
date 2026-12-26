@@ -325,7 +325,7 @@ if ($fixable) {
     $fixableText.Text = 'Not fixable locally'
     $fixableBadge.Background = $brushConverter.ConvertFromString('#171717')
     $fixableBadge.BorderBrush = $brushConverter.ConvertFromString('#bdbdbd')
-    $fixableText.Foreground = $brushConverter.ConvertFromString('#ffe27a')
+    $fixableText.Foreground = $brushConverter.ConvertFromString('#d0d0d0')
     $discordHint.Text = 'This error is not fixable locally. Report it on the TurboSparx Discord using the button beside this text, and paste the copied details into your message.'
 }
 
