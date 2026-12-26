@@ -961,6 +961,7 @@
 <body>
   <canvas id="ascii-field" aria-hidden="true"></canvas>
   <canvas id="confetti-field" aria-hidden="true"></canvas>
+  <audio id="confetti-sound" src="confetti-sound.mp3" preload="auto"></audio>
 
   <div class="page">
     <header class="header">
@@ -2115,9 +2116,21 @@
         }
       }
 
+      function playConfettiSound() {
+        const sound = document.getElementById("confetti-sound");
+        if (!sound) return;
+        try {
+          sound.pause();
+          sound.currentTime = 0;
+          const playing = sound.play();
+          if (playing && typeof playing.catch === "function") playing.catch(function () {});
+        } catch (e) {}
+      }
+
       function startConfetti() {
         if (!confettiCanvas || !confettiCtx || confettiRunning) return;
         confettiRunning = true;
+        playConfettiSound();
         sizeConfettiCanvas();
         confettiCanvas.style.display = "block";
         planConfettiShow();

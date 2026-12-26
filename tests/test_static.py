@@ -1150,6 +1150,24 @@ def test_confetti_reaches_top_edge_descends_and_bursts_fireworks():
     assert "confettiRockets = [];\n          confettiFlashes = [];" in reduced
 
 
+def test_confetti_plays_the_attached_sound_effect():
+    html = _read("index.html")
+    assert '<audio id="confetti-sound" src="confetti-sound.mp3" preload="auto"></audio>' in html
+    assert "function playConfettiSound()" in html
+    assert "const sound = document.getElementById(\"confetti-sound\");" in html
+    assert "sound.pause();" in html
+    assert "sound.currentTime = 0;" in html
+    assert "sound.play();" in html
+    start = html.index("function startConfetti() {")
+    body = html[start:html.index("function handleConfettiResize()", start)]
+    assert "playConfettiSound();" in body
+    sound = Path(__file__).resolve().parents[1] / "confetti-sound.mp3"
+    assert sound.is_file()
+    raw = sound.read_bytes()
+    assert len(raw) > 40000
+    assert raw[:3] == b"ID3" or raw[:2] in (b"\xff\xfb", b"\xff\xf3", b"\xff\xf2")
+
+
 def test_hidden_ctrl_q_confetti_trigger_respects_full_show_cooldown():
     html = _read("index.html")
     marker = (
