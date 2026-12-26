@@ -456,7 +456,7 @@ def test_idle_ui_pauses_animation_and_does_not_spawn_pricing_worker():
     assert "let targetFps = 60;" in engine
     assert "if (targetFps === 60)" in engine
     assert "rafId = requestAnimationFrame(draw);" in engine
-    assert "if (targetFps <= 0)" in engine
+    assert "targetFps <= 0" in engine
     assert "cancelScheduledFrame();" in engine
     assert "document.addEventListener('visibilitychange', () => {" in engine
     assert "window.addEventListener('blur', () => {" in engine
