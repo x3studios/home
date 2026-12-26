@@ -3987,7 +3987,7 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
         cancelScheduledFrame();
         return;
       }
-      lastDraw = 0;
+      nextFrameAt = 0;
       requestFrame();
     });
 
@@ -3995,7 +3995,7 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
       setFps(value) {
         targetFps = normaliseAsciiFps(value);
         frameInterval = targetFps > 0 ? 1000 / targetFps : Infinity;
-        lastDraw = 0;
+        nextFrameAt = 0;
         cancelScheduledFrame();
         requestFrame();
       },
@@ -4010,7 +4010,7 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
         } else if (atlasInverted !== inverted) {
           ensureAtlas();
         }
-        lastDraw = 0;
+        nextFrameAt = 0;
         requestFrame();
       },
       stop() {
