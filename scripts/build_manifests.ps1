@@ -2,13 +2,15 @@
 param(
     [Parameter(Mandatory=$true)][string]$Version,
     [Parameter(Mandatory=$true)][string]$Tag,
-    [Parameter(Mandatory=$true)][string]$Sha256,
+    [Parameter(Mandatory=$true)][string]$ZipSha256,
+    [Parameter(Mandatory=$true)][string]$ExeSha256,
     [Parameter(Mandatory=$true)][string]$OutputDir
 )
 
 # Fills the winget and Scoop manifest templates with the release version, tag,
-# download URL and ZIP SHA-256. The release workflow attaches the result to the
-# GitHub Release so the package manifests match the published ZIP byte for byte.
+# download URLs and file hashes. Winget installs the standalone portable .exe
+# launcher; Scoop installs the release ZIP. The release workflow attaches the
+# result to the GitHub Release so every manifest matches the published assets.
 
 $ErrorActionPreference = 'Stop'
 $repoRoot = Split-Path -Parent $PSScriptRoot
@@ -17,9 +19,13 @@ $scoopDir = Join-Path $OutputDir 'scoop'
 New-Item -ItemType Directory -Path $wingetDir -Force | Out-Null
 New-Item -ItemType Directory -Path $scoopDir -Force | Out-Null
 
+$zipHash = $ZipSha256.ToLowerInvariant()
+$exeHash = $ExeSha256.ToLowerInvariant()
+
 function Expand-Manifest([string]$Source, [string]$Destination) {
     $text = Get-Content -LiteralPath $Source -Raw
-    $text = $text.Replace('__VERSION__', $Version).Replace('__TAG__', $Tag).Replace('__SHA256__', $Sha256.ToLowerInvariant())
+    $text = $text.Replace('__VERSION__', $Version).Replace('__TAG__', $Tag)
+    $text = $text.Replace('__EXE_SHA256__', $exeHash).Replace('__SHA256__', $zipHash)
     Set-Content -LiteralPath $Destination -Value $text -Encoding utf8 -NoNewline
 }
 

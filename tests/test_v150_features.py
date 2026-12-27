@@ -306,8 +306,13 @@ def test_v150_release_signing_and_package_manifests_are_wired():
     assert "ManifestType: version" in winget_version
     assert "ManifestType: installer" in winget_installer
     assert "ManifestType: defaultLocale" in winget_locale
-    assert "InstallerSha256: __SHA256__" in winget_installer
-    assert "TurboSparx-__TAG__.zip" in winget_installer
+    assert "InstallerType: portable" in winget_installer
+    assert "InstallerSha256: __EXE_SHA256__" in winget_installer
+    assert "TurboSparx-__TAG__.exe" in winget_installer
+    assert "run.bat" not in winget_installer
+    for content in (winget_version, winget_installer, winget_locale):
+        assert "ManifestVersion: 1.28.0" in content
+        assert "1.28.0.schema.json" in content
 
     scoop = json.loads(_read("packaging/scoop/turbosparx.json"))
     assert scoop["version"] == "__VERSION__"

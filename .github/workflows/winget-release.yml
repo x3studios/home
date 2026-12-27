@@ -1,0 +1,99 @@
+name: Winget portable package
+
+on:
+  push:
+    branches: ["main"]
+    paths:
+      - "packaging/winget/**"
+      - "scripts/build_winget_launcher.py"
+      - "scripts/build_manifests.ps1"
+      - ".github/workflows/winget-release.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  package:
+    name: Build portable launcher and winget manifests
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          # This repository uses SHA-256 object IDs; checkout v7+ initialises
+          # the runner repository with --object-format=sha256. Fetch by ref.
+          ref: ${{ github.ref }}
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.27.x"
+          cache: false
+      - name: Read version
+        shell: pwsh
+        run: |
+          $appSource = Get-Content -LiteralPath "TurboSparx/app/turbosparx_bot.py" -Raw
+          $projectSource = Get-Content -LiteralPath "pyproject.toml" -Raw
+          $appVersion = [regex]::Match($appSource, '(?m)^APP_VERSION\s*=\s*"([^"]+)"')
+          $projectVersion = [regex]::Match($projectSource, '(?m)^version\s*=\s*"([^"]+)"')
+          if (-not $appVersion.Success -or -not $projectVersion.Success) {
+            throw "Could not read the application and package versions."
+          }
+          if ($appVersion.Groups[1].Value -ne $projectVersion.Groups[1].Value) {
+            throw "APP_VERSION and pyproject.toml version do not match."
+          }
+          $version = $appVersion.Groups[1].Value
+          $tag = "v" + $version
+          "VERSION=$version" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          "TAG=$tag" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+      - name: Download published release ZIP
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $repo = $env:GITHUB_REPOSITORY
+          $tag = $env:TAG
+          $dir = Join-Path $env:RUNNER_TEMP "winget-release"
+          if (Test-Path -LiteralPath $dir) { Remove-Item -LiteralPath $dir -Recurse -Force }
+          New-Item -ItemType Directory -Path $dir -Force | Out-Null
+          gh release download $tag --repo $repo --pattern "TurboSparx-$tag.zip" --dir $dir
+          if ($LASTEXITCODE -ne 0) { throw "Could not download TurboSparx-$tag.zip." }
+          "PACKAGE_DIR=$dir" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+      - name: Build portable launcher
+        shell: pwsh
+        run: |
+          $dir = $env:PACKAGE_DIR
+          $tag = $env:TAG
+          $zip = Join-Path $dir "TurboSparx-$tag.zip"
+          $exe = Join-Path $env:GITHUB_WORKSPACE "TurboSparx-$tag.exe"
+          python scripts/build_winget_launcher.py --zip $zip --version $env:VERSION --output $exe
+          if ($LASTEXITCODE -ne 0) { throw "Winget portable launcher build failed." }
+          "EXE_PATH=$exe" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+      - name: Build manifests
+        shell: pwsh
+        run: |
+          $dir = $env:PACKAGE_DIR
+          $tag = $env:TAG
+          $zip = Join-Path $dir "TurboSparx-$tag.zip"
+          $zipSha = (Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash.ToLowerInvariant()
+          $exeSha = (Get-FileHash -LiteralPath $env:EXE_PATH -Algorithm SHA256).Hash.ToLowerInvariant()
+          $manifestDir = Join-Path $env:GITHUB_WORKSPACE "dist/manifests"
+          if (Test-Path -LiteralPath $manifestDir) { Remove-Item -LiteralPath $manifestDir -Recurse -Force }
+          & "$env:GITHUB_WORKSPACE/scripts/build_manifests.ps1" -Version $env:VERSION -Tag $tag -ZipSha256 $zipSha -ExeSha256 $exeSha -OutputDir $manifestDir
+          if ($LASTEXITCODE -ne 0) { throw "Manifest generation failed." }
+          $manifestZip = Join-Path $env:GITHUB_WORKSPACE "TurboSparx-$tag-manifests.zip"
+          Compress-Archive -Path (Join-Path $manifestDir "*") -DestinationPath $manifestZip -Force
+          "MANIFEST_DIR=$manifestDir" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          "MANIFEST_ZIP=$manifestZip" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+      - name: Upload launcher and manifests to release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $repo = $env:GITHUB_REPOSITORY
+          $tag = $env:TAG
+          $assets = @($env:EXE_PATH, $env:MANIFEST_ZIP)
+          $assets += @(Get-ChildItem -LiteralPath $env:MANIFEST_DIR -Recurse -File | ForEach-Object { $_.FullName })
+          gh release upload $tag @assets --repo $repo --clobber
+          if ($LASTEXITCODE -ne 0) { throw "Release upload failed." }
