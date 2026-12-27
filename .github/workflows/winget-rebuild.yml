@@ -1,0 +1,118 @@
+name: Winget portable package rebuild
+
+on:
+  push:
+    branches: ["main"]
+    paths:
+      - ".github/workflows/winget-rebuild.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  package:
+    name: Rebuild portable launcher, self-test and publish manifests
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.ref }}
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.27.x"
+          cache: false
+      - name: Read version
+        shell: pwsh
+        run: |
+          $appSource = Get-Content -LiteralPath "TurboSparx/app/turbosparx_bot.py" -Raw
+          $projectSource = Get-Content -LiteralPath "pyproject.toml" -Raw
+          $appVersion = [regex]::Match($appSource, '(?m)^APP_VERSION\s*=\s*"([^"]+)"')
+          $projectVersion = [regex]::Match($projectSource, '(?m)^version\s*=\s*"([^"]+)"')
+          if (-not $appVersion.Success -or -not $projectVersion.Success) { throw "Could not read versions." }
+          if ($appVersion.Groups[1].Value -ne $projectVersion.Groups[1].Value) { throw "Versions do not match." }
+          $version = $appVersion.Groups[1].Value
+          $tag = "v" + $version
+          "VERSION=$version" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          "TAG=$tag" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+      - name: Download published release ZIP
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $repo = $env:GITHUB_REPOSITORY
+          $tag = $env:TAG
+          $dir = Join-Path $env:RUNNER_TEMP "winget-release"
+          if (Test-Path -LiteralPath $dir) { Remove-Item -LiteralPath $dir -Recurse -Force }
+          New-Item -ItemType Directory -Path $dir -Force | Out-Null
+          gh release download $tag --repo $repo --pattern "TurboSparx-$tag.zip" --dir $dir
+          if ($LASTEXITCODE -ne 0) { throw "Could not download TurboSparx-$tag.zip." }
+          "PACKAGE_DIR=$dir" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+      - name: Build and self-test portable launcher
+        shell: pwsh
+        run: |
+          $dir = $env:PACKAGE_DIR
+          $tag = $env:TAG
+          $zip = Join-Path $dir "TurboSparx-$tag.zip"
+          $exe = Join-Path $env:GITHUB_WORKSPACE "TurboSparx-$tag.exe"
+          python scripts/build_winget_launcher.py --zip $zip --version $env:VERSION --output $exe
+          if ($LASTEXITCODE -ne 0) { throw "Winget portable launcher build failed." }
+          $out = Join-Path $env:RUNNER_TEMP "winget-launcher-selftest.out"
+          $err = Join-Path $env:RUNNER_TEMP "winget-launcher-selftest.err"
+          $proc = Start-Process -FilePath $exe -ArgumentList "--self-test" -Wait -PassThru -RedirectStandardOutput $out -RedirectStandardError $err
+          if (Test-Path -LiteralPath $out) { Get-Content -LiteralPath $out }
+          if ($proc.ExitCode -ne 0) {
+            if (Test-Path -LiteralPath $err) { Get-Content -LiteralPath $err }
+            throw "Winget portable launcher self-test failed with exit code $($proc.ExitCode)."
+          }
+          "EXE_PATH=$exe" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+      - name: Build manifests
+        shell: pwsh
+        run: |
+          $dir = $env:PACKAGE_DIR
+          $tag = $env:TAG
+          $zip = Join-Path $dir "TurboSparx-$tag.zip"
+          $zipSha = (Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash.ToLowerInvariant()
+          $exeSha = (Get-FileHash -LiteralPath $env:EXE_PATH -Algorithm SHA256).Hash.ToLowerInvariant()
+          $manifestDir = Join-Path $env:GITHUB_WORKSPACE "dist/manifests"
+          if (Test-Path -LiteralPath $manifestDir) { Remove-Item -LiteralPath $manifestDir -Recurse -Force }
+          & "$env:GITHUB_WORKSPACE/scripts/build_manifests.ps1" -Version $env:VERSION -Tag $tag -ZipSha256 $zipSha -ExeSha256 $exeSha -OutputDir $manifestDir
+          $installer = Join-Path $manifestDir "winget/x/x3studios/TurboSparx/$($env:VERSION)/x3studios.TurboSparx.installer.yaml"
+          if (-not (Test-Path -LiteralPath $installer -PathType Leaf)) { throw "Manifest generation did not create the winget installer manifest." }
+          $manifestZip = Join-Path $env:GITHUB_WORKSPACE "TurboSparx-$tag-manifests.zip"
+          Compress-Archive -Path (Join-Path $manifestDir "*") -DestinationPath $manifestZip -Force
+          "EXE_SHA=$exeSha" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          "MANIFEST_DIR=$manifestDir" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          "MANIFEST_ZIP=$manifestZip" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+      - name: Upload launcher and manifests to release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $repo = $env:GITHUB_REPOSITORY
+          $tag = $env:TAG
+          $assets = @($env:EXE_PATH, $env:MANIFEST_ZIP)
+          $assets += @(Get-ChildItem -LiteralPath $env:MANIFEST_DIR -Recurse -File | ForEach-Object { $_.FullName })
+          gh release upload $tag @assets --repo $repo --clobber
+          if ($LASTEXITCODE -ne 0) { throw "Release upload failed." }
+      - name: Verify published launcher and manifests
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $repo = $env:GITHUB_REPOSITORY
+          $tag = $env:TAG
+          $dir = Join-Path $env:RUNNER_TEMP "winget-verify"
+          if (Test-Path -LiteralPath $dir) { Remove-Item -LiteralPath $dir -Recurse -Force }
+          New-Item -ItemType Directory -Path $dir -Force | Out-Null
+          gh release download $tag --repo $repo --pattern "TurboSparx-$tag.exe" --pattern "x3studios.TurboSparx.installer.yaml" --dir $dir
+          if ($LASTEXITCODE -ne 0) { throw "Could not download published assets." }
+          $actual = (Get-FileHash -LiteralPath (Join-Path $dir "TurboSparx-$tag.exe") -Algorithm SHA256).Hash.ToLowerInvariant()
+          if ($actual -ne $env:EXE_SHA) { throw "Published .exe hash does not match the built launcher." }
+          $manifest = Get-Content -LiteralPath (Join-Path $dir "x3studios.TurboSparx.installer.yaml") -Raw
+          if ($manifest -notmatch "InstallerSha256: $($env:EXE_SHA)") { throw "Published manifest hash does not match the launcher." }
+          if ($manifest -notmatch "TurboSparx-$tag\.exe") { throw "Published manifest URL does not use the launcher." }
+          Write-Host "Published launcher and manifest hash verified: $($env:EXE_SHA)"

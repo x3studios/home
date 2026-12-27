@@ -46,7 +46,9 @@ def test_winget_launcher_source_and_build_script():
     for needle in (
         "//go:embed payload.zip",
         "archive/zip",
-        "winget_launcher_version.txt",
+        ".winget_launcher_version",
+        "payloadDigest",
+        "sha256",
         "run.bat",
         "app/turbosparx_bot.py",
         "launcher/run_hidden.vbs",
@@ -61,6 +63,7 @@ def test_winget_launcher_source_and_build_script():
     assert "//go:build windows" in windows
     assert "HideWindow: true" in windows
     assert "createNoWindow" in windows
+    assert "cmd.Run()" in windows
     assert "cmd.exe" in windows
     assert '"/d", "/c", "call", runBat' in windows
 

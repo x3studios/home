@@ -3,6 +3,7 @@ package main
 import (
 	"archive/zip"
 	"bytes"
+	"crypto/sha256"
 	_ "embed"
 	"fmt"
 	"io"
@@ -117,19 +118,27 @@ func ensureExtracted(appDir string) error {
 	if err := verifyPayload(appDir); err != nil {
 		return err
 	}
-	marker := filepath.Join(appDir, "runtime", "winget_launcher_version.txt")
-	if err := os.MkdirAll(filepath.Dir(marker), 0o755); err != nil {
-		return fmt.Errorf("create runtime folder: %w", err)
-	}
-	if err := os.WriteFile(marker, []byte(launcherVersion+"\n"), 0o644); err != nil {
+	marker := filepath.Join(appDir, payloadMarkerName)
+	if err := os.WriteFile(marker, []byte(payloadMarker()), 0o644); err != nil {
 		return fmt.Errorf("write launcher marker: %w", err)
 	}
 	return nil
 }
 
+const payloadMarkerName = ".winget_launcher_version"
+
+func payloadDigest() string {
+	sum := sha256.Sum256(payload)
+	return fmt.Sprintf("%x", sum)
+}
+
+func payloadMarker() string {
+	return launcherVersion + "\n" + payloadDigest() + "\n"
+}
+
 func payloadReady(appDir string) bool {
-	marker, err := os.ReadFile(filepath.Join(appDir, "runtime", "winget_launcher_version.txt"))
-	if err != nil || strings.TrimSpace(string(marker)) != launcherVersion {
+	marker, err := os.ReadFile(filepath.Join(appDir, payloadMarkerName))
+	if err != nil || string(marker) != payloadMarker() {
 		return false
 	}
 	return verifyPayload(appDir) == nil

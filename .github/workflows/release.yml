@@ -115,6 +115,14 @@ jobs:
           $launcher = Join-Path $env:GITHUB_WORKSPACE "TurboSparx-$tag.exe"
           python "$env:GITHUB_WORKSPACE/scripts/build_winget_launcher.py" --zip $zip --version $version --output $launcher
           if ($LASTEXITCODE -ne 0) { throw "Winget portable launcher build failed." }
+          $selfTestOut = Join-Path $env:RUNNER_TEMP "winget-launcher-selftest.out"
+          $selfTestErr = Join-Path $env:RUNNER_TEMP "winget-launcher-selftest.err"
+          $selfTest = Start-Process -FilePath $launcher -ArgumentList "--self-test" -Wait -PassThru -RedirectStandardOutput $selfTestOut -RedirectStandardError $selfTestErr
+          if (Test-Path -LiteralPath $selfTestOut) { Get-Content -LiteralPath $selfTestOut }
+          if ($selfTest.ExitCode -ne 0) {
+            if (Test-Path -LiteralPath $selfTestErr) { Get-Content -LiteralPath $selfTestErr }
+            throw "Winget portable launcher self-test failed with exit code $($selfTest.ExitCode)."
+          }
           "ZIP_PATH=$zip" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
           "EXE_PATH=$launcher" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
           "TAG=$tag" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
