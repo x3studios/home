@@ -290,7 +290,11 @@ def test_v150_release_signing_and_package_manifests_are_wired():
     assert "WINDOWS_PFX_BASE64" in build_step
     assert "WINDOWS_PFX_PASSWORD" in build_step
     assert "TurboSparx-$tag-manifests.zip" in release
-    assert "WINDOWS_PFX_PASSWORD is required" in _read("scripts/sign_release.ps1")
+    signer = _read("scripts/sign_release.ps1")
+    assert "WINDOWS_PFX_PASSWORD is required" in signer
+    assert ".bat" not in signer.split("$extensions = @(")[1].split(")")[0]
+    assert ".py" not in signer.split("$extensions = @(")[1].split(")")[0]
+    assert "No signable files" in signer
 
     winget_version = _read("packaging/winget/x3studios.TurboSparx.yaml")
     winget_installer = _read("packaging/winget/x3studios.TurboSparx.installer.yaml")

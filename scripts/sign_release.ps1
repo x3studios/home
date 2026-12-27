@@ -6,9 +6,10 @@ param(
     [string]$TimestampServer = 'http://timestamp.digicert.com'
 )
 
-# Signs every PowerShell, batch, VBScript and Python file in the staged release
-# with the Authenticode certificate from WINDOWS_PFX_BASE64. The workflow only
-# calls this script when the signing secrets are configured.
+# Signs every PowerShell, VBScript and PE file in the staged release with the
+# Authenticode certificate from WINDOWS_PFX_BASE64. Batch, command and Python
+# files cannot carry Authenticode signatures and are left unchanged. The
+# workflow only calls this script when the signing secrets are configured.
 
 $ErrorActionPreference = 'Stop'
 if ([string]::IsNullOrWhiteSpace($PfxBase64)) {
@@ -29,7 +30,7 @@ try {
     [System.IO.File]::WriteAllBytes($pfxPath, [Convert]::FromBase64String($PfxBase64))
     $flags = [System.Security.Cryptography.X509Certificates.X509KeyStorageFlags]::EphemeralKeySet
     $cert = New-Object System.Security.Cryptography.X509Certificates.X509Certificate2($pfxPath, $PfxPassword, $flags)
-    $extensions = @('.ps1', '.bat', '.cmd', '.vbs', '.py', '.exe', '.dll')
+    $extensions = @('.ps1', '.psm1', '.psd1', '.vbs', '.exe', '.dll')
     $files = Get-ChildItem -LiteralPath $Root -Recurse -File | Where-Object { $extensions -contains $_.Extension.ToLowerInvariant() }
     $signed = 0
     foreach ($file in $files) {
@@ -39,7 +40,10 @@ try {
         }
         $signed++
     }
-    Write-Host "Signed $signed release files with $($cert.Subject)."
+    if ($signed -eq 0) {
+        throw "No signable files were found under $Root."
+    }
+    Write-Host "Signed $signed release files with $($cert.Subject). Batch, command and Python files are not signable with Authenticode."
 } finally {
     Remove-Item -LiteralPath $tempDir -Recurse -Force -ErrorAction SilentlyContinue
 }
