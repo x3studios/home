@@ -6,6 +6,7 @@ on:
     tags: ["v*"]
     paths:
       - "pyproject.toml"
+      - ".github/workflows/release.yml"
   workflow_dispatch:
     inputs:
       tag:
