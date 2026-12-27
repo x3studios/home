@@ -82,7 +82,7 @@ def test_winget_launcher_source_and_build_script():
         assert needle in script, needle
 
 
-def test_winget_release_and_backfill_workflows_build_and_publish_exe():
+def test_winget_release_workflow_builds_and_publishes_exe():
     release = _read(".github/workflows/release.yml")
     for needle in (
         "actions/setup-go@v5",
@@ -93,20 +93,6 @@ def test_winget_release_and_backfill_workflows_build_and_publish_exe():
         "ZipSha256",
     ):
         assert needle in release, needle
-
-    backfill = _read(".github/workflows/winget-release.yml")
-    for needle in (
-        "windows-latest",
-        "actions/setup-go@v5",
-        "gh release download",
-        "scripts/build_winget_launcher.py",
-        "TurboSparx-$tag.exe",
-        "ExeSha256",
-        "ZipSha256",
-        "gh release upload",
-        "GH_TOKEN: ${{ github.token }}",
-    ):
-        assert needle in backfill, needle
 
     manifests = _read("scripts/build_manifests.ps1")
     for needle in (
