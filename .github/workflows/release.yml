@@ -43,7 +43,20 @@ jobs:
       - name: Install Playwright Chromium for UI release checks
         run: python -m playwright install chromium
       - name: Run tests
-        run: python -m pytest -q
+        shell: pwsh
+        run: |
+          $log = Join-Path $env:RUNNER_TEMP "pytest-release.log"
+          python -m pytest -q 2>&1 | Tee-Object -FilePath $log
+          $code = $LASTEXITCODE
+          if ($code -ne 0) {
+            $failed = @(Get-Content -LiteralPath $log | Select-String -Pattern '^(FAILED|ERROR) ' | ForEach-Object { $_.Line })
+            if ($failed.Count -eq 0) {
+              $failed = @(Get-Content -LiteralPath $log | Select-Object -Last 10)
+            }
+            $summary = (($failed | Select-Object -Last 15) -join ' | ') -replace '%', '%25'
+            Write-Host "::error title=Pytest failure::$summary"
+          }
+          exit $code
       - name: Build release ZIP
         shell: pwsh
         env:
