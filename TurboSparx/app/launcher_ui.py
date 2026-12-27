@@ -9501,6 +9501,7 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
       // Fresh install: run the first-time setup wizard before the profile form opens.
       document.body.classList.add('onboarding-open');
       setupOpen();
+      document.documentElement.setAttribute('data-app-ready', '1');
       return;
     }
     enterWorkspace();
@@ -9515,6 +9516,7 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
         if (queueResumeState().active) startSessionLaunch({ resumeQueue: true });
       }, 1600);
     }
+    document.documentElement.setAttribute('data-app-ready', '1');
   }
 
 

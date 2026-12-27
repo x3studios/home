@@ -43,6 +43,7 @@ jobs:
       - name: Install Playwright Chromium for UI release checks
         run: python -m playwright install chromium
       - name: Run tests
+        # Keep pytest failure names visible as a check annotation.
         shell: pwsh
         run: |
           $log = Join-Path $env:RUNNER_TEMP "pytest-release.log"

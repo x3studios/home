@@ -173,7 +173,7 @@ def _open_loaded_page(browser, base_url, width, height, scale):
     page.wait_for_function(
         "() => document.documentElement.hasAttribute('data-theme')"
         " && document.getElementById('btn-settings') !== null"
-        " && document.getElementById('update-header-notice').textContent.trim() !== 'v__APP_VERSION__'"
+        " && document.getElementById('update-header-notice').textContent.trim() !== 'v__APP_VERSION__' && document.documentElement.hasAttribute('data-app-ready')"
     )
     return context, page
 
@@ -347,7 +347,7 @@ def test_ui_smoke_model_drag_order_persists(ui_env):
                 page.reload(wait_until="domcontentloaded")
                 page.wait_for_function(
                     "() => document.documentElement.hasAttribute('data-theme')"
-                    " && document.getElementById('update-header-notice').textContent.trim() !== 'v__APP_VERSION__'"
+                    " && document.getElementById('update-header-notice').textContent.trim() !== 'v__APP_VERSION__' && document.documentElement.hasAttribute('data-app-ready')"
                 )
                 _open_settings(page)
                 reloaded_keys = page.locator("#model-list .model-opt").evaluate_all(
@@ -398,7 +398,7 @@ def test_ui_smoke_api_key_eye_toggle_and_settings_save_persist(ui_env, monkeypat
                 page.reload(wait_until="domcontentloaded")
                 page.wait_for_function(
                     "() => document.documentElement.hasAttribute('data-theme')"
-                    " && document.getElementById('update-header-notice').textContent.trim() !== 'v__APP_VERSION__'"
+                    " && document.getElementById('update-header-notice').textContent.trim() !== 'v__APP_VERSION__' && document.documentElement.hasAttribute('data-app-ready')"
                 )
                 _open_settings(page)
                 assert page.locator("#f-gemini-plan").input_value() == "paid"
@@ -472,7 +472,7 @@ def test_ui_smoke_setup_saves_key_profile_and_choices(ui_env, monkeypatch):
                 page.reload(wait_until="domcontentloaded")
                 page.wait_for_function(
                     "() => document.documentElement.hasAttribute('data-theme')"
-                    " && document.getElementById('update-header-notice').textContent.trim() !== 'v__APP_VERSION__'"
+                    " && document.getElementById('update-header-notice').textContent.trim() !== 'v__APP_VERSION__' && document.documentElement.hasAttribute('data-app-ready')"
                 )
                 assert page.locator("#f-profile-name").inner_text().strip() == "Alex"
                 _open_settings(page)
@@ -519,7 +519,7 @@ def test_ui_smoke_profile_login_mode_microsoft_is_optional_and_persists(ui_env):
                 page.reload(wait_until="domcontentloaded")
                 page.wait_for_function(
                     "() => document.documentElement.hasAttribute('data-theme')"
-                    " && document.getElementById('update-header-notice').textContent.trim() !== 'v__APP_VERSION__'"
+                    " && document.getElementById('update-header-notice').textContent.trim() !== 'v__APP_VERSION__' && document.documentElement.hasAttribute('data-app-ready')"
                 )
                 assert "Microsoft sign in" in page.locator("#f-profile-meta").inner_text()
                 page.locator("#btn-profiles-page").click()
@@ -655,7 +655,7 @@ def test_ui_smoke_v143_custom_fps_saves_and_branding_is_clean(ui_env):
                 page.reload(wait_until="domcontentloaded")
                 page.wait_for_function(
                     "() => document.documentElement.hasAttribute('data-theme')"
-                    " && document.getElementById('update-header-notice').textContent.trim() !== 'v__APP_VERSION__'"
+                    " && document.getElementById('update-header-notice').textContent.trim() !== 'v__APP_VERSION__' && document.documentElement.hasAttribute('data-app-ready')"
                 )
                 _open_settings(page)
                 assert page.locator("#f-ascii-custom-fps").input_value() == "45"
@@ -819,7 +819,7 @@ def test_ui_smoke_v150_homework_picker_currency_and_offline_banner(ui_env):
                 page.reload(wait_until="domcontentloaded")
                 page.wait_for_function(
                     "() => document.documentElement.hasAttribute('data-theme')"
-                    " && document.getElementById('update-header-notice').textContent.trim() !== 'v__APP_VERSION__'"
+                    " && document.getElementById('update-header-notice').textContent.trim() !== 'v__APP_VERSION__' && document.documentElement.hasAttribute('data-app-ready')"
                 )
                 reloaded_rows = page.locator("#homework-picker-list .homework-picker-row")
                 assert reloaded_rows.locator("label span").all_inner_texts() == [
@@ -904,7 +904,7 @@ def test_ui_smoke_v150_profile_overrides_schools_and_edit(ui_env):
                 page.reload(wait_until="domcontentloaded")
                 page.wait_for_function(
                     "() => document.documentElement.hasAttribute('data-theme')"
-                    " && document.getElementById('update-header-notice').textContent.trim() !== 'v__APP_VERSION__'"
+                    " && document.getElementById('update-header-notice').textContent.trim() !== 'v__APP_VERSION__' && document.documentElement.hasAttribute('data-app-ready')"
                 )
                 school_field = page.locator("#dashboard-school-field")
                 school_field.wait_for(state="visible")
