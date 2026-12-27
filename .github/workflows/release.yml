@@ -41,6 +41,9 @@ jobs:
         run: python -m pytest -q
       - name: Build release ZIP
         shell: pwsh
+        env:
+          WINDOWS_PFX_BASE64: ${{ secrets.WINDOWS_PFX_BASE64 }}
+          WINDOWS_PFX_PASSWORD: ${{ secrets.WINDOWS_PFX_PASSWORD }}
         run: |
           $eventName = "${{ github.event_name }}"
           $refType = "${{ github.ref_type }}"
@@ -92,11 +95,35 @@ jobs:
           if (Compare-Object -ReferenceObject $expected -DifferenceObject $actual) {
             throw "Unexpected release payload: $($actual -join ', ')"
           }
+          # Sign the staged scripts before zipping when the signing secrets are
+          # configured. Without secrets the step is skipped and the ZIP is built
+          # exactly as before.
+          if (-not [string]::IsNullOrWhiteSpace("${{ secrets.WINDOWS_PFX_BASE64 }}")) {
+            & "$env:GITHUB_WORKSPACE/scripts/sign_release.ps1" -Root $stage
+            if ($LASTEXITCODE -ne 0) { throw "Code signing failed." }
+          } else {
+            Write-Host "Code signing skipped: WINDOWS_PFX_BASE64 secret is not set."
+          }
           $zip = Join-Path $env:GITHUB_WORKSPACE "TurboSparx-$tag.zip"
           Compress-Archive -Path (Join-Path $stage "*") -DestinationPath $zip -Force
           "ZIP_PATH=$zip" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
           "TAG=$tag" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          "VERSION=$($tag.TrimStart('v'))" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
           Write-Host "Packaged $zip"
+      - name: Write checksum, winget manifest and Scoop manifest
+        shell: pwsh
+        run: |
+          $zip = $env:ZIP_PATH
+          $tag = $env:TAG
+          $sha = (Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash.ToLowerInvariant()
+          $shaFile = Join-Path $env:GITHUB_WORKSPACE "TurboSparx-$tag.sha256"
+          "$sha  $(Split-Path -Leaf $zip)" | Set-Content -LiteralPath $shaFile -Encoding ascii
+          $manifestDir = Join-Path $env:GITHUB_WORKSPACE "dist/manifests"
+          if (Test-Path -LiteralPath $manifestDir) { Remove-Item -LiteralPath $manifestDir -Recurse -Force }
+          & "$env:GITHUB_WORKSPACE/scripts/build_manifests.ps1" -Version $env:VERSION -Tag $tag -Sha256 $sha -OutputDir $manifestDir
+          "SHA_FILE=$shaFile" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          "MANIFEST_DIR=$manifestDir" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          Write-Host "SHA-256: $sha"
       - name: Publish GitHub Release
         shell: pwsh
         env:
@@ -105,14 +132,22 @@ jobs:
           $tag = $env:TAG
           $repo = $env:GITHUB_REPOSITORY
           $zip = $env:ZIP_PATH
+          $assets = @($zip)
+          if ($env:SHA_FILE -and (Test-Path -LiteralPath $env:SHA_FILE)) { $assets += $env:SHA_FILE }
+          if ($env:MANIFEST_DIR -and (Test-Path -LiteralPath $env:MANIFEST_DIR)) {
+            $manifestZip = Join-Path $env:GITHUB_WORKSPACE "TurboSparx-$tag-manifests.zip"
+            Compress-Archive -Path (Join-Path $env:MANIFEST_DIR "*") -DestinationPath $manifestZip -Force
+            $assets += $manifestZip
+            $assets += @(Get-ChildItem -LiteralPath $env:MANIFEST_DIR -Recurse -File | ForEach-Object { $_.FullName })
+          }
           $existing = gh release view $tag --repo $repo 2>$null
           if ($LASTEXITCODE -eq 0) {
             if ("${{ github.event_name }}" -eq "push" -and "${{ github.ref_type }}" -eq "branch") {
               Write-Host "Release $tag already exists; skipping this version-bump publish."
               exit 0
             }
-            gh release upload $tag $zip --repo $repo --clobber
+            gh release upload $tag @assets --repo $repo --clobber
           } else {
-            gh release create $tag $zip --repo $repo --target main --title "TurboSparx $tag" --generate-notes
+            gh release create $tag @assets --repo $repo --target main --title "TurboSparx $tag" --generate-notes
           }
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }

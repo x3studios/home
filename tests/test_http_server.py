@@ -401,23 +401,58 @@ def test_uninstall_rejects_missing_origin_even_with_confirmation(server):
     assert server["calls"]["scheduled"] == []
 
 
-def test_clear_cache_starts_maintenance_without_typed_confirmation(server):
+def _wait_for_clear_cache(server, timeout=3.0):
+    deadline = time.monotonic() + timeout
+    while time.monotonic() < deadline:
+        status, _, raw = _request(server["port"], "GET", "/api/state", headers=_auth(server))
+        if status == 200 and not _json(raw).get("clear_cache", {}).get("pending"):
+            return _json(raw)
+        time.sleep(0.02)
+    raise AssertionError("clear-cache stayed pending")
+
+
+def test_clear_cache_starts_maintenance_without_typed_confirmation(server, monkeypatch):
+    monkeypatch.setattr(bot, "UNDO_WINDOW_SECONDS", 0.05)
     calls = server["calls"]
     status, _, raw = _request(server["port"], "POST", "/api/clear_cache", headers=_auth(server), body=b"{}")
     assert status == 200
-    assert _json(raw) == {"ok": True, "action": "clear-cache", "closing": True}
+    body = _json(raw)
+    assert body["ok"] is True and body["action"] == "clear-cache"
+    assert body["closing"] is False and body["pending"] is True
+    assert body["undo"]["token"]
+    assert calls["scheduled"] == []
+    _wait_for_calls(calls, "scheduled", 1)
     assert calls["scheduled"] == ["clear-cache"]
     _wait_for_calls(calls, "maintenance", 1)
     assert calls["maintenance"] == 1
+    state = _wait_for_clear_cache(server)
+    assert state["clear_cache"] == {"pending": False, "error": ""}
+
+    # Undo inside the 5-second window cancels the pending maintenance.
+    _request(server["port"], "POST", "/api/clear_cache", headers=_auth(server), body=b"{}")
+    # The first request already completed; finish it, then start a fresh pending window.
+    time.sleep(0.8)
+    monkeypatch.setattr(bot, "UNDO_WINDOW_SECONDS", 5.0)
+    status, _, raw = _request(server["port"], "POST", "/api/clear_cache", headers=_auth(server), body=b"{}")
+    assert status == 200
+    token = _json(raw)["undo"]["token"]
+    scheduled_before = len(calls["scheduled"])
+    status, _, raw = _request(server["port"], "POST", "/api/undo", headers=_auth(server), body=json.dumps({"token": token}).encode("utf-8"))
+    assert status == 200 and _json(raw)["ok"] is True
+    assert _json(raw)["restored"] == "clear-cache"
+    time.sleep(0.2)
+    assert len(calls["scheduled"]) == scheduled_before
 
 
-def test_failed_maintenance_schedule_reports_error_and_does_not_close(server):
+def test_failed_maintenance_schedule_reports_error_and_does_not_close(server, monkeypatch):
+    monkeypatch.setattr(bot, "UNDO_WINDOW_SECONDS", 0.05)
     calls = server["calls"]
     calls["schedule_result"] = (False, "TurboSparx could not verify its install folder.")
     status, _, raw = _request(server["port"], "POST", "/api/clear_cache", headers=_auth(server), body=b"{}")
-    assert status == 400
-    assert _json(raw) == {"ok": False, "error": "TurboSparx could not verify its install folder."}
+    assert status == 200 and _json(raw)["pending"] is True
+    state = _wait_for_clear_cache(server)
     assert calls["maintenance"] == 0
+    assert state["clear_cache"]["error"] == "TurboSparx could not verify its install folder."
 
 
 def test_oversized_post_body_is_rejected(server):
@@ -3286,3 +3321,190 @@ def test_v142_microsoft_login_mode_profile_save_launch_and_queue(server):
     switched = _json(raw)["profiles"]["MS Pupil"]
     assert switched["login_mode"] == "password"
     assert switched["username"] == "ms.pupil"
+
+
+# ── v1.5.0 feature endpoints ────────────────────────────────────────────────
+
+
+def test_v150_currency_and_task_picker_roundtrip(server):
+    port = server["port"]
+    status, _, raw = _request(
+        port, "POST", "/api/save_settings", headers=_auth(server),
+        body=json.dumps({"currency": "GBP", "currency_rate": 0.77}).encode("utf-8"),
+    )
+    assert status == 200
+    body = _json(raw)
+    assert body["usage"]["currency"] == "GBP"
+    assert body["usage"]["currency_rate"] == pytest.approx(0.77)
+    status, _, raw = _request(port, "GET", "/api/state", headers=_auth(server))
+    assert _json(raw)["usage"]["currency"] == "GBP"
+
+    status, _, raw = _request(
+        port, "POST", "/api/save_settings", headers=_auth(server),
+        body=json.dumps({"currency": "EUR", "currency_rate": 0}).encode("utf-8"),
+    )
+    assert status == 400
+
+    picker = [
+        {"id": "flashcards", "label": "Flashcards", "enabled": False},
+        {"id": "times_tables", "label": "Times tables", "enabled": True},
+        {"id": "homework", "label": "Homework", "enabled": True},
+    ]
+    status, _, raw = _request(
+        port, "POST", "/api/save_task_picker", headers=_auth(server),
+        body=json.dumps({"task_picker": picker}).encode("utf-8"),
+    )
+    assert status == 200
+    saved = _json(raw)["task_picker"]
+    assert [item["id"] for item in saved[:3]] == ["flashcards", "times_tables", "homework"]
+    assert saved[0]["enabled"] is False
+    assert "revision" in [item["id"] for item in saved]
+    status, _, raw = _request(port, "GET", "/api/state", headers=_auth(server))
+    assert _json(raw)["task_picker"] == saved
+    assert bot.load_profiles_store()["task_picker"] == saved
+
+
+def test_v150_profile_overrides_schools_launch_and_pending_retry(server, monkeypatch):
+    port = server["port"]
+    bot.save_ai_config({
+        "providers": {
+            "gemini": {"key": "AIzaSyTESTKEY_0123456789abcdef", "models": [{"id": "g1", "name": "G1"}]},
+            "openai": {"key": "sk-test", "models": [{"id": "o1", "name": "O1"}]},
+        },
+        "model_order": [
+            {"provider": "gemini", "model": "g1", "name": "G1"},
+            {"provider": "openai", "model": "o1", "name": "O1"},
+        ],
+        "layout": "corner",
+        "study_mode": False,
+    })
+    status, _, raw = _request(
+        port, "POST", "/api/save_profile", headers=_auth(server),
+        body=json.dumps({
+            "profile_name": "Multi",
+            "school": "Alpha School",
+            "schools": ["Alpha School", "Beta School"],
+            "username": "multi1",
+            "password": "secret",
+            "delay_sec": 4,
+            "overrides": {
+                "provider": "openai",
+                "model_order": [{"provider": "openai", "model": "o1", "name": "O1"}],
+                "delay_sec": 9,
+                "hud_layout": "side-left",
+                "browser": "chrome",
+                "study_mode": True,
+            },
+        }).encode("utf-8"),
+    )
+    assert status == 200
+    saved = _json(raw)["profiles"]["Multi"]
+    assert saved["schools"] == ["Alpha School", "Beta School"]
+    assert saved["overrides"]["hud_layout"] == "side-left"
+    assert saved["overrides"]["study_mode"] is True
+
+    seen_prefs = []
+    monkeypatch.setattr(bot, "resolve_browser", lambda pref: (seen_prefs.append(pref) or (pref, "C:/browser.exe")))
+    status, _, raw = _request(
+        port, "POST", "/api/launch", headers=_auth(server),
+        body=json.dumps({"profile_name": "Multi", "school": "Beta School", "queue_mode": False}).encode("utf-8"),
+    )
+    assert status == 200, raw
+    _wait_for_launches(server, 1)
+    cfg = server["calls"]["launched"][-1]
+    assert cfg["school"] == "Beta School"
+    assert cfg["delay_sec"] == 9
+    assert cfg["layout"] == "side-left"
+    assert cfg["study_mode"] is True
+    assert cfg["browser_id"] == "chrome"
+    assert [m["model"] for m in cfg["model_order"]] == ["o1"]
+    assert "chrome" in seen_prefs
+    assert [m["model"] for m in bot.load_ai_config()["model_order"]] == ["g1", "o1"]
+
+    # History Retry with... queues one model for the next run only.
+    status, _, raw = _request(
+        port, "POST", "/api/retry_question", headers=_auth(server),
+        body=json.dumps({"model": "gemini:g1", "profile": "Multi", "code": "Q7"}).encode("utf-8"),
+    )
+    assert status == 200
+    assert _json(raw)["pending_retry"]["model"] == "gemini:g1"
+    assert bot.load_profiles_store()["pending_retry"]["model"] == "gemini:g1"
+    status, _, raw = _request(
+        port, "POST", "/api/retry_question", headers=_auth(server),
+        body=json.dumps({"model": "bad-model", "profile": "Multi"}).encode("utf-8"),
+    )
+    assert status == 400
+
+    status, _, raw = _request(
+        port, "POST", "/api/launch", headers=_auth(server),
+        body=json.dumps({"profile_name": "Multi", "school": "Alpha School", "queue_mode": False}).encode("utf-8"),
+    )
+    assert status == 200, raw
+    _wait_for_launches(server, 2)
+    cfg = server["calls"]["launched"][-1]
+    assert cfg["retry_model"] == "gemini:g1"
+    assert cfg["retry_code"] == "Q7"
+    assert cfg["school"] == "Alpha School"
+    assert [m["model"] for m in cfg["model_order"]] == ["o1"]
+    assert server["store"].get("pending_retry") is None
+    assert [m["model"] for m in bot.load_ai_config()["model_order"]] == ["g1", "o1"]
+
+
+def test_v150_undo_restores_deleted_profile_and_reset_usage(server):
+    port = server["port"]
+    status, _, raw = _request(
+        port, "POST", "/api/save_profile", headers=_auth(server),
+        body=json.dumps({
+            "profile_name": "Alice",
+            "school": "Test School",
+            "username": "alice1",
+            "password": "secret1",
+            "delay_sec": 3,
+            "track_bookwork": True,
+        }).encode("utf-8"),
+    )
+    assert status == 200
+    status, _, raw = _request(
+        port, "POST", "/api/delete_profile", headers=_auth(server),
+        body=json.dumps({"name": "Alice"}).encode("utf-8"),
+    )
+    assert status == 200
+    body = _json(raw)
+    assert "Alice" not in body["profiles"]
+    token = body["undo"]["token"]
+    assert body["undo"]["seconds"] == 5
+    status, _, raw = _request(
+        port, "POST", "/api/undo", headers=_auth(server),
+        body=json.dumps({"token": token}).encode("utf-8"),
+    )
+    assert status == 200
+    restored = _json(raw)
+    assert restored["kind"] == "profile-delete"
+    assert restored["profiles"]["Alice"]["username"] == "alice1"
+    assert server["store"]["profiles"]["Alice"]["school"] == "Test School"
+    # Reusing the same token after it was consumed fails cleanly.
+    status, _, raw = _request(
+        port, "POST", "/api/undo", headers=_auth(server),
+        body=json.dumps({"token": token}).encode("utf-8"),
+    )
+    assert status == 400
+
+    usage = bot.load_usage_store()
+    usage["last_session"]["total_tokens"] = 1234
+    usage["lifetime"]["total_tokens"] = 1234
+    bot.save_usage_store(usage)
+    status, _, raw = _request(
+        port, "POST", "/api/reset_usage", headers=_auth(server),
+        body=json.dumps({"scope": "all"}).encode("utf-8"),
+    )
+    assert status == 200
+    body = _json(raw)
+    assert body["usage"]["lifetime"]["total_tokens"] == 0
+    token = body["undo"]["token"]
+    status, _, raw = _request(
+        port, "POST", "/api/undo", headers=_auth(server),
+        body=json.dumps({"token": token}).encode("utf-8"),
+    )
+    assert status == 200
+    assert _json(raw)["usage"]["lifetime"]["total_tokens"] == 1234
+    assert bot.load_usage_store()["lifetime"]["total_tokens"] == 1234

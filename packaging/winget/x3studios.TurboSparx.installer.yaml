@@ -1,0 +1,14 @@
+# yaml-language-server: $schema=https://aka.ms/winget-manifest.installer.1.6.0.schema.json
+PackageIdentifier: x3studios.TurboSparx
+PackageVersion: __VERSION__
+InstallerType: zip
+NestedInstallerType: portable
+NestedInstallerFiles:
+  - RelativeFilePath: run.bat
+    PortableCommandAlias: turbosparx
+Installers:
+  - Architecture: x64
+    InstallerUrl: https://github.com/x3studios/home/releases/download/__TAG__/TurboSparx-__TAG__.zip
+    InstallerSha256: __SHA256__
+ManifestType: installer
+ManifestVersion: 1.6.0

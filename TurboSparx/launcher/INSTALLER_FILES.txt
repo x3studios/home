@@ -1,4 +1,4 @@
-TurboSparx [v1.4.7] installer package
+TurboSparx [v1.5.0] installer package
 =======================================
 
 RELEASE ZIP TOP LEVEL (exactly these five entries)
@@ -36,19 +36,33 @@ Launcher helpers (launcher/):
 - launcher/README.txt
 
 NOT BUNDLED IN THE ZIP
-- icons/ is created during setup by launcher/download_icons.ps1, which downloads the 18 Lucide interface SVGs, the 4 full-colour provider marks (Google Gemini, OpenAI, DeepSeek and Claude) plus LICENSE.txt and README.txt from https://raw.githubusercontent.com/x3studios/home/main/TurboSparx/icons into icons/. Existing files are reused on later launches only when their contents validate; provider marks must carry their full-colour gradients/fills, so older monochrome SVGs are rejected and re-downloaded. The dashboard requests provider logos with ?v=2 and the local /icons/ handler sends Cache-Control: no-store. The repository's TurboSparx/icons/ folder is the source for those downloads.
+- icons/ is created during setup by launcher/download_icons.ps1, which downloads the 19 Lucide interface SVGs including the new bolt logo, the 4 full-colour provider marks (Google Gemini, OpenAI, DeepSeek and Claude) plus LICENSE.txt and README.txt from https://raw.githubusercontent.com/x3studios/home/main/TurboSparx/icons into icons/. Existing files are reused on later launches only when their contents validate; provider marks must carry their full-colour gradients/fills, so older monochrome SVGs are rejected and re-downloaded. The dashboard requests provider logos with ?v=2 and the local /icons/ handler sends Cache-Control: no-store. The repository's TurboSparx/icons/ folder is the source for those downloads.
 - requirements.txt is no longer used or shipped. The pinned dependencies (google-genai==3.12.0 and playwright==1.66.1) are installed directly by run_task.ps1.
 - The GitHub README.md is repository documentation and is not shipped. The package README.md is generated from TurboSparx/README.txt as a short plain-text Quick Start with no Markdown or HTML so Notepad displays it cleanly.
 
 SETUP / RUNTIME
 - Uses the official Python Software Foundation Windows installer (Python 3.13.17) when a compatible Python runtime is not already available.
 - Prefers a private isolated Python environment when reusing a system Python installation.
-- Installs the pinned packages directly only when missing, plus the optional keyboard shortcut package, then downloads interface icons from GitHub at 96%. Before that download it runs launcher/download_icons.ps1 -CheckOnly, which exits 0 only when all 22 SVG icons and attribution files are present and valid and exits 1 listing anything missing or invalid, so icons are only re-downloaded when needed; stale monochrome provider SVGs fail content validation and are refreshed. After setup succeeds run.bat writes runtime/setup_ready.txt with an icons-v2 marker, and fast launches require that marker so older installs run one setup pass to refresh provider logos.
+- Installs the pinned packages directly only when missing, plus the optional keyboard shortcut package, then downloads interface icons from GitHub at 96%. Before that download it runs launcher/download_icons.ps1 -CheckOnly, which exits 0 only when all 23 SVG icons and attribution files are present and valid and exits 1 listing anything missing or invalid, so icons are only re-downloaded when needed; stale monochrome provider SVGs fail content validation and are refreshed. After setup succeeds run.bat writes runtime/setup_ready.txt with an icons-v2 marker, and fast launches require that marker so older installs run one setup pass to refresh provider logos.
 - The setup splash (launcher/startup.ps1 / startup_splash.ps1) is started lazily by run.bat through its :ensure_splash helper, guarded by SPLASH_STARTED so it starts at most once. A normal launch with a ready runtime and valid icons never starts the splash and goes straight to the dashboard; the splash appears only when this launch actually has to install, repair or download something (legacy/broken Python, missing pip, venv creation, packages, keyboard package, chosen browser, Chromium backup or missing icons).
 - Browser choice is a single preference. Automatic follows the Windows default browser (Edge when it cannot be detected). Pinning Edge, Chrome, Firefox or Brave downloads only that browser during setup; choosing Chromium downloads the Playwright Chromium engine.
 - The Playwright Chromium backup engine is downloaded only when the chosen browser is unusable or Chromium is the selected browser; otherwise setup skips it.
 - One launcher/browser_state.ps1 probe reports the preference and installed/usable browser state for run.bat, so the "Checking browser downloads..." stage always advances and does not stall on repeated probes.
 - Python installer SHA-256 and Authenticode signer checks, get-pip.py SHA-256 pinning (commit-pinned raw GitHub URL) and Brave's Authenticode check are performed by download_file.ps1.
+
+v1.5.0 RELEASE DETAILS
+- Added a check-again pass: when Sparx rejects an answer, a second model or a repeat with the new feedback text runs, and History shows both tries.
+- Added Retry with... in the HUD and History to try another model for one question without changing the saved fallback order.
+- Replaced the app and website logo with the new black rounded-square lightning bolt icon.
+- Added a homework picker so you can tick tasks such as homework, revision, times tables and flashcards and set their order.
+- Added per-profile overrides for provider, model order, answer delay, HUD layout, browser and Study mode.
+- Profiles can save several schools and pick the right school for each run.
+- Added a currency picker with USD, GBP and EUR and a manual rate, so costs show in your currency.
+- Deleting a profile, removing a schedule, clearing cache and resetting usage show a 5-second Undo toast at the bottom middle, with an Undo button, icon and Ctrl+Z.
+- The HUD shows queue progress: profile 2 of 4, the current question and estimated time left.
+- The dashboard shows a No internet banner, keeps local pages working and retries automatically when the connection returns.
+- Windows releases can be code-signed, and winget and Scoop manifests are included with each release.
+- Application and installer version metadata are aligned at v1.5.0.
 
 v1.4.7 RELEASE DETAILS
 - Native dropdown arrows now turn back down when you close the dropdown by clicking it again.

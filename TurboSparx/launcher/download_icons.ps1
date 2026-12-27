@@ -5,8 +5,8 @@ param(
     [switch]$CheckOnly
 )
 
-# Downloads the small set of local Lucide SVG icons, the four full-colour AI
-# provider marks (plus attribution) during setup so the release ZIP itself only
+# Downloads the small set of local Lucide SVG icons, the TurboSparx bolt mark,
+# the four full-colour AI provider marks (plus attribution) during setup so the ZIP only
 # contains run.bat, image.png, README.md, launcher/ and app/. Existing files
 # are reused on later launches only when their contents still validate; the
 # provider marks must carry their full-colour artwork so older monochrome SVGs
@@ -17,6 +17,8 @@ try { [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::
 try { [Net.ServicePointManager]::Expect100Continue = $false } catch { }
 
 $files = @(
+    'bolt.svg',
+    'bolt-mask.svg',
     'book-open-check.svg',
     'bot.svg',
     'chart-no-axes-column-increasing.svg',
@@ -50,6 +52,7 @@ function Test-IconContent([string]$Name, [string]$Text) {
         # Provider marks must be the full-colour artwork, not the older flat
         # monochrome SVGs that would render black in the picker.
         switch ($Name) {
+            'bolt.svg' { return ($Text -match '#0b0b0d' -and $Text -match '#ffffff') }
             'provider-gemini.svg' { return ($Text -match '#EA4335' -and $Text -match '#4285F4' -and $Text -match '#34A853' -and $Text -match '#FBBC05' -and $Text -match 'gradient') }
             'provider-openai.svg' { return ($Text -match 'fill="#FFFFFF"') }
             'provider-deepseek.svg' { return ($Text -match '#4D6BFE' -and $Text -match 'gradient') }
@@ -103,7 +106,7 @@ foreach ($name in $files) {
             $uri = "$BaseUrl/$name"
             $request = [System.Net.HttpWebRequest]::Create($uri)
             $request.Method = 'GET'
-            $request.UserAgent = 'TurboSparx-Setup/1.4.7'
+            $request.UserAgent = 'TurboSparx-Setup/1.5.0'
             $request.Timeout = 15000
             $request.ReadWriteTimeout = 15000
             $response = [System.Net.HttpWebResponse]$request.GetResponse()

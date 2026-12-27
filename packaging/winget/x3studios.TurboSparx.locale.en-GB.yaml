@@ -1,0 +1,19 @@
+# yaml-language-server: $schema=https://aka.ms/winget-manifest.defaultLocale.1.6.0.schema.json
+PackageIdentifier: x3studios.TurboSparx
+PackageVersion: __VERSION__
+PackageLocale: en-GB
+Publisher: x3studios
+PublisherUrl: https://github.com/x3studios
+PackageName: TurboSparx
+PackageUrl: https://x3studios.github.io/home/
+License: MIT
+ShortDescription: Automatic Sparx Maths homework assistant with AI for Windows.
+Description: TurboSparx is a free, open-source, local-first Sparx Maths assistant for Windows with AI providers, profiles, queue mode, a HUD, study mode, undo toasts, per-profile overrides and a homework picker.
+Tags:
+  - sparx
+  - maths
+  - homework
+  - education
+  - ai
+ManifestType: defaultLocale
+ManifestVersion: 1.6.0

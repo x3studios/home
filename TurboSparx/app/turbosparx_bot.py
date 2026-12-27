@@ -18,6 +18,7 @@ import math
 import hmac
 import time
 import json
+import copy
 import base64
 import asyncio
 import hashlib
@@ -86,7 +87,7 @@ from pricing import (
 from theme_data import SINGLE_THEME, THEME_MODAL_PALETTES, VALID_THEMES
 
 
-APP_VERSION = "1.4.7"
+APP_VERSION = "1.5.0"
 GEMINI_PROVIDER_ICON_SVG = """<svg role="img" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg" aria-label="Google Gemini">
   <title>Google Gemini</title>
   <defs>
@@ -102,6 +103,13 @@ GEMINI_PROVIDER_ICON_SVG = """<svg role="img" viewBox="0 0 24 24" xmlns="http://
     <path d="M12 24 6 18 12 12 18 18Z" fill="url(#gemini-bottom)"/>
     <path d="M0 12 6 6 12 12 6 18Z" fill="url(#gemini-left)"/>
   </g>
+</svg>"""
+TURBOSPARX_BOLT_ICON_SVG = """<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 300" width="512" height="512" role="img" aria-label="TurboSparx icon">
+  <rect width="300" height="300" rx="40" fill="#0b0b0d"/>
+  <path d="M168 42 L89 160 H137 L122 261 L214 129 H161 Z" fill="#ffffff" stroke="#ffffff" stroke-width="5" stroke-linejoin="round"/>
+</svg>"""
+TURBOSPARX_BOLT_MASK_SVG = """<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 300" role="img" aria-label="TurboSparx bolt mask">
+  <path d="M168 42 L89 160 H137 L122 261 L214 129 H161 Z" fill="#ffffff" stroke="#ffffff" stroke-width="5" stroke-linejoin="round"/>
 </svg>"""
 APP_NAME = f"TurboSparx v{APP_VERSION}"
 APP_BRAND = "TurboSparx"
@@ -249,6 +257,20 @@ def _apply_update_check_to_state(update_state, result):
 
 CHANGELOG_MARKER_NAME = "last_version.txt"
 CHANGELOG_NOTES = {
+    "1.5.0": [
+        "Added a check-again pass: when Sparx rejects an answer, a second model or a repeat with the new feedback text runs, and History shows both tries.",
+        "Added Retry with... in the HUD and History to try another model for one question without changing the saved fallback order.",
+        "Replaced the app and website logo with the new black rounded-square lightning bolt icon.",
+        "Added a homework picker so you can tick tasks such as homework, revision, times tables and flashcards and set their order.",
+        "Added per-profile overrides for provider, model order, answer delay, HUD layout, browser and Study mode.",
+        "Profiles can now save several schools and pick the right school for each run.",
+        "Added a currency picker with USD, GBP and EUR and a manual rate, so costs show in your currency.",
+        "Deleting a profile, removing a schedule, clearing cache and resetting usage now show a 5-second Undo toast at the bottom middle, with an Undo button and Ctrl+Z.",
+        "The HUD now shows queue progress: profile 2 of 4, the current question and estimated time left.",
+        "The dashboard now shows a No internet banner and keeps local pages working, then retries automatically when the connection returns.",
+        "Windows releases can now be code-signed, and winget and Scoop manifests are included.",
+        "Updated the application and installer release metadata to v1.5.0.",
+    ],
     "1.4.7": [
         "Dropdown arrows now turn back down when you close a dropdown by clicking it again.",
         "Updated the application and installer release metadata to v1.4.7.",
@@ -1692,6 +1714,7 @@ def load_ai_config():
         "smart_save": bool(raw.get("smart_save", True)),
         "layout": normalise_hud_layout(raw.get("layout", "corner")),
         "gemini_plan": normalise_gemini_plan(raw.get("gemini_plan")),
+        "study_mode": bool(raw.get("study_mode", False)),
     }
 
 
@@ -1702,7 +1725,8 @@ def save_ai_config(config):
     prov_in = incoming.get("providers", {}) if isinstance(incoming.get("providers"), dict) else {}
     stored = {"providers": {}, "model_order": [], "smart_save": bool(incoming.get("smart_save", current["smart_save"])),
               "layout": normalise_hud_layout(incoming.get("layout", current["layout"])),
-              "gemini_plan": normalise_gemini_plan(incoming.get("gemini_plan", current.get("gemini_plan")))}
+              "gemini_plan": normalise_gemini_plan(incoming.get("gemini_plan", current.get("gemini_plan"))),
+              "study_mode": bool(incoming.get("study_mode", current.get("study_mode", False)))}
     for provider in AI_PROVIDERS:
         existing_key = current["providers"].get(provider, {}).get("key", "")
         item = prov_in.get(provider, {}) if isinstance(prov_in.get(provider), dict) else {}
@@ -1756,7 +1780,8 @@ def public_ai_config(config=None):
         }
     return {"providers": public_providers, "model_order": config.get("model_order", []),
             "smart_save": config.get("smart_save", True), "layout": config.get("layout", "corner"),
-            "gemini_plan": normalise_gemini_plan(config.get("gemini_plan"))}
+            "gemini_plan": normalise_gemini_plan(config.get("gemini_plan")),
+            "study_mode": bool(config.get("study_mode", False))}
 
 
 def _provider_http_json(provider, api_key, path, method="GET", payload=None):
@@ -1966,11 +1991,59 @@ def _normalize_usage_bucket(raw):
     return b
 
 
+def normalise_currency(value):
+    code = str(value or "USD").strip().upper()
+    return code if code in CURRENCY_CODES else "USD"
+
+
+def default_currency_rate(currency):
+    return CURRENCY_DEFAULT_RATES.get(normalise_currency(currency), 1.0)
+
+
+def parse_currency_rate(currency, value):
+    """Return a positive manual rate for a non-USD currency, or 1.0 for USD."""
+    code = normalise_currency(currency)
+    if code == "USD":
+        return 1.0
+    if value is None or (isinstance(value, str) and not value.strip()):
+        return default_currency_rate(code)
+    if isinstance(value, bool):
+        raise ValueError("Currency rate must be a number greater than 0.")
+    try:
+        rate = float(value)
+    except (TypeError, ValueError):
+        raise ValueError("Currency rate must be a number greater than 0.")
+    if not math.isfinite(rate) or rate <= 0 or rate > 100000:
+        raise ValueError("Currency rate must be a number greater than 0.")
+    return round(rate, 6)
+
+
+def normalise_currency_rate(currency, value):
+    try:
+        return parse_currency_rate(currency, value)
+    except ValueError:
+        return default_currency_rate(currency)
+
+
+CURRENCY_CODES = ("USD", "GBP", "EUR")
+CURRENCY_SYMBOLS = {"USD": "$", "GBP": "£", "EUR": "€"}
+CURRENCY_DEFAULT_RATES = {"USD": 1.0, "GBP": 0.79, "EUR": 0.92}
+UNDO_WINDOW_SECONDS = 5.0
+DEFAULT_TASK_PICKER = (
+    {"id": "homework", "label": "Homework", "enabled": True},
+    {"id": "revision", "label": "Revision", "enabled": True},
+    {"id": "times_tables", "label": "Times tables", "enabled": True},
+    {"id": "flashcards", "label": "Flashcards", "enabled": True},
+)
+
+
 def load_usage_store():
     store = {
         "token_cap": 0,
         "spending_cap_usd": 0.0,
         "cap_action": "pause",
+        "currency": "USD",
+        "currency_rate": 1.0,
         "last_session": _default_usage_bucket(),
         "lifetime": _default_usage_bucket(),
         "history": [],
@@ -1983,6 +2056,10 @@ def load_usage_store():
                 store["spending_cap_usd"] = max(0.0, float(data.get("spending_cap_usd", 0.0) or 0.0))
                 act = str(data.get("cap_action", "pause")).strip().lower()
                 store["cap_action"] = act if act in ("pause", "stop") else "pause"
+                store["currency"] = normalise_currency(data.get("currency"))
+                store["currency_rate"] = normalise_currency_rate(
+                    store["currency"], data.get("currency_rate", default_currency_rate(store["currency"]))
+                )
                 store["last_session"] = _normalize_usage_bucket(data.get("last_session"))
                 store["lifetime"] = _normalize_usage_bucket(data.get("lifetime"))
                 hist = data.get("history", [])
@@ -2416,6 +2493,170 @@ def normalise_delay_seconds(value, default=None):
     return seconds
 
 
+def normalise_profile_schools(raw_schools, primary=""):
+    """Return a clean, de-duplicated list of school names with the primary first."""
+    names = []
+    primary = str(primary or "").strip()[:120]
+    if isinstance(raw_schools, (list, tuple)):
+        for item in raw_schools:
+            name = str(item or "").strip()[:120]
+            if name and name.casefold() not in {n.casefold() for n in names}:
+                names.append(name)
+    if primary:
+        names = [primary] + [n for n in names if n.casefold() != primary.casefold()]
+    return names[:12]
+
+
+def profile_school_list(profile):
+    """Schools saved for a profile; older single-school profiles return one entry."""
+    profile = profile if isinstance(profile, dict) else {}
+    return normalise_profile_schools(profile.get("schools"), profile.get("school", ""))
+
+
+def normalise_profile_overrides(raw, strict=False):
+    """Return per-profile overrides; empty values mean follow the global setting."""
+    if not isinstance(raw, dict):
+        return {}
+    out = {}
+    provider = str(raw.get("provider") or "").strip().lower()
+    if provider in AI_PROVIDERS:
+        out["provider"] = provider
+    models = raw.get("model_order")
+    if isinstance(models, list):
+        clean = []
+        seen = set()
+        for item in models:
+            if not isinstance(item, dict):
+                continue
+            mp = str(item.get("provider") or "").strip().lower()
+            mm = str(item.get("model") or "").strip()
+            if mp in AI_PROVIDERS and mm and (mp, mm) not in seen:
+                seen.add((mp, mm))
+                clean.append({
+                    "provider": mp,
+                    "model": mm,
+                    "name": str(item.get("name") or mm),
+                    "vision": bool(item.get("vision", mp == "gemini")),
+                    "tier": model_access_tier(mp, mm),
+                })
+        if clean:
+            out["model_order"] = clean
+    delay = raw.get("delay_sec")
+    if delay is not None and not (isinstance(delay, str) and not delay.strip()):
+        try:
+            out["delay_sec"] = normalise_delay_seconds(delay)
+        except ValueError:
+            if strict:
+                raise
+    layout = str(raw.get("hud_layout") or raw.get("layout") or "").strip().lower()
+    if layout:
+        out["hud_layout"] = normalise_hud_layout(layout)
+    browser = str(raw.get("browser") or "").strip().lower()
+    if browser in BROWSER_PREFERENCE_IDS:
+        out["browser"] = browser
+    study = raw.get("study_mode")
+    if isinstance(study, bool):
+        out["study_mode"] = study
+    elif isinstance(study, str) and study.strip().lower() in ("true", "false", "on", "off", "1", "0"):
+        out["study_mode"] = study.strip().lower() in ("true", "on", "1")
+    return out
+
+
+def apply_profile_model_overrides(model_order, overrides):
+    """Return the model order for a profile after provider/model-order overrides."""
+    overrides = overrides if isinstance(overrides, dict) else {}
+    base = [dict(m) for m in (model_order or []) if isinstance(m, dict) and m.get("model")]
+    override_models = overrides.get("model_order")
+    provider = str(overrides.get("provider") or "").strip().lower()
+    if isinstance(override_models, list) and override_models:
+        chosen = [dict(m) for m in override_models if isinstance(m, dict) and m.get("model")]
+        if provider:
+            filtered = [m for m in chosen if str(m.get("provider") or "").lower() == provider]
+            if filtered:
+                chosen = filtered + [m for m in chosen if str(m.get("provider") or "").lower() != provider]
+        if chosen:
+            return chosen
+    if provider:
+        filtered = [m for m in base if str(m.get("provider") or "").lower() == provider]
+        if filtered:
+            return filtered
+    return base
+
+
+def normalise_task_picker(raw):
+    """Return the ordered task picker list: homework, revision, times tables, flashcards and discovered tasks."""
+    by_id = {}
+    order = []
+    if isinstance(raw, list):
+        for item in raw:
+            if isinstance(item, dict):
+                tid = str(item.get("id") or "").strip()
+                label = str(item.get("label") or "").strip()[:80]
+                enabled = bool(item.get("enabled", True))
+            else:
+                tid = ""
+                label = str(item or "").strip()[:80]
+                enabled = True
+                if label:
+                    tid = "task-" + re.sub(r"[^a-z0-9]+", "-", label.lower()).strip("-")[:48]
+            if not tid or tid in by_id:
+                continue
+            if not label:
+                default = next((d for d in DEFAULT_TASK_PICKER if d["id"] == tid), None)
+                label = default["label"] if default else tid
+            by_id[tid] = {"id": tid, "label": label, "enabled": enabled}
+            order.append(tid)
+    result = []
+    seen_labels = set()
+    for tid in order:
+        entry = by_id[tid]
+        result.append(entry)
+        seen_labels.add(entry["label"].casefold())
+    for default in DEFAULT_TASK_PICKER:
+        if default["id"] not in by_id and default["label"].casefold() not in seen_labels:
+            result.append({"id": default["id"], "label": default["label"], "enabled": True})
+    return result if result else [dict(item) for item in DEFAULT_TASK_PICKER]
+
+
+def task_picker_add_discovered(store, label, task_type="homework"):
+    """Add a task label shown by Sparx to the saved picker (in discovery order)."""
+    label = re.sub(r"\s+", " ", str(label or "")).strip()[:80]
+    if not label:
+        return
+    picker = normalise_task_picker(store.get("task_picker"))
+    low = label.casefold()
+    known_labels = {item["label"].casefold() for item in picker}
+    if low in known_labels:
+        store["task_picker"] = picker
+        return
+    base = "task-" + (re.sub(r"[^a-z0-9]+", "-", low).strip("-")[:44] or "item")
+    tid = base
+    used = {item["id"] for item in picker}
+    suffix = 2
+    while tid in used:
+        tid = f"{base}-{suffix}"
+        suffix += 1
+    entry = {"id": tid, "label": label, "enabled": True}
+    # Put discovered tasks after the built-in entries, before any earlier discovered ones only by append.
+    picker.append(entry)
+    store["task_picker"] = picker[-40:]
+
+
+def task_picker_match(entry):
+    """Keywords used to match a picker entry to a task row shown by Sparx."""
+    tid = str(entry.get("id") or "")
+    label = str(entry.get("label") or "").strip().lower()
+    if tid == "homework":
+        return ["task", "homework"]
+    if tid == "revision":
+        return ["revision", "revise"]
+    if tid == "times_tables":
+        return ["times table", "times-table", "timestable", "times tables", "tt club"]
+    if tid == "flashcards":
+        return ["flashcard"]
+    return [label] if label else []
+
+
 def normalise_queue_progress(raw):
     result = _empty_queue_progress()
     if not isinstance(raw, dict):
@@ -2603,7 +2844,8 @@ def load_profiles_store():
                "ascii_fps": DEFAULT_ASCII_FPS,
                "ascii_mouse_reactivity": True,
                "hotkeys": dict(DEFAULT_HOTKEYS), "schedules": [],
-               "queue_progress": _empty_queue_progress()}
+               "queue_progress": _empty_queue_progress(),
+               "task_picker": [dict(item) for item in DEFAULT_TASK_PICKER]}
     if PROFILES_FILE.exists():
         try:
             data = json.loads(PROFILES_FILE.read_text(encoding="utf-8"))
@@ -2647,6 +2889,11 @@ def load_profiles_store():
                 default["schedules"] = normalise_schedules(data.get("schedules"))
                 progress = normalise_queue_progress(data.get("queue_progress"))
                 default["queue_progress"] = progress
+                if "task_picker" in data:
+                    default["task_picker"] = normalise_task_picker(data.get("task_picker"))
+                pending_retry = data.get("pending_retry")
+                if isinstance(pending_retry, dict):
+                    default["pending_retry"] = dict(pending_retry)
         except Exception:
             pass
     if not isinstance(default.get("profiles"), dict):
@@ -2657,6 +2904,7 @@ def load_profiles_store():
     default["hotkeys"] = normalise_hotkeys(default.get("hotkeys"))
     default["schedules"] = normalise_schedules(default.get("schedules"))
     default["queue_progress"] = normalise_queue_progress(default.get("queue_progress"))
+    default["task_picker"] = normalise_task_picker(default.get("task_picker"))
     return default
 
 
@@ -4490,6 +4738,81 @@ def make_app_handler(store, session_store, usage_store, app_token, on_launched=N
     if not isinstance(changelog_state, dict):
         changelog_state = _empty_changelog_state()
     last_manual_update_check = {"at": 0.0, "retry_after": UPDATE_CHECK_RETRY_SECONDS}
+    undo_lock = threading.Lock()
+    pending_undos = {}
+    maintenance_state = {"pending": False, "error": ""}
+
+    def _undo_window_seconds():
+        try:
+            return max(0.0, float(UNDO_WINDOW_SECONDS))
+        except Exception:
+            return 5.0
+
+    def _run_expired_undo(token):
+        with undo_lock:
+            entry = pending_undos.pop(token, None)
+        if not entry:
+            return
+        if entry.get("kind") != "clear-cache":
+            return
+        maint = entry.get("maintenance") or maintenance_state
+        try:
+            ok, err = entry["schedule"]("clear-cache")
+        except Exception as exc:
+            ok, err = False, str(exc) or "Could not clear cache."
+        if ok:
+            maint["pending"] = False
+            maint["error"] = ""
+            callback = entry.get("on_maintenance")
+            if callback:
+                try:
+                    callback()
+                except Exception:
+                    pass
+        else:
+            maint["pending"] = False
+            maint["error"] = str(err or "Could not clear cache.")
+
+    def _register_undo(kind, label, *, restore=None, snapshot=None, schedule=None, on_maintenance=None):
+        token = secrets.token_hex(12)
+        delay = _undo_window_seconds()
+        with undo_lock:
+            entry = {
+                "kind": kind,
+                "label": label,
+                "restore": restore,
+                "snapshot": snapshot,
+                "schedule": schedule,
+                "on_maintenance": on_maintenance,
+                "maintenance": maintenance_state,
+                "expires_at": time.time() + delay,
+            }
+            timer = threading.Timer(delay, _run_expired_undo, args=(token,))
+            timer.daemon = True
+            entry["timer"] = timer
+            pending_undos[token] = entry
+            timer.start()
+        return {
+            "token": token,
+            "seconds": max(1, int(round(delay))),
+            "label": label,
+            "expires_at": entry["expires_at"],
+        }
+
+    def _cancel_undo(token):
+        if not token:
+            return None
+        with undo_lock:
+            entry = pending_undos.pop(token, None)
+        if not entry:
+            return None
+        timer = entry.get("timer")
+        if timer:
+            try:
+                timer.cancel()
+            except Exception:
+                pass
+        return entry
 
     def _normalised_queue():
         profiles = store.get("profiles") if isinstance(store.get("profiles"), dict) else {}
@@ -4598,6 +4921,10 @@ def make_app_handler(store, session_store, usage_store, app_token, on_launched=N
                         # Keep the updated provider mark inside the app payload so
                         # existing installs do not depend on setup-only icon downloads.
                         raw = GEMINI_PROVIDER_ICON_SVG.encode("utf-8")
+                    elif icon_name == "bolt.svg":
+                        raw = TURBOSPARX_BOLT_ICON_SVG.encode("utf-8")
+                    elif icon_name == "bolt-mask.svg":
+                        raw = TURBOSPARX_BOLT_MASK_SVG.encode("utf-8")
                     elif icon_path.is_file():
                         raw = icon_path.read_bytes()
                     else:
@@ -4645,6 +4972,12 @@ def make_app_handler(store, session_store, usage_store, app_token, on_launched=N
                         store.get("ascii_mouse_reactivity", True)),
                     "update": _update_state_snapshot(update_state),
                     "changelog": _changelog_snapshot(changelog_state),
+                    "task_picker": normalise_task_picker(store.get("task_picker")),
+                    "pending_retry": store.get("pending_retry") if isinstance(store.get("pending_retry"), dict) else None,
+                    "clear_cache": {
+                        "pending": bool(maintenance_state.get("pending")),
+                        "error": str(maintenance_state.get("error") or ""),
+                    },
                 })
             elif self.path == "/api/check_update":
                 cooldown_remaining = 0
@@ -4839,6 +5172,8 @@ def make_app_handler(store, session_store, usage_store, app_token, on_launched=N
                     current_ai["layout"] = normalise_hud_layout(data.get("layout"))
                 if "gemini_plan" in data:
                     current_ai["gemini_plan"] = normalise_gemini_plan(data.get("gemini_plan"))
+                if "study_mode" in data:
+                    current_ai["study_mode"] = bool(data.get("study_mode"))
                 saved = save_ai_config(current_ai)
                 self._send_json({"ok":True,"ai_config":public_ai_config(saved)})
 
@@ -4872,6 +5207,22 @@ def make_app_handler(store, session_store, usage_store, app_token, on_launched=N
                 if "cap_action" in data:
                     act = str(data.get("cap_action", "pause")).strip().lower()
                     u["cap_action"] = act if act in ("pause", "stop") else "pause"
+                if "currency" in data or "currency_rate" in data:
+                    previous_currency = normalise_currency(u.get("currency"))
+                    new_currency = normalise_currency(data.get("currency", previous_currency))
+                    if "currency_rate" in data and data.get("currency_rate") is not None and str(data.get("currency_rate")).strip() != "":
+                        rate_value = data.get("currency_rate")
+                    elif new_currency != previous_currency:
+                        rate_value = default_currency_rate(new_currency)
+                    else:
+                        rate_value = u.get("currency_rate")
+                    try:
+                        parsed_rate = parse_currency_rate(new_currency, rate_value)
+                    except ValueError as exc:
+                        self._deny(400, str(exc))
+                        return
+                    u["currency"] = new_currency
+                    u["currency_rate"] = parsed_rate
                 if "preferred_browser" in data:
                     store["preferred_browser"] = normalise_browser_preference(data.get("preferred_browser"))
                     store["browser_support"] = browser_support_for_preference(store["preferred_browser"])
@@ -5119,12 +5470,98 @@ def make_app_handler(store, session_store, usage_store, app_token, on_launched=N
                 if on_update_started:
                     on_update_started()
 
+            elif self.path == "/api/save_task_picker":
+                picker = normalise_task_picker(data.get("task_picker"))
+                store["task_picker"] = picker
+                save_profiles_store(store)
+                self._send_json({"ok": True, "task_picker": picker})
+
+            elif self.path == "/api/undo":
+                token = str(data.get("token", "") or "").strip()
+                entry = _cancel_undo(token)
+                if not entry:
+                    self._deny(400, "Undo window has ended.")
+                    return
+                kind = str(entry.get("kind") or "")
+                payload = {"ok": True, "kind": kind, "label": str(entry.get("label") or "")}
+                if kind == "profile-delete":
+                    snapshot = entry.get("snapshot") if isinstance(entry.get("snapshot"), dict) else {}
+                    restored_profiles = copy.deepcopy(snapshot.get("profiles") or {})
+                    if not isinstance(store.get("profiles"), dict):
+                        store["profiles"] = {}
+                    store["profiles"].clear()
+                    store["profiles"].update(restored_profiles)
+                    store["active_profile"] = str(snapshot.get("active_profile") or "")
+                    store["queue"] = copy.deepcopy(snapshot.get("queue") or [])
+                    store["queue_enabled"] = bool(snapshot.get("queue_enabled", False))
+                    store["queue_progress"] = normalise_queue_progress(snapshot.get("queue_progress"))
+                    save_profiles_store(store)
+                    restored_session = copy.deepcopy(snapshot.get("session_store") or {})
+                    session_store.clear()
+                    session_store.update(restored_session)
+                    save_session_store(session_store)
+                    payload.update({
+                        "profiles": store["profiles"],
+                        "sessions": session_store,
+                        "active_profile": store.get("active_profile", ""),
+                        "queue": _normalised_queue(),
+                        "queue_enabled": _queue_enabled(),
+                        "queue_progress": normalise_queue_progress(store.get("queue_progress")),
+                    })
+                elif kind == "usage-reset":
+                    restored_usage = copy.deepcopy(entry.get("snapshot") or {})
+                    if not restored_usage:
+                        restored_usage = load_usage_store()
+                    save_usage_store(restored_usage)
+                    usage_store.clear()
+                    usage_store.update(restored_usage)
+                    payload.update({"usage": restored_usage})
+                elif kind == "clear-cache":
+                    maintenance_state["pending"] = False
+                    maintenance_state["error"] = ""
+                    payload.update({"restored": "clear-cache"})
+                self._send_json(payload)
+
+            elif self.path == "/api/retry_question":
+                model_spec = str(data.get("model", "") or "").strip()
+                if model_spec != "auto":
+                    if ":" not in model_spec:
+                        self._deny(400, "Choose a model as provider:model (or auto).")
+                        return
+                    provider, model_id = model_spec.split(":", 1)
+                    if provider.strip().lower() not in AI_PROVIDERS or not model_id.strip():
+                        self._deny(400, "Choose a supported provider model.")
+                        return
+                    model_spec = f"{provider.strip().lower()}:{model_id.strip()}"
+                profile_name = str(data.get("profile", "") or "").strip()
+                profiles_map = store.get("profiles") if isinstance(store.get("profiles"), dict) else {}
+                if profile_name and profile_name not in profiles_map:
+                    profile_name = ""
+                if not profile_name:
+                    profile_name = str(store.get("active_profile", "") or "").strip()
+                pending_retry = {
+                    "model": model_spec,
+                    "profile": profile_name,
+                    "code": str(data.get("code", "") or "").strip()[:20],
+                    "question": str(data.get("question", "") or "")[:300],
+                    "created_at": datetime.datetime.now().astimezone().isoformat(),
+                }
+                store["pending_retry"] = pending_retry
+                save_profiles_store(store)
+                self._send_json({"ok": True, "pending_retry": pending_retry})
+
             elif self.path == "/api/reset_usage":
                 scope = str(data.get("scope", "session")).strip().lower()
+                previous_usage = copy.deepcopy(load_usage_store())
                 u = reset_usage_store("all" if scope == "all" else "session")
                 usage_store.clear()
                 usage_store.update(u)
-                self._send_json({"ok": True, "usage": u})
+                undo_info = _register_undo(
+                    "usage-reset",
+                    "Usage reset",
+                    snapshot=previous_usage,
+                )
+                self._send_json({"ok": True, "usage": u, "undo": undo_info})
 
             elif self.path == "/api/onboarding/complete":
                 store["onboarding_complete"] = True
@@ -5135,6 +5572,26 @@ def make_app_handler(store, session_store, usage_store, app_token, on_launched=N
                 action = "uninstall" if self.path == "/api/uninstall" else "clear-cache"
                 if action == "uninstall" and str(data.get("confirm", "")).strip().upper() != "UNINSTALL":
                     self._deny(400, "Type UNINSTALL to confirm uninstalling TurboSparx.")
+                    return
+                if action == "clear-cache":
+                    if maintenance_state.get("pending"):
+                        self._deny(409, "Clear cache is already waiting to start.")
+                        return
+                    maintenance_state["pending"] = True
+                    maintenance_state["error"] = ""
+                    undo_info = _register_undo(
+                        "clear-cache",
+                        "Clearing downloads and cache",
+                        schedule=schedule_action,
+                        on_maintenance=on_maintenance_started,
+                    )
+                    self._send_json({
+                        "ok": True,
+                        "action": action,
+                        "closing": False,
+                        "pending": True,
+                        "undo": undo_info,
+                    })
                     return
                 ok, err = schedule_action(action)
                 if not ok:
@@ -5170,9 +5627,23 @@ def make_app_handler(store, session_store, usage_store, app_token, on_launched=N
                     login_mode = normalise_login_mode(existing.get("login_mode"))
                 else:
                     login_mode = LOGIN_MODE_PASSWORD
+                primary_school = str(data.get("school", "") or "").strip()[:120]
+                if "schools" in data:
+                    schools = normalise_profile_schools(data.get("schools"), primary_school)
+                else:
+                    schools = [primary_school] if primary_school else []
+                if not primary_school and schools:
+                    primary_school = schools[0]
+                overrides = None
+                if "overrides" in data:
+                    try:
+                        overrides = normalise_profile_overrides(data.get("overrides"), strict=True)
+                    except ValueError as exc:
+                        self._send_json({"ok": False, "error": str(exc)}, 400)
+                        return
                 missing_fields = []
                 if not name: missing_fields.append("profile name")
-                if not str(data.get("school", "")).strip(): missing_fields.append("school name")
+                if not primary_school: missing_fields.append("school name")
                 if login_mode != LOGIN_MODE_MICROSOFT:
                     if not str(data.get("username", "")).strip(): missing_fields.append("Sparx username")
                     if not str(data.get("password", "")): missing_fields.append("Sparx password")
@@ -5203,7 +5674,16 @@ def make_app_handler(store, session_store, usage_store, app_token, on_launched=N
                     profile.setdefault("model", "gemini-3.5-flash-lite")
                     profile.setdefault("resume", False)
                     profile.setdefault("track_bookwork", True)
-                    profile["school"] = str(data.get("school", "")).strip()
+                    profile["school"] = primary_school
+                    if len(schools) > 1:
+                        profile["schools"] = schools
+                    else:
+                        profile.pop("schools", None)
+                    if "overrides" in data:
+                        if overrides:
+                            profile["overrides"] = overrides
+                        else:
+                            profile.pop("overrides", None)
                     profile["username"] = str(data.get("username", "")).strip()
                     profile["password"] = str(data.get("password", ""))
                     profile["login_mode"] = login_mode
@@ -5253,8 +5733,8 @@ def make_app_handler(store, session_store, usage_store, app_token, on_launched=N
                     else:
                         profiles[name] = profile
                 else:
-                    store["profiles"][name] = {
-                        "school": str(data.get("school", "")).strip(),
+                    new_profile = {
+                        "school": primary_school,
                         "username": str(data.get("username", "")).strip(),
                         "password": str(data.get("password", "")),
                         "login_mode": login_mode,
@@ -5263,6 +5743,11 @@ def make_app_handler(store, session_store, usage_store, app_token, on_launched=N
                         "track_bookwork": bool(data.get("track_bookwork", True)),
                         "resume": bool(data.get("resume", False)),
                     }
+                    if len(schools) > 1:
+                        new_profile["schools"] = schools
+                    if overrides:
+                        new_profile["overrides"] = overrides
+                    store["profiles"][name] = new_profile
                     store["track_bookwork"] = bool(data.get("track_bookwork", True))
                     store["active_profile"] = name
                 queue_names = _normalised_queue()
@@ -5283,7 +5768,16 @@ def make_app_handler(store, session_store, usage_store, app_token, on_launched=N
 
             elif self.path == "/api/delete_profile":
                 name = str(data.get("name", "")).strip()
+                undo_info = None
                 if name in store["profiles"]:
+                    snapshot = {
+                        "profiles": copy.deepcopy(store.get("profiles") or {}),
+                        "active_profile": store.get("active_profile", ""),
+                        "queue": copy.deepcopy(store.get("queue") or []),
+                        "queue_enabled": bool(store.get("queue_enabled", False)),
+                        "queue_progress": copy.deepcopy(store.get("queue_progress")),
+                        "session_store": copy.deepcopy(session_store),
+                    }
                     del store["profiles"][name]
                     if store.get("active_profile") == name:
                         store["active_profile"] = ""
@@ -5292,7 +5786,15 @@ def make_app_handler(store, session_store, usage_store, app_token, on_launched=N
                     if not store.get("queue"):
                         store["queue"] = []
                         store["queue_enabled"] = False
+                    pending_retry_now = store.get("pending_retry")
+                    if isinstance(pending_retry_now, dict) and pending_retry_now.get("profile") == name:
+                        store.pop("pending_retry", None)
                     save_profiles_store(store)
+                    undo_info = _register_undo(
+                        "profile-delete",
+                        f"Deleted {name}",
+                        snapshot=snapshot,
+                    )
                 updated_sessions = delete_profile_session(name)
                 session_store.clear()
                 session_store.update(updated_sessions)
@@ -5300,8 +5802,11 @@ def make_app_handler(store, session_store, usage_store, app_token, on_launched=N
                     "ok": True,
                     "profiles": store["profiles"],
                     "sessions": session_store,
+                    "active_profile": store.get("active_profile", ""),
                     "queue": _normalised_queue(),
                     "queue_enabled": _queue_enabled(),
+                    "queue_progress": normalise_queue_progress(store.get("queue_progress")),
+                    "undo": undo_info,
                 })
 
             elif self.path == "/api/launch":
@@ -5393,35 +5898,84 @@ def make_app_handler(store, session_store, usage_store, app_token, on_launched=N
                 u_now = load_usage_store()
                 first_model = (model_order[0]["provider"] + ":" + model_order[0]["model"])
 
+                pending_retry_now = store.get("pending_retry") if isinstance(store.get("pending_retry"), dict) else None
+                retry_assignment = {}
+                retry_code_assignment = {}
+                if pending_retry_now and str(pending_retry_now.get("model") or "").strip():
+                    retry_model_value = str(pending_retry_now.get("model") or "").strip()
+                    retry_target = str(pending_retry_now.get("profile") or "").strip()
+                    retry_code_value = str(pending_retry_now.get("code") or "").strip()
+                    if retry_target and retry_target in profiles:
+                        if not queue_mode or retry_target in queue_names:
+                            retry_assignment[retry_target] = retry_model_value
+                            retry_code_assignment[retry_target] = retry_code_value
+                    elif not retry_target:
+                        first_target = (
+                            queue_names[queue_start_index]
+                            if queue_mode and queue_start_index < len(queue_names) else pname
+                        )
+                        retry_assignment[first_target] = retry_model_value
+                        retry_code_assignment[first_target] = retry_code_value
+                if retry_assignment:
+                    store.pop("pending_retry", None)
+                    save_profiles_store(store)
+
                 def _build_cfg(profile_name):
                     saved = profiles.get(profile_name)
                     if not isinstance(saved, dict):
                         saved = {}
                     saved_resume = bool(saved.get("resume", False))
+                    overrides = normalise_profile_overrides(saved.get("overrides"))
+                    effective_order = apply_profile_model_overrides(model_order, overrides)
+                    first_for_profile = (
+                        effective_order[0]["provider"] + ":" + effective_order[0]["model"]
+                        if effective_order else first_model
+                    )
                     try:
                         saved_delay = normalise_delay_seconds(saved.get("delay_sec"), 2)
                     except ValueError:
                         saved_delay = 2
+                    effective_delay = overrides.get("delay_sec", saved_delay)
+                    selected_school = ""
+                    if profile_name == pname:
+                        selected_school = str(data.get("school", "") or "").strip()
+                    elif isinstance(data.get("school_overrides"), dict):
+                        selected_school = str(data.get("school_overrides", {}).get(profile_name, "") or "").strip()
+                    available_schools = profile_school_list(saved)
+                    if selected_school and selected_school.casefold() in {s.casefold() for s in available_schools}:
+                        school_for_profile = next(
+                            s for s in available_schools if s.casefold() == selected_school.casefold()
+                        )
+                    else:
+                        school_for_profile = (
+                            str(saved.get("school", "")).strip()
+                            or (available_schools[0] if available_schools else "")
+                        )
+                    effective_browser_pref = overrides.get("browser") or store.get("preferred_browser", "auto")
+                    profile_browser_id, profile_browser_path = resolve_browser(effective_browser_pref)
                     profile_session = get_profile_session(session_store, profile_name)
                     return {
                         "api_key":        api_key,
                         "ai_config":      ai_config,
-                        "model_order":    model_order,
+                        "model_order":    effective_order,
                         "smart_save":     ai_config.get("smart_save", True),
-                        "layout":         ai_config.get("layout", "corner"),
+                        "layout":         overrides.get("hud_layout") or ai_config.get("layout", "corner"),
                         "profile_name":   profile_name,
                         "username":       str(saved.get("username", "")).strip(),
                         "password":       str(saved.get("password", "")),
                         "login_mode":     normalise_login_mode(saved.get("login_mode")),
-                        "school":         str(saved.get("school", "")).strip(),
-                        "delay_sec":      saved_delay,
-                        "model":          first_model,
+                        "school":         school_for_profile,
+                        "delay_sec":      effective_delay,
+                        "model":          first_for_profile,
                         "resume":         saved_resume,
                         "track_bookwork": bool(saved.get("track_bookwork", True)),
+                        "study_mode":     bool(overrides.get("study_mode", ai_config.get("study_mode", False))),
+                        "retry_model":    retry_assignment.get(profile_name, ""),
+                        "retry_code":     retry_code_assignment.get(profile_name, ""),
                         "saved_data":     profile_session if saved_resume else {},
                         "brave_path":     find_brave(),
-                        "browser_id":     selected_browser_id,
-                        "browser_path":   selected_browser_path,
+                        "browser_id":     profile_browser_id,
+                        "browser_path":   profile_browser_path,
                         "theme":          theme,
                         "usage_cfg":      u_now,
                         "hotkeys":        normalise_hotkeys(store.get("hotkeys")),
@@ -5432,6 +5986,7 @@ def make_app_handler(store, session_store, usage_store, app_token, on_launched=N
                 launch_cfg["queue"] = [_build_cfg(qname) for qname in queue_names] if queue_mode else []
                 launch_cfg["queue_total"] = len(queue_names) if queue_mode else 1
                 launch_cfg["queue_start_index"] = queue_start_index if queue_mode else 0
+                launch_cfg["queue_profile_names"] = queue_names if queue_mode else [pname]
                 self._send_json({
                     "ok": True,
                     "queue_mode": queue_mode,
@@ -5726,6 +6281,10 @@ class SparxBot:
         except (TypeError, ValueError):
             self.queue_total     = 0
         self.logout_after        = bool(cfg.get("logout_after", False))
+        self.queue_profile_names = [
+            str(name or "").strip() for name in (cfg.get("queue_profile_names") or [])
+            if str(name or "").strip()
+        ]
         self.login_mode          = normalise_login_mode(cfg.get("login_mode"))
         self._microsoft_click_at = 0.0
         self.track_bookwork      = bool(cfg.get("track_bookwork", True))
@@ -5746,6 +6305,16 @@ class SparxBot:
         self.model_order         = cfg.get("model_order") or self.ai_config.get("model_order", [])
         self.smart_save          = bool(cfg.get("smart_save", self.ai_config.get("smart_save", True)))
         self.display_layout      = normalise_hud_layout(cfg.get("layout", self.ai_config.get("layout", "corner")))
+        self.study_mode          = bool(cfg.get("study_mode", self.ai_config.get("study_mode", False)))
+        self.check_again_enabled = bool(cfg.get("check_again", True))
+        self.attempt_log         = []
+        self.current_feedback    = ""
+        self.check_again_pending = {}
+        self.check_again_context = {}
+        self._current_question_text = ""
+        self._retry_model_requested = None
+        self._active_retry_model = None
+        self._last_ui_retry_req = 0
         self.hotkeys             = normalise_hotkeys(
             cfg.get("hotkeys") if isinstance(cfg.get("hotkeys"), dict)
             else load_profiles_store().get("hotkeys")
@@ -5804,6 +6373,14 @@ class SparxBot:
         self._last_ui_pause_req   = 0
         self._last_ui_skip_req    = 0
         self._last_ui_recapture_req = 0
+        self._last_ui_retry_req   = 0
+        self._retry_model_requested = None
+        pending_retry_model = str(cfg.get("retry_model") or "").strip()
+        pending_retry_code = str(cfg.get("retry_code") or "").strip()
+        self._retry_model_code = ""
+        if pending_retry_model:
+            self._retry_model_requested = pending_retry_model
+            self._retry_model_code = pending_retry_code
         self.skip_question_requested = False
         self.recapture_requested  = False
         self._ai_interrupt_flag   = False
@@ -5912,6 +6489,112 @@ class SparxBot:
         add_live_log(message, level, latency_ms)
         await self._flush_live_logs(page)
 
+    def _log_attempt(self, code, answer, result, pass_type="first", feedback="", model=""):
+        entry = {
+            "at": datetime.datetime.now().astimezone().isoformat(),
+            "code": str(code or ""),
+            "answer": str(answer or ""),
+            "result": str(result or ""),
+            "pass": str(pass_type or "first"),
+            "feedback": str(feedback or "")[:400],
+            "model": str(model or self.model_name or self.base_model or ""),
+            "question": str(self._current_question_text or "")[:400],
+        }
+        self.attempt_log.append(entry)
+        del self.attempt_log[:-120]
+        return entry
+
+    @staticmethod
+    def _extract_feedback_text(raw_text):
+        text = re.sub(r"\s+", " ", str(raw_text or "")).strip()
+        if not text:
+            return ""
+        low = text.lower()
+        for marker in ("not quite", "incorrect", "try again", "not right", "check your answer"):
+            idx = low.find(marker)
+            if idx >= 0:
+                snippet = text[max(0, idx - 100): idx + 260].strip()
+                return snippet[:360]
+        return ""
+
+    def _consume_retry_model(self, code_key=None):
+        """Resolve a one-question Retry with... request without touching the saved order."""
+        spec = getattr(self, "_retry_model_requested", None)
+        if not spec:
+            return None
+        target_code = str(getattr(self, "_retry_model_code", "") or "").strip().lower()
+        if target_code:
+            if code_key is None:
+                return None
+            if str(code_key or "").strip().lower() != target_code:
+                return None
+        self._retry_model_requested = None
+        self._retry_model_code = ""
+        if spec == "auto":
+            for entry in self.model_order:
+                if not isinstance(entry, dict) or not entry.get("model"):
+                    continue
+                identity = f"{entry.get('provider')}:{entry.get('model')}"
+                if identity != self.model_name and self.provider_keys.get(entry.get("provider")):
+                    return dict(entry)
+            return dict(self.model_order[0]) if self.model_order else None
+        if ":" not in spec:
+            return None
+        provider, model = spec.split(":", 1)
+        provider = provider.strip().lower()
+        model = model.strip()
+        if provider not in AI_PROVIDERS or not model or not self.provider_keys.get(provider):
+            return None
+        for entry in self.model_order:
+            if entry.get("provider") == provider and entry.get("model") == model:
+                return dict(entry)
+        provider_models = (self.ai_config.get("providers", {}).get(provider) or {}).get("models", [])
+        for item in provider_models if isinstance(provider_models, list) else []:
+            if isinstance(item, dict) and item.get("id") == model:
+                return {
+                    "provider": provider,
+                    "model": model,
+                    "name": str(item.get("name") or model),
+                    "vision": bool(item.get("vision", provider == "gemini")),
+                    "tier": model_access_tier(provider, model),
+                }
+        return None
+
+    def _check_again_model_sequence(self, failed_model, has_visual):
+        """Try another configured model first, then repeat with the failed model and the new feedback."""
+        queue = self._ordered_models_for_request(None, has_visual=has_visual)
+        others = []
+        for entry in queue:
+            if not self.provider_keys.get(entry.get("provider")):
+                continue
+            if f"{entry.get('provider')}:{entry.get('model')}" != failed_model:
+                others.append(dict(entry))
+        same = None
+        for entry in self.model_order:
+            if not isinstance(entry, dict) or not self.provider_keys.get(entry.get("provider")):
+                continue
+            if has_visual and not entry.get("vision"):
+                continue
+            if f"{entry.get('provider')}:{entry.get('model')}" == failed_model:
+                same = dict(entry)
+                break
+        if others or same:
+            return others + ([same] if same else [])
+        return None
+
+    async def _show_study_answer(self, page, code, answer, unit=""):
+        try:
+            await page.evaluate(
+                """([code, answer, unit]) => {
+                  if (typeof window.__turbosparx_show_study_answer === 'function') {
+                    window.__turbosparx_show_study_answer(code, answer, unit);
+                  }
+                }""",
+                [str(code or ""), str(answer or ""), str(unit or "")],
+            )
+        except Exception:
+            pass
+
     def _record_recent_activity(self):
         solved = max(0, int(self.session_solved or 0))
         if solved <= 0:
@@ -5933,6 +6616,8 @@ class SparxBot:
             "queue_run_id": self.queue_run_id if self.queue_mode else "",
             "queue_index": self.queue_index if self.queue_mode else -1,
             "queue_total": self.queue_total if self.queue_mode else 0,
+            "study_mode": bool(getattr(self, "study_mode", False)),
+            "attempts": [dict(item) for item in getattr(self, "attempt_log", [])[-80:]],
             "bookwork": [{"code":k,"answer":v} for k,v in self.session_bookwork.items()],
             "logs": logs,
         }
@@ -5969,6 +6654,49 @@ class SparxBot:
                     pass
         return total
 
+    def _queue_eta_seconds(self):
+        """Estimate remaining queue time from saved session durations."""
+        if not self.queue_mode or self.queue_total <= 1:
+            return 0
+        durations = {}
+        for item in load_recent_activity()[-60:]:
+            name = str(item.get("profile") or "").strip()
+            try:
+                duration = float(item.get("duration_sec", 0) or 0)
+                solved = int(item.get("solved", 0) or 0)
+            except (TypeError, ValueError):
+                continue
+            if name and solved > 0 and duration > 0:
+                durations.setdefault(name, []).append(duration)
+        all_values = [v for values in durations.values() for v in values]
+        fallback = (sum(all_values) / len(all_values)) if all_values else 480.0
+
+        def _average_for(name):
+            values = durations.get(name) or []
+            return (sum(values) / len(values)) if values else fallback
+
+        elapsed = max(0.0, time.time() - float(self.session_started_at or time.time()))
+        remaining = max(0.0, _average_for(self.profile_name) - elapsed)
+        names = self.queue_profile_names
+        for offset in range(1, max(0, self.queue_total - 1 - max(0, self.queue_index)) + 1):
+            next_index = self.queue_index + offset
+            if 0 <= next_index < len(names):
+                remaining += _average_for(names[next_index])
+            else:
+                remaining += fallback
+        return max(0, int(round(remaining)))
+
+    @staticmethod
+    def _format_eta_label(seconds):
+        seconds = max(0, int(seconds or 0))
+        if seconds < 60:
+            return "~<1m left" if seconds > 0 else "~1m left"
+        minutes = int(round(seconds / 60.0))
+        if minutes < 60:
+            return f"~{max(1, minutes)}m left"
+        hours, mins = divmod(minutes, 60)
+        return f"~{hours}h {mins}m left" if mins else f"~{hours}h left"
+
     def _hotkey_label(self, key):
         value = str(self.hotkeys.get(key) or DEFAULT_HOTKEYS.get(key, "") or "")
         return "+".join(part.capitalize() for part in value.split("+") if part)
@@ -5981,6 +6709,8 @@ class SparxBot:
               pauseReq: Number(window.__turbosparx_pause_toggle_req || 0),
               skipReq: Number(window.__turbosparx_skip_question_req || 0),
               recaptureReq: Number(window.__turbosparx_recapture_req || 0),
+              retryModelReq: Number(window.__turbosparx_retry_model_req || 0),
+              retryModel: String(window.__turbosparx_retry_model || ''),
               uiPaused: Boolean(window.__turbosparx_paused),
               aiInterrupted: Boolean(window.__turbosparx_ai_interrupted)
             }))();
@@ -6005,6 +6735,14 @@ class SparxBot:
                     self.recapture_requested = True
                     self._ai_interrupt_flag = True
                     print(f"\n[Recapture] Re-capturing screenshot via HUD / {self._hotkey_label('screenshot')}.")
+            retry_req = int(flags.get("retryModelReq", 0) or 0)
+            if retry_req != getattr(self, "_last_ui_retry_req", 0):
+                self._last_ui_retry_req = retry_req
+                if retry_req > 0:
+                    requested = str(flags.get("retryModel") or "").strip()
+                    self._retry_model_requested = requested or "auto"
+                    self._retry_model_code = ""
+                    print(f"\n[Retry] Retry with {requested or 'another model'} requested via HUD.")
             req = int(flags.get("pauseReq", 0) or 0)
             if req != self._last_ui_pause_req:
                 self._last_ui_pause_req = req
@@ -6029,6 +6767,9 @@ class SparxBot:
             return
         await self._set_ai_state(page, "paused", f"Paused ({self._hotkey_label('pause')} to resume)")
         while self.paused and not self.terminate_requested:
+            if self.skip_question_requested:
+                self.paused = False
+                break
             await asyncio.sleep(0.15)
             await self._sync_hud_controls(page)
             try:
@@ -6175,7 +6916,13 @@ class SparxBot:
             has_cap = (self.token_cap > 0 or self.spending_cap_usd > 0)
             cap_pct = self._compute_cap_pct()
             credits_str = f"{self.session_usage['credits']:.1f} cr"
-            tokens_lbl = f"{self.session_usage['total_tokens']:,} tok (${self.session_usage['cost_usd']:.4f})"
+            currency = normalise_currency(self.usage_store.get("currency"))
+            currency_rate = normalise_currency_rate(currency, self.usage_store.get("currency_rate"))
+            currency_symbol = CURRENCY_SYMBOLS.get(currency, "$")
+            tokens_lbl = (
+                f"{self.session_usage['total_tokens']:,} tok "
+                f"({currency_symbol}{self.session_usage['cost_usd'] * currency_rate:.4f})"
+            )
             cap_lbl = f"Cap {cap_pct:.0f}%"
 
             await page.evaluate("""
@@ -6216,6 +6963,8 @@ class SparxBot:
                 self.paused,
             ])
 
+            queue_eta = self._queue_eta_seconds() if self.queue_mode else 0
+            question_number = max(1, int(self.session_solved or 0) + 1)
             hud_payload = {
                 "session_tokens": int(self.session_usage.get("total_tokens", 0) or 0),
                 "session_credits": float(self.session_usage.get("credits", 0.0) or 0.0),
@@ -6227,6 +6976,27 @@ class SparxBot:
                 "model": self.model_name or self.base_model or "",
                 "daily_tokens": self._daily_token_total(),
                 "token_cap": int(self.token_cap or 0),
+                "currency": currency,
+                "currency_symbol": currency_symbol,
+                "currency_rate": currency_rate,
+                "study_mode": bool(getattr(self, "study_mode", False)),
+                "queue_mode": bool(getattr(self, "queue_mode", False)),
+                "queue_index": int(self.queue_index) if self.queue_mode else -1,
+                "queue_total": int(self.queue_total) if self.queue_mode else 0,
+                "queue_label": (
+                    f"Profile {self.queue_index + 1} of {self.queue_total}"
+                    if self.queue_mode and self.queue_total > 1 and self.queue_index >= 0 else ""
+                ),
+                "question_number": question_number,
+                "question_label": f"Question {question_number}",
+                "current_code": self.current_code if self.current_code != "--" else "",
+                "eta_sec": queue_eta,
+                "eta_label": self._format_eta_label(queue_eta) if self.queue_mode else "",
+                "models": [
+                    f"{m.get('provider')}:{m.get('model')}"
+                    for m in self.model_order
+                    if isinstance(m, dict) and m.get("provider") in AI_PROVIDERS and m.get("model")
+                ],
             }
             await page.evaluate(
                 "(payload) => { if (typeof window.__turbosparx_update_hud === 'function') window.__turbosparx_update_hud(payload); }",
@@ -8162,9 +8932,19 @@ class SparxBot:
             # Do not age out unfinished tasks after an arbitrary visit count.
             # A difficult question may require several complete solver passes.
             exhausted_tasks = list(self.skipped_tasks)
+            store_now = load_profiles_store()
+            picker_rules = []
+            for rank_now, entry in enumerate(normalise_task_picker(store_now.get("task_picker"))):
+                picker_rules.append({
+                    "id": entry["id"],
+                    "label": entry["label"],
+                    "enabled": bool(entry["enabled"]),
+                    "rank": rank_now,
+                    "keywords": [kw.casefold() for kw in task_picker_match(entry) if kw],
+                })
 
             picked = await page.evaluate("""
-            ([minTop, maxTop, hwkKey, skippedTasks]) => {
+            ([minTop, maxTop, hwkKey, skippedTasks, picker]) => {
               function isVis(el) {
                 if (!el) return false;
                 const s = window.getComputedStyle(el);
@@ -8177,6 +8957,7 @@ class SparxBot:
 
               const els = Array.from(document.querySelectorAll('button, a, [role="button"]'));
               const candidates = [];
+              const discovered = new Set();
 
               for (const el of els) {
                 if (el.closest('#turbosparx-hud') || !isVis(el)) continue;
@@ -8225,6 +9006,26 @@ class SparxBot:
 
                 const mTask = lowerRow.match(/\\btask\\s*(\\d+)\\b/);
                 const taskNum = mTask ? parseInt(mTask[1], 10) : 9999;
+                let kindLabel = '';
+                if (mTask) kindLabel = 'Task ' + mTask[1];
+                else if (lowerRow.includes('times table')) kindLabel = 'Times tables';
+                else if (lowerRow.includes('flashcard')) kindLabel = 'Flashcards';
+                else if (lowerRow.includes('revision')) kindLabel = 'Revision';
+                if (kindLabel) discovered.add(kindLabel);
+
+                let chosenRule = null;
+                let chosenLen = 0;
+                for (const rule of (picker || [])) {
+                  for (const kw of (rule.keywords || [])) {
+                    if (kw && lowerRow.includes(kw) && kw.length > chosenLen) {
+                      chosenRule = rule;
+                      chosenLen = kw.length;
+                    }
+                  }
+                }
+                if (chosenRule && !chosenRule.enabled) continue;
+                const pickerRank = chosenRule ? chosenRule.rank : 999;
+
                 const taskId = taskNum !== 9999
                   ? `${hwkKey}::task_${taskNum}`
                   : `${hwkKey}::${lowerRow.replace(/\\d+\\s*%/g, '').trim().slice(0, 30)}`;
@@ -8236,21 +9037,38 @@ class SparxBot:
                   taskId,
                   pct,
                   taskNum,
+                  pickerRank,
                   top: rect.top,
                   label: (rowText || btnText).slice(0, 45)
                 });
               }
 
-              if (candidates.length === 0) return null;
+              if (candidates.length === 0) {
+                return discovered.size ? { discovered: Array.from(discovered) } : null;
+              }
 
-              candidates.sort((a, b) => (a.taskNum - b.taskNum) || (a.top - b.top));
+              candidates.sort((a, b) => (a.pickerRank - b.pickerRank) || (a.taskNum - b.taskNum) || (a.top - b.top));
               const best = candidates[0];
               best.el.setAttribute('data-ts-click', '1');
-              return { taskId: best.taskId, pct: best.pct, label: best.label };
+              return { taskId: best.taskId, pct: best.pct, label: best.label, discovered: Array.from(discovered) };
             }
-            """, [min_top, max_top, self.current_hwk_key, exhausted_tasks])
+            """, [min_top, max_top, self.current_hwk_key, exhausted_tasks, picker_rules])
 
             if not picked:
+                return False
+
+            discovered = picked.get("discovered") if isinstance(picked, dict) else None
+            if isinstance(discovered, list) and discovered:
+                before_picker = json.dumps(normalise_task_picker(store_now.get("task_picker")), sort_keys=True)
+                for label_now in discovered:
+                    label_now = str(label_now or "").strip()
+                    if label_now.startswith("Task "):
+                        continue
+                    task_picker_add_discovered(store_now, label_now)
+                if json.dumps(normalise_task_picker(store_now.get("task_picker")), sort_keys=True) != before_picker:
+                    save_profiles_store(store_now)
+
+            if not picked.get("taskId"):
                 return False
 
             tid = picked["taskId"]
@@ -8968,8 +9786,6 @@ class SparxBot:
             for item in model_sequence:
                 if isinstance(item, dict): queue.append(dict(item))
                 else: queue.append({"provider":"gemini","model":str(item),"name":str(item),"vision":True})
-            if not self.provider_keys.get("gemini"):
-                queue=[dict(x) for x in self.model_order]
         else:
             queue=[dict(x) for x in self.model_order]
         queue=[m for m in queue if m.get("provider") in AI_PROVIDERS and m.get("model")]
@@ -9091,17 +9907,18 @@ class SparxBot:
         return str(message or "").strip(), {"model":provider+":"+model,"provider":provider,
               "prompt_tokens":int(usage.get("prompt_tokens",0) or 0),"output_tokens":int(usage.get("completion_tokens",0) or 0)}
 
-    def _ask_gemini_vision_sync(self, screenshots, prompt, thinking_level="low", model_sequence=None, question_text="", has_visual=True):
+    def _ask_gemini_vision_sync(self, screenshots, prompt, thinking_level="low", model_sequence=None, question_text="", has_visual=True, skip_cache=False):
         """Multi-provider request with ordered fallback, local response caching, and usage extraction."""
         self._last_ai_transient_fail = False
         self._last_ai_cache_hit = False
         screenshots = [img for img in (screenshots or []) if img]
         cache_key = self._cache_key(screenshots if has_visual else [], prompt, question_text)
-        cached = self.response_cache.get(cache_key)
+        cached = self.response_cache.get(cache_key) if not skip_cache else None
         if isinstance(cached, dict) and cached.get("text"):
             self._last_ai_cache_hit = True
             return str(cached["text"]), {"cache_hit":True,"prompt_tokens":int(cached.get("prompt_tokens",0) or 0),
-                                           "output_tokens":int(cached.get("output_tokens",0) or 0)}
+                                           "output_tokens":int(cached.get("output_tokens",0) or 0),
+                                           "model": str(cached.get("model") or self.model_name or "")}
 
         queue=self._ordered_models_for_request(model_sequence,has_visual=has_visual)
         if not queue:
@@ -9130,10 +9947,13 @@ class SparxBot:
                         add_live_log(f"Response received from {provider}:{model}", "success", elapsed_ms)
                         self.model_name=provider+":"+model
                         usage["model_entry"]={"provider":provider,"model":model}
-                        self.response_cache[cache_key]={"text":result,"provider":provider,"model":model,
-                            "prompt_tokens":usage.get("prompt_tokens",0),"output_tokens":usage.get("output_tokens",0),
-                            "saved_at":datetime.datetime.now().isoformat()}
-                        _save_response_cache(self.response_cache)
+                        usage["model"]=provider+":"+model
+                        usage["provider"]=provider
+                        if not skip_cache:
+                            self.response_cache[cache_key]={"text":result,"provider":provider,"model":model,
+                                "prompt_tokens":usage.get("prompt_tokens",0),"output_tokens":usage.get("output_tokens",0),
+                                "saved_at":datetime.datetime.now().isoformat()}
+                            _save_response_cache(self.response_cache)
                         return result,usage
                     elapsed_ms = (time.perf_counter() - started) * 1000
                     errors.append(f"{provider}/{model}: empty response")
@@ -9177,6 +9997,7 @@ class SparxBot:
         crop_saved_pct=0,
         status_label="AI Thinking...",
         question_data=None,
+        skip_cache=False,
     ):
         """Non-blocking interruptible Gemini Vision call with live HUD animation & credit tracking."""
         await self._wait_if_paused(page)
@@ -9215,7 +10036,7 @@ class SparxBot:
         def run_ai_request():
             try:
                 worker_result["value"] = self._ask_gemini_vision_sync(
-                    screenshots, prompt, thinking_level, model_sequence, question_text, has_visual
+                    screenshots, prompt, thinking_level, model_sequence, question_text, has_visual, skip_cache=skip_cache
                 )
             except BaseException as worker_error:
                 worker_result["error"] = worker_error
@@ -10548,6 +11369,10 @@ class SparxBot:
             return
 
         is_final_retry = attempts >= 3
+        retry_entry = self._consume_retry_model(code_key)
+        check_again_round = int(self.check_again_pending.get(code_key, 0) or 0)
+        check_again_ctx = self.check_again_context.get(code_key) or {}
+        pass_type = "retry" if retry_entry else ("check_again" if check_again_round > 0 else "first")
 
         try_again = await self._role_control(
             page, "button", re.compile(r"try\s+again|second\s+chance", re.I)
@@ -10593,6 +11418,7 @@ class SparxBot:
             await self._live_log(page, "Reading question from page text", "process")
             question_evidence = await self._extract_visible_question_text(page)
         extracted_text = str(question_evidence.get("text", "") or "").strip()
+        self._current_question_text = extracted_text[:400]
         has_visual_content = bool(question_evidence.get("visual", False))
         # Text-first: only capture/send a screenshot when the page contains a real
         # diagram/image/canvas or the extracted text is too thin to answer safely.
@@ -10610,7 +11436,24 @@ class SparxBot:
             await self._live_log(page, f"Question read as text ({len(extracted_text)} chars) - screenshot skipped", "success", (time.perf_counter()-read_started)*1000)
 
         prev_wrong = self.last_wrong_answer.get(code_key)
-        retry_note = f"\nNOTE: A previous attempt answered '{prev_wrong}' and was marked INCORRECT. Re-solve carefully from scratch." if prev_wrong else ""
+        feedback_blocks = []
+        if prev_wrong:
+            feedback_blocks.append(
+                f"NOTE: A previous attempt answered '{prev_wrong}' and was marked INCORRECT. Re-solve carefully from scratch."
+            )
+        if check_again_round > 0:
+            check_feedback = str(check_again_ctx.get("feedback") or self.current_feedback or "").strip()
+            feedback_blocks.append(
+                "CHECK AGAIN PASS: The previous answer was rejected by Sparx. "
+                f"Sparx feedback text: '{check_feedback or 'the answer was marked incorrect'}'. "
+                "Use this feedback carefully, check every value again, and give a corrected answer. "
+                "If the feedback shows the previous answer was wrong, do not repeat the same wrong answer unless you are sure."
+            )
+        elif self.current_feedback:
+            feedback_blocks.append(
+                f"FEEDBACK FROM SPARX after a rejected answer: '{self.current_feedback}'. Use it to correct the answer."
+            )
+        retry_note = ("\n" + "\n".join(feedback_blocks)) if feedback_blocks else ""
 
         evidence_mode = (
             "using BOTH the extracted page evidence and the screenshot(s).\n"
@@ -10647,30 +11490,59 @@ class SparxBot:
             if images:
                 evidence = dict(evidence)
                 evidence["visual"] = True
-            if is_final_retry:
-                return await self._ask_gemini_vision_async(
-                    page,
-                    list(images),
-                    prompt,
-                    thinking_level="high",
-                    model_sequence=None,
-                    crop_box=box_for_anim,
-                    crop_saved_pct=pct_saved,
-                    status_label=f"Final try {code_key} (configured model priority)...",
-                    question_data=evidence,
-                )
+            has_visual_now = bool(images) or bool(evidence.get("visual", False))
+            forced_sequence = None
+            skip_cache_now = False
+            status_label = f"Solving {code_key} ({self.base_model})..."
+            thinking_level = "high" if is_final_retry else "low"
+            if retry_entry:
+                forced_sequence = [dict(retry_entry)]
+                skip_cache_now = True
+                status_label = f"Retrying {code_key} with {retry_entry['provider']}:{retry_entry['model']}..."
+            elif check_again_round > 0 and self.check_again_enabled:
+                failed_model = str(check_again_ctx.get("failed_model") or "")
+                forced_sequence = self._check_again_model_sequence(failed_model, has_visual_now)
+                skip_cache_now = True
+                chosen = forced_sequence[0] if forced_sequence else None
+                chosen_name = f"{chosen['provider']}:{chosen['model']}" if chosen else "configured models"
+                status_label = f"Check again {code_key} ({chosen_name}) using Sparx feedback..."
+            elif is_final_retry:
+                status_label = f"Final try {code_key} (configured model priority)..."
+            if forced_sequence and not self._ordered_models_for_request(forced_sequence, has_visual=has_visual_now):
+                # The chosen model cannot read this visual question; fall back to the saved order.
+                forced_sequence = None
+                skip_cache_now = False
             return await self._ask_gemini_vision_async(
                 page,
                 list(images),
                 prompt,
-                thinking_level="low",
+                thinking_level=thinking_level,
+                model_sequence=forced_sequence,
                 crop_box=box_for_anim,
                 crop_saved_pct=pct_saved,
-                status_label=f"Solving {code_key} ({self.base_model})...",
+                status_label=status_label,
                 question_data=evidence,
+                skip_cache=skip_cache_now,
             )
 
         answer_text = await run_ai(question_images, q_clip, saved_pct)
+        # A HUD Retry with... click during the AI request reruns this same question
+        # once with the chosen model for this question only.
+        if (
+            self._retry_model_requested
+            and not (self.skip_question_requested or self.recapture_requested
+                     or self.terminate_requested or self._ai_interrupt_flag)
+        ):
+            live_retry = self._consume_retry_model(code_key)
+            if live_retry:
+                retry_entry = live_retry
+                self._active_retry_model = f"{live_retry.get('provider')}:{live_retry.get('model')}"
+                pass_type = "retry"
+                await self._update_hud(
+                    page,
+                    f"Retrying {code_key} with {self._active_retry_model}...",
+                )
+                answer_text = await run_ai(question_images, q_clip, saved_pct)
         if self.skip_question_requested:
             self.skip_question_requested = False
             self.recapture_requested = False
@@ -10745,6 +11617,22 @@ class SparxBot:
 
         clean_ans = final_ans.replace("£", "").replace("$", "").strip()
         is_interactive_hint = clean_ans.upper() == "INTERACTIVE"
+
+        if self.study_mode and (clean_ans or is_interactive_hint):
+            shown_answer = (
+                "Interactive question - follow the steps on screen" if is_interactive_hint else clean_ans
+            )
+            unit_lbl = f" ({expected_unit})" if expected_unit and not is_interactive_hint else ""
+            self._log_attempt(
+                code_key, shown_answer, "shown", pass_type=pass_type, feedback=self.current_feedback
+            )
+            await self._show_study_answer(page, code_key, shown_answer, expected_unit)
+            await self._update_hud(
+                page,
+                f"Study mode {code_key}: {shown_answer}{unit_lbl} - enter it yourself, then Resume",
+            )
+            self.paused = True
+            return
 
         has_answer_btn = False
         try:
@@ -11016,9 +11904,31 @@ class SparxBot:
         clicked_continue = await self._click_continue_if_present(page)
 
         if got_wrong:
+            feedback_text = self._extract_feedback_text(body_after) or "Sparx marked the answer incorrect."
+            self.current_feedback = feedback_text
             self.last_wrong_answer[code_key] = saved_val
             self.failed_first_pass.add(code_key)
-            await self._update_hud(page, f"{code_key} was marked incorrect — recalculating and queuing another attempt...")
+            failed_model = self.model_name or self.base_model or ""
+            self._log_attempt(
+                code_key, saved_val, "rejected", pass_type=pass_type,
+                feedback=feedback_text, model=failed_model,
+            )
+            next_round = check_again_round + 1
+            if self.check_again_enabled and next_round <= 2:
+                self.check_again_pending[code_key] = next_round
+                self.check_again_context[code_key] = {
+                    "failed_model": failed_model,
+                    "feedback": feedback_text,
+                    "round": next_round,
+                }
+                await self._update_hud(
+                    page,
+                    f"{code_key} was marked incorrect — check-again pass {next_round} with Sparx feedback...",
+                )
+            else:
+                self.check_again_pending.pop(code_key, None)
+                self.check_again_context.pop(code_key, None)
+                await self._update_hud(page, f"{code_key} was marked incorrect — recalculating and queuing another attempt...")
             if not clicked_continue:
                 await self._advance_or_retry_pills(page)
         else:
@@ -11027,6 +11937,13 @@ class SparxBot:
             self.failed_first_pass.discard(code_key)
             self.permanently_skipped.discard(code_key)
             self.last_wrong_answer.pop(code_key, None)
+            self.check_again_pending.pop(code_key, None)
+            self.check_again_context.pop(code_key, None)
+            self.current_feedback = ""
+            self._log_attempt(
+                code_key, saved_val, "accepted", pass_type=pass_type, feedback="",
+                model=self.model_name or self.base_model or "",
+            )
             await self._live_log(page, f"Answer accepted for {code_key}", "success")
             self.solved += 1
             self.session_solved += 1
@@ -12167,6 +13084,7 @@ async def _run_queue(queue, *, total=None, start_index=0):
         run_cfg["queue_index"] = index
         run_cfg["queue_total"] = total
         run_cfg["queue_start_index"] = start_index
+        run_cfg["queue_profile_names"] = list(names_all)
         run_cfg["logout_after"] = index < len(queue) - 1
         name = names_all[index] if index < len(names_all) else f"Profile {index + 1}"
         save_queue_progress(names_all, index, index, total=total)
@@ -12206,22 +13124,32 @@ def _build_scheduled_cfg(store, profile_name, ai_config, model_order, api_key,
     saved_resume = bool(saved.get("resume", False))
     session_store = load_session_store()
     profile_session = get_profile_session(session_store, profile_name)
-    first_model = (model_order[0]["provider"] + ":" + model_order[0]["model"]) if model_order else ""
+    overrides = normalise_profile_overrides(saved.get("overrides"))
+    effective_order = apply_profile_model_overrides(model_order, overrides)
+    first_model = (effective_order[0]["provider"] + ":" + effective_order[0]["model"]) if effective_order else ""
+    try:
+        scheduled_delay = normalise_delay_seconds(saved.get("delay_sec"), 2)
+    except ValueError:
+        scheduled_delay = 2
+    effective_browser_pref = overrides.get("browser") or store.get("preferred_browser", "auto")
+    if overrides.get("browser"):
+        browser_id, browser_path = resolve_browser(effective_browser_pref)
     return {
         "api_key": api_key,
         "ai_config": ai_config,
-        "model_order": model_order,
+        "model_order": effective_order,
         "smart_save": ai_config.get("smart_save", True),
-        "layout": ai_config.get("layout", "corner"),
+        "layout": overrides.get("hud_layout") or ai_config.get("layout", "corner"),
         "profile_name": profile_name,
         "username": str(saved.get("username", "")).strip(),
         "password": str(saved.get("password", "")),
         "login_mode": normalise_login_mode(saved.get("login_mode")),
         "school": str(saved.get("school", "")).strip(),
-        "delay_sec": int(saved.get("delay_sec", 2) or 2),
+        "delay_sec": overrides.get("delay_sec", scheduled_delay),
         "model": first_model,
         "resume": saved_resume,
         "track_bookwork": bool(saved.get("track_bookwork", True)),
+        "study_mode": bool(overrides.get("study_mode", ai_config.get("study_mode", False))),
         "saved_data": profile_session if saved_resume else {},
         "brave_path": find_brave(),
         "browser_id": browser_id,

@@ -33,7 +33,7 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
 })();
 </script>
 <title>__APP_NAME__</title>
-<link id="app-favicon" rel="icon" type="image/svg+xml" href="/icons/sparkles.svg" />
+<link id="app-favicon" rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='8.5' fill='%230b0b0d'/%3E%3Cpath d='M35.8 9 19 34.1h10.2L26 55.7l19.7-28.2H34.3z' fill='%23ffffff' stroke='%23ffffff' stroke-width='1.2' stroke-linejoin='round'/%3E%3C/svg%3E" />
 <style>
   /* ── B&W DYNAMIC ASCII INVERTED (ONLY THEME) ── */
   :root, [data-theme="bw-ascii-inverted"] {
@@ -1249,7 +1249,7 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
   .icon-profiles { --icon-mask:url('/icons/users-round.svg'); --icon-color:#d6a8ff; }
   .icon-usage { --icon-mask:url('/icons/chart-no-axes-column-increasing.svg'); --icon-color:#83d6b0; }
   .icon-settings { --icon-mask:url('/icons/settings-2.svg'); --icon-color:#f0c77b; }
-  .icon-brand { --icon-mask:url('/icons/sparkles.svg'); --icon-color:#c5a6ff; }
+  .icon-brand { --icon-mask:url('/icons/bolt-mask.svg'); --icon-color:#f5f5f5; }
   .icon-activity { --icon-mask:url('/icons/layers-2.svg'); --icon-color:#83d6d1; }
   .icon-signin { --icon-mask:url('/icons/shield-check.svg'); --icon-color:#86c9ed; }
   .icon-ai { --icon-mask:url('/icons/wand-sparkles.svg'); --icon-color:#d4a0ff; }
@@ -2819,6 +2819,39 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
   html[data-theme] .history-page .activity-row { display:flex !important; flex-direction:column !important; align-items:stretch !important; gap:10px !important; overflow:visible !important; padding:0 !important; }
   html[data-theme] .history-page .activity-card { flex:none !important; width:100% !important; min-width:0 !important; max-width:none !important; white-space:normal !important; padding:12px 14px !important; }
   html[data-theme] .history-page .activity-card span { white-space:normal !important; }
+  /* v1.5: offline banner, undo toast, homework picker, profile overrides, history attempts */
+  .offline-banner { display:flex; flex-wrap:wrap; align-items:center; gap:8px 10px; padding:9px 18px; background:#2a1515; border-bottom:1px solid #5c2a2a; color:#ffd9d9; font-family:var(--sans); font-size:12.5px; font-weight:600; position:sticky; top:0; z-index:60; }
+  .offline-banner[hidden] { display:none !important; }
+  .offline-banner-dot { width:8px; height:8px; border-radius:50%; background:#ff6b6b; display:inline-block; }
+  .offline-banner-sub { font-weight:400; color:#e0b4b4; font-size:11.5px; }
+  .undo-toast { position:fixed; left:50%; bottom:24px; transform:translate(-50%, 14px); display:flex; align-items:center; gap:10px; padding:10px 14px; background:#141414; color:#f5f5f5; border:1px solid #3a3a3a; border-radius:0; box-shadow:0 14px 38px rgba(0,0,0,.65); z-index:4000; font-family:var(--sans); font-size:12.5px; opacity:0; pointer-events:none; transition:opacity .16s ease, transform .16s ease; max-width:calc(100vw - 28px); }
+  .undo-toast.show { opacity:1; transform:translate(-50%, 0); pointer-events:auto; }
+  .undo-toast[hidden] { display:none !important; }
+  .undo-toast-icon { display:inline-flex; width:16px; height:16px; color:#f5f5f5; flex:0 0 auto; }
+  .undo-toast-icon svg { width:16px; height:16px; }
+  .undo-toast-btn { border:1px solid #f5f5f5; background:#f5f5f5; color:#0b0b0b; padding:4px 10px; font-family:var(--sans); font-size:11.5px; font-weight:600; cursor:pointer; white-space:nowrap; }
+  .undo-toast-hint { font-family:var(--mono); font-size:10px; color:#9a9a9a; border:1px solid #333; padding:2px 5px; white-space:nowrap; }
+  .homework-picker-card { margin-top:14px; }
+  .homework-picker-list { display:flex; flex-direction:column; gap:6px; margin-top:10px; }
+  .homework-picker-row { display:flex; align-items:center; gap:10px; padding:8px 10px; border:1px solid #2a2a2a; background:#0d0d0d; }
+  .homework-picker-row label { display:flex; align-items:center; gap:8px; flex:1; min-width:0; font-family:var(--sans); font-size:12.5px; color:#f5f5f5; cursor:pointer; }
+  .homework-picker-row input[type="checkbox"] { width:15px; height:15px; accent-color:#f5f5f5; }
+  .homework-picker-order { display:flex; gap:5px; }
+  .homework-picker-order button { border:1px solid #363636; background:#161616; color:#e8e8e8; padding:3px 8px; font-family:var(--mono); font-size:11px; cursor:pointer; }
+  .homework-picker-order button:disabled { opacity:.35; cursor:default; }
+  .homework-picker-foot { display:flex; justify-content:space-between; align-items:center; gap:10px; margin-top:10px; }
+  .profile-overrides { margin-top:12px; padding-top:12px; border-top:1px solid #2a2a2a; }
+  .profile-overrides .styles-head { margin-bottom:8px; }
+  .activity-attempts { display:flex; flex-direction:column; gap:6px; margin-top:6px; }
+  .activity-attempt-row { border:1px solid #2a2a2a; background:#101010; padding:8px 10px; font-family:var(--sans); font-size:12px; color:#e8e8e8; }
+  .activity-attempt-top { display:flex; flex-wrap:wrap; gap:6px 10px; align-items:baseline; }
+  .activity-attempt-badge { font-family:var(--mono); font-size:10px; text-transform:uppercase; padding:2px 6px; border:1px solid #444; color:#dcdcdc; }
+  .activity-attempt-badge.is-rejected { border-color:#7a3a3a; color:#ffbcbc; }
+  .activity-attempt-badge.is-accepted { border-color:#3c6b4a; color:#bdf0cc; }
+  .activity-attempt-feedback { margin-top:4px; color:#b8b8b8; font-size:11.5px; overflow-wrap:anywhere; }
+  .activity-retry-row { display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin-top:8px; }
+  .activity-retry-row select { flex:1 1 220px; min-width:0; }
+  .activity-attempt-line { margin-top:3px; color:#9f9f9f; font-size:11.5px; }
 </style>
 </head>
 <body>
@@ -2866,6 +2899,11 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
     </aside>
 
     <main class="main-content">
+      <div id="offline-banner" class="offline-banner" role="status" aria-live="polite" hidden>
+        <span class="offline-banner-dot" aria-hidden="true"></span>
+        <span>No internet</span>
+        <span class="offline-banner-sub">Local pages still work. TurboSparx retries automatically when the connection returns.</span>
+      </div>
       <header class="page-header">
         <div class="page-heading-group">
           <div class="page-eyebrow" hidden></div>
@@ -2902,6 +2940,15 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
                   </div>
                   <button id="btn-dashboard-manage-profiles" class="btn-pill btn-soft" type="button">Manage profiles</button>
                 </div>
+              </div>
+
+              <div class="field span-2" id="dashboard-school-field" hidden>
+                <label class="label" for="dashboard-school-select">School for this run</label>
+                <span class="ts-select-wrap">
+                  <select id="dashboard-school-select" class="input" aria-label="School for this run"></select>
+                  <span class="ts-select-chevron" aria-hidden="true"></span>
+                </span>
+                <div class="hint-small">Pick which saved school to use for this launch. Queue profiles use their own saved school.</div>
               </div>
 
               <div class="field span-2">
@@ -2972,6 +3019,20 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
               </div>
             </div>
           </div>
+
+          <div class="card homework-picker-card" id="homework-picker-card">
+            <div class="card-head">
+              <div>
+                <div class="card-title">Homework picker</div>
+                <div class="card-sub">Tick the tasks TurboSparx may open and set their order. Unticked tasks are skipped. New task types appear here after Sparx shows them.</div>
+              </div>
+            </div>
+            <div id="homework-picker-list" class="homework-picker-list"></div>
+            <div class="homework-picker-foot">
+              <span id="homework-picker-status" class="toast" role="status"></span>
+              <button id="btn-save-homework-picker" class="btn-pill btn-dark" type="button">Save homework picker</button>
+            </div>
+          </div>
         </section>
 
         <section id="profiles-page" class="profiles-page">
@@ -2995,10 +3056,22 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
               <div class="profile-create-grid">
                 <div class="field"><label class="label" for="new-profile-name">Profile name</label><input id="new-profile-name" class="input" type="text" maxlength="64" placeholder="e.g. School account" autocomplete="off" required /><div class="field-error" id="err-new-profile-name"></div></div>
                 <div class="field"><label class="label" for="new-profile-school">School name</label><input id="new-profile-school" class="input" type="text" placeholder="School or organisation" autocomplete="organization" required /><div class="field-error" id="err-new-profile-school"></div></div>
+                <div class="field"><label class="label" for="new-profile-schools">More schools (optional, one per line)</label><textarea id="new-profile-schools" class="input" rows="2" placeholder="Second School&#10;Third School" autocomplete="off"></textarea><div class="field-error" id="err-new-profile-schools"></div></div>
                 <div class="field"><label class="label" for="new-profile-login-mode">Login method</label><span class="ts-select-wrap"><select id="new-profile-login-mode" class="input" autocomplete="off"><option value="password">Sparx username and password</option><option value="microsoft">Microsoft sign in</option></select><span class="ts-select-chevron" aria-hidden="true"></span></span><div class="login-mode-note" id="new-profile-login-hint">Use your saved Sparx username and password.</div><div class="field-error" id="err-new-profile-login-mode"></div></div>
                 <div class="field" id="new-profile-username-field"><label class="label" for="new-profile-username">Sparx username</label><input id="new-profile-username" class="input" type="text" placeholder="Username" autocomplete="username" required /><div class="field-error" id="err-new-profile-username"></div></div>
                 <div class="field" id="new-profile-password-field"><label class="label" for="new-profile-password">Sparx password</label><input id="new-profile-password" class="input" type="password" placeholder="Password" autocomplete="new-password" required /><div class="field-error" id="err-new-profile-password"></div></div>
                 <div class="field"><label class="label" for="new-profile-delay">Answer delay (seconds)</label><input id="new-profile-delay" class="input" type="number" min="0" max="60" step="1" value="2" autocomplete="off" required /><div class="field-error" id="err-new-profile-delay"></div></div>
+              </div>
+              <div class="profile-overrides">
+                <div class="styles-head">Profile overrides <span class="model-note">Leave any field empty to follow global settings.</span></div>
+                <div class="profile-create-grid">
+                  <div class="field"><label class="label" for="new-profile-provider">Provider override</label><span class="ts-select-wrap"><select id="new-profile-provider" class="input"><option value="">Use global provider</option><option value="gemini">Google Gemini</option><option value="openai">OpenAI API</option><option value="deepseek">DeepSeek</option></select><span class="ts-select-chevron" aria-hidden="true"></span></span></div>
+                  <div class="field"><label class="label" for="new-profile-model-order">Model order override</label><textarea id="new-profile-model-order" class="input" rows="2" placeholder="provider:model, provider:model — empty follows global"></textarea><div class="hint-small">One provider:model per line or comma-separated. Saved fallback order stays unchanged.</div></div>
+                  <div class="field"><label class="label" for="new-profile-delay-override">Delay override (seconds)</label><input id="new-profile-delay-override" class="input" type="number" min="0" max="60" step="1" placeholder="Use saved profile delay" /></div>
+                  <div class="field"><label class="label" for="new-profile-hud-layout">HUD layout override</label><span class="ts-select-wrap"><select id="new-profile-hud-layout" class="input"><option value="">Use global layout</option><option value="top-wide">Top - Long</option><option value="side-left">Left sidebar</option><option value="side-right">Right sidebar</option><option value="corner">Corner</option></select><span class="ts-select-chevron" aria-hidden="true"></span></span></div>
+                  <div class="field"><label class="label" for="new-profile-browser">Browser override</label><span class="ts-select-wrap"><select id="new-profile-browser" class="input"><option value="">Use global browser</option><option value="auto">Automatic - Windows default</option><option value="edge">Microsoft Edge</option><option value="chrome">Google Chrome</option><option value="firefox">Mozilla Firefox</option><option value="brave">Brave</option><option value="chromium">Playwright Chromium</option></select><span class="ts-select-chevron" aria-hidden="true"></span></span></div>
+                  <div class="field"><label class="label" for="new-profile-study-mode">Study mode override</label><span class="ts-select-wrap"><select id="new-profile-study-mode" class="input"><option value="">Use global study mode</option><option value="true">On</option><option value="false">Off</option></select><span class="ts-select-chevron" aria-hidden="true"></span></span></div>
+                </div>
               </div>
               <div class="profile-create-footer"><span id="profile-create-message" class="toast"></span><button id="btn-create-profile" class="btn-pill btn-dark" type="button" disabled>Create profile</button></div>
             </div>
@@ -3244,6 +3317,22 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
                       <button class="chip-btn" type="button" data-usd="5.00">$5.00</button>
                     </div>
                   </div>
+                  <div class="field">
+                    <label class="label" for="f-currency">Cost currency</label>
+                    <span class="ts-select-wrap">
+                      <select id="f-currency" class="input">
+                        <option value="USD">USD - US dollar ($)</option>
+                        <option value="GBP">GBP - British pound (£)</option>
+                        <option value="EUR">EUR - Euro (€)</option>
+                      </select>
+                      <span class="ts-select-chevron" aria-hidden="true"></span>
+                    </span>
+                  </div>
+                  <div class="field">
+                    <label class="label" for="f-currency-rate">Manual rate (1 USD =)</label>
+                    <input id="f-currency-rate" class="input" type="number" min="0.0001" step="0.0001" placeholder="e.g. 0.79" />
+                    <div id="currency-rate-hint" class="hint-small">Costs show in your chosen currency. USD rate is fixed at 1.</div>
+                  </div>
                 </div>
                 <div class="field cap-action-field">
                   <label class="label" for="f-cap-action">When a cap is reached</label>
@@ -3377,6 +3466,13 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
                       <span class="model-note">Uses the fastest suitable text model for written questions and a vision model when an image is detected.</span>
                     </span>
                     <input id="f-smart-save" type="checkbox" checked />
+                  </label>
+                  <label class="toggle-input-row" for="f-study-mode">
+                    <span>
+                      <b>Study mode</b>
+                      <span class="model-note">Show the answer in the HUD and pause instead of submitting. Enter it yourself, then press Resume.</span>
+                    </span>
+                    <input id="f-study-mode" type="checkbox" />
                   </label>
                 </div>
               </section>
@@ -3582,6 +3678,13 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
       </div><!-- /.page-content -->
     </main>
   </div><!-- /.app-shell -->
+
+  <div id="undo-toast" class="undo-toast" role="status" aria-live="polite" hidden>
+    <span class="undo-toast-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14 4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/></svg></span>
+    <span id="undo-toast-text">Action done</span>
+    <button id="undo-toast-btn" class="undo-toast-btn" type="button">Undo</button>
+    <span class="undo-toast-hint">Ctrl+Z</span>
+  </div>
 
   <!-- Interruptible AI Launch Animation Overlay -->
   <div id="launch-ai-overlay" class="ai-launch-backdrop" role="dialog" aria-modal="true">
@@ -3851,6 +3954,9 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
     modelTierFilter: 'all',
     modelSearch: '',
     preferredBrowser: 'auto',
+    taskPicker: [],
+    pendingRetry: null,
+    runSchool: '',
     asciiFps: 60,
     asciiMouseReactivity: true,
     recentActivity: [],
@@ -4375,13 +4481,7 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
     } catch (e) {}
   }
 
-  (function bindBrandImgCleaner() {
-    const brandImg = document.getElementById('brand-img');
-    if (brandImg) {
-      if (brandImg.complete && brandImg.naturalWidth > 0) cleanBrandLogo(brandImg);
-      else brandImg.addEventListener('load', () => cleanBrandLogo(brandImg));
-    }
-  })();
+  // The bundled app logo keeps its black rounded-square artwork as-is.
 
   // ---------- Transient feedback fade (warnings/guidance fade out, then return to normal) ----------
   const TS_FEEDBACK_HOLD_MS = 5200;
@@ -4485,6 +4585,62 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
     const value = Number(raw);
     return Number.isInteger(value) && value >= 0 && value <= 60 ? value : 2;
   }
+  function profileSchoolListClient(profile) {
+    const out = [];
+    const primary = String((profile && profile.school) || '').trim();
+    if (primary) out.push(primary);
+    const list = Array.isArray(profile && profile.schools) ? profile.schools : [];
+    list.forEach(item => {
+      const name = String(item || '').trim();
+      if (name && !out.some(x => x.toLowerCase() === name.toLowerCase())) out.push(name);
+    });
+    return out;
+  }
+  function parseModelOrderOverride(text) {
+    const seen = new Set();
+    return String(text || '').split(/[\n,]+/).map(s => s.trim()).filter(Boolean).map(spec => {
+      const idx = spec.indexOf(':');
+      if (idx <= 0) return null;
+      const provider = spec.slice(0, idx).trim().toLowerCase();
+      const model = spec.slice(idx + 1).trim();
+      if (!['gemini', 'openai', 'deepseek'].includes(provider) || !model) return null;
+      const key = provider + ':' + model;
+      if (seen.has(key)) return null;
+      seen.add(key);
+      const models = ((state.aiConfig && state.aiConfig.providers && state.aiConfig.providers[provider]) || {}).models || [];
+      const found = models.find(m => m && m.id === model);
+      return {
+        provider, model,
+        name: (found && found.name) ? found.name : model,
+        vision: found && found.vision !== undefined ? Boolean(found.vision) : provider === 'gemini',
+        tier: (found && found.tier) ? found.tier : (provider === 'gemini' ? 'free' : 'paid')
+      };
+    }).filter(Boolean);
+  }
+  function refreshDashboardSchoolSelect(name) {
+    const field = document.getElementById('dashboard-school-field');
+    const sel = document.getElementById('dashboard-school-select');
+    if (!field || !sel) return;
+    const profile = name && state.profiles ? state.profiles[name] : null;
+    const schools = profileSchoolListClient(profile);
+    sel.innerHTML = '';
+    schools.forEach(school => {
+      const opt = document.createElement('option');
+      opt.value = school;
+      opt.textContent = school;
+      sel.appendChild(opt);
+    });
+    if (schools.length > 1) {
+      field.hidden = false;
+      const wanted = schools.includes(state.runSchool) ? state.runSchool : schools[0];
+      sel.value = wanted;
+      state.runSchool = wanted;
+    } else {
+      field.hidden = true;
+      state.runSchool = schools[0] || '';
+      if (schools[0]) sel.value = schools[0];
+    }
+  }
 
   function updateDashboardProfileMeta(name) {
     const meta = document.getElementById('f-profile-meta');
@@ -4494,9 +4650,16 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
       meta.textContent = 'No saved profile selected';
       return;
     }
-    const school = String(profile.school || '').trim() || 'No school saved';
+    const schools = profileSchoolListClient(profile);
+    const school = schools[0] || 'No school saved';
     const username = profileLoginLabel(profile);
+    const overrides = profile.overrides || {};
     meta.textContent = school + ' / ' + username + ' / ' + profileDelaySeconds(profile) + 's delay';
+    const extras = [];
+    if (schools.length > 1) extras.push(schools.length + ' schools');
+    if (overrides.provider) extras.push('provider: ' + overrides.provider);
+    if (overrides.study_mode === true) extras.push('Study mode');
+    if (extras.length) meta.textContent += ' / ' + extras.join(' / ');
   }
 
   function setQueueMessage(msg, isErr) {
@@ -5307,6 +5470,45 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
     refreshDashboardValidation();
   }
 
+  function currencyMeta() {
+    const u = state.usage || {};
+    const code = ['USD', 'GBP', 'EUR'].includes(String(u.currency || '').toUpperCase())
+      ? String(u.currency).toUpperCase() : 'USD';
+    const fallback = code === 'GBP' ? 0.79 : code === 'EUR' ? 0.92 : 1;
+    const rateNum = Number(u.currency_rate);
+    const rate = code === 'USD' ? 1 : (Number.isFinite(rateNum) && rateNum > 0 ? rateNum : fallback);
+    const symbol = code === 'GBP' ? '£' : code === 'EUR' ? '€' : '$';
+    return { code, rate, symbol };
+  }
+  function formatMoney(usd, digits = 4) {
+    const meta = currencyMeta();
+    return meta.symbol + (Number(usd || 0) * meta.rate).toFixed(digits);
+  }
+  function defaultRateForCurrency(code) {
+    if (code === 'GBP') return 0.79;
+    if (code === 'EUR') return 0.92;
+    return 1;
+  }
+  function refreshCurrencyRateField(resetToDefault) {
+    const sel = document.getElementById('f-currency');
+    const rateInput = document.getElementById('f-currency-rate');
+    const hint = document.getElementById('currency-rate-hint');
+    if (!sel || !rateInput) return;
+    const code = sel.value || 'USD';
+    if (resetToDefault) rateInput.value = String(defaultRateForCurrency(code));
+    if (code === 'USD') {
+      rateInput.value = '1';
+      rateInput.disabled = true;
+    } else {
+      rateInput.disabled = false;
+      if (!rateInput.value || Number(rateInput.value) <= 0) rateInput.value = String(defaultRateForCurrency(code));
+    }
+    if (hint) {
+      hint.textContent = code === 'USD'
+        ? 'USD uses $ and a fixed rate of 1.'
+        : ('1 USD = ' + rateInput.value + ' ' + code + ' (manual rate). Costs show in ' + code + '.');
+    }
+  }
   function refreshUsageUI() {
     const u = state.usage || {};
     const ls = u.last_session || {};
@@ -5326,8 +5528,8 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
     document.getElementById('u-calls').innerText = calls + ' API call' + (calls === 1 ? '' : 's');
     document.getElementById('u-tokens').innerText = totalTok.toLocaleString();
     document.getElementById('u-inout').innerText = inTok.toLocaleString() + ' in / ' + outTok.toLocaleString() + ' out';
-    document.getElementById('u-cost').innerText = '$' + costUsd.toFixed(4);
-    document.getElementById('u-lifetime').innerText = 'Lifetime: $' + ltCost.toFixed(4);
+    document.getElementById('u-cost').innerText = formatMoney(costUsd);
+    document.getElementById('u-lifetime').innerText = 'Lifetime: ' + formatMoney(ltCost);
     document.getElementById('u-crop').innerText = cropSamples > 0 ? ('~' + cropSavedAvg + '%') : '--';
     renderUsagePage();
 
@@ -5341,7 +5543,7 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
     }
     if (usdCap > 0) {
       pct = Math.max(pct, Math.min(100, (costUsd / usdCap) * 100));
-      capParts.push(`$${costUsd.toFixed(4)} / $${usdCap.toFixed(2)}`);
+      capParts.push(`${formatMoney(costUsd)} / ${formatMoney(usdCap, 2)}`);
     }
     document.getElementById('u-cap-label').innerText = capParts.length ? capParts.join(' • ') : 'No cap configured (unlimited)';
     document.getElementById('u-cap-pct').innerText = Math.round(pct) + '%';
@@ -5402,6 +5604,8 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
     refreshApiKeyBadge();
     refreshModelsAutomatically();
     document.getElementById('f-smart-save').checked = !state.aiConfig || state.aiConfig.smart_save !== false;
+    const studyToggle = document.getElementById('f-study-mode');
+    if (studyToggle) studyToggle.checked = Boolean(state.aiConfig && state.aiConfig.study_mode);
     document.getElementById('f-layout').value = normalizeHudLayout((state.aiConfig && state.aiConfig.layout) || 'corner');
     document.getElementById('f-browser').value = state.preferredBrowser || 'auto';
     document.getElementById('f-ascii-fps').value = String(normaliseAsciiFps(state.asciiFps));
@@ -5409,6 +5613,11 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
     const u = state.usage || {};
     document.getElementById('f-token-cap').value = u.token_cap || 0;
     document.getElementById('f-spend-cap').value = u.spending_cap_usd || 0;
+    const currencySel = document.getElementById('f-currency');
+    const currencyRateInput = document.getElementById('f-currency-rate');
+    if (currencySel) currencySel.value = currencyMeta().code;
+    if (currencyRateInput) currencyRateInput.value = String(currencyMeta().rate);
+    refreshCurrencyRateField(false);
     document.getElementById('f-cap-action').value = u.cap_action || 'pause';
     refreshUsageUI();
     renderUpdateUI();
@@ -6023,6 +6232,8 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
     updateDashboardProfileMeta(name);
     selectModel(p.model || ((state.aiConfig.model_order[0] && state.aiConfig.model_order[0].provider + ':' + state.aiConfig.model_order[0].model) || ''));
     renderModelOrder();
+    state.runSchool = '';
+    refreshDashboardSchoolSelect(name);
     setResumeToggle(Boolean(p.resume));
     refreshResumeSub(name);
     setBookworkToggle(p.track_bookwork !== undefined ? Boolean(p.track_bookwork) : true);
@@ -6038,6 +6249,8 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
     updateDashboardProfileMeta('');
     selectModel((state.aiConfig.model_order[0] && state.aiConfig.model_order[0].provider + ':' + state.aiConfig.model_order[0].model) || '');
     renderModelOrder();
+    state.runSchool = '';
+    refreshDashboardSchoolSelect('');
     setResumeToggle(false);
     refreshResumeSub('');
     setBookworkToggle(true);
@@ -6278,6 +6491,17 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
       const errEl = document.getElementById(field.err);
       if (errEl) errEl.textContent = '';
     });
+    const overrides = (profile && profile.overrides) || {};
+    const setOverrideValue = (id, value) => { const el = document.getElementById(id); if (el) el.value = value; };
+    setOverrideValue('new-profile-provider', overrides.provider || '');
+    setOverrideValue('new-profile-model-order', Array.isArray(overrides.model_order) ? overrides.model_order.map(m => (m.provider || 'gemini') + ':' + m.model).join(', ') : '');
+    setOverrideValue('new-profile-delay-override', (overrides.delay_sec !== undefined && overrides.delay_sec !== null) ? String(overrides.delay_sec) : '');
+    setOverrideValue('new-profile-hud-layout', overrides.hud_layout || '');
+    setOverrideValue('new-profile-browser', overrides.browser || '');
+    setOverrideValue('new-profile-study-mode', typeof overrides.study_mode === 'boolean' ? String(overrides.study_mode) : '');
+    const extraSchools = profile ? profileSchoolListClient(profile).filter(s => s.toLowerCase() !== String(profile.school || '').toLowerCase()) : [];
+    const moreSchoolsEl = document.getElementById('new-profile-schools');
+    if (moreSchoolsEl) moreSchoolsEl.value = extraSchools.join('\n');
     document.getElementById('new-profile-password').type = editing ? 'text' : 'password';
     const loginSelect = document.getElementById('new-profile-login-mode');
     if (loginSelect) {
@@ -6309,6 +6533,10 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
       }
       const errEl = document.getElementById(field.err);
       if (errEl) errEl.textContent = '';
+    });
+    ['new-profile-schools', 'new-profile-provider', 'new-profile-model-order', 'new-profile-delay-override', 'new-profile-hud-layout', 'new-profile-browser', 'new-profile-study-mode'].forEach(id => {
+      const el = document.getElementById(id);
+      if (el) { el.value = ''; resetFieldInvalid(el); }
     });
     const password = document.getElementById('new-profile-password');
     if (password) password.type = 'password';
@@ -6343,17 +6571,49 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
     const delaySec = Number(delayRaw);
     const firstRun = state.firstRunProfileRequired;
     const firstModel = (state.aiConfig.model_order[0] && state.aiConfig.model_order[0].provider + ':' + state.aiConfig.model_order[0].model) || '';
+    const primarySchool = document.getElementById('new-profile-school').value.trim();
+    const extraSchools = (document.getElementById('new-profile-schools').value || '').split(/\r?\n/).map(s => s.trim()).filter(Boolean);
+    const schools = [primarySchool].concat(extraSchools.filter(s => s.toLowerCase() !== primarySchool.toLowerCase()));
+    const modelOrderRaw = (document.getElementById('new-profile-model-order').value || '').trim();
+    const modelOrderOverride = parseModelOrderOverride(modelOrderRaw);
+    if (modelOrderRaw && !modelOrderOverride.length) {
+      setFeedbackMessage(message, 'Model order override needs entries like gemini:gemini-2.5-flash-lite. Leave it empty to follow global settings.', 'toast err', { resetText: '', resetClass: 'toast' });
+      return;
+    }
+    const delayOverrideRaw = (document.getElementById('new-profile-delay-override').value || '').trim();
+    if (delayOverrideRaw) {
+      const delayOverrideNum = Number(delayOverrideRaw);
+      if (!Number.isInteger(delayOverrideNum) || delayOverrideNum < 0 || delayOverrideNum > 60) {
+        setFeedbackMessage(message, 'Delay override must be a whole number from 0 to 60 seconds.', 'toast err', { resetText: '', resetClass: 'toast' });
+        return;
+      }
+    }
+    const overrides = {};
+    const overrideProvider = document.getElementById('new-profile-provider').value || '';
+    if (overrideProvider) overrides.provider = overrideProvider;
+    if (modelOrderOverride.length) overrides.model_order = modelOrderOverride;
+    if (delayOverrideRaw) overrides.delay_sec = Number(delayOverrideRaw);
+    const overrideLayout = document.getElementById('new-profile-hud-layout').value || '';
+    if (overrideLayout) overrides.hud_layout = overrideLayout;
+    const overrideBrowser = document.getElementById('new-profile-browser').value || '';
+    if (overrideBrowser) overrides.browser = overrideBrowser;
+    const overrideStudy = document.getElementById('new-profile-study-mode').value || '';
+    if (overrideStudy !== '') overrides.study_mode = overrideStudy === 'true';
     const payload = editingName ? {
       original_name: editingName,
       profile_name: name,
-      school: document.getElementById('new-profile-school').value.trim(),
+      school: primarySchool,
+      schools,
+      overrides,
       username: document.getElementById('new-profile-username').value.trim(),
       password: document.getElementById('new-profile-password').value,
       login_mode: createLoginMode(),
       delay_sec: delaySec
     } : {
       profile_name: name,
-      school: document.getElementById('new-profile-school').value.trim(),
+      school: primarySchool,
+      schools,
+      overrides,
       username: document.getElementById('new-profile-username').value.trim(),
       password: document.getElementById('new-profile-password').value,
       login_mode: createLoginMode(),
@@ -6404,6 +6664,123 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
       if (!saved) refreshCreateValidation(true);
     }
   }
+
+  let undoToastState = null;
+  function hideUndoToast() {
+    const el = document.getElementById('undo-toast');
+    if (undoToastState && undoToastState.timer) clearTimeout(undoToastState.timer);
+    undoToastState = null;
+    if (el) {
+      el.classList.remove('show');
+      el.hidden = true;
+    }
+  }
+  function showUndoToast(message, onUndo, seconds) {
+    const el = document.getElementById('undo-toast');
+    const text = document.getElementById('undo-toast-text');
+    if (!el || !text) return;
+    if (undoToastState && undoToastState.timer) clearTimeout(undoToastState.timer);
+    const secs = Math.max(1, Number(seconds) || 5);
+    undoToastState = {
+      onUndo,
+      timer: window.setTimeout(() => hideUndoToast(), secs * 1000)
+    };
+    text.textContent = message || 'Action done';
+    el.hidden = false;
+    requestAnimationFrame(() => el.classList.add('show'));
+  }
+  async function runUndoToast() {
+    if (!undoToastState) return;
+    const onUndo = undoToastState.onUndo;
+    hideUndoToast();
+    if (typeof onUndo !== 'function') return;
+    try {
+      await onUndo();
+    } catch (err) {
+      setToast((err && err.message) || 'Could not undo.', true);
+    }
+  }
+  async function performServerUndo(token) {
+    if (!token) return;
+    const res = await fetch('/api/undo', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ token })
+    });
+    const data = await res.json().catch(() => null);
+    if (!res.ok || !data || !data.ok) throw new Error((data && data.error) || 'Could not undo.');
+    if (data.kind === 'profile-delete') {
+      state.profiles = data.profiles || {};
+      if (data.sessions) state.sessions = data.sessions;
+      if (Array.isArray(data.queue)) state.queue = data.queue.slice();
+      if (data.queue_enabled !== undefined) state.queueEnabled = Boolean(data.queue_enabled);
+      if (data.queue_progress) state.queueProgress = normaliseQueueProgress(data.queue_progress);
+      sanitiseQueue();
+      const active = data.active_profile || '';
+      if (active && state.profiles[active]) {
+        loadFormFromProfile(active);
+      } else {
+        const first = Object.keys(state.profiles)[0];
+        if (first) loadFormFromProfile(first);
+        else clearForm();
+      }
+      renderProfilesPage();
+      refreshDashboardValidation();
+      setToast('Profile restored');
+    } else if (data.kind === 'usage-reset') {
+      if (data.usage) { state.usage = data.usage; refreshUsageUI(); }
+      setSettingsToast('Usage restored');
+      setToast('Usage restored');
+    } else if (data.kind === 'clear-cache') {
+      setToast('Clear cache cancelled');
+      setSettingsToast('Clear cache cancelled');
+    }
+  }
+  const undoToastBtn = document.getElementById('undo-toast-btn');
+  if (undoToastBtn) undoToastBtn.addEventListener('click', runUndoToast);
+  window.addEventListener('keydown', (event) => {
+    if (!undoToastState) return;
+    if (!(event.ctrlKey || event.metaKey) || event.shiftKey || event.altKey) return;
+    if (String(event.key || '').toLowerCase() !== 'z') return;
+    const target = event.target || {};
+    const tag = String(target.tagName || '').toLowerCase();
+    if (tag === 'input' || tag === 'textarea' || tag === 'select' || target.isContentEditable) return;
+    event.preventDefault();
+    runUndoToast();
+  });
+
+  function updateOfflineBanner() {
+    const banner = document.getElementById('offline-banner');
+    const offline = typeof navigator !== 'undefined' && navigator.onLine === false;
+    if (banner) banner.hidden = !offline;
+    document.body.classList.toggle('is-offline', offline);
+  }
+  let onlineRetryTimer = 0;
+  async function retryAfterReconnect() {
+    if (onlineRetryTimer) clearTimeout(onlineRetryTimer);
+    updateOfflineBanner();
+    if (navigator.onLine === false) return;
+    try {
+      if (typeof refreshUpdateState === 'function') await refreshUpdateState();
+    } catch (e) {}
+    try {
+      const res = await fetch('/api/state');
+      if (res.ok) {
+        const data = await res.json();
+        if (data) {
+          if (data.usage) state.usage = data.usage;
+          if (data.update) state.update = Object.assign({}, state.update || {}, data.update);
+          state.pendingRetry = data.pending_retry || state.pendingRetry;
+          refreshUsageUI();
+          renderUpdateUI();
+          setToast('Back online');
+        }
+      }
+    } catch (e) {
+      onlineRetryTimer = window.setTimeout(() => retryAfterReconnect(), 5000);
+    }
+  }
+  window.addEventListener('offline', updateOfflineBanner);
+  window.addEventListener('online', retryAfterReconnect);
 
   function relativeAge(value) {
     const ms = Date.now() - new Date(value).getTime();
@@ -6500,6 +6877,15 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
     preview.textContent = previewText;
     preview.title = previewText;
     open.appendChild(preview);
+    const attempts = Array.isArray(item.attempts) ? item.attempts : [];
+    if (attempts.length) {
+      const attemptLine = document.createElement('span');
+      attemptLine.className = 'activity-attempt-line';
+      const rejected = attempts.filter(a => a && a.result === 'rejected').length;
+      const accepted = attempts.filter(a => a && a.result === 'accepted').length;
+      attemptLine.textContent = attempts.length + ' answer attempt' + (attempts.length === 1 ? '' : 's') + '  ·  ' + rejected + ' rejected  ·  ' + accepted + ' accepted';
+      open.appendChild(attemptLine);
+    }
     open.addEventListener('click', () => openActivityDetails(item));
     card.appendChild(open);
     card.appendChild(activityDownloadButtons(item));
@@ -6572,7 +6958,9 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
       if (!matchesDateRange(item.created_at, from, to)) return false;
       const modelLabel = String(item.model || '').split(':').slice(-1)[0];
       const bookworkText = (item.bookwork || []).map(x => ((x && x.code) || '') + ' ' + ((x && x.answer) || '')).join(' ');
-      return matchesSearchQuery(q, [item.profile || 'Default profile', item.solved || 0, modelLabel, item.model || '', bookworkText]);
+      const attemptsText = (Array.isArray(item.attempts) ? item.attempts : [])
+        .map(a => [a && a.model, a && a.answer, a && a.result, a && a.feedback, a && a.question].filter(Boolean).join(' ')).join(' ');
+      return matchesSearchQuery(q, [item.profile || 'Default profile', item.solved || 0, modelLabel, item.model || '', bookworkText, attemptsText]);
     });
     if (!items.length) { row.innerHTML = '<div class="activity-empty">No sessions match these filters.</div>'; return; }
     const groups = [];
@@ -6641,6 +7029,103 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
     timeLine.className = 'activity-modal-meta activity-modal-time';
     timeLine.textContent = `Time taken to complete: ${formatDuration(item.duration_sec)}`;
     section.appendChild(timeLine);
+
+    const attempts = Array.isArray(item.attempts) ? item.attempts : [];
+    const attemptLabel = document.createElement('div');
+    attemptLabel.className = 'activity-modal-label';
+    attemptLabel.textContent = 'Answer attempts';
+    section.appendChild(attemptLabel);
+    if (attempts.length) {
+      const attemptWrap = document.createElement('div');
+      attemptWrap.className = 'activity-attempts';
+      attempts.forEach(attempt => {
+        if (!attempt || typeof attempt !== 'object') return;
+        const attemptRow = document.createElement('div');
+        attemptRow.className = 'activity-attempt-row';
+        const top = document.createElement('div');
+        top.className = 'activity-attempt-top';
+        const badge = document.createElement('span');
+        badge.className = 'activity-attempt-badge' + (attempt.result === 'rejected' ? ' is-rejected' : (attempt.result === 'accepted' ? ' is-accepted' : ''));
+        const passLabel = attempt.pass === 'check_again' ? 'check again' : (attempt.pass === 'retry' ? 'retry with' : 'first try');
+        badge.textContent = (attempt.result || 'try') + ' · ' + passLabel;
+        const codeSpan = document.createElement('span');
+        codeSpan.textContent = attempt.code || '';
+        const modelSpan = document.createElement('span');
+        modelSpan.textContent = String(attempt.model || '').split(':').slice(-1)[0] || 'model unknown';
+        const answerSpan = document.createElement('span');
+        answerSpan.textContent = 'Answer: ' + (attempt.answer || '(none)');
+        top.append(badge, codeSpan, modelSpan, answerSpan);
+        attemptRow.appendChild(top);
+        if (attempt.feedback) {
+          const fb = document.createElement('div');
+          fb.className = 'activity-attempt-feedback';
+          fb.textContent = 'Sparx feedback: ' + attempt.feedback;
+          attemptRow.appendChild(fb);
+        }
+        if (attempt.question) {
+          const qLine = document.createElement('div');
+          qLine.className = 'activity-attempt-feedback';
+          qLine.textContent = 'Question: ' + attempt.question;
+          attemptRow.appendChild(qLine);
+        }
+        attemptWrap.appendChild(attemptRow);
+      });
+      section.appendChild(attemptWrap);
+    } else {
+      const emptyAttempts = document.createElement('div');
+      emptyAttempts.className = 'activity-modal-meta';
+      emptyAttempts.textContent = 'No answer attempts recorded for this session.';
+      section.appendChild(emptyAttempts);
+    }
+
+    const retryTarget = attempts.slice().reverse().find(a => a && (a.result === 'rejected' || a.result === 'shown')) || attempts[attempts.length - 1];
+    if (retryTarget) {
+      const retryRow = document.createElement('div');
+      retryRow.className = 'activity-retry-row';
+      const retrySelect = document.createElement('select');
+      retrySelect.className = 'input';
+      retrySelect.setAttribute('aria-label', 'Model for retry');
+      const autoOpt = document.createElement('option');
+      autoOpt.value = 'auto';
+      autoOpt.textContent = 'Pick another model...';
+      retrySelect.appendChild(autoOpt);
+      ((state.aiConfig && state.aiConfig.model_order) || []).forEach(entry => {
+        if (!entry || !entry.provider || !entry.model) return;
+        const opt = document.createElement('option');
+        opt.value = entry.provider + ':' + entry.model;
+        opt.textContent = entry.provider + ':' + entry.model;
+        retrySelect.appendChild(opt);
+      });
+      const retryBtn = document.createElement('button');
+      retryBtn.type = 'button';
+      retryBtn.className = 'btn-pill btn-soft';
+      retryBtn.textContent = 'Retry with…';
+      retryBtn.title = 'Use this model for this one question on the next run. The saved fallback order stays the same.';
+      retryBtn.addEventListener('click', async () => {
+        retryBtn.disabled = true;
+        try {
+          const res = await fetch('/api/retry_question', {
+            method: 'POST', headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              model: retrySelect.value || 'auto',
+              profile: item.profile || '',
+              code: retryTarget.code || '',
+              question: retryTarget.question || ''
+            })
+          });
+          const data = await res.json();
+          if (!data.ok) throw new Error(data.error || 'Could not queue the retry.');
+          state.pendingRetry = data.pending_retry || null;
+          setToast('Retry with ' + ((retrySelect.value && retrySelect.value !== 'auto') ? retrySelect.value : 'the next best model') + ' queued for the next ' + (item.profile || 'session') + ' run. Saved fallback order unchanged.');
+        } catch (err) {
+          setToast((err && err.message) || 'Could not queue the retry.', true);
+        } finally {
+          retryBtn.disabled = false;
+        }
+      });
+      retryRow.append(retrySelect, retryBtn);
+      section.appendChild(retryRow);
+    }
     if (showLogs) {
       const logLabel = document.createElement('div');
       logLabel.className = 'activity-modal-label';
@@ -6727,13 +7212,19 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
       refreshResumeSub(state.active_profile);
     }
     renderProfilesPage();
-    setToast('Deleted "' + name + '"');
+    const undo = data.undo || null;
+    if (undo && undo.token) showUndoToast('Deleted "' + name + '"', () => performServerUndo(undo.token), undo.seconds || 5);
+    else setToast('Deleted "' + name + '"');
   }
 
   function gatherPayload() {
     const keyVal = (state.savedApiKey || '').trim();
+    const activeProfile = state.profiles && state.profiles[state.active_profile] ? state.profiles[state.active_profile] : {};
+    const schoolsForActive = profileSchoolListClient(activeProfile);
+    const chosenSchool = schoolsForActive.includes(state.runSchool) ? state.runSchool : (schoolsForActive[0] || '');
     return {
       profile_name: state.active_profile || '',
+      school: chosenSchool,
       api_key: keyVal,
       model: state.selectedModel,
       model_order: state.aiConfig.model_order,
@@ -6765,6 +7256,106 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
       document.getElementById('f-spend-cap').value = btn.getAttribute('data-usd');
     });
   });
+  const currencySelectEl = document.getElementById('f-currency');
+  if (currencySelectEl) currencySelectEl.addEventListener('change', () => refreshCurrencyRateField(true));
+  const currencyRateEl = document.getElementById('f-currency-rate');
+  if (currencyRateEl) currencyRateEl.addEventListener('input', () => refreshCurrencyRateField(false));
+
+  function normaliseTaskPickerClient(raw) {
+    const defaults = [
+      { id: 'homework', label: 'Homework', enabled: true },
+      { id: 'revision', label: 'Revision', enabled: true },
+      { id: 'times_tables', label: 'Times tables', enabled: true },
+      { id: 'flashcards', label: 'Flashcards', enabled: true }
+    ];
+    const list = Array.isArray(raw) ? raw : [];
+    const out = [], seen = new Set();
+    list.forEach(item => {
+      if (!item || typeof item !== 'object') return;
+      const id = String(item.id || '').trim();
+      if (!id || seen.has(id)) return;
+      seen.add(id);
+      out.push({ id, label: String(item.label || id), enabled: item.enabled !== false });
+    });
+    defaults.forEach(d => {
+      if (!out.some(x => x.id === d.id || x.label.toLowerCase() === d.label.toLowerCase())) out.push(Object.assign({}, d));
+    });
+    return out.length ? out : defaults.slice();
+  }
+  function setHomeworkPickerStatus(message, isError) {
+    const el = document.getElementById('homework-picker-status');
+    if (!el) return;
+    el.textContent = message || '';
+    el.className = 'toast' + (isError ? ' err' : '');
+  }
+  function renderHomeworkPicker() {
+    const list = document.getElementById('homework-picker-list');
+    if (!list) return;
+    state.taskPicker = normaliseTaskPickerClient(state.taskPicker);
+    list.innerHTML = '';
+    state.taskPicker.forEach((item, index) => {
+      const row = document.createElement('div');
+      row.className = 'homework-picker-row';
+      const label = document.createElement('label');
+      const cb = document.createElement('input');
+      cb.type = 'checkbox';
+      cb.checked = item.enabled !== false;
+      cb.addEventListener('change', () => {
+        item.enabled = cb.checked;
+        setHomeworkPickerStatus('Unsaved changes. Click Save homework picker.');
+      });
+      const text = document.createElement('span');
+      text.textContent = item.label;
+      label.append(cb, text);
+      const order = document.createElement('div');
+      order.className = 'homework-picker-order';
+      const up = document.createElement('button');
+      up.type = 'button'; up.textContent = '↑'; up.title = 'Move up'; up.setAttribute('aria-label', 'Move ' + item.label + ' up');
+      up.disabled = index === 0;
+      up.addEventListener('click', () => {
+        if (index <= 0) return;
+        const [moved] = state.taskPicker.splice(index, 1);
+        state.taskPicker.splice(index - 1, 0, moved);
+        renderHomeworkPicker();
+        setHomeworkPickerStatus('Unsaved changes. Click Save homework picker.');
+      });
+      const down = document.createElement('button');
+      down.type = 'button'; down.textContent = '↓'; down.title = 'Move down'; down.setAttribute('aria-label', 'Move ' + item.label + ' down');
+      down.disabled = index === state.taskPicker.length - 1;
+      down.addEventListener('click', () => {
+        if (index >= state.taskPicker.length - 1) return;
+        const [moved] = state.taskPicker.splice(index, 1);
+        state.taskPicker.splice(index + 1, 0, moved);
+        renderHomeworkPicker();
+        setHomeworkPickerStatus('Unsaved changes. Click Save homework picker.');
+      });
+      order.append(up, down);
+      row.append(label, order);
+      list.appendChild(row);
+    });
+  }
+  async function saveHomeworkPicker() {
+    const btn = document.getElementById('btn-save-homework-picker');
+    if (btn) btn.disabled = true;
+    setHomeworkPickerStatus('Saving homework picker...');
+    try {
+      const res = await fetch('/api/save_task_picker', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ task_picker: normaliseTaskPickerClient(state.taskPicker) })
+      });
+      const data = await res.json();
+      if (!data.ok) throw new Error(data.error || 'Could not save homework picker.');
+      state.taskPicker = normaliseTaskPickerClient(data.task_picker);
+      renderHomeworkPicker();
+      setHomeworkPickerStatus('Homework picker saved');
+    } catch (err) {
+      setHomeworkPickerStatus((err && err.message) || 'Could not save homework picker.', true);
+    } finally {
+      if (btn) btn.disabled = false;
+    }
+  }
+  const savePickerBtn = document.getElementById('btn-save-homework-picker');
+  if (savePickerBtn) savePickerBtn.addEventListener('click', saveHomeworkPicker);
 
   document.getElementById('btn-toggle-key').addEventListener('click', () => {
     const input = document.getElementById('f-apikey');
@@ -6810,6 +7401,7 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
     const data = await res.json();
     if (data.usage) { state.usage = data.usage; refreshUsageUI(); }
     setSettingsToast('Session usage reset');
+    if (data.undo && data.undo.token) showUndoToast('Session usage reset', () => performServerUndo(data.undo.token), data.undo.seconds || 5);
   });
 
   document.getElementById('btn-reset-all-usage').addEventListener('click', async () => {
@@ -6820,6 +7412,7 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
     const data = await res.json();
     if (data.usage) { state.usage = data.usage; refreshUsageUI(); }
     setSettingsToast('All usage statistics reset');
+    if (data.undo && data.undo.token) showUndoToast('All usage statistics reset', () => performServerUndo(data.undo.token), data.undo.seconds || 5);
   });
 
   window.addEventListener('keydown', (e) => {
@@ -6893,15 +7486,25 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
       const aiRes = await fetch('/api/save_ai_config', { method:'POST', headers:{'Content-Type':'application/json'},
         body:JSON.stringify({ provider, api_key:typedKey, model_order:state.aiConfig.model_order,
           smart_save:document.getElementById('f-smart-save').checked, layout:document.getElementById('f-layout').value,
-          gemini_plan: geminiPlan }) });
+          gemini_plan: geminiPlan, study_mode: Boolean(document.getElementById('f-study-mode')?.checked) }) });
       const aiData = await aiRes.json().catch(() => null);
       if (!aiRes.ok || !aiData || !aiData.ok) {
         setSettingsToast((aiData && aiData.error) || 'Could not save provider settings', true);
         return;
       }
       if (aiData.ai_config) state.aiConfig = aiData.ai_config;
+      const currencyCode = (document.getElementById('f-currency')?.value || 'USD').toUpperCase();
+      let currencyRate = 1;
+      if (currencyCode !== 'USD') {
+        currencyRate = Number(document.getElementById('f-currency-rate')?.value || '');
+        if (!Number.isFinite(currencyRate) || currencyRate <= 0) {
+          setSettingsToast('Enter a manual rate greater than 0 for ' + currencyCode + '.', true);
+          return;
+        }
+      }
       const res = await fetch('/api/save_settings', { method:'POST', headers:{'Content-Type':'application/json'},
         body:JSON.stringify({ token_cap:tokenCap, spending_cap_usd:spendCap, cap_action:capAction,
+          currency: currencyCode, currency_rate: currencyRate,
           preferred_browser:state.preferredBrowser,
           ascii_fps:asciiFps,
           ascii_mouse_reactivity:Boolean(document.getElementById('f-ascii-mouse-reactivity')?.checked),
@@ -7135,9 +7738,17 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
       remove.textContent = 'Remove';
       remove.addEventListener('click', () => {
         if (!Array.isArray(state.schedules)) return;
-        state.schedules.splice(index, 1);
+        const removed = state.schedules.splice(index, 1)[0];
         renderSchedules();
         setScheduleStatus('Unsaved changes. Click Save schedules.');
+        if (removed) {
+          showUndoToast('Schedule removed', () => {
+            if (!Array.isArray(state.schedules)) state.schedules = [];
+            state.schedules.splice(Math.min(index, state.schedules.length), 0, removed);
+            renderSchedules();
+            setScheduleStatus('Schedule restored. Click Save schedules.');
+          }, 5);
+        }
       });
       actions.append(toggleLabel, remove);
       row.append(main, actions);
@@ -7546,6 +8157,8 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
   document.getElementById('activity-modal').addEventListener('click', e => { if (e.target.id === 'activity-modal') e.currentTarget.classList.remove('open'); });
 
 
+  const dashSchoolSel = document.getElementById('dashboard-school-select');
+  if (dashSchoolSel) dashSchoolSel.addEventListener('change', () => { state.runSchool = dashSchoolSel.value || ''; });
   document.getElementById('resume-row').addEventListener('click', () => setResumeToggle(!state.resume));
   document.getElementById('bookwork-row').addEventListener('click', () => setBookworkToggle(!state.trackBookwork));
   document.getElementById('queue-mode-row').addEventListener('click', () => setQueueMode(!state.queueEnabled, true));
@@ -8540,6 +9153,25 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
       });
       const data = await res.json();
       if (!res.ok || !data || !data.ok) throw new Error((data && data.error) || 'The action could not be started.');
+      if (maintState.kind === 'clear-cache') {
+        maintState.running = false;
+        document.getElementById('maint-modal').classList.remove('open');
+        const undo = data.undo || {};
+        const seconds = Number(undo.seconds) > 0 ? Number(undo.seconds) : 5;
+        showUndoToast('Clearing downloads & cache in ' + seconds + 's', () => performServerUndo(undo.token), seconds);
+        window.setTimeout(async () => {
+          try {
+            const stateRes = await fetch('/api/state');
+            if (!stateRes.ok) return;
+            const latest = await stateRes.json();
+            if (latest && latest.clear_cache && latest.clear_cache.error) {
+              setToast(latest.clear_cache.error, true);
+              setSettingsToast(latest.clear_cache.error, true);
+            }
+          } catch (e) {}
+        }, (seconds + 1) * 1000);
+        return;
+      }
       document.getElementById('maint-actions-row').hidden = true;
       document.getElementById('maint-confirm-wrap').hidden = true;
       document.getElementById('maint-desc').textContent = '';
@@ -8675,10 +9307,14 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
   });
 
   async function init() {
+    updateOfflineBanner();
     const res = await fetch('/api/state');
     const data = await res.json();
     if (data.has_app_image) document.getElementById('brand-img').src = '/image.png';
     state.profiles = data.profiles || {};
+    state.taskPicker = normaliseTaskPickerClient(data.task_picker);
+    state.pendingRetry = data.pending_retry || null;
+    renderHomeworkPicker();
     state.active_profile = data.active_profile || '';
     state.firstRunProfileRequired = !Object.keys(state.profiles).length;
     state.onboardingComplete = data.onboarding_complete !== false;

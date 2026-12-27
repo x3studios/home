@@ -1,0 +1,26 @@
+{
+  "version": "__VERSION__",
+  "description": "Automatic Sparx Maths homework assistant with AI for Windows.",
+  "homepage": "https://x3studios.github.io/home/",
+  "license": "MIT",
+  "url": "https://github.com/x3studios/home/releases/download/__TAG__/TurboSparx-__TAG__.zip",
+  "hash": "__SHA256__",
+  "bin": [
+    [
+      "run.bat",
+      "turbosparx"
+    ]
+  ],
+  "shortcuts": [
+    [
+      "run.bat",
+      "TurboSparx"
+    ]
+  ],
+  "checkver": {
+    "github": "https://github.com/x3studios/home"
+  },
+  "autoupdate": {
+    "url": "https://github.com/x3studios/home/releases/download/v$version/TurboSparx-v$version.zip"
+  }
+}

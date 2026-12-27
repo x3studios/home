@@ -88,7 +88,9 @@ HUD_SCRIPT = r"""
       #turbosparx-hud[data-layout="top-wide"] #ts-action { grid-column:2; grid-row:1; min-width:0; margin:0 !important; }
       #turbosparx-hud[data-layout="top-wide"] #ts-stat-grid { grid-column:3; grid-row:1; margin:0 !important; }
       #turbosparx-hud[data-layout="top-wide"] #ts-skel-wrap,
-      #turbosparx-hud[data-layout="top-wide"] #ts-cap-row { grid-column:2 / 4; margin:2px 0 0 !important; }
+      #turbosparx-hud[data-layout="top-wide"] #ts-cap-row,
+      #turbosparx-hud[data-layout="top-wide"] #ts-queue-card,
+      #turbosparx-hud[data-layout="top-wide"] #ts-study-card { grid-column:2 / 4; margin:2px 0 0 !important; }
       #turbosparx-hud[data-layout="top-wide"] #ts-footer {
         grid-column:1 / -1; margin-top:5px; padding-top:9px; border-top:1px solid #2a2a2a;
       }
@@ -178,6 +180,17 @@ HUD_SCRIPT = r"""
       }
       #turbosparx-hud #ts-credits { font-size:14px !important; }
       #turbosparx-hud #ts-footer { gap:8px !important; flex-wrap:wrap !important; }
+      #turbosparx-hud #ts-queue-card .ts-info-row { padding:3px 0; border-bottom:0; }
+      #turbosparx-hud #ts-retry-row { display:flex; flex:1 1 100%; gap:6px; align-items:center; margin-bottom:2px; }
+      #turbosparx-hud #ts-retry-model {
+        flex:1 1 auto; min-width:0; height:28px; padding:4px 6px; border-radius:0 !important;
+        background:#1d1d1d; color:#f5f5f5; border:1px solid rgba(255,255,255,.22);
+        font-family:"Cascadia Mono","SF Mono","Consolas",ui-monospace,monospace !important; font-size:10px !important;
+      }
+      #turbosparx-hud #ts-btn-retry { border-radius:0 !important; border:1px solid rgba(255,255,255,.34); background:rgba(255,255,255,.08); color:#f5f5f5; font-size:10px !important; padding:6px 10px !important; min-height:28px; cursor:pointer; white-space:nowrap; }
+      #turbosparx-hud #ts-study-card { border:1px solid rgba(255,255,255,.24); }
+      #turbosparx-hud #ts-study-answer { font-size:14px !important; font-weight:600 !important; margin-top:5px; overflow-wrap:anywhere; font-variant-numeric:tabular-nums; }
+      #turbosparx-hud #ts-study-hint { margin-top:4px; font-size:9px !important; opacity:.65; }
       #turbosparx-hud #ts-hint { flex:1 1 100%; font-family:"Cascadia Mono","SF Mono","Consolas",ui-monospace,monospace !important; font-size:9px !important; letter-spacing:.02em; }
       #turbosparx-hud #ts-cap-row > div:first-child { font-family:"Cascadia Mono","SF Mono","Consolas",ui-monospace,monospace !important; letter-spacing:.04em; }
       #turbosparx-hud #ts-cap-row > div:last-child { border-radius:0 !important; background:#2a2a2a !important; }
@@ -191,6 +204,8 @@ HUD_SCRIPT = r"""
         #turbosparx-hud[data-layout="top-wide"] #ts-stat-grid,
         #turbosparx-hud[data-layout="top-wide"] #ts-skel-wrap,
         #turbosparx-hud[data-layout="top-wide"] #ts-cap-row,
+        #turbosparx-hud[data-layout="top-wide"] #ts-queue-card,
+        #turbosparx-hud[data-layout="top-wide"] #ts-study-card,
         #turbosparx-hud[data-layout="top-wide"] #ts-footer { grid-column:1; grid-row:auto; }
       }
     `;
@@ -341,8 +356,68 @@ HUD_SCRIPT = r"""
     setText('ts-info-elapsed', formatElapsed(payload.elapsed_sec));
     setText('ts-info-solved', String(Math.max(0, Number(payload.session_solved) || 0)) + ' / ' + String(Math.max(0, Number(payload.total_solved) || 0)));
     setText('ts-info-daily', Math.max(0, Number(payload.daily_tokens) || 0).toLocaleString() + ' tok');
-    setText('ts-info-cost', '$' + (Math.max(0, Number(payload.session_cost) || 0)).toFixed(4));
+    const currencySymbol = payload.currency_symbol || '$';
+    const currencyRate = Math.max(0, Number(payload.currency_rate) || 1);
+    const costText = currencySymbol + (Math.max(0, Number(payload.session_cost) || 0) * currencyRate).toFixed(4);
+    setText('ts-info-cost', costText);
+
+    const queueCard = document.getElementById('ts-queue-card');
+    if (queueCard) {
+      const showQueue = Boolean(payload.queue_mode) && Number(payload.queue_total || 0) > 0;
+      queueCard.style.display = showQueue ? 'block' : 'none';
+      if (showQueue) {
+        const qIndex = Math.max(0, Number(payload.queue_index) || 0);
+        const qTotal = Math.max(1, Number(payload.queue_total) || 1);
+        const qLabel = payload.queue_label || ('Profile ' + (qIndex + 1) + ' of ' + qTotal);
+        setText('ts-queue-profile', qLabel);
+        const qQuestion = payload.question_label || ('Question ' + (Math.max(0, Number(payload.question_number) || 1)));
+        const qCode = payload.current_code ? (' \u00b7 ' + payload.current_code) : '';
+        setText('ts-queue-question', qQuestion + qCode);
+        setText('ts-queue-eta', payload.eta_label || '~1m left');
+      }
+    }
+
+    const retrySelect = document.getElementById('ts-retry-model');
+    if (retrySelect && Array.isArray(payload.models)) {
+      const models = payload.models.map(m => String(m || '')).filter(Boolean);
+      const signature = models.join('|');
+      if (retrySelect.dataset.sig !== signature) {
+        const previous = window.__tsRetrySelected || retrySelect.value || 'auto';
+        retrySelect.innerHTML = '';
+        const autoOpt = document.createElement('option');
+        autoOpt.value = 'auto';
+        autoOpt.textContent = 'Pick another model...';
+        retrySelect.appendChild(autoOpt);
+        models.forEach(modelId => {
+          const opt = document.createElement('option');
+          opt.value = modelId;
+          opt.textContent = modelId === payload.model ? (modelId + ' (current)') : modelId;
+          retrySelect.appendChild(opt);
+        });
+        retrySelect.dataset.sig = signature;
+        if (Array.from(retrySelect.options).some(o => o.value === previous)) retrySelect.value = previous;
+        else if (Array.from(retrySelect.options).some(o => o.value === payload.model)) retrySelect.value = payload.model;
+        else retrySelect.value = 'auto';
+      }
+    }
+
+    const studyCard = document.getElementById('ts-study-card');
+    if (studyCard && payload.current_code && window.__tsStudyCode && payload.current_code !== window.__tsStudyCode) {
+      studyCard.style.display = 'none';
+      window.__tsStudyCode = '';
+    }
   }
+
+  window.__turbosparx_show_study_answer = function(code, answer, unit) {
+    const card = document.getElementById('ts-study-card');
+    if (!card) return;
+    const codeEl = document.getElementById('ts-study-code');
+    const answerEl = document.getElementById('ts-study-answer');
+    if (codeEl) codeEl.textContent = code ? (' \u00b7 ' + code) : '';
+    if (answerEl) answerEl.textContent = String(answer || '') + (unit ? (' ' + unit) : '');
+    card.style.display = answer ? 'block' : 'none';
+    window.__tsStudyCode = answer ? String(code || '') : '';
+  };
 
   function clearScanOverlay() {
     const ov = document.getElementById('ts-ai-scan-overlay');
@@ -493,6 +568,12 @@ HUD_SCRIPT = r"""
   window.__turbosparx_set_ai_state = setAiState;
   window.__turbosparx_cancel_ai_anim = cancelAiAnimation;
   window.__turbosparx_update_hud = updateHud;
+  window.__turbosparx_retry_with_model = function(model) {
+    const sel = document.getElementById('ts-retry-model');
+    if (sel && model) sel.value = model;
+    const btn = document.getElementById('ts-btn-retry');
+    if (btn) btn.click();
+  };
   window.__turbosparx_set_action = setActionText;
   window.__turbosparx_reset_action = resetActionText;
   window.__turbosparx_normal_action = normalActionLabel;
@@ -565,6 +646,18 @@ HUD_SCRIPT = r"""
         </div>
       </div>
 
+      <div id="ts-queue-card" style="display:none; padding:8px 10px; border-radius:0; margin-bottom:9px; border:1px solid rgba(255,255,255,.11);">
+        <div class="ts-info-row"><span class="ts-info-k">Queue</span><span class="ts-info-v" id="ts-queue-profile">Profile 1 of 1</span></div>
+        <div class="ts-info-row"><span class="ts-info-k">Question</span><span class="ts-info-v" id="ts-queue-question">Question 1</span></div>
+        <div class="ts-info-row"><span class="ts-info-k">Time left</span><span class="ts-info-v" id="ts-queue-eta">~1m left</span></div>
+      </div>
+
+      <div id="ts-study-card" style="display:none; padding:9px 10px; border-radius:0; margin-bottom:9px;">
+        <div class="ts-card-title">Study mode answer<span id="ts-study-code"></span></div>
+        <div id="ts-study-answer">--</div>
+        <div id="ts-study-hint">Enter it yourself, then press Resume.</div>
+      </div>
+
       <div id="ts-graph-card" style="padding:10px 11px; border-radius:0; margin-bottom:10px;">
         <div class="ts-card-head">
           <span class="ts-card-title">Token activity</span>
@@ -584,6 +677,12 @@ HUD_SCRIPT = r"""
 
       <div id="ts-footer" style="display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:8px;">
         <span id="ts-hint" style="font-size:10px; flex:1 1 100%;">Alt+H pause &bull; Alt+S skip &bull; Ctrl+O stop</span>
+        <div id="ts-retry-row">
+          <select id="ts-retry-model" aria-label="Retry with another model">
+            <option value="auto">Pick another model...</option>
+          </select>
+          <button id="ts-btn-retry" type="button" title="Try this question again with the chosen model (one question only)">Retry with&hellip;</button>
+        </div>
         <div style="display:flex; flex-wrap:wrap; gap:6px;">
           <button id="ts-btn-recapture" title="Recapture the question screenshot" style="padding:5px 10px; border-radius:0; font-size:10.5px; font-weight:600; cursor:pointer;">
             Recapture Screenshot
@@ -689,6 +788,15 @@ HUD_SCRIPT = r"""
       cancelAiAnimation();
       setActionText('Recapturing screenshot...', { normal: 'Ready' });
     }
+    function triggerRetryWithModel() {
+      const sel = document.getElementById('ts-retry-model');
+      const model = (sel && sel.value) ? sel.value : 'auto';
+      window.__tsRetrySelected = model;
+      window.__turbosparx_retry_model = model;
+      window.__turbosparx_retry_model_req = (window.__turbosparx_retry_model_req || 0) + 1;
+      cancelAiAnimation();
+      setActionText('Retrying with ' + (model === 'auto' ? 'next best model' : model) + '...', { normal: 'Ready' });
+    }
 
     function togglePauseFromUi(source) {
       if (source === 'key' && (Date.now() - (window.__ts_last_py_pause_ts || 0) < 450)) {
@@ -721,6 +829,16 @@ HUD_SCRIPT = r"""
     document.getElementById('ts-btn-recapture').addEventListener('click', (e) => {
       e.stopPropagation();
       triggerRecapture();
+    });
+
+    const retryButton = document.getElementById('ts-btn-retry');
+    if (retryButton) retryButton.addEventListener('click', (e) => {
+      e.stopPropagation();
+      triggerRetryWithModel();
+    });
+    const retrySelect = document.getElementById('ts-retry-model');
+    if (retrySelect) retrySelect.addEventListener('change', () => {
+      window.__tsRetrySelected = retrySelect.value;
     });
 
     document.getElementById('ts-btn-terminate').addEventListener('click', (e) => {

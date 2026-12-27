@@ -756,3 +756,350 @@ def test_ui_smoke_v144_usage_empty_hint_sits_below_chart_line(ui_env):
                 context.close()
     finally:
         _stop_ui_server(httpd, thread)
+
+
+def test_ui_smoke_v150_homework_picker_currency_and_offline_banner(ui_env):
+    _save_ui_ai_config()
+    httpd, base_url, thread = _start_ui_server(ui_env)
+    try:
+        with _playwright_browser() as browser:
+            context, page = _open_loaded_page(browser, base_url, 1366, 768, 1.0)
+            try:
+                rows = page.locator("#homework-picker-list .homework-picker-row")
+                rows.first.wait_for(state="visible")
+                assert rows.count() == 4
+                labels = rows.locator("label span").all_inner_texts()
+                assert labels == ["Homework", "Revision", "Times tables", "Flashcards"]
+                rows.nth(1).locator("input[type=checkbox]").uncheck()
+                rows.nth(3).locator(".homework-picker-order button").first.click()
+                page.locator("#btn-save-homework-picker").click()
+                page.wait_for_function(
+                    "() => document.getElementById('homework-picker-status').textContent.includes('saved')"
+                )
+                saved = bot.load_profiles_store()["task_picker"]
+                assert [item["id"] for item in saved[:4]] == [
+                    "homework", "revision", "flashcards", "times_tables"
+                ]
+                assert saved[1]["enabled"] is False
+                assert all(item["enabled"] for item in saved if item["id"] != "revision")
+
+                page.reload(wait_until="domcontentloaded")
+                page.wait_for_function(
+                    "() => document.documentElement.hasAttribute('data-theme')"
+                    " && document.getElementById('update-header-notice').textContent.trim() !== 'v__APP_VERSION__'"
+                )
+                reloaded_rows = page.locator("#homework-picker-list .homework-picker-row")
+                assert reloaded_rows.locator("label span").all_inner_texts() == [
+                    "Homework", "Revision", "Flashcards", "Times tables"
+                ]
+                assert reloaded_rows.nth(1).locator("input[type=checkbox]").is_checked() is False
+
+                banner = page.locator("#offline-banner")
+                assert banner.is_hidden()
+                context.set_offline(True)
+                banner.wait_for(state="visible")
+                assert "No internet" in banner.inner_text()
+                page.locator("#btn-profiles-page").click()
+                page.locator("#profiles-page.active").wait_for(state="visible")
+                page.locator("#btn-history-page").click()
+                page.locator("#history-page.active").wait_for(state="visible")
+                context.set_offline(False)
+                banner.wait_for(state="hidden")
+
+                page.locator("#btn-dashboard").click()
+                page.locator("#dashboard-page.active").wait_for(state="visible")
+                _open_settings(page)
+                page.locator("#f-currency").select_option("GBP")
+                page.locator("#f-currency-rate").fill("0.75")
+                page.locator("#f-study-mode").check()
+                page.locator("#btn-save-settings").click()
+                page.wait_for_function(
+                    "() => document.getElementById('settings-toast').textContent.includes('Settings saved')"
+                )
+                usage = bot.load_usage_store()
+                assert usage["currency"] == "GBP"
+                assert abs(usage["currency_rate"] - 0.75) < 1e-6
+                assert bot.load_ai_config()["study_mode"] is True
+                page.locator("#f-currency").select_option("EUR")
+                assert page.locator("#f-currency-rate").input_value() == "0.92"
+            finally:
+                context.close()
+    finally:
+        _stop_ui_server(httpd, thread)
+
+
+def test_ui_smoke_v150_profile_overrides_schools_and_edit(ui_env):
+    _save_ui_ai_config()
+    httpd, base_url, thread = _start_ui_server(ui_env)
+    try:
+        with _playwright_browser() as browser:
+            context, page = _open_loaded_page(browser, base_url, 1366, 768, 1.0)
+            try:
+                page.locator("#btn-profiles-page").click()
+                page.locator("#btn-new-profile-page").click()
+                page.locator("#profile-create-panel").wait_for(state="visible")
+                page.locator("#new-profile-name").fill("Multi Pupil")
+                page.locator("#new-profile-school").fill("Alpha School")
+                page.locator("#new-profile-schools").fill("Beta School\nGamma Academy")
+                page.locator("#new-profile-username").fill("multi1")
+                page.locator("#new-profile-password").fill("secret1")
+                page.locator("#new-profile-provider").select_option("openai")
+                page.locator("#new-profile-model-order").fill("gemini:gemini-3.8-flash")
+                page.locator("#new-profile-delay-override").fill("9")
+                page.locator("#new-profile-hud-layout").select_option("side-left")
+                page.locator("#new-profile-browser").select_option("firefox")
+                page.locator("#new-profile-study-mode").select_option("true")
+                page.locator("#btn-create-profile").click()
+                page.wait_for_function(
+                    "() => document.getElementById('profile-create-message').textContent.includes('Created profile')"
+                    " || [...document.querySelectorAll('.toast')].some(el => el.textContent.includes('Created profile'))"
+                )
+                store = bot.load_profiles_store()
+                saved = store["profiles"]["Multi Pupil"]
+                assert saved["school"] == "Alpha School"
+                assert saved["schools"] == ["Alpha School", "Beta School", "Gamma Academy"]
+                assert saved["delay_sec"] == 2
+                overrides = saved["overrides"]
+                assert overrides["provider"] == "openai"
+                assert overrides["model_order"][0]["model"] == "gemini-3.8-flash"
+                assert overrides["delay_sec"] == 9
+                assert overrides["hud_layout"] == "side-left"
+                assert overrides["browser"] == "firefox"
+                assert overrides["study_mode"] is True
+                assert store["active_profile"] == "Multi Pupil"
+
+                page.reload(wait_until="domcontentloaded")
+                page.wait_for_function(
+                    "() => document.documentElement.hasAttribute('data-theme')"
+                    " && document.getElementById('update-header-notice').textContent.trim() !== 'v__APP_VERSION__'"
+                )
+                school_field = page.locator("#dashboard-school-field")
+                school_field.wait_for(state="visible")
+                school_select = page.locator("#dashboard-school-select")
+                assert school_select.locator("option").all_inner_texts() == [
+                    "Alpha School", "Beta School", "Gamma Academy"
+                ]
+                school_select.select_option("Beta School")
+                assert school_select.input_value() == "Beta School"
+                meta = page.locator("#f-profile-meta").inner_text()
+                assert "Alpha School" in meta and "3 schools" in meta
+
+                page.locator("#btn-profiles-page").click()
+                page.locator("#btn-edit-profile-page").click()
+                page.locator("#profile-create-panel").wait_for(state="visible")
+                assert page.locator("#new-profile-schools").input_value() == "Beta School\nGamma Academy"
+                assert page.locator("#new-profile-provider").input_value() == "openai"
+                assert page.locator("#new-profile-model-order").input_value() == "gemini:gemini-3.8-flash"
+                assert page.locator("#new-profile-delay-override").input_value() == "9"
+                assert page.locator("#new-profile-hud-layout").input_value() == "side-left"
+                assert page.locator("#new-profile-browser").input_value() == "firefox"
+                assert page.locator("#new-profile-study-mode").input_value() == "true"
+            finally:
+                context.close()
+    finally:
+        _stop_ui_server(httpd, thread)
+
+
+def test_ui_smoke_v150_undo_toast_bottom_middle_button_and_ctrl_z(ui_env):
+    _save_ui_ai_config()
+    usage = bot.load_usage_store()
+    usage["last_session"]["total_tokens"] = 4321
+    usage["last_session"]["credits"] = 4.321
+    bot.save_usage_store(usage)
+    httpd, base_url, thread = _start_ui_server(ui_env)
+    try:
+        with _playwright_browser() as browser:
+            context, page = _open_loaded_page(browser, base_url, 1366, 768, 1.0)
+            try:
+                _open_settings(page)
+                page.locator("#btn-reset-session-usage").click()
+                toast = page.locator("#undo-toast")
+                toast.wait_for(state="visible")
+                page.wait_for_function("() => document.getElementById('undo-toast').classList.contains('show')")
+                assert "Session usage reset" in page.locator("#undo-toast-text").inner_text()
+                assert page.locator("#undo-toast-btn").inner_text().strip() == "Undo"
+                assert page.locator(".undo-toast-icon svg").is_visible()
+                assert page.locator(".undo-toast-hint").inner_text().strip() == "Ctrl+Z"
+                box = toast.bounding_box()
+                assert box
+                center = box["x"] + box["width"] / 2
+                bottom_gap = 768 - (box["y"] + box["height"])
+                assert abs(center - 683) <= 3, box
+                assert 10 <= bottom_gap <= 40, box
+                assert bot.load_usage_store()["last_session"]["total_tokens"] == 0
+                page.keyboard.press("Control+z")
+                toast.wait_for(state="hidden")
+                deadline = 5.0
+                while deadline > 0 and bot.load_usage_store()["last_session"]["total_tokens"] != 4321:
+                    page.wait_for_timeout(100)
+                    deadline -= 0.1
+                assert bot.load_usage_store()["last_session"]["total_tokens"] == 4321
+
+                page.keyboard.press("Escape")
+                page.locator("#btn-profiles-page").click()
+                page.locator("#profiles-page.active").wait_for(state="visible")
+                page.once("dialog", lambda dialog: dialog.accept())
+                page.locator("#btn-delete-profile-page").click()
+                toast.wait_for(state="visible")
+                assert 'Deleted "Test"' in page.locator("#undo-toast-text").inner_text()
+                deadline = 5.0
+                while deadline > 0 and "Test" in bot.load_profiles_store()["profiles"]:
+                    page.wait_for_timeout(100)
+                    deadline -= 0.1
+                assert "Test" not in bot.load_profiles_store()["profiles"]
+                page.locator("#undo-toast-btn").click()
+                toast.wait_for(state="hidden")
+                deadline = 5.0
+                while deadline > 0 and "Test" not in bot.load_profiles_store()["profiles"]:
+                    page.wait_for_timeout(100)
+                    deadline -= 0.1
+                assert "Test" in bot.load_profiles_store()["profiles"]
+            finally:
+                context.close()
+    finally:
+        _stop_ui_server(httpd, thread)
+
+
+def test_ui_smoke_v150_history_attempts_and_retry_with(ui_env):
+    _save_ui_ai_config()
+    ai = bot.load_ai_config()
+    ai["providers"]["gemini"]["key"] = "test-key"
+    bot.save_ai_config(ai)
+    bot.save_recent_activity_entry({
+        "id": "1760000000000",
+        "profile": "Test",
+        "solved": 1,
+        "duration_sec": 95,
+        "started_at": "2026-12-27T16:00:00+00:00",
+        "model": "gemini:gemini-3.8-flash",
+        "created_at": "2026-12-27T16:01:35+00:00",
+        "queue_mode": False,
+        "study_mode": False,
+        "attempts": [
+            {
+                "at": "2026-12-27T16:00:30+00:00",
+                "code": "Q1",
+                "answer": "5",
+                "result": "rejected",
+                "pass": "first",
+                "feedback": "Not quite. Try again.",
+                "model": "gemini:gemini-3.8-flash",
+                "question": "What is 2 + 2?",
+            },
+            {
+                "at": "2026-12-27T16:01:00+00:00",
+                "code": "Q1",
+                "answer": "4",
+                "result": "accepted",
+                "pass": "check_again",
+                "feedback": "",
+                "model": "gemini:gemini-3.6-flash",
+                "question": "What is 2 + 2?",
+            },
+        ],
+        "bookwork": [{"code": "Q1", "answer": "4"}],
+        "logs": [],
+    })
+    httpd, base_url, thread = _start_ui_server(ui_env)
+    try:
+        with _playwright_browser() as browser:
+            context, page = _open_loaded_page(browser, base_url, 1366, 768, 1.0)
+            try:
+                page.locator("#btn-history-page").click()
+                page.locator("#history-page.active").wait_for(state="visible")
+                card = page.locator("#recent-activity-row .activity-card")
+                card.wait_for(state="visible")
+                text = card.inner_text()
+                assert "2 answer attempts" in text
+                assert "1 rejected" in text and "1 accepted" in text
+                card.locator(".activity-card-open").click()
+                page.locator("#activity-modal.open").wait_for(state="visible")
+                modal = page.locator("#activity-modal-detail")
+                assert "answer attempts" in modal.inner_text().lower()
+                attempt_rows = modal.locator(".activity-attempt-row")
+                assert attempt_rows.count() == 2
+                first = attempt_rows.nth(0).inner_text()
+                assert "rejected" in first.lower() and "check again" not in first.lower()
+                assert "Not quite. Try again." in first
+                assert "What is 2 + 2?" in first
+                second = attempt_rows.nth(1).inner_text()
+                assert "accepted" in second.lower() and "check again" in second.lower()
+                assert "gemini-3.6-flash" in second
+
+                retry_select = modal.locator(".activity-retry-row select")
+                retry_select.select_option("gemini:gemini-3.6-flash")
+                retry_btn = modal.locator(".activity-retry-row button")
+                assert retry_btn.inner_text().strip() == "Retry with…"
+                retry_btn.click()
+                page.wait_for_function(
+                    "() => [...document.querySelectorAll('.toast')].some(el => el.textContent.includes('queued for the next'))"
+                )
+                pending = bot.load_profiles_store()["pending_retry"]
+                assert pending["model"] == "gemini:gemini-3.6-flash"
+                assert pending["profile"] == "Test"
+                assert pending["code"] == "Q1"
+                assert [m["model"] for m in bot.load_ai_config()["model_order"]][:2] == [
+                    "gemini-3.8-flash", "gemini-3.6-flash"
+                ]
+            finally:
+                context.close()
+    finally:
+        _stop_ui_server(httpd, thread)
+
+
+def test_ui_smoke_v150_hud_queue_study_currency_and_retry():
+    from hud_script import HUD_SCRIPT
+
+    with _playwright_browser() as browser:
+        context = browser.new_context(viewport={"width": 1366, "height": 768})
+        page = context.new_page()
+        try:
+            page.set_content("<!doctype html><html><body><div style='height:1200px'></div></body></html>")
+            page.add_script_tag(content=HUD_SCRIPT)
+            page.wait_for_function("() => document.getElementById('turbosparx-hud') !== null")
+            page.evaluate(
+                """() => window.__turbosparx_update_hud({
+                    profile: 'Bob',
+                    model: 'openai:o1',
+                    session_cost: 2,
+                    currency_symbol: '\\u00a3',
+                    currency_rate: 0.5,
+                    queue_mode: true,
+                    queue_index: 1,
+                    queue_total: 4,
+                    queue_label: 'Profile 2 of 4',
+                    question_label: 'Question 3',
+                    current_code: 'Q7',
+                    eta_label: '~2m left',
+                    models: ['openai:o1', 'gemini:g1'],
+                })"""
+            )
+            queue_card = page.locator("#ts-queue-card")
+            assert queue_card.is_visible()
+            assert page.locator("#ts-queue-profile").inner_text().strip() == "Profile 2 of 4"
+            assert page.locator("#ts-queue-question").inner_text().strip() == "Question 3 · Q7"
+            assert page.locator("#ts-queue-eta").inner_text().strip() == "~2m left"
+            assert page.locator("#ts-info-cost").inner_text().strip() == "£1.0000"
+
+            retry_select = page.locator("#ts-retry-model")
+            options = retry_select.locator("option").evaluate_all("els => els.map(el => el.value)")
+            assert options == ["auto", "openai:o1", "gemini:g1"]
+            retry_select.select_option("gemini:g1")
+            page.locator("#ts-btn-retry").click()
+            assert page.evaluate("() => window.__turbosparx_retry_model") == "gemini:g1"
+            assert page.evaluate("() => window.__turbosparx_retry_model_req") == 1
+            assert "Retrying with" in page.locator("#ts-action").inner_text()
+
+            page.evaluate("() => window.__turbosparx_show_study_answer('Q7', '4', 'cm')")
+            study_card = page.locator("#ts-study-card")
+            assert study_card.is_visible()
+            assert page.locator("#ts-study-code").inner_text().strip() == "· Q7"
+            assert page.locator("#ts-study-answer").inner_text().strip() == "4 cm"
+
+            page.evaluate("() => window.__turbosparx_update_hud({current_code: 'Q8'})")
+            assert study_card.is_hidden()
+
+            page.evaluate("() => window.__turbosparx_update_hud({queue_mode: false, queue_total: 0})")
+            assert queue_card.is_hidden()
+        finally:
+            context.close()
