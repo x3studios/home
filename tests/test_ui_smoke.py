@@ -196,6 +196,8 @@ def test_ui_smoke_main_layout_states_at_common_viewports(ui_server):
         for label, width, height, scale in UI_VIEWPORTS:
             context, page = _open_loaded_page(browser, ui_server, width, height, scale)
             try:
+                assert page.locator("#top-credits-pill").count() == 0, label
+                assert "this session" not in page.locator(".page-header").inner_text().lower(), label
                 notice = page.locator("#update-header-notice")
                 assert notice.is_visible(), label
                 assert notice.inner_text().strip() == VERSION_LABEL, label
@@ -270,7 +272,7 @@ def test_ui_smoke_yellow_download_notice(ui_env):
     httpd, base_url, thread = _start_ui_server(ui_env, update_state=update_state)
     try:
         with _playwright_browser() as browser:
-            for width, height, scale in ((1366, 768, 1.0), (412, 915, 2.625)):
+            for width, height, scale in ((1366, 768, 1.0), (412, 915, 2.625), (360, 800, 3.0)):
                 context, page = _open_loaded_page(browser, base_url, width, height, scale)
                 try:
                     page.wait_for_function(
@@ -283,6 +285,18 @@ def test_ui_smoke_yellow_download_notice(ui_env):
                     color = notice.evaluate("el => getComputedStyle(el).color")
                     assert color == "rgb(245, 197, 66)", color
                     _assert_inside_width(notice.bounding_box(), width, "download notice")
+                    _open_settings(page)
+                    page.locator("#tab-btn-storage").click()
+                    chip = page.locator("#update-version-chip")
+                    chip.wait_for(state="visible")
+                    assert chip.inner_text().strip() == "Downloading v9.9.9... 42%"
+                    assert "is-progress" in (chip.get_attribute("class") or "")
+                    chip_color = chip.evaluate("el => getComputedStyle(el).color")
+                    assert chip_color == "rgb(245, 197, 66)", chip_color
+                    overflow = page.evaluate(
+                        "() => Math.max(document.documentElement.scrollWidth, document.body.scrollWidth) - window.innerWidth"
+                    )
+                    assert overflow <= 2, f"settings overflows by {overflow}px at {width}px"
                 finally:
                     context.close()
     finally:
@@ -771,6 +785,10 @@ def test_ui_smoke_v150_homework_picker_currency_and_offline_banner(ui_env):
                 labels = rows.locator("label span").all_inner_texts()
                 assert labels == ["Homework", "Revision", "Times tables", "Flashcards"]
                 rows.nth(1).locator("input[type=checkbox]").uncheck()
+                picker_status = page.locator("#homework-picker-status")
+                assert "Unsaved changes" in picker_status.inner_text()
+                assert "err" in (picker_status.get_attribute("class") or "")
+                assert picker_status.evaluate("el => getComputedStyle(el).color") == "rgb(248, 113, 113)"
                 rows.nth(3).locator(".homework-picker-order button").first.click()
                 page.locator("#btn-save-homework-picker").click()
                 page.wait_for_function(
@@ -1103,3 +1121,52 @@ def test_ui_smoke_v150_hud_queue_study_currency_and_retry():
             assert queue_card.is_hidden()
         finally:
             context.close()
+
+
+def test_ui_smoke_v151_changelog_reopen_and_version_history(ui_env):
+    _save_ui_ai_config()
+    httpd, base_url, thread = _start_ui_server(ui_env)
+    try:
+        with _playwright_browser() as browser:
+            context, page = _open_loaded_page(browser, base_url, 1366, 768, 1.0)
+            try:
+                _open_settings(page)
+                page.locator("#tab-btn-storage").click()
+                chip = page.locator("#update-version-chip")
+                chip.wait_for(state="visible")
+                assert chip.inner_text().strip() == "v" + bot.APP_VERSION
+                assert chip.get_attribute("aria-label") == "View changelog for v" + bot.APP_VERSION
+                assert chip.evaluate("el => getComputedStyle(el).color") == "rgb(149, 149, 149)"
+                chip.click()
+                modal = page.locator("#changelog-modal.open")
+                modal.wait_for(state="visible")
+                assert "v" + bot.APP_VERSION in page.locator("#changelog-title").inner_text()
+                assert page.locator("#changelog-version").text_content().strip() == "v" + bot.APP_VERSION
+                assert "session credits label" in page.locator("#changelog-notes").inner_text()
+
+                buttons = page.locator("#changelog-versions .changelog-version-btn")
+                assert buttons.count() >= 10
+                labels = buttons.all_inner_texts()
+                assert labels[0] == "v" + bot.APP_VERSION
+                assert "v1.5.0" in labels and "v1.4.7" in labels
+                previous_btn = page.get_by_role("button", name="View changelog for v1.5.0", exact=True)
+                assert previous_btn.evaluate("el => getComputedStyle(el).color") == "rgb(128, 128, 128)"
+                previous_btn.click()
+                assert "v1.5.0" in page.locator("#changelog-title").inner_text()
+                assert page.locator("#changelog-version").text_content().strip() == "v1.5.0"
+                assert "check-again" in page.locator("#changelog-notes").inner_text().lower()
+                assert previous_btn.evaluate("el => getComputedStyle(el).color") == "rgb(245, 245, 245)"
+
+                page.locator("#changelog-dismiss").click()
+                modal.wait_for(state="hidden")
+
+                page.locator("#btn-open-changelog").click()
+                modal.wait_for(state="visible")
+                assert "v" + bot.APP_VERSION in page.locator("#changelog-title").inner_text()
+                assert page.locator("#changelog-notes li").first.is_visible()
+                page.locator("#changelog-close-x").click()
+                modal.wait_for(state="hidden")
+            finally:
+                context.close()
+    finally:
+        _stop_ui_server(httpd, thread)

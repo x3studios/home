@@ -413,21 +413,6 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
   .page-eyebrow { margin-bottom:5px; color:#8a939e; font-size:9px; font-weight:700; letter-spacing:1.45px; }
   #page-heading { color:#20252c; font-size:26px; font-weight:690; line-height:1.14; letter-spacing:-.95px; }
   #page-description { margin-top:7px; color:#77818d; font-size:12px; line-height:1.5; }
-  .page-header-actions { display:flex; align-items:center; gap:10px; flex:none; }
-  .header-metric {
-    display:flex;
-    align-items:center;
-    gap:9px;
-    min-width:106px;
-    padding:8px 12px;
-    border:1px solid var(--ui-border);
-    border-radius:8px;
-    background:#fff;
-    color:var(--ui-text);
-  }
-  .header-metric .dot { width:7px; height:7px; background:#65a184 !important; }
-  .header-metric strong { display:block; font-size:11.5px; font-weight:680; font-variant-numeric:tabular-nums; }
-  .header-metric small { display:block; margin-top:2px; color:#929aa4; font-size:8px; font-weight:700; letter-spacing:.75px; }
   .page-content { width:100%; max-width:none; margin:0; }
   .dashboard-page { display:none; }
   .dashboard-page.active { display:block; }
@@ -601,7 +586,6 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
   @media (max-width:560px) {
     .main-content { padding:20px 12px 28px; }
     .page-header { flex-direction:column; gap:13px; }
-    .page-header-actions { width:100%; justify-content:space-between; }
     #page-heading { font-size:23px; }
     .grid, .sub-grid, .form-grid { grid-template-columns:1fr; }
     .provider-row { grid-template-columns:1fr; }
@@ -616,13 +600,13 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
 
   /* Full theme coverage for the flat workspace (light, dark and textured presets). */
   .app-shell { background:var(--bg-grad, var(--bg)) !important; background-image:var(--bg-pattern, none), var(--bg-grad, var(--bg)) !important; background-size:var(--bg-size, auto); }
-  .sidebar, .card, .header-metric, .toggle-row, .usage-panel .usage-stat {
+  .sidebar, .card, .toggle-row, .usage-panel .usage-stat {
     background:var(--card) !important; color:var(--text) !important; border-color:var(--card-border) !important;
   }
   .main-content { color:var(--text); scrollbar-color:var(--muted) transparent; }
   .brand-title, #page-heading, .card-title, .profile-name, .model-name, .usage-val, .styles-head { color:var(--text) !important; }
   .brand-sub, .sidebar-section-label, .sidebar-foot, .page-eyebrow, #page-description,
-  .header-metric small, .profile-sub, .label, .model-tag, .model-note,
+  .profile-sub, .label, .model-tag, .model-note,
   .usage-lbl, .usage-sub, .usage-chart-label { color:var(--muted) !important; }
   .nav-btn { color:var(--muted); }
   .nav-btn:hover, .profile-item:hover, .model-opt:hover { background:var(--surface-hover) !important; color:var(--text) !important; }
@@ -660,7 +644,7 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
   .main-content { width:100%; min-width:0; max-width:none !important; padding:clamp(22px,3vw,42px) clamp(20px,3.2vw,52px) 36px !important;
     background:transparent !important; }
   .page-content,.page-header,.dashboard-page,.usage-page,.settings-page,.profiles-page,.history-page { width:100% !important; max-width:none !important; }
-  .card,.settings-card,.styles-box,.session-box,.usage-panel,.usage-stat,.toggle-row,.toggle-input-row,.key-status-box,.header-metric {
+  .card,.settings-card,.styles-box,.session-box,.usage-panel,.usage-stat,.toggle-row,.toggle-input-row,.key-status-box {
     background:color-mix(in srgb,var(--card) 58%,transparent) !important;
     backdrop-filter:blur(24px) saturate(142%) !important; -webkit-backdrop-filter:blur(24px) saturate(142%) !important;
     border-color:color-mix(in srgb,var(--card-border) 76%,transparent) !important;
@@ -790,10 +774,6 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
   .page-eyebrow { font-size:9px !important; letter-spacing:1.55px !important; margin-bottom:8px !important; }
   #page-heading { font-size:29px !important; line-height:1.08 !important; letter-spacing:-1.1px !important; }
   #page-description { font-size:12.5px !important; margin-top:8px !important; }
-  .header-metric {
-    min-width:120px !important; padding:10px 14px !important; border-radius:13px !important;
-    background:var(--ts-panel) !important; box-shadow:none !important;
-  }
   .page-content,.page-header { max-width:none !important; width:100% !important; }
   #recent-activity-wrap { margin-bottom:22px !important; }
   #recent-activity-wrap .card-head { margin:0 0 10px !important; padding:0 2px !important; }
@@ -1143,7 +1123,7 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
   .sidebar { box-shadow:none !important; }
   .modal-head .card-title { letter-spacing:-.35px !important; }
   .settings-card .provider-row, .model-manager-panel, .styles-box, .session-box, .usage-panel, .toggle-input-row, .key-status-box { border-radius:10px !important; }
-  .input, .search-input, select, textarea, .provider-row input, .btn-pill, .btn-launch, .chip-btn, .close-btn, .tab-bar, .model-filter-row, .header-metric, .toggle-row, .activity-card, .usage-stat, .dashboard-ai-chip { border-radius:8px !important; }
+  .input, .search-input, select, textarea, .provider-row input, .btn-pill, .btn-launch, .chip-btn, .close-btn, .tab-bar, .model-filter-row, .toggle-row, .activity-card, .usage-stat, .dashboard-ai-chip { border-radius:8px !important; }
   .tab-btn, .model-filter { border-radius:6px !important; }
   .status-chip, .sec-badge { border-radius:6px !important; }
   .model-opt { cursor:pointer !important; }
@@ -1495,15 +1475,6 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
     line-height:1.1 !important; letter-spacing:-.03em !important; color:#f5f5f5 !important;
   }
   html[data-theme] #page-description { font-size:13.5px !important; line-height:1.55 !important; color:#aaaaaa !important; margin-top:7px !important; max-width:68ch; }
-  html[data-theme] .page-header-actions { flex:none; }
-  html[data-theme] .header-metric {
-    min-width:0 !important; padding:0 !important; border:0 !important; border-radius:0 !important;
-    background:transparent !important; box-shadow:none !important; backdrop-filter:none !important;
-    display:flex !important; align-items:center !important; gap:8px !important; white-space:nowrap;
-  }
-  html[data-theme] .header-metric .dot { width:6px !important; height:6px !important; background:#ffffff !important; flex:0 0 6px !important; }
-  html[data-theme] .header-metric strong { display:inline !important; font-family:var(--mono) !important; font-size:12px !important; font-weight:500 !important; color:#f5f5f5 !important; letter-spacing:0 !important; }
-  html[data-theme] .header-metric small { display:inline !important; margin:0 !important; font-family:var(--sans) !important; font-size:11.5px !important; font-weight:400 !important; letter-spacing:0 !important; color:#808080 !important; }
 
   /* Cards */
   html[data-theme] .card, html[data-theme] .grid > .card, html[data-theme] .settings-card,
@@ -1925,6 +1896,15 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
   html[data-theme] .sec-badge.is-encrypted {
     background:#0f2418 !important; color:#4ade80 !important; border-color:#1f5133 !important;
   }
+  html[data-theme] .update-version-chip {
+    appearance:none; -webkit-appearance:none; cursor:pointer !important; font-family:var(--sans) !important;
+  }
+  html[data-theme] .update-version-chip:hover { color:#d0d0d0 !important; border-color:#555555 !important; }
+  html[data-theme] .update-version-chip:focus-visible { outline:2px solid #f5c542 !important; outline-offset:2px; }
+  html[data-theme] .update-version-chip.is-progress {
+    color:#f5c542 !important; border-color:rgba(245,197,66,.45) !important;
+    background:rgba(245,197,66,.08) !important;
+  }
   html[data-theme] .model-manager-panel {
     background:#0f0f0f !important; border:1px solid #2a2a2a !important; border-radius:0 !important;
     padding:16px !important; gap:12px !important; display:flex !important; flex-direction:column !important;
@@ -2220,6 +2200,19 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
     font-family:-apple-system,BlinkMacSystemFont,"Segoe UI Variable","Segoe UI",system-ui,sans-serif;
     font-size:11px; letter-spacing:.04em; text-transform:uppercase; color:#808080;
   }
+  html[data-theme] .changelog-versions {
+    display:flex; flex-wrap:wrap; gap:5px 8px; align-items:center;
+    padding:0 0 2px;
+  }
+  html[data-theme] .changelog-version-btn {
+    appearance:none; -webkit-appearance:none; border:1px solid transparent; background:transparent;
+    margin:0; padding:1px 4px; cursor:pointer; color:#808080;
+    font-family:var(--mono) !important; font-size:11px !important; line-height:1.5 !important;
+    letter-spacing:0 !important;
+  }
+  html[data-theme] .changelog-version-btn:hover { color:#d0d0d0; text-decoration:underline; }
+  html[data-theme] .changelog-version-btn.active { color:#f5f5f5; border-color:#3a3a3a; }
+  html[data-theme] .changelog-version-btn:focus-visible { outline:2px solid #f5f5f5; outline-offset:2px; }
   html[data-theme] .changelog-title {
     margin:0; font-size:19px; font-weight:600; letter-spacing:-.025em; line-height:1.2; color:#f5f5f5;
   }
@@ -2574,7 +2567,11 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
     html[data-theme] .tab-btn { white-space:nowrap; font-size:12.5px !important; }
     html[data-theme] .setup-cols { grid-template-columns:1fr !important; }
     html[data-theme] .setup-step[data-setup-step="provider"] .setup-field { order:-1 !important; }
-    html[data-theme] .maint-card .btn-pill { width:100%; }
+    html[data-theme] .maint-card .btn-pill { width:100%; box-sizing:border-box !important; }
+    html[data-theme] .update-head { flex-direction:column !important; align-items:stretch !important; gap:12px !important; }
+    html[data-theme] .update-head .maint-copy { flex:0 0 auto !important; width:100% !important; min-width:0 !important; }
+    html[data-theme] .update-actions { flex:0 0 auto !important; width:100% !important; max-width:100% !important; justify-content:flex-start !important; }
+    html[data-theme] .update-actions .btn-pill { width:100% !important; max-width:100% !important; box-sizing:border-box !important; }
   }
   @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration:.01ms !important; transition-duration:.01ms !important; } }
 
@@ -2840,6 +2837,7 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
   .homework-picker-order button { border:1px solid #363636; background:#161616; color:#e8e8e8; padding:3px 8px; font-family:var(--mono); font-size:11px; cursor:pointer; }
   .homework-picker-order button:disabled { opacity:.35; cursor:default; }
   .homework-picker-foot { display:flex; justify-content:space-between; align-items:center; gap:10px; margin-top:10px; }
+  html[data-theme] #homework-picker-status.err { color:#f87171 !important; }
   .profile-overrides { margin-top:12px; padding-top:12px; border-top:1px solid #2a2a2a; }
   .profile-overrides .styles-head { margin-bottom:8px; }
   .activity-attempts { display:flex; flex-direction:column; gap:6px; margin-top:6px; }
@@ -2909,13 +2907,6 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
           <div class="page-eyebrow" hidden></div>
           <h1 id="page-heading">Dashboard</h1>
           <p id="page-description">Manage profiles, connect a model and start a study session.</p>
-        </div>
-        <div class="page-header-actions">
-          <div id="top-credits-pill" class="header-metric" title="Credits used this session">
-            <span class="dot"></span>
-            <strong id="top-credits-text">0.0 cr</strong>
-            <small>this session</small>
-          </div>
         </div>
       </header>
 
@@ -3620,10 +3611,11 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
                 <div class="maint-card update-card" id="update-card">
                   <div class="update-head">
                     <div class="maint-copy">
-                      <div class="maint-title">GitHub updates <span id="update-version-chip" class="sec-badge">v__APP_VERSION__</span></div>
+                      <div class="maint-title">GitHub updates <button id="update-version-chip" class="sec-badge update-version-chip" type="button" title="View changelog" aria-label="View changelog">v__APP_VERSION__</button></div>
                       <div class="maint-desc">Checks GitHub for the latest stable release only. Drafts and pre-releases are ignored, and the ZIP is validated and staged before it can install. With Automatic updates on, a new release found when TurboSparx opens is downloaded and staged automatically in the background; TurboSparx never closes or restarts on its own. Click the yellow update prompt to download it (or, once staged, to restart and install). With it off, TurboSparx only reports that an update is available so you can download and install it manually.</div>
                     </div>
                     <div class="update-actions">
+                      <button id="btn-open-changelog" class="btn-pill btn-soft" type="button">View changelog</button>
                       <button id="btn-check-update" class="btn-pill btn-soft" type="button">Check for updates</button>
                       <button id="btn-apply-update" class="btn-pill btn-dark" type="button" hidden disabled>Update now</button>
                     </div>
@@ -3730,6 +3722,7 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
       </div>
       <div class="changelog-body">
         <div class="changelog-version" id="changelog-version"></div>
+        <div id="changelog-versions" class="changelog-versions" role="group" aria-label="Changelog versions"></div>
         <ul id="changelog-notes" class="changelog-notes"></ul>
       </div>
       <div class="changelog-foot">
@@ -3984,6 +3977,7 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
     editingProfile: '',
     hotkeys: { pause: 'alt+h', skip: 'alt+s', stop: 'ctrl+o', screenshot: 'alt+r' },
     schedules: [],
+    changelogHistory: [],
     autoUpdate: true,
     update: { checked: false, checking: false, applying: false, restarting: false, ready: false, available: false, latest_version: '', status: '', message: '', error: '' },
     launchCancelled: false
@@ -5023,7 +5017,6 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
   function renderUpdateUI() {
     const u = state.update || {};
     const chip = document.getElementById('update-version-chip');
-    if (chip) chip.textContent = 'v' + (state.version || '');
     const auto = document.getElementById('f-auto-update');
     if (auto) auto.checked = state.autoUpdate !== false;
     const statusEl = document.getElementById('update-status-text');
@@ -5032,14 +5025,33 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
     const applyBtn = document.getElementById('btn-apply-update');
     const notice = document.getElementById('update-header-notice');
     const latest = String(u.latest_version || '').replace(/^v/i, '');
-    const applying = Boolean((u.applying || u.status === 'applying') && !u.restarting);
     const restarting = Boolean(u.restarting);
+    const progressPhase = String(u.progress_phase || '');
+    const inProgress = Boolean(!restarting && (
+      (u.applying || u.status === 'applying') || progressPhase === 'downloading' || progressPhase === 'staging'
+    ));
+    const applying = Boolean(inProgress);
     const ready = Boolean(u.ready && !restarting && !applying);
     const available = Boolean(u.available && latest && !ready && !applying && !restarting);
     const upToDate = Boolean(
       u.checked && !u.checking && !u.applying && !u.restarting && !ready && !available
       && !u.error && u.status !== 'error'
     );
+    if (chip) {
+      if (inProgress) {
+        const progressLabel = updateProgressText(u, latest, true);
+        chip.textContent = progressLabel;
+        chip.className = 'sec-badge update-version-chip is-progress';
+        chip.title = progressLabel;
+        chip.setAttribute('aria-label', progressLabel + '. View changelog');
+      } else {
+        const versionLabel = 'v' + (state.version || '');
+        chip.textContent = versionLabel;
+        chip.className = 'sec-badge update-version-chip';
+        chip.title = 'View changelog';
+        chip.setAttribute('aria-label', 'View changelog for ' + versionLabel);
+      }
+    }
     if (notice) {
       // The current version stays visible in grey next to Settings. Yellow
       // states replace it while an update is available, downloading/staging,
@@ -5077,7 +5089,7 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
       notice.title = noticeTitle;
       notice.setAttribute('aria-label', noticeText);
     }
-    const busy = Boolean(u.checking || u.applying || u.restarting);
+    const busy = Boolean(u.checking || inProgress || u.restarting);
     let statusText = '';
     let cls = 'update-status-text';
     if (restarting) statusText = 'Restarting to install the update...';
@@ -5523,7 +5535,6 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
     const cropSamples = Number(ls.crop_samples || 0);
     const cropSavedAvg = cropSamples > 0 ? Math.round(Number(ls.crop_saved_pct_sum || 0) / cropSamples) : 0;
 
-    document.getElementById('top-credits-text').innerText = credits.toFixed(1) + ' cr';
     document.getElementById('u-credits').innerText = credits.toFixed(2) + ' cr';
     document.getElementById('u-calls').innerText = calls + ' API call' + (calls === 1 ? '' : 's');
     document.getElementById('u-tokens').innerText = totalTok.toLocaleString();
@@ -7302,7 +7313,7 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
       cb.checked = item.enabled !== false;
       cb.addEventListener('change', () => {
         item.enabled = cb.checked;
-        setHomeworkPickerStatus('Unsaved changes. Click Save homework picker.');
+        setHomeworkPickerStatus('Unsaved changes. Click Save homework picker.', true);
       });
       const text = document.createElement('span');
       text.textContent = item.label;
@@ -7317,7 +7328,7 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
         const [moved] = state.taskPicker.splice(index, 1);
         state.taskPicker.splice(index - 1, 0, moved);
         renderHomeworkPicker();
-        setHomeworkPickerStatus('Unsaved changes. Click Save homework picker.');
+        setHomeworkPickerStatus('Unsaved changes. Click Save homework picker.', true);
       });
       const down = document.createElement('button');
       down.type = 'button'; down.textContent = '↓'; down.title = 'Move down'; down.setAttribute('aria-label', 'Move ' + item.label + ' down');
@@ -7327,7 +7338,7 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
         const [moved] = state.taskPicker.splice(index, 1);
         state.taskPicker.splice(index + 1, 0, moved);
         renderHomeworkPicker();
-        setHomeworkPickerStatus('Unsaved changes. Click Save homework picker.');
+        setHomeworkPickerStatus('Unsaved changes. Click Save homework picker.', true);
       });
       order.append(up, down);
       row.append(label, order);
@@ -8206,6 +8217,10 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
   document.getElementById('btn-queue-start-over').addEventListener('click', () => { clearQueueProgress(); });
 
   document.getElementById('btn-check-update').addEventListener('click', () => checkForUpdates(false));
+  const openChangelogBtn = document.getElementById('btn-open-changelog');
+  if (openChangelogBtn) openChangelogBtn.addEventListener('click', () => openChangelogFromSettings(state.version));
+  const versionChipBtn = document.getElementById('update-version-chip');
+  if (versionChipBtn) versionChipBtn.addEventListener('click', () => openChangelogFromSettings(state.version));
   document.getElementById('btn-apply-update').addEventListener('click', () => {
     if (state.update && state.update.ready) restartToInstallUpdate();
     else applyPendingUpdate();
@@ -9247,35 +9262,94 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
   window.addEventListener('focus', scheduleWindowStateReport);
   window.addEventListener('pagehide', () => { reportWindowState(); });
 
-  function openChangelog(changelog) {
+  function changelogHistoryList() {
+    return Array.isArray(state.changelogHistory) ? state.changelogHistory : [];
+  }
+
+  function changelogEntryFor(version) {
+    const wanted = String(version || '').replace(/^v/i, '').trim();
+    if (!wanted) return null;
+    return changelogHistoryList().find(entry => String(entry.version || '') === wanted) || null;
+  }
+
+  function renderChangelogVersionButtons(activeVersion) {
+    const wrap = document.getElementById('changelog-versions');
+    if (!wrap) return;
+    wrap.innerHTML = '';
+    changelogHistoryList().forEach(entry => {
+      const version = String(entry.version || '');
+      if (!version) return;
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'changelog-version-btn' + (version === activeVersion ? ' active' : '');
+      btn.textContent = 'v' + version;
+      btn.title = 'View changelog for v' + version;
+      btn.setAttribute('aria-label', 'View changelog for v' + version);
+      btn.setAttribute('aria-pressed', version === activeVersion ? 'true' : 'false');
+      btn.addEventListener('click', () => {
+        const selected = changelogEntryFor(version);
+        if (selected) renderChangelogEntry(selected, '');
+      });
+      wrap.appendChild(btn);
+    });
+    wrap.hidden = !wrap.children.length;
+  }
+
+  function renderChangelogEntry(entry, previous) {
     const modal = document.getElementById('changelog-modal');
-    if (!modal || !changelog || !changelog.show) return;
-    const version = String(changelog.version || state.version || '');
-    const previous = String(changelog.previous_version || '');
+    if (!modal || !entry) return;
+    const version = String(entry.version || state.version || '');
     const titleEl = document.getElementById('changelog-title');
     const versionEl = document.getElementById('changelog-version');
     const notesEl = document.getElementById('changelog-notes');
-    if (titleEl) titleEl.textContent = changelog.title || ('What\u2019s new in TurboSparx' + (version ? ' v' + version : ''));
+    const title = entry.title || ('What\u2019s new in TurboSparx' + (version ? ' v' + version : ''));
+    if (titleEl) titleEl.textContent = title;
     if (versionEl) {
       let label = version ? 'v' + version : '';
       if (previous && previous !== version) label += (label ? ' \u00b7 ' : '') + 'updated from v' + previous;
       versionEl.textContent = label;
       versionEl.hidden = !label;
     }
+    const notes = Array.isArray(entry.notes) && entry.notes.length ? entry.notes : ['Bug fixes and improvements.'];
     if (notesEl) {
       notesEl.innerHTML = '';
-      const notes = Array.isArray(changelog.notes) && changelog.notes.length ? changelog.notes : ['Bug fixes and improvements.'];
       notes.forEach(note => {
         const li = document.createElement('li');
         li.textContent = String(note);
         notesEl.appendChild(li);
       });
     }
+    renderChangelogVersionButtons(version);
     modal.hidden = false;
     modal.classList.add('open');
-    state.changelog = Object.assign({}, changelog, { show: true });
+    state.changelog = Object.assign({}, state.changelog || {}, {
+      show: true, seen: true, version, previous_version: previous || '', title, notes
+    });
     const dismissBtn = document.getElementById('changelog-dismiss');
     setTimeout(() => { try { if (dismissBtn) dismissBtn.focus(); } catch (e) {} }, 40);
+  }
+
+  function openChangelog(changelog) {
+    if (!changelog || !changelog.show) return;
+    const version = String(changelog.version || state.version || '');
+    const historyEntry = changelogEntryFor(version);
+    const incomingNotes = Array.isArray(changelog.notes) ? changelog.notes.map(String).filter(Boolean) : [];
+    renderChangelogEntry({
+      version,
+      title: changelog.title || (historyEntry && historyEntry.title) || ('What\u2019s new in TurboSparx' + (version ? ' v' + version : '')),
+      notes: incomingNotes.length ? incomingNotes : ((historyEntry && historyEntry.notes) || ['Bug fixes and improvements.'])
+    }, String(changelog.previous_version || ''));
+  }
+
+  function openChangelogFromSettings(version) {
+    const wanted = String(version || state.version || '');
+    const entry = changelogEntryFor(wanted) || changelogEntryFor(state.version);
+    if (entry) renderChangelogEntry(entry, '');
+    else renderChangelogEntry({
+      version: wanted,
+      title: 'What\u2019s new in TurboSparx' + (wanted ? ' v' + wanted : ''),
+      notes: ['Bug fixes and improvements.']
+    }, '');
   }
 
   async function dismissChangelog() {
@@ -9345,6 +9419,11 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
     refreshAsciiFpsControls();
     state.update = Object.assign({ checked: false, checking: false, applying: false, restarting: false, ready: false, available: false, latest_version: '', status: '', message: '', error: '' }, data.update || {});
     state.changelog = Object.assign({ show: false, seen: true, version: '', previous_version: '', title: '', notes: [] }, data.changelog || {});
+    state.changelogHistory = Array.isArray(data.changelog_history) ? data.changelog_history.filter(item => item && item.version).map(item => ({
+      version: String(item.version || ''),
+      title: String(item.title || ''),
+      notes: Array.isArray(item.notes) ? item.notes.map(String) : []
+    })) : [];
     sanitiseQueue();
     hydrateHotkeyInputs();
     renderSchedules();

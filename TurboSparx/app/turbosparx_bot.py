@@ -87,7 +87,7 @@ from pricing import (
 from theme_data import SINGLE_THEME, THEME_MODAL_PALETTES, VALID_THEMES
 
 
-APP_VERSION = "1.5.0"
+APP_VERSION = "1.5.1"
 GEMINI_PROVIDER_ICON_SVG = """<svg role="img" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg" aria-label="Google Gemini">
   <title>Google Gemini</title>
   <defs>
@@ -257,6 +257,13 @@ def _apply_update_check_to_state(update_state, result):
 
 CHANGELOG_MARKER_NAME = "last_version.txt"
 CHANGELOG_NOTES = {
+    "1.5.1": [
+        "The grey version label in Settings now opens the changelog, and the changelog lists older versions so you can click any version to read it.",
+        "While a new update ZIP is downloading, the version label shows the download progress in yellow text.",
+        "Unsaved homework picker changes now show red text.",
+        "Removed the session credits label from the page header.",
+        "Updated the application and installer release metadata to v1.5.1.",
+    ],
     "1.5.0": [
         "Added a check-again pass: when Sparx rejects an answer, a second model or a repeat with the new feedback text runs, and History shows both tries.",
         "Added Retry with... in the HUD and History to try another model for one question without changing the saved fallback order.",
@@ -486,6 +493,43 @@ def mark_changelog_seen(changelog_state):
         })
     _write_changelog_marker(APP_VERSION)
     return _changelog_snapshot(changelog_state)
+
+
+def _changelog_version_key(version):
+    parts = []
+    for part in str(version or "").split("."):
+        try:
+            parts.append(int(part))
+        except (TypeError, ValueError):
+            parts.append(0)
+    while len(parts) < 4:
+        parts.append(0)
+    return tuple(parts[:4])
+
+
+def changelog_history():
+    """Return every stored changelog, newest first, for the Settings viewer."""
+    entries = []
+    seen = set()
+    for version, notes in CHANGELOG_NOTES.items():
+        label = str(version or "").strip()
+        if not label or label in seen:
+            continue
+        seen.add(label)
+        entries.append({
+            "version": label,
+            "title": f"What's new in TurboSparx v{label}",
+            "notes": [str(note) for note in (notes or []) if str(note).strip()],
+        })
+    current = str(APP_VERSION or "").strip()
+    if current and current not in seen:
+        entries.append({
+            "version": current,
+            "title": f"What's new in TurboSparx v{current}",
+            "notes": ["Bug fixes and improvements."],
+        })
+    entries.sort(key=lambda item: _changelog_version_key(item["version"]), reverse=True)
+    return entries
 
 
 def _new_gemini_client(api_key):
@@ -4972,6 +5016,7 @@ def make_app_handler(store, session_store, usage_store, app_token, on_launched=N
                         store.get("ascii_mouse_reactivity", True)),
                     "update": _update_state_snapshot(update_state),
                     "changelog": _changelog_snapshot(changelog_state),
+                    "changelog_history": changelog_history(),
                     "task_picker": normalise_task_picker(store.get("task_picker")),
                     "pending_retry": store.get("pending_retry") if isinstance(store.get("pending_retry"), dict) else None,
                     "clear_cache": {
