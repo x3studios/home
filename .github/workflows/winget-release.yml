@@ -81,7 +81,9 @@ jobs:
           $manifestDir = Join-Path $env:GITHUB_WORKSPACE "dist/manifests"
           if (Test-Path -LiteralPath $manifestDir) { Remove-Item -LiteralPath $manifestDir -Recurse -Force }
           & "$env:GITHUB_WORKSPACE/scripts/build_manifests.ps1" -Version $env:VERSION -Tag $tag -ZipSha256 $zipSha -ExeSha256 $exeSha -OutputDir $manifestDir
-          if ($LASTEXITCODE -ne 0) { throw "Manifest generation failed." }
+          if (-not (Test-Path -LiteralPath (Join-Path $manifestDir "winget/x/x3studios/TurboSparx/$($env:VERSION)/x3studios.TurboSparx.installer.yaml") -PathType Leaf)) {
+            throw "Manifest generation did not create the winget installer manifest."
+          }
           $manifestZip = Join-Path $env:GITHUB_WORKSPACE "TurboSparx-$tag-manifests.zip"
           Compress-Archive -Path (Join-Path $manifestDir "*") -DestinationPath $manifestZip -Force
           "MANIFEST_DIR=$manifestDir" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
