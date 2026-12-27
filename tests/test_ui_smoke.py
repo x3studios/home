@@ -793,13 +793,14 @@ def test_ui_smoke_v150_homework_picker_currency_and_offline_banner(ui_env):
                 rows.nth(1).locator("input[type=checkbox]").check()
                 assert picker_status.inner_text().strip() == ""
                 assert "err" not in (picker_status.get_attribute("class") or "")
-                rows.nth(1).locator("input[type=checkbox]").uncheck()
-                assert "Unsaved changes" in picker_status.inner_text()
                 # Moving a row and moving it back also clears the unsaved warning.
                 rows.nth(3).locator(".homework-picker-order button").first.click()
                 assert "Unsaved changes" in picker_status.inner_text()
                 rows.nth(2).locator(".homework-picker-order button").nth(1).click()
                 assert picker_status.inner_text().strip() == ""
+                # Combine a tick change and a move, then save.
+                rows.nth(1).locator("input[type=checkbox]").uncheck()
+                assert "Unsaved changes" in picker_status.inner_text()
                 rows.nth(3).locator(".homework-picker-order button").first.click()
                 page.locator("#btn-save-homework-picker").click()
                 page.wait_for_function(
@@ -1237,6 +1238,7 @@ def test_ui_smoke_v152_brand_link_and_model_fade(ui_env):
                         return {
                             scrollable: list.scrollHeight > list.clientHeight,
                             scrollbar: list.offsetWidth - list.clientWidth,
+                            cssScrollbar: parseFloat(getComputedStyle(wrap).getPropertyValue('--model-list-scrollbar')) || 0,
                             offset: wrapRect.right - rowRect.right,
                             beforeRight: parseFloat(before.right),
                             afterRight: parseFloat(after.right),
@@ -1245,11 +1247,36 @@ def test_ui_smoke_v152_brand_link_and_model_fade(ui_env):
                     }"""
                 )
                 assert metrics["scrollable"]
-                assert metrics["scrollbar"] > 0
-                assert metrics["offset"] >= metrics["scrollbar"] + 4 - 1
-                assert abs(metrics["beforeRight"] - metrics["offset"]) <= 1.0
-                assert abs(metrics["afterRight"] - metrics["offset"]) <= 1.0
+                assert metrics["scrollbar"] >= 0
+                assert abs(metrics["cssScrollbar"] - metrics["scrollbar"]) <= 0.5
+                fade_right = metrics["scrollbar"] + 4
+                assert metrics["offset"] >= fade_right - 1
+                assert abs(metrics["beforeRight"] - fade_right) <= 1.0
+                assert abs(metrics["afterRight"] - fade_right) <= 1.0
                 assert metrics["hasBottom"]
+
+                # A classic 17px scrollbar pushes the fade 17px left of the wrap edge.
+                classic_metrics = page.evaluate(
+                    """() => {
+                        const list = document.getElementById('model-list');
+                        const wrap = document.getElementById('model-list-wrap');
+                        Object.defineProperty(list, 'offsetWidth', { configurable: true, get: () => 300 });
+                        Object.defineProperty(list, 'clientWidth', { configurable: true, get: () => 283 });
+                        updateModelListFade();
+                        const result = {
+                            cssScrollbar: getComputedStyle(wrap).getPropertyValue('--model-list-scrollbar').trim(),
+                            beforeRight: parseFloat(getComputedStyle(wrap, '::before').right),
+                            afterRight: parseFloat(getComputedStyle(wrap, '::after').right)
+                        };
+                        delete list.offsetWidth;
+                        delete list.clientWidth;
+                        updateModelListFade();
+                        return result;
+                    }"""
+                )
+                assert classic_metrics["cssScrollbar"] == "17px"
+                assert abs(classic_metrics["beforeRight"] - 21.0) <= 0.5
+                assert abs(classic_metrics["afterRight"] - 21.0) <= 0.5
 
                 page.locator("#model-list").evaluate("el => { el.scrollTop = el.scrollHeight; }")
                 page.wait_for_function(
