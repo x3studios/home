@@ -87,7 +87,7 @@ from pricing import (
 from theme_data import SINGLE_THEME, THEME_MODAL_PALETTES, VALID_THEMES
 
 
-APP_VERSION = "1.5.2"
+APP_VERSION = "1.5.3"
 GEMINI_PROVIDER_ICON_SVG = """<svg role="img" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg" aria-label="Google Gemini">
   <title>Google Gemini</title>
   <defs>
@@ -257,6 +257,13 @@ def _apply_update_check_to_state(update_state, result):
 
 CHANGELOG_MARKER_NAME = "last_version.txt"
 CHANGELOG_NOTES = {
+    "1.5.3": [
+        "Clicking the TurboSparx logo in the top-left corner now opens x3studios.github.io/home in a new full-screen-sized browser window with its normal border and browser controls, at the zoom saved in your browser.",
+        "The website header logo opens x3studios.github.io/home in the same kind of new window.",
+        "Scheduled runs can no longer use the same day and time twice: TurboSparx blocks a duplicate before it is added and ignores duplicates in saved data.",
+        "Cleaned up repeated UI test waits and shared schedule validation code.",
+        "Updated the application and installer release metadata to v1.5.3.",
+    ],
     "1.5.2": [
         "The Available models fade gradients now stop at the right edge of the model rows and stay out of the scrollbar area.",
         "The changelog now uses one version dropdown to view older release notes instead of a long row of version labels.",
@@ -2259,9 +2266,14 @@ def normalise_hotkeys(raw):
 
 
 def normalise_schedules(raw):
-    """Validate user schedules: local week day numbers (Sunday=0), HH:MM times."""
+    """Validate user schedules: local week day numbers (Sunday=0), HH:MM times.
+
+    A day and time slot can only be used once; duplicate or overlapping
+    day/time entries are ignored.
+    """
     result = []
     seen = set()
+    seen_slots = set()
     if not isinstance(raw, list):
         return result
     for item in raw[:64]:
@@ -2285,14 +2297,18 @@ def normalise_schedules(raw):
         if not days:
             continue
         days.sort()
+        time_value = f"{int(match.group(1)):02d}:{match.group(2)}"
+        if any((day, time_value) in seen_slots for day in days):
+            continue
         result.append({
             "id": sid,
             "days": days,
-            "time": f"{int(match.group(1)):02d}:{match.group(2)}",
+            "time": time_value,
             "queue": bool(item.get("queue", True)),
             "enabled": bool(item.get("enabled", True)),
         })
         seen.add(sid.lower())
+        seen_slots.update((day, time_value) for day in days)
     return result
 
 

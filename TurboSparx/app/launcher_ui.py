@@ -5652,9 +5652,8 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
     document.getElementById('f-cap-action').value = u.cap_action || 'pause';
     refreshUsageUI();
     renderUpdateUI();
-    switchSettingsTab(tabName || 'api');
     showPage('settings');
-    updateModelListFade();
+    switchSettingsTab(tabName || 'api');
     setSettingsToast(msg || '', isErr);
   }
 
@@ -7716,6 +7715,30 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
   function newScheduleId() {
     return 's' + Date.now().toString(36) + Math.floor(Math.random() * 46656).toString(36);
   }
+  function normaliseScheduleTimeText(value) {
+    const match = String(value || '').trim().match(/^(\d{1,2}):(\d{2})$/);
+    if (!match) return '';
+    const hour = parseInt(match[1], 10);
+    const minute = parseInt(match[2], 10);
+    if (hour > 23 || minute > 59) return '';
+    return String(hour).padStart(2, '0') + ':' + match[2];
+  }
+  function scheduleSlotConflict(candidate, ignoreIndex) {
+    const time = normaliseScheduleTimeText(candidate && candidate.time);
+    const days = Array.from(new Set((Array.isArray(candidate && candidate.days) ? candidate.days : [])
+      .map(Number).filter(day => Number.isInteger(day) && day >= 0 && day <= 6))).sort((a, b) => a - b);
+    if (!time || !days.length) return null;
+    const existing = Array.isArray(state.schedules) ? state.schedules : [];
+    for (let index = 0; index < existing.length; index += 1) {
+      if (index === ignoreIndex) continue;
+      const other = existing[index] || {};
+      if (normaliseScheduleTimeText(other.time) !== time) continue;
+      const otherDays = new Set((Array.isArray(other.days) ? other.days : []).map(Number));
+      const sharedDays = days.filter(day => otherDays.has(day));
+      if (sharedDays.length) return { time, days: sharedDays };
+    }
+    return null;
+  }
   function scheduleDayNames(days) {
     const dayNames = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
     const clean = (Array.isArray(days) ? days : []).map(Number).filter(d => d >= 0 && d <= 6).sort((a, b) => a - b);
@@ -7792,6 +7815,11 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
         setScheduleStatus('Unsaved changes. Click Save schedules.');
         if (removed) {
           showUndoToast('Schedule removed', () => {
+            const conflict = scheduleSlotConflict(removed);
+            if (conflict) {
+              setScheduleStatus('Cannot restore: ' + scheduleDayNames(conflict.days) + ' at ' + conflict.time + ' is already scheduled.', true);
+              return;
+            }
             if (!Array.isArray(state.schedules)) state.schedules = [];
             state.schedules.splice(Math.min(index, state.schedules.length), 0, removed);
             renderSchedules();
@@ -7810,9 +7838,14 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
       const days = Array.from(document.querySelectorAll('.schedule-day:checked'))
         .map(el => Number(el.getAttribute('data-day')))
         .filter(d => Number.isInteger(d) && d >= 0 && d <= 6);
-      const time = String((document.getElementById('schedule-time') || {}).value || '').trim();
+      const time = normaliseScheduleTimeText((document.getElementById('schedule-time') || {}).value || '');
       if (!days.length) { setScheduleStatus('Pick at least one day for the scheduled run.', true); return; }
-      if (!/^\d{1,2}:\d{2}$/.test(time)) { setScheduleStatus('Choose a time for the scheduled run.', true); return; }
+      if (!time) { setScheduleStatus('Choose a time for the scheduled run.', true); return; }
+      const conflict = scheduleSlotConflict({ days, time });
+      if (conflict) {
+        setScheduleStatus('That day and time is already scheduled: ' + scheduleDayNames(conflict.days) + ' at ' + conflict.time + '.', true);
+        return;
+      }
       if (!Array.isArray(state.schedules)) state.schedules = [];
       state.schedules.push({
         id: newScheduleId(),
@@ -7830,6 +7863,18 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
   if (btnSaveSchedules) {
     btnSaveSchedules.addEventListener('click', async () => {
       if (btnSaveSchedules.disabled) return;
+      if (Array.isArray(state.schedules)) {
+        for (let index = 0; index < state.schedules.length; index += 1) {
+          const conflict = scheduleSlotConflict(state.schedules[index], index);
+          if (conflict) {
+            const message = 'Each day and time can only be scheduled once. Remove the duplicate for '
+              + scheduleDayNames(conflict.days) + ' at ' + conflict.time + '.';
+            setScheduleStatus(message, true);
+            setSettingsToast(message, true);
+            return;
+          }
+        }
+      }
       btnSaveSchedules.disabled = true;
       setScheduleStatus('Saving scheduled runs...');
       try {
@@ -9300,6 +9345,22 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
   window.addEventListener('resize', updateModelListFade);
   window.addEventListener('focus', scheduleWindowStateReport);
   window.addEventListener('pagehide', () => { reportWindowState(); });
+
+  const HOME_PAGE_URL = 'https://x3studios.github.io/home';
+  function openHomeWindow(event) {
+    if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    const screenWidth = Math.max(640, Number(window.screen && window.screen.availWidth) || 1024);
+    const screenHeight = Math.max(480, Number(window.screen && window.screen.availHeight) || 768);
+    const features = 'width=' + screenWidth + ',height=' + screenHeight + ',left=0,top=0,'
+      + 'resizable=yes,scrollbars=yes,menubar=yes,toolbar=yes,location=yes,status=yes';
+    const win = window.open(HOME_PAGE_URL, '_blank', features);
+    if (!win) return;
+    event.preventDefault();
+    try { win.opener = null; } catch (error) {}
+    try { win.focus(); } catch (error) {}
+  }
+  const brandHomeLink = document.querySelector('a.sidebar-brand');
+  if (brandHomeLink) brandHomeLink.addEventListener('click', openHomeWindow);
 
   function changelogHistoryList() {
     return Array.isArray(state.changelogHistory) ? state.changelogHistory : [];

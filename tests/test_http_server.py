@@ -2510,6 +2510,31 @@ def test_save_schedules_endpoint_normalises_stores_and_reports_task_sync(server)
     assert bot.load_profiles_store()["schedules"] == []
 
 
+def test_save_schedules_endpoint_drops_duplicate_day_and_time_slots(server):
+    status, _, raw = _post_json(server, "/api/save_schedules", {
+        "schedules": [
+            {"id": "mon-wed", "days": [1, 3], "time": "7:05", "enabled": True},
+            {"id": "mon-dup", "days": [1], "time": "07:05", "enabled": True},
+            {"id": "wed-fri", "days": [3, 5], "time": "07:05", "enabled": True},
+            {"id": "mon-later", "days": [1], "time": "08:00", "enabled": True},
+            {"id": "tue-same", "days": [2], "time": "07:05", "enabled": True},
+        ],
+    })
+    assert status == 200
+    body = _json(raw)
+    expected = [
+        {"id": "mon-wed", "days": [1, 3], "time": "07:05", "queue": True, "enabled": True},
+        {"id": "mon-later", "days": [1], "time": "08:00", "queue": True, "enabled": True},
+        {"id": "tue-same", "days": [2], "time": "07:05", "queue": True, "enabled": True},
+    ]
+    assert body["ok"] is True
+    assert body["schedules"] == expected
+    assert body["task_sync"] == {"ok": True, "message": "Scheduled tasks updated."}
+    assert server["store"]["schedules"] == expected
+    assert bot.load_profiles_store()["schedules"] == expected
+    assert server["calls"]["task_sync"] == [(expected, [])]
+
+
 def test_create_shortcut_endpoint_validates_kind_and_reports_result(server):
     calls = server["calls"]
     status, _, raw = _post_json(server, "/api/create_shortcut", {"kind": "desktop", "name": "  Study App  "})
@@ -2978,7 +3003,7 @@ def test_changelog_api_state_and_seen_endpoint(app_env):
         assert snapshot["notes"] == bot.CHANGELOG_NOTES[bot.APP_VERSION]
         history = state_payload["changelog_history"]
         assert history[0]["version"] == bot.APP_VERSION
-        assert [item["version"] for item in history[:3]] == [bot.APP_VERSION, "1.5.1", "1.5.0"]
+        assert [item["version"] for item in history[:3]] == [bot.APP_VERSION, "1.5.2", "1.5.1"]
 
         # The endpoint requires the app token like every other POST.
         status, _, _ = _request(port, "POST", "/api/changelog/seen", body=b"{}")

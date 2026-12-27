@@ -19,6 +19,12 @@ import turbosparx_bot as bot
 
 APP_TOKEN = "ui-smoke-token"
 VERSION_LABEL = f"v{bot.APP_VERSION}"
+APP_READY_WAIT = (
+    "() => document.documentElement.hasAttribute('data-theme')"
+    " && document.getElementById('btn-settings') !== null"
+    " && document.getElementById('update-header-notice').textContent.trim() !== 'v__APP_VERSION__'"
+    " && document.documentElement.hasAttribute('data-app-ready')"
+)
 
 # Common Windows high-DPI and narrow-window sizes, plus Android-like phones.
 UI_VIEWPORTS = (
@@ -100,7 +106,7 @@ def _save_ui_ai_config():
     })
 
 
-def _start_ui_server(store, update_state=None, auto_resume_queue=False, on_launched=None):
+def _start_ui_server(store, update_state=None, auto_resume_queue=False, on_launched=None, schedule_registrar=None):
     handler = bot.make_app_handler(
         store=store,
         session_store=bot.load_session_store(),
@@ -109,6 +115,7 @@ def _start_ui_server(store, update_state=None, auto_resume_queue=False, on_launc
         update_state=update_state,
         auto_resume_queue=auto_resume_queue,
         on_launched=on_launched,
+        schedule_registrar=schedule_registrar,
     )
     httpd = ThreadingHTTPServer(("127.0.0.1", 0), handler)
     thread = threading.Thread(target=httpd.serve_forever, daemon=True)
@@ -170,11 +177,7 @@ def _open_loaded_page(browser, base_url, width, height, scale):
     page = context.new_page()
     page.set_default_timeout(10000)
     page.goto(base_url, wait_until="domcontentloaded")
-    page.wait_for_function(
-        "() => document.documentElement.hasAttribute('data-theme')"
-        " && document.getElementById('btn-settings') !== null"
-        " && document.getElementById('update-header-notice').textContent.trim() !== 'v__APP_VERSION__' && document.documentElement.hasAttribute('data-app-ready')"
-    )
+    page.wait_for_function(APP_READY_WAIT)
     return context, page
 
 
@@ -345,10 +348,7 @@ def test_ui_smoke_model_drag_order_persists(ui_env):
                 assert saved_order[:2] == ["gemini-3.6-flash", "gemini-3.8-flash"]
 
                 page.reload(wait_until="domcontentloaded")
-                page.wait_for_function(
-                    "() => document.documentElement.hasAttribute('data-theme')"
-                    " && document.getElementById('update-header-notice').textContent.trim() !== 'v__APP_VERSION__' && document.documentElement.hasAttribute('data-app-ready')"
-                )
+                page.wait_for_function(APP_READY_WAIT)
                 _open_settings(page)
                 reloaded_keys = page.locator("#model-list .model-opt").evaluate_all(
                     "els => els.map(el => el.dataset.model)"
@@ -396,10 +396,7 @@ def test_ui_smoke_api_key_eye_toggle_and_settings_save_persist(ui_env, monkeypat
                 assert bot.load_api_key() == "AIzaSySAVEDKEY_0123456789"
 
                 page.reload(wait_until="domcontentloaded")
-                page.wait_for_function(
-                    "() => document.documentElement.hasAttribute('data-theme')"
-                    " && document.getElementById('update-header-notice').textContent.trim() !== 'v__APP_VERSION__' && document.documentElement.hasAttribute('data-app-ready')"
-                )
+                page.wait_for_function(APP_READY_WAIT)
                 _open_settings(page)
                 assert page.locator("#f-gemini-plan").input_value() == "paid"
                 assert page.locator("#f-apikey").input_value() == ""
@@ -470,10 +467,7 @@ def test_ui_smoke_setup_saves_key_profile_and_choices(ui_env, monkeypatch):
                 assert store["profiles"]["Alex"]["password"] == " pass with spaces "
 
                 page.reload(wait_until="domcontentloaded")
-                page.wait_for_function(
-                    "() => document.documentElement.hasAttribute('data-theme')"
-                    " && document.getElementById('update-header-notice').textContent.trim() !== 'v__APP_VERSION__' && document.documentElement.hasAttribute('data-app-ready')"
-                )
+                page.wait_for_function(APP_READY_WAIT)
                 assert page.locator("#f-profile-name").inner_text().strip() == "Alex"
                 _open_settings(page)
                 assert page.locator("#f-layout").input_value() == "top-wide"
@@ -517,10 +511,7 @@ def test_ui_smoke_profile_login_mode_microsoft_is_optional_and_persists(ui_env):
                 assert store["active_profile"] == "MS Pupil"
 
                 page.reload(wait_until="domcontentloaded")
-                page.wait_for_function(
-                    "() => document.documentElement.hasAttribute('data-theme')"
-                    " && document.getElementById('update-header-notice').textContent.trim() !== 'v__APP_VERSION__' && document.documentElement.hasAttribute('data-app-ready')"
-                )
+                page.wait_for_function(APP_READY_WAIT)
                 assert "Microsoft sign in" in page.locator("#f-profile-meta").inner_text()
                 page.locator("#btn-profiles-page").click()
                 page.locator("#btn-edit-profile-page").click()
@@ -653,10 +644,7 @@ def test_ui_smoke_v143_custom_fps_saves_and_branding_is_clean(ui_env):
                 assert page.locator("#f-ascii-fps").input_value() == "45"
 
                 page.reload(wait_until="domcontentloaded")
-                page.wait_for_function(
-                    "() => document.documentElement.hasAttribute('data-theme')"
-                    " && document.getElementById('update-header-notice').textContent.trim() !== 'v__APP_VERSION__' && document.documentElement.hasAttribute('data-app-ready')"
-                )
+                page.wait_for_function(APP_READY_WAIT)
                 _open_settings(page)
                 assert page.locator("#f-ascii-custom-fps").input_value() == "45"
                 assert page.locator("#f-ascii-fps").input_value() == "45"
@@ -817,10 +805,7 @@ def test_ui_smoke_v150_homework_picker_currency_and_offline_banner(ui_env):
                 assert all(item["enabled"] for item in saved if item["id"] != "revision")
 
                 page.reload(wait_until="domcontentloaded")
-                page.wait_for_function(
-                    "() => document.documentElement.hasAttribute('data-theme')"
-                    " && document.getElementById('update-header-notice').textContent.trim() !== 'v__APP_VERSION__' && document.documentElement.hasAttribute('data-app-ready')"
-                )
+                page.wait_for_function(APP_READY_WAIT)
                 reloaded_rows = page.locator("#homework-picker-list .homework-picker-row")
                 assert reloaded_rows.locator("label span").all_inner_texts() == [
                     "Homework", "Revision", "Flashcards", "Times tables"
@@ -902,10 +887,7 @@ def test_ui_smoke_v150_profile_overrides_schools_and_edit(ui_env):
                 assert store["active_profile"] == "Multi Pupil"
 
                 page.reload(wait_until="domcontentloaded")
-                page.wait_for_function(
-                    "() => document.documentElement.hasAttribute('data-theme')"
-                    " && document.getElementById('update-header-notice').textContent.trim() !== 'v__APP_VERSION__' && document.documentElement.hasAttribute('data-app-ready')"
-                )
+                page.wait_for_function(APP_READY_WAIT)
                 school_field = page.locator("#dashboard-school-field")
                 school_field.wait_for(state="visible")
                 school_select = page.locator("#dashboard-school-select")
@@ -1156,7 +1138,7 @@ def test_ui_smoke_v151_changelog_reopen_and_version_history(ui_env):
                 modal = page.locator("#changelog-modal.open")
                 modal.wait_for(state="visible")
                 assert "v" + bot.APP_VERSION in page.locator("#changelog-title").inner_text()
-                assert "gradient" in page.locator("#changelog-notes").inner_text().lower()
+                assert "scheduled runs" in page.locator("#changelog-notes").inner_text().lower()
                 assert page.locator("#changelog-version").is_hidden()
                 version_select = page.locator("#changelog-version-select")
                 assert version_select.is_visible()
@@ -1164,7 +1146,7 @@ def test_ui_smoke_v151_changelog_reopen_and_version_history(ui_env):
                 labels = version_select.locator("option").all_text_contents()
                 assert len(labels) >= 10
                 assert labels[0] == "v" + bot.APP_VERSION + " (current)"
-                assert "v1.5.1" in labels and "v1.5.0" in labels and "v1.4.7" in labels
+                assert "v1.5.2" in labels and "v1.5.1" in labels and "v1.5.0" in labels and "v1.4.7" in labels
                 assert page.locator("#changelog-versions").count() == 0
                 assert page.locator(".changelog-version-btn").count() == 0
                 assert version_select.evaluate("el => getComputedStyle(el).color") == "rgb(208, 208, 208)"
@@ -1294,6 +1276,131 @@ def test_ui_smoke_v152_brand_link_and_model_fade(ui_env):
                     }"""
                 )
                 assert abs(top_metrics["beforeRight"] - top_metrics["offset"]) <= 1.0
+            finally:
+                context.close()
+    finally:
+        _stop_ui_server(httpd, thread)
+
+
+def test_ui_smoke_v153_brand_window_and_schedule_duplicates(ui_env):
+    _save_ui_ai_config()
+    sync_calls = []
+
+    def fake_sync(schedules, old_schedules):
+        sync_calls.append((schedules, old_schedules))
+        return {"ok": True, "message": "Scheduled tasks updated."}
+
+    httpd, base_url, thread = _start_ui_server(ui_env, schedule_registrar=fake_sync)
+    try:
+        with _playwright_browser() as browser:
+            context, page = _open_loaded_page(browser, base_url, 1366, 768, 1.0)
+            try:
+                brand = page.locator("a.sidebar-brand")
+                assert brand.get_attribute("href") == "https://x3studios.github.io/home"
+                assert brand.get_attribute("target") == "_blank"
+                page.evaluate(
+                    """() => {
+                        window.__tsOpenCalls = [];
+                        const realOpen = window.open.bind(window);
+                        window.open = (url, target, features) => {
+                            window.__tsOpenCalls.push({url: String(url), target: String(target || ''), features: String(features || '')});
+                            return realOpen(url, target, features);
+                        };
+                    }"""
+                )
+                context.route(
+                    "https://x3studios.github.io/**",
+                    lambda route: route.fulfill(
+                        status=200, content_type="text/html", body="<title>Home</title>ok"
+                    ),
+                )
+                with context.expect_page() as popup_info:
+                    brand.click()
+                popup = popup_info.value
+                popup.wait_for_load_state("domcontentloaded")
+                assert popup.url == "https://x3studios.github.io/home"
+                assert popup.evaluate("() => window.opener") is None
+                popup.close()
+                open_calls = page.evaluate("() => window.__tsOpenCalls")
+                assert len(open_calls) == 1
+                call = open_calls[0]
+                assert call["url"] == "https://x3studios.github.io/home"
+                assert call["target"] == "_blank"
+                screen = page.evaluate(
+                    "() => ({w: Math.max(640, Number(window.screen && window.screen.availWidth) || 1024),"
+                    " h: Math.max(480, Number(window.screen && window.screen.availHeight) || 768)})"
+                )
+                features = call["features"]
+                assert f"width={screen['w']}" in features
+                assert f"height={screen['h']}" in features
+                assert "left=0" in features and "top=0" in features
+                for token in (
+                    "resizable=yes",
+                    "scrollbars=yes",
+                    "menubar=yes",
+                    "toolbar=yes",
+                    "location=yes",
+                    "status=yes",
+                ):
+                    assert token in features, token
+                assert "popup" not in features
+                assert "fullscreen" not in features
+                assert "zoom" not in features
+
+                _open_settings(page)
+                rows = page.locator("#schedule-list .schedule-row")
+                schedule_status = page.locator("#schedule-status")
+                add = page.locator("#btn-add-schedule")
+
+                def day(number):
+                    return page.locator(f'.schedule-day[data-day="{number}"]')
+
+                day(1).check()
+                add.click()
+                rows.first.wait_for(state="visible")
+                assert rows.count() == 1
+                assert "Added" in schedule_status.inner_text()
+                # The same day and time cannot be picked twice.
+                add.click()
+                assert rows.count() == 1
+                assert "already scheduled" in schedule_status.inner_text().lower()
+                assert "Mon at 18:00" in schedule_status.inner_text()
+                # The same time on another day is allowed.
+                day(1).uncheck()
+                day(2).check()
+                add.click()
+                assert rows.count() == 2
+                assert "Added" in schedule_status.inner_text()
+                # Another time on the same day is allowed.
+                page.locator("#schedule-time-display").click()
+                page.locator('.schedule-time-preset[data-schedule-preset="21:00"]').click()
+                page.locator("#schedule-time-done").click()
+                add.click()
+                assert rows.count() == 3
+                # A partially overlapping day and time is blocked too.
+                page.locator("#schedule-time-display").click()
+                page.locator('.schedule-time-preset[data-schedule-preset="18:00"]').click()
+                page.locator("#schedule-time-done").click()
+                day(2).uncheck()
+                day(1).check()
+                day(3).check()
+                add.click()
+                assert rows.count() == 3
+                assert "already scheduled" in schedule_status.inner_text().lower()
+                assert "Mon at 18:00" in schedule_status.inner_text()
+                # Saving keeps the three unique schedules and syncs them once.
+                page.locator("#btn-save-schedules").click()
+                page.wait_for_function(
+                    "() => document.getElementById('schedule-status').textContent.includes('Scheduled tasks updated.')"
+                )
+                saved = bot.load_profiles_store()["schedules"]
+                assert [(item["time"], item["days"]) for item in saved] == [
+                    ("18:00", [1]),
+                    ("18:00", [2]),
+                    ("21:00", [2]),
+                ]
+                assert len(sync_calls) == 1
+                assert [item["id"] for item in sync_calls[0][0]] == [item["id"] for item in saved]
             finally:
                 context.close()
     finally:

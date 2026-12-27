@@ -21,8 +21,8 @@ def _read(relative: str) -> str:
 
 def test_v152_release_metadata_and_changelog():
     text = _read("TurboSparx/app/turbosparx_bot.py")
-    assert bot.APP_VERSION == "1.5.2"
-    assert text.count('APP_VERSION = "1.5.2"') == 1
+    assert bot.APP_VERSION == "1.5.3"
+    assert text.count('APP_VERSION = "1.5.3"') == 1
     assert '"1.5.2": [' in text
     start = text.index('"1.5.2": [')
     end = text.index('"1.5.1": [', start)
@@ -38,19 +38,20 @@ def test_v152_release_metadata_and_changelog():
         "v1.5.2",
     ):
         assert phrase in notes, phrase
-    assert 'version = "1.5.2"' in _read("pyproject.toml")
-    assert "TurboSparx [v1.5.2] - Quick Start" in _read("TurboSparx/README.txt")
-    assert "TurboSparx [v1.5.2] - Windows package" in _read("TurboSparx/launcher/README.txt")
+    assert 'version = "1.5.3"' in _read("pyproject.toml")
+    assert "TurboSparx [v1.5.3] - Quick Start" in _read("TurboSparx/README.txt")
+    assert "TurboSparx [v1.5.3] - Windows package" in _read("TurboSparx/launcher/README.txt")
     manifest = _read("TurboSparx/launcher/INSTALLER_FILES.txt")
-    assert "TurboSparx [v1.5.2] installer package" in manifest
+    assert "TurboSparx [v1.5.3] installer package" in manifest
+    assert "v1.5.3 RELEASE DETAILS" in manifest
     assert "v1.5.2 RELEASE DETAILS" in manifest
     assert "v1.5.1 RELEASE DETAILS" in manifest
-    assert "TurboSparx-Setup/1.5.2" in _read("TurboSparx/launcher/download_icons.ps1")
+    assert "TurboSparx-Setup/1.5.3" in _read("TurboSparx/launcher/download_icons.ps1")
 
     history = bot.changelog_history()
-    assert history[0]["version"] == "1.5.2"
-    assert history[0]["title"] == "What's new in TurboSparx v1.5.2"
-    assert [item["version"] for item in history[:4]] == ["1.5.2", "1.5.1", "1.5.0", "1.4.7"]
+    assert history[0]["version"] == "1.5.3"
+    assert history[0]["title"] == "What's new in TurboSparx v1.5.3"
+    assert [item["version"] for item in history[:4]] == ["1.5.3", "1.5.2", "1.5.1", "1.5.0"]
 
 
 def test_v152_ui_gradient_changelog_picker_homework_and_brand_links():
@@ -76,7 +77,7 @@ def test_v152_ui_gradient_changelog_picker_homework_and_brand_links():
     assert 'id="changelog-versions"' not in ui
 
     index = _read("index.html")
-    assert '<a class="brand" href="https://x3studios.github.io/home" aria-label="TurboSparx home">' in index
+    assert '<a class="brand" href="https://x3studios.github.io/home" target="_blank" rel="noopener noreferrer" aria-label="TurboSparx home">' in index
     assert "<span>Turbo Sparx</span>\n      </a>" in index
     assert '<div class="brand">' not in index
     brand_css = index[index.index("    .brand {"):index.index("    .brand-mark {")]
@@ -251,7 +252,7 @@ fs.writeFileSync(process.argv[3], JSON.stringify(results));
 
     changelog = results["changelog"]
     assert changelog["first"]["value"] == "1.5.0"
-    assert changelog["first"]["values"] == ["1.5.2", "1.5.1", "1.5.0", "1.4.7"]
-    assert changelog["first"]["labels"] == ["v1.5.2 (current)", "v1.5.1", "v1.5.0", "v1.4.7"]
+    assert changelog["first"]["values"] == ["1.5.3", "1.5.2", "1.5.1", "1.5.0"]
+    assert changelog["first"]["labels"] == ["v1.5.3 (current)", "v1.5.2", "v1.5.1", "v1.5.0"]
     assert changelog["fallback"]["value"] == "1.5.9"
     assert changelog["fallback"]["labels"][-1] == "v1.5.9"
