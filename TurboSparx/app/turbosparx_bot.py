@@ -87,7 +87,7 @@ from pricing import (
 from theme_data import SINGLE_THEME, THEME_MODAL_PALETTES, VALID_THEMES
 
 
-APP_VERSION = "1.5.1"
+APP_VERSION = "1.5.2"
 GEMINI_PROVIDER_ICON_SVG = """<svg role="img" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg" aria-label="Google Gemini">
   <title>Google Gemini</title>
   <defs>
@@ -257,6 +257,15 @@ def _apply_update_check_to_state(update_state, result):
 
 CHANGELOG_MARKER_NAME = "last_version.txt"
 CHANGELOG_NOTES = {
+    "1.5.2": [
+        "The Available models fade gradients now stop at the right edge of the model rows and stay out of the scrollbar area.",
+        "The changelog now uses one version dropdown to view older release notes instead of a long row of version labels.",
+        "The homework picker no longer shows unsaved changes when your ticks and order match the saved setup.",
+        "The Homework picker saved message now shows in green text.",
+        "Clicking the TurboSparx text or logo in the top-left corner opens x3studios.github.io/home.",
+        "The Turbo Sparx brand on the website now links back to x3studios.github.io/home.",
+        "Updated the application and installer release metadata to v1.5.2.",
+    ],
     "1.5.1": [
         "The grey version label in Settings now opens the changelog, and the changelog lists older versions so you can click any version to read it.",
         "While a new update ZIP is downloading, the version label shows the download progress in yellow text.",

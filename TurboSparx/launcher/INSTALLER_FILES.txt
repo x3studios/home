@@ -1,4 +1,4 @@
-TurboSparx [v1.5.1] installer package
+TurboSparx [v1.5.2] installer package
 =======================================
 
 RELEASE ZIP TOP LEVEL (exactly these five entries)
@@ -49,6 +49,15 @@ SETUP / RUNTIME
 - The Playwright Chromium backup engine is downloaded only when the chosen browser is unusable or Chromium is the selected browser; otherwise setup skips it.
 - One launcher/browser_state.ps1 probe reports the preference and installed/usable browser state for run.bat, so the "Checking browser downloads..." stage always advances and does not stall on repeated probes.
 - Python installer SHA-256 and Authenticode signer checks, get-pip.py SHA-256 pinning (commit-pinned raw GitHub URL) and Brave's Authenticode check are performed by download_file.ps1.
+
+v1.5.2 RELEASE DETAILS
+- The Available models fade gradients now stop at the right edge of the model rows and stay out of the scrollbar area.
+- The changelog now uses one Version dropdown to view older release notes instead of a long row of version labels.
+- The homework picker no longer shows unsaved changes when your ticks and order match the saved setup.
+- The Homework picker saved message now shows in green text.
+- Clicking the TurboSparx text or logo in the top-left corner opens x3studios.github.io/home.
+- The Turbo Sparx brand on the website now links back to x3studios.github.io/home.
+- Application and installer version metadata are aligned at v1.5.2.
 
 v1.5.1 RELEASE DETAILS
 - The grey version label in Settings opens the changelog, and the changelog lists older versions so you can click any version to read it.

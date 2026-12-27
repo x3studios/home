@@ -130,7 +130,14 @@
       font-weight: 600;
       letter-spacing: -0.02em;
       color: var(--text);
+      text-decoration: none;
+      cursor: pointer;
       flex-shrink: 0;
+    }
+
+    .brand:focus-visible {
+      outline: 2px solid var(--text);
+      outline-offset: 4px;
     }
 
     .brand-mark {
@@ -965,7 +972,7 @@
 
   <div class="page">
     <header class="header">
-      <div class="brand">
+      <a class="brand" href="https://x3studios.github.io/home" aria-label="TurboSparx home">
         <span class="brand-mark">
           <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 300" width="512" height="512" role="img" aria-label="TurboSparx icon">
             <rect width="300" height="300" rx="40" fill="#0b0b0d"/>
@@ -973,7 +980,7 @@
           </svg>
         </span>
         <span>Turbo Sparx</span>
-      </div>
+      </a>
 
       <div class="header-right">
         <!-- Replace href with your live Buy Me a Coffee URL -->

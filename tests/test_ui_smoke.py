@@ -789,11 +789,25 @@ def test_ui_smoke_v150_homework_picker_currency_and_offline_banner(ui_env):
                 assert "Unsaved changes" in picker_status.inner_text()
                 assert "err" in (picker_status.get_attribute("class") or "")
                 assert picker_status.evaluate("el => getComputedStyle(el).color") == "rgb(248, 113, 113)"
+                # Reverting the tick back to the saved setup clears the unsaved warning.
+                rows.nth(1).locator("input[type=checkbox]").check()
+                assert picker_status.inner_text().strip() == ""
+                assert "err" not in (picker_status.get_attribute("class") or "")
+                rows.nth(1).locator("input[type=checkbox]").uncheck()
+                assert "Unsaved changes" in picker_status.inner_text()
+                # Moving a row and moving it back also clears the unsaved warning.
+                rows.nth(3).locator(".homework-picker-order button").first.click()
+                assert "Unsaved changes" in picker_status.inner_text()
+                rows.nth(2).locator(".homework-picker-order button").nth(1).click()
+                assert picker_status.inner_text().strip() == ""
                 rows.nth(3).locator(".homework-picker-order button").first.click()
                 page.locator("#btn-save-homework-picker").click()
                 page.wait_for_function(
                     "() => document.getElementById('homework-picker-status').textContent.includes('saved')"
                 )
+                assert picker_status.inner_text().strip() == "Homework picker saved"
+                assert "ok" in (picker_status.get_attribute("class") or "")
+                assert picker_status.evaluate("el => getComputedStyle(el).color") == "rgb(107, 213, 134)"
                 saved = bot.load_profiles_store()["task_picker"]
                 assert [item["id"] for item in saved[:4]] == [
                     "homework", "revision", "flashcards", "times_tables"
@@ -1141,21 +1155,22 @@ def test_ui_smoke_v151_changelog_reopen_and_version_history(ui_env):
                 modal = page.locator("#changelog-modal.open")
                 modal.wait_for(state="visible")
                 assert "v" + bot.APP_VERSION in page.locator("#changelog-title").inner_text()
-                assert page.locator("#changelog-version").text_content().strip() == "v" + bot.APP_VERSION
-                assert "session credits label" in page.locator("#changelog-notes").inner_text()
-
-                buttons = page.locator("#changelog-versions .changelog-version-btn")
-                assert buttons.count() >= 10
-                labels = buttons.all_inner_texts()
-                assert labels[0] == "v" + bot.APP_VERSION
-                assert "v1.5.0" in labels and "v1.4.7" in labels
-                previous_btn = page.get_by_role("button", name="View changelog for v1.5.0", exact=True)
-                assert previous_btn.evaluate("el => getComputedStyle(el).color") == "rgb(128, 128, 128)"
-                previous_btn.click()
+                assert "gradient" in page.locator("#changelog-notes").inner_text().lower()
+                assert page.locator("#changelog-version").is_hidden()
+                version_select = page.locator("#changelog-version-select")
+                assert version_select.is_visible()
+                assert version_select.input_value() == bot.APP_VERSION
+                labels = version_select.locator("option").all_text_contents()
+                assert len(labels) >= 10
+                assert labels[0] == "v" + bot.APP_VERSION + " (current)"
+                assert "v1.5.1" in labels and "v1.5.0" in labels and "v1.4.7" in labels
+                assert page.locator("#changelog-versions").count() == 0
+                assert page.locator(".changelog-version-btn").count() == 0
+                assert version_select.evaluate("el => getComputedStyle(el).color") == "rgb(208, 208, 208)"
+                version_select.select_option("1.5.0")
                 assert "v1.5.0" in page.locator("#changelog-title").inner_text()
-                assert page.locator("#changelog-version").text_content().strip() == "v1.5.0"
+                assert version_select.input_value() == "1.5.0"
                 assert "check-again" in page.locator("#changelog-notes").inner_text().lower()
-                assert previous_btn.evaluate("el => getComputedStyle(el).color") == "rgb(245, 245, 245)"
 
                 page.locator("#changelog-dismiss").click()
                 modal.wait_for(state="hidden")
@@ -1163,9 +1178,95 @@ def test_ui_smoke_v151_changelog_reopen_and_version_history(ui_env):
                 page.locator("#btn-open-changelog").click()
                 modal.wait_for(state="visible")
                 assert "v" + bot.APP_VERSION in page.locator("#changelog-title").inner_text()
+                assert version_select.input_value() == bot.APP_VERSION
                 assert page.locator("#changelog-notes li").first.is_visible()
                 page.locator("#changelog-close-x").click()
                 modal.wait_for(state="hidden")
+            finally:
+                context.close()
+    finally:
+        _stop_ui_server(httpd, thread)
+
+
+def test_ui_smoke_v152_brand_link_and_model_fade(ui_env):
+    _save_ui_ai_config()
+    config = bot.load_ai_config()
+    models = [
+        {"id": f"gemini-3.{index}-flash", "name": f"Gemini 3.{index} Flash", "vision": True}
+        for index in range(12)
+    ]
+    config["providers"]["gemini"]["models"] = models
+    config["model_order"] = [
+        {"provider": "gemini", "model": item["id"], "name": item["name"]}
+        for item in models[:6]
+    ]
+    bot.save_ai_config(config)
+    httpd, base_url, thread = _start_ui_server(ui_env)
+    try:
+        with _playwright_browser() as browser:
+            context, page = _open_loaded_page(browser, base_url, 1366, 768, 1.0)
+            try:
+                brand = page.locator("a.sidebar-brand")
+                assert brand.get_attribute("href") == "https://x3studios.github.io/home"
+                assert brand.get_attribute("target") == "_blank"
+                assert brand.locator(".brand-title").inner_text().strip() == "TurboSparx"
+                assert brand.evaluate("el => getComputedStyle(el).textDecorationLine") == "none"
+                context.route(
+                    "https://x3studios.github.io/**",
+                    lambda route: route.fulfill(
+                        status=200, content_type="text/html", body="<title>Home</title>ok"
+                    ),
+                )
+                with context.expect_page() as popup_info:
+                    brand.click()
+                popup = popup_info.value
+                popup.wait_for_load_state("domcontentloaded")
+                assert popup.url == "https://x3studios.github.io/home"
+                popup.close()
+
+                _open_settings(page)
+                metrics = page.evaluate(
+                    """() => {
+                        const list = document.getElementById('model-list');
+                        const wrap = document.getElementById('model-list-wrap');
+                        const row = list.querySelector('.model-opt');
+                        const wrapRect = wrap.getBoundingClientRect();
+                        const rowRect = row.getBoundingClientRect();
+                        const before = getComputedStyle(wrap, '::before');
+                        const after = getComputedStyle(wrap, '::after');
+                        return {
+                            scrollable: list.scrollHeight > list.clientHeight,
+                            scrollbar: list.offsetWidth - list.clientWidth,
+                            offset: wrapRect.right - rowRect.right,
+                            beforeRight: parseFloat(before.right),
+                            afterRight: parseFloat(after.right),
+                            hasBottom: wrap.classList.contains('has-scroll-bottom')
+                        };
+                    }"""
+                )
+                assert metrics["scrollable"]
+                assert metrics["scrollbar"] > 0
+                assert metrics["offset"] >= metrics["scrollbar"] + 4 - 1
+                assert abs(metrics["beforeRight"] - metrics["offset"]) <= 1.0
+                assert abs(metrics["afterRight"] - metrics["offset"]) <= 1.0
+                assert metrics["hasBottom"]
+
+                page.locator("#model-list").evaluate("el => { el.scrollTop = el.scrollHeight; }")
+                page.wait_for_function(
+                    "() => document.getElementById('model-list-wrap').classList.contains('has-scroll-top')"
+                )
+                top_metrics = page.evaluate(
+                    """() => {
+                        const list = document.getElementById('model-list');
+                        const wrap = document.getElementById('model-list-wrap');
+                        const row = list.querySelector('.model-opt');
+                        return {
+                            offset: wrap.getBoundingClientRect().right - row.getBoundingClientRect().right,
+                            beforeRight: parseFloat(getComputedStyle(wrap, '::before').right)
+                        };
+                    }"""
+                )
+                assert abs(top_metrics["beforeRight"] - top_metrics["offset"]) <= 1.0
             finally:
                 context.close()
     finally:

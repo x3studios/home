@@ -192,6 +192,7 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
   .btn-launch:hover { transform:translateY(-1px); opacity:.93; }
   .toast { font-size:12px; font-weight:600; color:var(--indigo); min-height:18px; }
   .toast.err { color:var(--danger-text); }
+  .toast.ok { color:#2e9e4f; }
   .toast, .validation-hint, .update-message, .setup-status { transition: opacity .7s ease; }
   .ts-feedback-fading { opacity: 0 !important; }
   @media (prefers-reduced-motion:reduce) {
@@ -333,7 +334,11 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
     align-items:center;
     gap:11px;
     padding:2px 10px 30px;
+    color:inherit;
+    text-decoration:none;
+    cursor:pointer;
   }
+  .sidebar-brand:focus-visible { outline:2px solid var(--text); outline-offset:2px; }
   .brand-icon {
     width:34px;
     height:34px;
@@ -1036,7 +1041,7 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
   .model-list { display:flex !important; flex-direction:column !important; grid-template-columns:none !important; gap:6px !important; max-height:360px !important; overflow-y:auto !important; padding:1px 4px 1px 0 !important; }
   .model-list-wrap { position:relative; }
   .model-list-wrap::before, .model-list-wrap::after {
-    content:""; position:absolute; left:0; right:4px; height:36px; z-index:2;
+    content:""; position:absolute; left:0; right:calc(var(--model-list-scrollbar, 0px) + 4px); height:36px; z-index:2;
     background:linear-gradient(to bottom, rgba(0,0,0,.5) 0%, rgba(0,0,0,.26) 50%, rgba(0,0,0,0) 100%);
     pointer-events:none; opacity:0; transition:opacity .18s ease;
   }
@@ -1639,6 +1644,7 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
   html[data-theme] .chip-btn:hover { background:#202020 !important; border-color:#484848 !important; color:#f5f5f5 !important; }
   html[data-theme] .toast { font-family:var(--sans) !important; font-size:12px !important; color:#ffffff !important; }
   html[data-theme] .toast.err { color:#c8c8c8 !important; }
+  html[data-theme] .toast.ok { color:#6bd586 !important; }
   html[data-theme] .cap-presets { display:flex !important; flex-wrap:wrap !important; gap:6px !important; margin-top:2px !important; }
 
   /* Dashboard */
@@ -2200,19 +2206,24 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
     font-family:-apple-system,BlinkMacSystemFont,"Segoe UI Variable","Segoe UI",system-ui,sans-serif;
     font-size:11px; letter-spacing:.04em; text-transform:uppercase; color:#808080;
   }
-  html[data-theme] .changelog-versions {
-    display:flex; flex-wrap:wrap; gap:5px 8px; align-items:center;
-    padding:0 0 2px;
+  html[data-theme] .changelog-version-row { display:flex; align-items:center; gap:10px; }
+  html[data-theme] .changelog-version-label {
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI Variable","Segoe UI",system-ui,sans-serif;
+    font-size:11px; letter-spacing:.04em; text-transform:uppercase; color:#808080;
   }
-  html[data-theme] .changelog-version-btn {
-    appearance:none; -webkit-appearance:none; border:1px solid transparent; background:transparent;
-    margin:0; padding:1px 4px; cursor:pointer; color:#808080;
+  html[data-theme] .ts-select-wrap.changelog-version-wrap { flex:0 0 auto; width:auto; min-width:136px; }
+  html[data-theme] .ts-select-wrap.changelog-version-wrap > select.changelog-version-select {
+    appearance:none; -webkit-appearance:none; width:100%; margin:0; min-height:28px !important;
+    padding:4px 30px 4px 9px !important; border:1px solid #363636 !important; border-radius:0 !important;
+    background:#0a0a0a !important; color:#d0d0d0 !important; cursor:pointer;
     font-family:var(--mono) !important; font-size:11px !important; line-height:1.5 !important;
-    letter-spacing:0 !important;
+    letter-spacing:0 !important; box-shadow:none !important;
   }
-  html[data-theme] .changelog-version-btn:hover { color:#d0d0d0; text-decoration:underline; }
-  html[data-theme] .changelog-version-btn.active { color:#f5f5f5; border-color:#3a3a3a; }
-  html[data-theme] .changelog-version-btn:focus-visible { outline:2px solid #f5f5f5; outline-offset:2px; }
+  html[data-theme] .ts-select-wrap.changelog-version-wrap > select.changelog-version-select:hover { color:#f5f5f5 !important; border-color:#484848 !important; }
+  html[data-theme] .ts-select-wrap.changelog-version-wrap > select.changelog-version-select:focus-visible { outline:2px solid #f5f5f5 !important; outline-offset:2px !important; box-shadow:none !important; background:#0a0a0a !important; }
+  html[data-theme] .ts-select-wrap.changelog-version-wrap > .ts-select-chevron { right:10px; width:14px; height:8px; color:#808080; }
+  html[data-theme] .ts-select-wrap.changelog-version-wrap:hover > .ts-select-chevron,
+  html[data-theme] .ts-select-wrap.changelog-version-wrap:focus-within > .ts-select-chevron { color:#f5f5f5; }
   html[data-theme] .changelog-title {
     margin:0; font-size:19px; font-weight:600; letter-spacing:-.025em; line-height:1.2; color:#f5f5f5;
   }
@@ -2838,6 +2849,7 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
   .homework-picker-order button:disabled { opacity:.35; cursor:default; }
   .homework-picker-foot { display:flex; justify-content:space-between; align-items:center; gap:10px; margin-top:10px; }
   html[data-theme] #homework-picker-status.err { color:#f87171 !important; }
+  html[data-theme] #homework-picker-status.ok { color:#6bd586 !important; }
   .profile-overrides { margin-top:12px; padding-top:12px; border-top:1px solid #2a2a2a; }
   .profile-overrides .styles-head { margin-bottom:8px; }
   .activity-attempts { display:flex; flex-direction:column; gap:6px; margin-top:6px; }
@@ -2857,13 +2869,13 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
 
   <div class="app-shell">
     <aside class="sidebar" aria-label="Primary navigation">
-      <div class="sidebar-brand">
+      <a class="sidebar-brand" href="https://x3studios.github.io/home" target="_blank" rel="noopener noreferrer" aria-label="Open the TurboSparx home page">
         <img id="brand-img" class="brand-icon" alt="__APP_BRAND__" style="display:none;" onload="this.style.display='block';document.getElementById('brand-icon-fallback').style.display='none';var f=document.getElementById('app-favicon');if(f)f.href='/image.png';" onerror="this.style.display='none';document.getElementById('brand-icon-fallback').style.display='block';" />
         <span id="brand-icon-fallback" class="brand-icon icon-mask icon-brand" aria-hidden="true"></span>
         <div class="sidebar-brand-copy">
           <div class="brand-title">__APP_BRAND__</div>
         </div>
-      </div>
+      </a>
 
       <nav class="sidebar-nav" aria-label="Workspace">
         <button id="btn-dashboard" class="nav-btn nav-dashboard active" type="button">
@@ -3721,8 +3733,14 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
         <button id="changelog-close-x" class="close-btn" type="button" aria-label="Close changelog">&times;</button>
       </div>
       <div class="changelog-body">
-        <div class="changelog-version" id="changelog-version"></div>
-        <div id="changelog-versions" class="changelog-versions" role="group" aria-label="Changelog versions"></div>
+        <div class="changelog-version-row">
+          <label class="changelog-version-label" for="changelog-version-select">Version</label>
+          <span class="ts-select-wrap changelog-version-wrap">
+            <select id="changelog-version-select" class="changelog-version-select" autocomplete="off"></select>
+            <span class="ts-select-chevron" aria-hidden="true"></span>
+          </span>
+        </div>
+        <div class="changelog-version" id="changelog-version" hidden></div>
         <ul id="changelog-notes" class="changelog-notes"></ul>
       </div>
       <div class="changelog-foot">
@@ -3948,6 +3966,7 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
     modelSearch: '',
     preferredBrowser: 'auto',
     taskPicker: [],
+    taskPickerSaved: [],
     pendingRetry: null,
     runSchool: '',
     asciiFps: 60,
@@ -5586,6 +5605,7 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
       if (pane) pane.classList.toggle('active', name === active);
     });
     if (active === 'storage') { loadStorageInfo(); renderUpdateUI(); }
+    if (active === 'api') updateModelListFade();
     const saveBtn = document.getElementById('btn-save-settings');
     if (saveBtn) saveBtn.hidden = active !== 'api';
   }
@@ -5634,6 +5654,7 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
     renderUpdateUI();
     switchSettingsTab(tabName || 'api');
     showPage('settings');
+    updateModelListFade();
     setSettingsToast(msg || '', isErr);
   }
 
@@ -5742,6 +5763,8 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
     const list = document.getElementById('model-list');
     const wrap = document.getElementById('model-list-wrap') || (list && list.closest('.model-list-wrap'));
     if (!wrap || !list) return;
+    const scrollbarWidth = Math.max(0, list.offsetWidth - list.clientWidth);
+    wrap.style.setProperty('--model-list-scrollbar', scrollbarWidth + 'px');
     wrap.classList.toggle('has-scroll-top', list.scrollTop > 2);
     wrap.classList.toggle('has-scroll-bottom', list.scrollTop + list.clientHeight < list.scrollHeight - 2);
   }
@@ -5880,12 +5903,14 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
     }).sort(compareModelDisplay);
     if (!entries.length) {
       list.innerHTML = '<div class="model-note model-empty">No ' + provider.toUpperCase() + ' models loaded. Add its API key, then choose <b>Verify &amp; load</b>.</div>';
+      updateModelListFade();
       refreshDashboardAiSummary();
       return;
     }
     if (!visibleEntries.length) {
       const reason = searchText ? 'No models match that search.' : ('No ' + (tierFilter === 'all' ? '' : tierFilter + ' ') + 'models for ' + provider.toUpperCase() + '. Choose another filter.');
       list.innerHTML = '<div class="model-note model-empty">' + reason + '</div>';
+      updateModelListFade();
       refreshDashboardAiSummary();
       return;
     }
@@ -7293,11 +7318,23 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
     });
     return out.length ? out : defaults.slice();
   }
-  function setHomeworkPickerStatus(message, isError) {
+  function taskPickerSnapshot(raw) {
+    return normaliseTaskPickerClient(raw).map(item => ({ id: item.id, label: item.label, enabled: item.enabled !== false }));
+  }
+  function homeworkPickerHasUnsavedChanges() {
+    return JSON.stringify(taskPickerSnapshot(state.taskPicker)) !== JSON.stringify(taskPickerSnapshot(state.taskPickerSaved));
+  }
+  function setHomeworkPickerStatus(message, tone) {
     const el = document.getElementById('homework-picker-status');
     if (!el) return;
     el.textContent = message || '';
-    el.className = 'toast' + (isError ? ' err' : '');
+    const kind = (tone === true || tone === 'err' || tone === 'error') ? ' err'
+      : ((tone === 'ok' || tone === 'success') ? ' ok' : '');
+    el.className = 'toast' + kind;
+  }
+  function refreshHomeworkPickerDirtyStatus() {
+    if (homeworkPickerHasUnsavedChanges()) setHomeworkPickerStatus('Unsaved changes. Click Save homework picker.', true);
+    else setHomeworkPickerStatus('');
   }
   function renderHomeworkPicker() {
     const list = document.getElementById('homework-picker-list');
@@ -7313,7 +7350,7 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
       cb.checked = item.enabled !== false;
       cb.addEventListener('change', () => {
         item.enabled = cb.checked;
-        setHomeworkPickerStatus('Unsaved changes. Click Save homework picker.', true);
+        refreshHomeworkPickerDirtyStatus();
       });
       const text = document.createElement('span');
       text.textContent = item.label;
@@ -7328,7 +7365,7 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
         const [moved] = state.taskPicker.splice(index, 1);
         state.taskPicker.splice(index - 1, 0, moved);
         renderHomeworkPicker();
-        setHomeworkPickerStatus('Unsaved changes. Click Save homework picker.', true);
+        refreshHomeworkPickerDirtyStatus();
       });
       const down = document.createElement('button');
       down.type = 'button'; down.textContent = '↓'; down.title = 'Move down'; down.setAttribute('aria-label', 'Move ' + item.label + ' down');
@@ -7338,7 +7375,7 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
         const [moved] = state.taskPicker.splice(index, 1);
         state.taskPicker.splice(index + 1, 0, moved);
         renderHomeworkPicker();
-        setHomeworkPickerStatus('Unsaved changes. Click Save homework picker.', true);
+        refreshHomeworkPickerDirtyStatus();
       });
       order.append(up, down);
       row.append(label, order);
@@ -7357,8 +7394,9 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
       const data = await res.json();
       if (!data.ok) throw new Error(data.error || 'Could not save homework picker.');
       state.taskPicker = normaliseTaskPickerClient(data.task_picker);
+      state.taskPickerSaved = taskPickerSnapshot(state.taskPicker);
       renderHomeworkPicker();
-      setHomeworkPickerStatus('Homework picker saved');
+      setHomeworkPickerStatus('Homework picker saved', 'ok');
     } catch (err) {
       setHomeworkPickerStatus((err && err.message) || 'Could not save homework picker.', true);
     } finally {
@@ -9259,6 +9297,7 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
     windowStateTimer = setTimeout(reportWindowState, 300);
   }
   window.addEventListener('resize', scheduleWindowStateReport);
+  window.addEventListener('resize', updateModelListFade);
   window.addEventListener('focus', scheduleWindowStateReport);
   window.addEventListener('pagehide', () => { reportWindowState(); });
 
@@ -9272,27 +9311,28 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
     return changelogHistoryList().find(entry => String(entry.version || '') === wanted) || null;
   }
 
-  function renderChangelogVersionButtons(activeVersion) {
-    const wrap = document.getElementById('changelog-versions');
-    if (!wrap) return;
-    wrap.innerHTML = '';
+  function renderChangelogVersionOptions(activeVersion) {
+    const select = document.getElementById('changelog-version-select');
+    if (!select) return;
+    const active = String(activeVersion || '');
+    const currentVersion = String(state.version || '');
+    select.innerHTML = '';
     changelogHistoryList().forEach(entry => {
       const version = String(entry.version || '');
       if (!version) return;
-      const btn = document.createElement('button');
-      btn.type = 'button';
-      btn.className = 'changelog-version-btn' + (version === activeVersion ? ' active' : '');
-      btn.textContent = 'v' + version;
-      btn.title = 'View changelog for v' + version;
-      btn.setAttribute('aria-label', 'View changelog for v' + version);
-      btn.setAttribute('aria-pressed', version === activeVersion ? 'true' : 'false');
-      btn.addEventListener('click', () => {
-        const selected = changelogEntryFor(version);
-        if (selected) renderChangelogEntry(selected, '');
-      });
-      wrap.appendChild(btn);
+      const option = document.createElement('option');
+      option.value = version;
+      option.textContent = 'v' + version + (version === currentVersion ? ' (current)' : '');
+      if (version === active) option.selected = true;
+      select.appendChild(option);
     });
-    wrap.hidden = !wrap.children.length;
+    if (active && !Array.from(select.options).some(option => option.value === active)) {
+      const option = document.createElement('option');
+      option.value = active;
+      option.textContent = 'v' + active + (active === currentVersion ? ' (current)' : '');
+      select.appendChild(option);
+    }
+    select.value = active;
   }
 
   function renderChangelogEntry(entry, previous) {
@@ -9305,10 +9345,9 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
     const title = entry.title || ('What\u2019s new in TurboSparx' + (version ? ' v' + version : ''));
     if (titleEl) titleEl.textContent = title;
     if (versionEl) {
-      let label = version ? 'v' + version : '';
-      if (previous && previous !== version) label += (label ? ' \u00b7 ' : '') + 'updated from v' + previous;
-      versionEl.textContent = label;
-      versionEl.hidden = !label;
+      const fromLabel = (previous && previous !== version) ? 'Updated from v' + previous : '';
+      versionEl.textContent = fromLabel;
+      versionEl.hidden = !fromLabel;
     }
     const notes = Array.isArray(entry.notes) && entry.notes.length ? entry.notes : ['Bug fixes and improvements.'];
     if (notesEl) {
@@ -9319,7 +9358,7 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
         notesEl.appendChild(li);
       });
     }
-    renderChangelogVersionButtons(version);
+    renderChangelogVersionOptions(version);
     modal.hidden = false;
     modal.classList.add('open');
     state.changelog = Object.assign({}, state.changelog || {}, {
@@ -9370,6 +9409,13 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
     }
   }
 
+  const changelogVersionSelect = document.getElementById('changelog-version-select');
+  if (changelogVersionSelect) {
+    changelogVersionSelect.addEventListener('change', () => {
+      const selected = changelogEntryFor(changelogVersionSelect.value);
+      if (selected) renderChangelogEntry(selected, '');
+    });
+  }
   document.getElementById('changelog-dismiss').addEventListener('click', dismissChangelog);
   document.getElementById('changelog-close-x').addEventListener('click', dismissChangelog);
   document.getElementById('changelog-modal').addEventListener('click', (e) => {
@@ -9387,6 +9433,7 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
     if (data.has_app_image) document.getElementById('brand-img').src = '/image.png';
     state.profiles = data.profiles || {};
     state.taskPicker = normaliseTaskPickerClient(data.task_picker);
+    state.taskPickerSaved = taskPickerSnapshot(state.taskPicker);
     state.pendingRetry = data.pending_retry || null;
     renderHomeworkPicker();
     state.active_profile = data.active_profile || '';
