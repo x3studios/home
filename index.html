@@ -1162,7 +1162,7 @@
         <section class="downloads-box" aria-label="Download files">
           <div class="downloads-head">
             <span>Download files</span>
-            <span class="downloads-note">Latest stable release on GitHub</span>
+            <span class="downloads-note" id="downloads-note">Latest stable release on GitHub</span>
           </div>
           <div class="download-list">
             <button class="download-row" type="button" data-asset="windows-exe" disabled aria-disabled="true">
@@ -2418,6 +2418,8 @@
       const statusDot = document.getElementById("status-dot");
       const statusText = document.getElementById("status-text");
 
+      const downloadsNote = document.getElementById("downloads-note");
+      const DOWNLOADS_NOTE_FALLBACK = "Latest stable release on GitHub";
       const dlBtn = document.getElementById("dl-btn");
       const dlIcon = document.getElementById("dl-icon");
       const dlLabel = document.getElementById("dl-label");
@@ -2603,6 +2605,14 @@
         applyDownloadButtonState();
       }
 
+      function updateDownloadsNote(release) {
+        if (!downloadsNote) return;
+        const tag = release && typeof release.tag_name === "string" ? release.tag_name.trim() : "";
+        if (/^v[0-9]+(?:\.[0-9]+)+$/.test(tag)) {
+          downloadsNote.textContent = DOWNLOADS_NOTE_FALLBACK + " · " + tag;
+        }
+      }
+
       async function getLatestStableRelease() {
         if (!latestStableReleasePromise) {
           latestStableReleasePromise = (async function () {
@@ -2614,6 +2624,7 @@
               if (!res.ok) return null;
               const release = await res.json();
               if (!release || release.draft || release.prerelease || !Array.isArray(release.assets)) return null;
+              updateDownloadsNote(release);
               return release;
             } catch (e) {
               return null;
@@ -2646,6 +2657,9 @@
       async function resolveLatestStableZipUrl() {
         return resolveLatestReleaseAssetUrl("windows-zip");
       }
+
+      // Show the current release version beside the download list heading.
+      getLatestStableRelease();
 
       dlBtn.addEventListener("click", async function () {
         if (dlBtn.disabled) return;

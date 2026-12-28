@@ -81,6 +81,11 @@ def test_v155_website_lists_platforms_and_downloads_in_order():
     section = html[html.index('<section class="downloads-box"'):]
     section = section[:section.index("</section>")]
     assert re.findall(r'data-asset="([^"]+)"', section) == DOWNLOAD_ORDER
+    assert 'id="downloads-note"' in html
+    assert "Latest stable release on GitHub" in html
+    assert "updateDownloadsNote(release)" in html
+    assert 'DOWNLOADS_NOTE_FALLBACK + " · " + tag' in html
+    assert "getLatestStableRelease();" in html
     assert '<span id="dl-label">Download for Windows (.exe)</span>' in html
     for name in ("Windows", "macOS", "ChromeOS", "Linux", "Android", "iOS"):
         assert f"<span>{name}</span>" in html, name
@@ -373,6 +378,7 @@ def test_v155_posix_packages_build_with_valid_layout_and_launchers(tmp_path):
         assert (target / relative).read_text(encoding="utf-8") == content, relative
 
 
+@pytest.mark.skipif(os.name == "nt", reason="macOS LaunchServices detection test runs on POSIX")
 def test_v155_macos_default_browser_detection(monkeypatch):
     import plistlib
 
