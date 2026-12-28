@@ -10,7 +10,7 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: "Tag to publish (for example v0.8.2)"
+        description: "Tag to publish (for example v1.5.5)"
         required: true
         type: string
 
@@ -18,14 +18,62 @@ permissions:
   contents: write
 
 jobs:
-  release:
-    name: Test and package the Windows ZIP
-    runs-on: windows-latest
+  prepare:
+    name: Check versions and resolve the release tag
+    runs-on: ubuntu-latest
+    outputs:
+      tag: ${{ steps.version.outputs.tag }}
+      version: ${{ steps.version.outputs.version }}
     steps:
       - uses: actions/checkout@v7
         with:
           # This repository uses SHA-256 object IDs; checkout v7+ initialises
           # the runner repository with --object-format=sha256. Fetch by ref.
+          ref: ${{ github.ref }}
+      - name: Resolve tag from the workflow input, git tag or version files
+        id: version
+        shell: bash
+        env:
+          INPUT_TAG: ${{ inputs.tag }}
+        run: |
+          set -euo pipefail
+          app_version="$(sed -n 's/^APP_VERSION = "\([^"]*\)"$/\1/p' TurboSparx/app/turbosparx_bot.py | head -n 1)"
+          project_version="$(sed -n 's/^version = "\([^"]*\)"$/\1/p' pyproject.toml | head -n 1)"
+          if [ -z "$app_version" ] || [ -z "$project_version" ]; then
+            echo "Could not read APP_VERSION and pyproject.toml version." >&2
+            exit 1
+          fi
+          if [ "$app_version" != "$project_version" ]; then
+            echo "APP_VERSION ($app_version) and pyproject.toml version ($project_version) do not match." >&2
+            exit 1
+          fi
+          tag=""
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            tag="$INPUT_TAG"
+          elif [ "${{ github.ref_type }}" = "tag" ]; then
+            tag="${{ github.ref_name }}"
+          else
+            tag="v$app_version"
+          fi
+          if ! [[ "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(\.[0-9]+)?$ ]]; then
+            echo "The release tag must be a stable version such as v1.5.5 (got: $tag)." >&2
+            exit 1
+          fi
+          version="${tag#v}"
+          if [ "$version" != "$app_version" ]; then
+            echo "Release tag $tag does not match APP_VERSION $app_version." >&2
+            exit 1
+          fi
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+  windows:
+    name: Test and build the Windows EXE and ZIP
+    needs: prepare
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
           ref: ${{ github.ref }}
       - uses: actions/setup-python@v5
         with:
@@ -58,36 +106,15 @@ jobs:
             Write-Host "::error title=Pytest failure::$summary"
           }
           exit $code
-      - name: Build release ZIP
+      - name: Build Windows release ZIP and portable EXE
         shell: pwsh
         env:
+          TAG: ${{ needs.prepare.outputs.tag }}
+          VERSION: ${{ needs.prepare.outputs.version }}
           WINDOWS_PFX_BASE64: ${{ secrets.WINDOWS_PFX_BASE64 }}
           WINDOWS_PFX_PASSWORD: ${{ secrets.WINDOWS_PFX_PASSWORD }}
         run: |
-          $eventName = "${{ github.event_name }}"
-          $refType = "${{ github.ref_type }}"
-          if ($eventName -eq "workflow_dispatch") {
-            $tag = "${{ inputs.tag }}"
-          } elseif ($refType -eq "tag") {
-            $tag = "${{ github.ref_name }}"
-          } else {
-            # A main-branch pyproject version bump is the release signal.
-            # Keep the package and application versions in lockstep.
-            $appSource = Get-Content -LiteralPath "TurboSparx/app/turbosparx_bot.py" -Raw
-            $projectSource = Get-Content -LiteralPath "pyproject.toml" -Raw
-            $appVersion = [regex]::Match($appSource, '(?m)^APP_VERSION\s*=\s*"([^"]+)"')
-            $projectVersion = [regex]::Match($projectSource, '(?m)^version\s*=\s*"([^"]+)"')
-            if (-not $appVersion.Success -or -not $projectVersion.Success) {
-              throw "Could not read the application and package versions."
-            }
-            if ($appVersion.Groups[1].Value -ne $projectVersion.Groups[1].Value) {
-              throw "APP_VERSION and pyproject.toml version do not match."
-            }
-            if ($appVersion.Groups[1].Value -notmatch '^\d+\.\d+\.\d+(?:\.\d+)?$') {
-              throw "The release version is not a valid stable version."
-            }
-            $tag = "v" + $appVersion.Groups[1].Value
-          }
+          $tag = $env:TAG
           if ($tag -notmatch '^v\d+\.\d+\.\d+(?:\.\d+)?$') {
             throw "The release tag must be a stable version such as v1.3.0."
           }
@@ -123,10 +150,10 @@ jobs:
           } else {
             Write-Host "Code signing skipped: WINDOWS_PFX_BASE64 secret is not set."
           }
-          $zip = Join-Path $env:GITHUB_WORKSPACE "TurboSparx-$tag.zip"
+          $zip = Join-Path $env:GITHUB_WORKSPACE "TurboSparx-$tag-02-windows.zip"
           Compress-Archive -Path (Join-Path $stage "*") -DestinationPath $zip -Force
           $version = $tag.TrimStart('v')
-          $launcher = Join-Path $env:GITHUB_WORKSPACE "TurboSparx-$tag.exe"
+          $launcher = Join-Path $env:GITHUB_WORKSPACE "TurboSparx-$tag-01-windows.exe"
           python "$env:GITHUB_WORKSPACE/scripts/build_winget_launcher.py" --zip $zip --version $version --output $launcher
           if ($LASTEXITCODE -ne 0) { throw "Winget portable launcher build failed." }
           $selfTestOut = Join-Path $env:RUNNER_TEMP "winget-launcher-selftest.out"
@@ -142,7 +169,7 @@ jobs:
           "TAG=$tag" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
           "VERSION=$version" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
           Write-Host "Packaged $zip and $launcher"
-      - name: Write checksum, winget manifest and Scoop manifest
+      - name: Write winget manifest and Scoop manifest
         shell: pwsh
         run: |
           $zip = $env:ZIP_PATH
@@ -151,39 +178,217 @@ jobs:
           $exe = $env:EXE_PATH
           if (-not $exe -or -not (Test-Path -LiteralPath $exe -PathType Leaf)) { throw "Winget portable launcher is missing." }
           $exeSha = (Get-FileHash -LiteralPath $exe -Algorithm SHA256).Hash.ToLowerInvariant()
-          $shaFile = Join-Path $env:GITHUB_WORKSPACE "TurboSparx-$tag.sha256"
-          "$sha  $(Split-Path -Leaf $zip)" | Set-Content -LiteralPath $shaFile -Encoding ascii
           $manifestDir = Join-Path $env:GITHUB_WORKSPACE "dist/manifests"
           if (Test-Path -LiteralPath $manifestDir) { Remove-Item -LiteralPath $manifestDir -Recurse -Force }
           & "$env:GITHUB_WORKSPACE/scripts/build_manifests.ps1" -Version $env:VERSION -Tag $tag -ZipSha256 $sha -ExeSha256 $exeSha -OutputDir $manifestDir
-          "SHA_FILE=$shaFile" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
-          "MANIFEST_DIR=$manifestDir" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
-          Write-Host "SHA-256: $sha"
-      - name: Publish GitHub Release
-        shell: pwsh
-        env:
-          GH_TOKEN: ${{ github.token }}
+          Write-Host "Windows ZIP SHA-256: $sha"
+          Write-Host "Windows EXE SHA-256: $exeSha"
+      - name: Upload Windows release files
+        uses: actions/upload-artifact@v4
+        with:
+          name: windows-exe-zip
+          path: |
+            TurboSparx-${{ needs.prepare.outputs.tag }}-01-windows.exe
+            TurboSparx-${{ needs.prepare.outputs.tag }}-02-windows.zip
+          if-no-files-found: error
+      - name: Upload winget and Scoop manifests
+        uses: actions/upload-artifact@v4
+        with:
+          name: windows-manifests
+          path: dist/manifests
+          if-no-files-found: error
+
+  unix:
+    name: Build macOS, ChromeOS and Linux packages
+    needs: prepare
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.ref }}
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Build POSIX desktop packages
         run: |
-          $tag = $env:TAG
-          $repo = $env:GITHUB_REPOSITORY
-          $zip = $env:ZIP_PATH
-          $assets = @($zip)
-          if ($env:EXE_PATH -and (Test-Path -LiteralPath $env:EXE_PATH)) { $assets += $env:EXE_PATH }
-          if ($env:SHA_FILE -and (Test-Path -LiteralPath $env:SHA_FILE)) { $assets += $env:SHA_FILE }
-          if ($env:MANIFEST_DIR -and (Test-Path -LiteralPath $env:MANIFEST_DIR)) {
-            $manifestZip = Join-Path $env:GITHUB_WORKSPACE "TurboSparx-$tag-manifests.zip"
-            Compress-Archive -Path (Join-Path $env:MANIFEST_DIR "*") -DestinationPath $manifestZip -Force
-            $assets += $manifestZip
-            $assets += @(Get-ChildItem -LiteralPath $env:MANIFEST_DIR -Recurse -File | ForEach-Object { $_.FullName })
-          }
-          $existing = gh release view $tag --repo $repo 2>$null
-          if ($LASTEXITCODE -eq 0) {
-            if ("${{ github.event_name }}" -eq "push" -and "${{ github.ref_type }}" -eq "branch") {
-              Write-Host "Release $tag already exists; skipping this version-bump publish."
+          python scripts/build_platform_packages.py --tag "${{ needs.prepare.outputs.tag }}" --output-dir dist/platforms
+          ls -la dist/platforms
+      - name: Upload macOS, ChromeOS and Linux packages
+        uses: actions/upload-artifact@v4
+        with:
+          name: unix-files
+          path: dist/platforms/*
+          if-no-files-found: error
+
+  android:
+    name: Build the Android APK
+    needs: prepare
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.ref }}
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - name: Build and sign the Android companion APK
+        env:
+          ANDROID_HOME: /usr/local/lib/android/sdk
+          ANDROID_SDK_ROOT: /usr/local/lib/android/sdk
+        run: |
+          bash scripts/build_android_apk.sh "${{ needs.prepare.outputs.tag }}" "dist/TurboSparx-${{ needs.prepare.outputs.tag }}-06-android.apk"
+          ls -la dist
+      - name: Upload Android APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: android-files
+          path: dist/TurboSparx-${{ needs.prepare.outputs.tag }}-06-android.apk
+          if-no-files-found: error
+
+  apple:
+    name: Build the iOS IPA
+    needs: prepare
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.ref }}
+      - name: Build and ad-hoc sign the iOS companion IPA
+        run: |
+          bash scripts/build_ios_ipa.sh "${{ needs.prepare.outputs.tag }}" "dist/TurboSparx-${{ needs.prepare.outputs.tag }}-07-ios.ipa"
+          ls -la dist
+      - name: Upload iOS IPA
+        uses: actions/upload-artifact@v4
+        with:
+          name: ios-files
+          path: dist/TurboSparx-${{ needs.prepare.outputs.tag }}-07-ios.ipa
+          if-no-files-found: error
+
+  publish:
+    name: Publish GitHub Release in download order
+    needs: [prepare, windows, unix, android, apple]
+    runs-on: ubuntu-latest
+    env:
+      TAG: ${{ needs.prepare.outputs.tag }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Download Windows EXE and ZIP
+        uses: actions/download-artifact@v4
+        with:
+          name: windows-exe-zip
+          path: release
+      - name: Download macOS, ChromeOS and Linux packages
+        uses: actions/download-artifact@v4
+        with:
+          name: unix-files
+          path: release
+      - name: Download Android APK
+        uses: actions/download-artifact@v4
+        with:
+          name: android-files
+          path: release
+      - name: Download iOS IPA
+        uses: actions/download-artifact@v4
+        with:
+          name: ios-files
+          path: release
+      - name: Download manifest artifacts
+        uses: actions/download-artifact@v4
+        with:
+          name: windows-manifests
+          path: release/manifests
+      - name: Build checksum and manifest bundle
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd release
+          ls -la
+          test -f "TurboSparx-$TAG-01-windows.exe"
+          test -f "TurboSparx-$TAG-02-windows.zip"
+          test -f "TurboSparx-$TAG-03-macos.zip"
+          test -f "TurboSparx-$TAG-04-chromeos.zip"
+          test -f "TurboSparx-$TAG-05-linux.tar.gz"
+          test -f "TurboSparx-$TAG-06-android.apk"
+          test -f "TurboSparx-$TAG-07-ios.ipa"
+          test -d manifests/winget
+          test -d manifests/scoop
+          sha256sum \
+            "TurboSparx-$TAG-01-windows.exe" \
+            "TurboSparx-$TAG-02-windows.zip" \
+            "TurboSparx-$TAG-03-macos.zip" \
+            "TurboSparx-$TAG-04-chromeos.zip" \
+            "TurboSparx-$TAG-05-linux.tar.gz" \
+            "TurboSparx-$TAG-06-android.apk" \
+            "TurboSparx-$TAG-07-ios.ipa" \
+            > "TurboSparx-$TAG.sha256"
+          (cd manifests && zip -qr "../TurboSparx-$TAG-manifests.zip" .)
+          cat "TurboSparx-$TAG.sha256"
+      - name: Publish assets in the required order
+        shell: bash
+        run: |
+          set -euo pipefail
+          repo="$GITHUB_REPOSITORY"
+          cd release
+          # GitHub lists release assets alphabetically. The 01-07 prefixes keep
+          # the desktop and mobile downloads first in the required order, with
+          # checksums, manifests, YAML/JSON and source archives below them.
+          assets=(
+            "TurboSparx-$TAG-01-windows.exe"
+            "TurboSparx-$TAG-02-windows.zip"
+            "TurboSparx-$TAG-03-macos.zip"
+            "TurboSparx-$TAG-04-chromeos.zip"
+            "TurboSparx-$TAG-05-linux.tar.gz"
+            "TurboSparx-$TAG-06-android.apk"
+            "TurboSparx-$TAG-07-ios.ipa"
+            "TurboSparx-$TAG-manifests.zip"
+            "TurboSparx-$TAG.sha256"
+          )
+          expected_names=(
+            "TurboSparx-$TAG-01-windows.exe"
+            "TurboSparx-$TAG-02-windows.zip"
+            "TurboSparx-$TAG-03-macos.zip"
+            "TurboSparx-$TAG-04-chromeos.zip"
+            "TurboSparx-$TAG-05-linux.tar.gz"
+            "TurboSparx-$TAG-06-android.apk"
+            "TurboSparx-$TAG-07-ios.ipa"
+            "TurboSparx-$TAG-manifests.zip"
+            "TurboSparx-$TAG.sha256"
+          )
+          while IFS= read -r manifest; do
+            assets+=("$manifest")
+            expected_names+=("$(basename "$manifest")")
+          done < <(find manifests -type f | sort)
+          if gh release view "$TAG" --repo "$repo" >/dev/null 2>&1; then
+            if [ "${{ github.event_name }}" = "push" ] && [ "${{ github.ref_type }}" = "branch" ]; then
+              echo "Release $TAG already exists; skipping this version-bump publish."
               exit 0
-            }
-            gh release upload $tag @assets --repo $repo --clobber
-          } else {
-            gh release create $tag @assets --repo $repo --target main --title "TurboSparx $tag" --generate-notes
-          }
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+            fi
+            # Re-upload every asset to keep the required download order deterministic.
+            mapfile -t existing < <(gh release view "$TAG" --repo "$repo" --json assets --jq '.assets[].name')
+            for name in "${existing[@]}"; do
+              [ -n "$name" ] || continue
+              gh release delete-asset "$TAG" "$name" --repo "$repo" --yes
+            done
+          else
+            gh release create "$TAG" --repo "$repo" --target main --title "TurboSparx $TAG" --generate-notes
+          fi
+          # Upload one file per request so GitHub keeps this exact order.
+          for asset in "${assets[@]}"; do
+            gh release upload "$TAG" "$asset" --repo "$repo"
+          done
+          mapfile -t published < <(gh release view "$TAG" --repo "$repo" --json assets --jq '.assets[].name')
+          printf 'Published asset order:\n'
+          printf '  %s\n' "${published[@]}"
+          expected_count="${#expected_names[@]}"
+          if [ "${#published[@]}" -lt "$expected_count" ]; then
+            echo "::error title=Release asset order::Expected $expected_count assets but found ${#published[@]}."
+            exit 1
+          fi
+          for index in "${!expected_names[@]}"; do
+            if [ "${published[$index]}" != "${expected_names[$index]}" ]; then
+              echo "::error title=Release asset order::Asset $((index + 1)) was '${published[$index]}', expected '${expected_names[$index]}'."
+              exit 1
+            fi
+          done
+          echo "Release $TAG assets are in the required download order."

@@ -1365,6 +1365,7 @@ def test_update_restart_requires_ready_staged_update_and_surfaces_failure(app_en
 
 def test_apply_update_stages_and_persists_until_manual_restart(app_env, tmp_path, monkeypatch):
     # Model an installed v1.2.8 client receiving the v1.2.9 update.
+    monkeypatch.setattr(bot, "IN_APP_UPDATES_SUPPORTED", True)
     monkeypatch.setattr(bot, "APP_VERSION", "1.2.8")
     release = {
         "version": "1.2.9",
@@ -1416,6 +1417,7 @@ def test_apply_update_stages_and_persists_until_manual_restart(app_env, tmp_path
 
 
 def test_apply_update_rejects_version_mismatch_without_staging(app_env, tmp_path, monkeypatch):
+    monkeypatch.setattr(bot, "IN_APP_UPDATES_SUPPORTED", True)
     release = {
         "version": "0.10.0",
         "asset_name": "TurboSparx-v0.10.0.zip",
@@ -3003,7 +3005,7 @@ def test_changelog_api_state_and_seen_endpoint(app_env):
         assert snapshot["notes"] == bot.CHANGELOG_NOTES[bot.APP_VERSION]
         history = state_payload["changelog_history"]
         assert history[0]["version"] == bot.APP_VERSION
-        assert [item["version"] for item in history[:3]] == [bot.APP_VERSION, "1.5.3", "1.5.2"]
+        assert [item["version"] for item in history[:3]] == [bot.APP_VERSION, "1.5.4", "1.5.3"]
 
         # The endpoint requires the app token like every other POST.
         status, _, _ = _request(port, "POST", "/api/changelog/seen", body=b"{}")

@@ -1150,7 +1150,7 @@ def test_ui_smoke_v151_changelog_reopen_and_version_history(ui_env):
                 modal = page.locator("#changelog-modal.open")
                 modal.wait_for(state="visible")
                 assert "v" + bot.APP_VERSION in page.locator("#changelog-title").inner_text()
-                assert "preferred browser" in page.locator("#changelog-notes").inner_text().lower()
+                assert "macos" in page.locator("#changelog-notes").inner_text().lower()
                 assert page.locator("#changelog-version").is_hidden()
                 version_select = page.locator("#changelog-version-select")
                 assert version_select.is_visible()
@@ -1158,7 +1158,7 @@ def test_ui_smoke_v151_changelog_reopen_and_version_history(ui_env):
                 labels = version_select.locator("option").all_text_contents()
                 assert len(labels) >= 10
                 assert labels[0] == "v" + bot.APP_VERSION + " (current)"
-                assert "v1.5.3" in labels and "v1.5.2" in labels and "v1.5.1" in labels and "v1.5.0" in labels and "v1.4.7" in labels
+                assert "v1.5.4" in labels and "v1.5.3" in labels and "v1.5.2" in labels and "v1.5.1" in labels and "v1.5.0" in labels and "v1.4.7" in labels
                 assert page.locator("#changelog-versions").count() == 0
                 assert page.locator(".changelog-version-btn").count() == 0
                 assert version_select.evaluate("el => getComputedStyle(el).color") == "rgb(208, 208, 208)"

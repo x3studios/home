@@ -30,7 +30,7 @@ def test_winget_manifest_templates_are_portable_exe_with_current_schema():
     assert "InstallerType: portable" in installer
     assert "UpgradeBehavior: install" in installer
     assert "Commands:\n  - turbosparx" in installer
-    assert "InstallerUrl: https://github.com/x3studios/home/releases/download/__TAG__/TurboSparx-__TAG__.exe" in installer
+    assert "InstallerUrl: https://github.com/x3studios/home/releases/download/__TAG__/TurboSparx-__TAG__-01-windows.exe" in installer
     assert "InstallerSha256: __EXE_SHA256__" in installer
     assert "InstallerType: zip" not in installer
     assert "NestedInstaller" not in installer
@@ -91,7 +91,7 @@ def test_winget_release_workflow_builds_and_publishes_exe():
         "actions/setup-go@v5",
         "scripts/build_winget_launcher.py",
         "EXE_PATH",
-        "TurboSparx-$tag.exe",
+        "TurboSparx-$tag-01-windows.exe",
         "ExeSha256",
         "ZipSha256",
     ):

@@ -131,3 +131,45 @@ if ($Action -eq 'clear-cache') {
 }
 try { Remove-Item -LiteralPath $PSCommandPath -Force -ErrorAction SilentlyContinue } catch {}
 """
+
+_POSIX_POST_EXIT_MAINTENANCE_SCRIPT = r"""#!/bin/sh
+action="$1"
+wait_pid="$2"
+root="$3"
+log="${TMPDIR:-/tmp}/turbosparx_maintenance.log"
+say() { printf '%s %s\n' "$(date '+%Y-%m-%d %H:%M:%S' 2>/dev/null || true)" "$1" >> "$log" 2>/dev/null || true; }
+i=0
+while kill -0 "$wait_pid" 2>/dev/null && [ "$i" -lt 60 ]; do
+  sleep 1
+  i=$((i + 1))
+done
+if kill -0 "$wait_pid" 2>/dev/null; then
+  kill -9 "$wait_pid" 2>/dev/null || true
+  sleep 1
+fi
+sleep 1
+say "action=$action pid=$wait_pid root=$root"
+case "$action" in
+  clear-cache)
+    rm -rf "$root/runtime" "$root/response_cache.json"
+    if [ -f "$root/launcher/unix/start.sh" ]; then
+      (cd "$root" && nohup /bin/bash "$root/launcher/unix/start.sh" >/dev/null 2>&1 &)
+      say "clear-cache complete; relaunched TurboSparx"
+    else
+      say "clear-cache complete; launcher missing"
+    fi
+    ;;
+  uninstall)
+    if [ "${#root}" -ge 8 ] && [ -f "$root/app/turbosparx_bot.py" ] && [ -f "$root/launcher/unix/start.sh" ]; then
+      cd /
+      rm -rf "$root"
+      rm -f "${XDG_DATA_HOME:-$HOME/.local/share}/applications/turbosparx.desktop" "$HOME/Desktop/turbosparx.desktop" "$HOME/Desktop/TurboSparx.desktop" "$HOME/Desktop/TurboSparx.command"
+      rm -rf "$HOME/Applications/TurboSparx.app"
+      say "uninstall removed $root"
+    else
+      say "uninstall refused: folder guard did not match"
+    fi
+    ;;
+esac
+rm -f "$0"
+"""

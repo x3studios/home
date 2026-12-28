@@ -1,0 +1,46 @@
+TurboSparx for ChromeOS
+=======================
+
+WHAT YOU GET
+- ChromeOS runs Linux desktop apps in its built-in Linux development
+  environment (Crostini). This package contains the Linux TurboSparx app, a
+  launcher and an installer for the ChromeOS app launcher.
+- Android (.apk) and iOS (.ipa) downloads are companion mobile apps that open
+  the TurboSparx website and download hub.
+
+SET UP THE LINUX CONTAINER ONCE
+1. Open Settings > About ChromeOS > Developers > Linux development environment.
+2. Select Turn on and follow the steps (a few minutes).
+3. Open the Linux terminal from your app launcher.
+4. Install the Python runtime pieces:
+   sudo apt-get update && sudo apt-get install -y python3 python3-venv python3-pip
+
+INSTALL TURBOSPARX
+1. Download TurboSparx-v1.5.5-04-chromeos.zip and extract it inside the Files
+   app (Linux files section) or with unzip in the Linux terminal.
+2. In the Linux terminal, go to the extracted TurboSparx folder:
+   cd ~/Downloads/TurboSparx
+   (or the folder where you extracted it; the folder that contains
+   start-turbosparx.sh and install.sh)
+3. Install the app launcher:
+   bash install.sh
+4. Open TurboSparx from the ChromeOS app launcher (Linux apps) or Desktop.
+
+FIRST RUN
+- The launcher creates runtime/venv locally, installs google-genai==3.12.0 and
+  playwright==1.66.1, and downloads Chromium into runtime/browsers. Internet
+  access is needed for this first setup.
+- If Chromium reports missing libraries, run:
+  sudo runtime/venv/bin/python -m playwright install-deps chromium
+  where runtime/ is inside ~/.local/share/turbosparx after install.sh.
+
+GOOD TO KNOW
+- ChromeOS Linux containers may not run a cron daemon. Schedules are saved in
+  TurboSparx; if cron is not available the scheduler says so clearly.
+- Automatic in-app updates apply to the Windows package. On ChromeOS,
+  download the newest ChromeOS package from GitHub Releases and run install.sh
+  again; profiles, API keys and bookwork stay in ~/.local/share/turbosparx.
+
+LINKS
+- GitHub: https://github.com/x3studios/home
+- Releases: https://github.com/x3studios/home/releases/latest

@@ -6,17 +6,17 @@
   <meta name="color-scheme" content="dark" />
   <meta name="theme-color" content="#070708" />
   <title>Turbo Sparx - 00 days 00 hours 00 mins 00 seconds</title>
-  <meta name="description" content="Turbo Sparx is a free, open-source Windows assistant for Sparx Maths homework. Bring your own Gemini, OpenAI or DeepSeek API key. Launches Saturday 9th January 2027 15:00 GMT." />
+  <meta name="description" content="Turbo Sparx is a free, open-source Sparx Maths homework assistant for Windows, macOS, ChromeOS, Linux, Android and iOS. Bring your own Gemini, OpenAI or DeepSeek API key. Launches Saturday 9th January 2027 15:00 GMT." />
   <link rel="canonical" href="https://x3studios.github.io/home/" />
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='8.5' fill='%230b0b0d'/%3E%3Cpath d='M35.8 9 19 34.1h10.2L26 55.7l19.7-28.2H34.3z' fill='%23ffffff' stroke='%23ffffff' stroke-width='1.2' stroke-linejoin='round'/%3E%3C/svg%3E" />
   <meta property="og:type" content="website" />
   <meta property="og:site_name" content="Turbo Sparx" />
   <meta property="og:title" content="Turbo Sparx - Automatic Sparx Maths AI assistant" />
-  <meta property="og:description" content="Free and open source on GitHub. Automatic Sparx Maths homework help with your own AI key. Windows installer launching Saturday 9th January 2027 15:00 GMT." />
+  <meta property="og:description" content="Free and open source on GitHub. Automatic Sparx Maths homework help with your own AI key. Downloads for Windows (.exe and .zip), macOS, ChromeOS, Linux, Android (.apk) and iOS (.ipa) launching Saturday 9th January 2027 15:00 GMT." />
   <meta property="og:url" content="https://x3studios.github.io/home/" />
   <meta name="twitter:card" content="summary" />
   <meta name="twitter:title" content="Turbo Sparx - Automatic Sparx Maths AI assistant" />
-  <meta name="twitter:description" content="Free and open source on GitHub. Bring your own AI key. Windows installer launching Saturday 9th January 2027 15:00 GMT." />
+  <meta name="twitter:description" content="Free and open source on GitHub. Bring your own AI key. Downloads for Windows, macOS, ChromeOS, Linux, Android and iOS launching Saturday 9th January 2027 15:00 GMT." />
   <style>
     :root {
       --bg: #070708;
@@ -412,9 +412,9 @@
       font-size: clamp(13.5px, 1vw, 16px);
       font-weight: 500;
       color: var(--text);
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
+      white-space: normal;
+      overflow-wrap: anywhere;
+      line-height: 1.3;
     }
 
     .spec-v.mono {
@@ -502,8 +502,10 @@
 
     .chip.claude svg { color: #d97757; }
     .chip.grok svg { color: var(--text-secondary); }
-    .chip.macos svg { color: var(--text-secondary); }
-    .chip.android svg { color: var(--green); opacity: 0.8; }
+    .chip.macos svg { color: var(--text); }
+    .chip.chromeos svg { color: var(--blue); }
+    .chip.linux svg { color: #fbbf24; }
+    .chip.android svg { color: var(--green); }
     .chip.ios svg { color: var(--text-secondary); }
 
     .soon-tag {
@@ -585,6 +587,118 @@
       background: rgba(11, 11, 13, 0.5);
       border-color: var(--border);
       color: var(--text-muted);
+    }
+
+    /* Download files list (Windows EXE first, then ZIP, macOS, ChromeOS, Linux, Android, iOS) */
+    .downloads-box {
+      background: rgba(10, 10, 12, 0.92);
+      border: 1px solid var(--border);
+      backdrop-filter: blur(8px);
+      width: 100%;
+      min-width: 0;
+      overflow: hidden;
+    }
+
+    .downloads-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 4px 12px;
+      padding: 9px 14px;
+      border-bottom: 1px solid var(--border);
+      font-family: var(--mono);
+      font-size: clamp(10.5px, 0.78vw, 12px);
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: var(--text-secondary);
+    }
+
+    .downloads-note {
+      color: var(--text-muted);
+      letter-spacing: 0.02em;
+      text-transform: none;
+      font-size: clamp(10px, 0.72vw, 11px);
+    }
+
+    .download-list {
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+    }
+
+    .download-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 4px 14px;
+      width: 100%;
+      min-width: 0;
+      padding: 9px 14px;
+      border: none;
+      border-bottom: 1px solid var(--border);
+      background: transparent;
+      color: var(--text);
+      font-family: var(--sans);
+      text-align: left;
+      cursor: pointer;
+      transition: background-color 0.15s ease, opacity 0.15s ease;
+    }
+
+    .download-row:last-child {
+      border-bottom: none;
+    }
+
+    .download-row:hover:not(:disabled) {
+      background: var(--surface-hover);
+    }
+
+    .download-row:focus-visible {
+      outline: 1px solid var(--cyan);
+      outline-offset: -2px;
+    }
+
+    .download-row:disabled,
+    .download-row[aria-disabled="true"] {
+      cursor: not-allowed;
+      opacity: 0.46;
+      filter: grayscale(1);
+    }
+
+    .download-name {
+      display: flex;
+      align-items: baseline;
+      flex-wrap: wrap;
+      gap: 3px 9px;
+      min-width: 0;
+      font-size: clamp(13px, 0.92vw, 14.5px);
+      font-weight: 500;
+      line-height: 1.25;
+    }
+
+    .download-kind {
+      font-family: var(--mono);
+      font-size: clamp(10.5px, 0.78vw, 11.5px);
+      font-weight: 400;
+      color: var(--text-muted);
+      overflow-wrap: anywhere;
+    }
+
+    .download-action {
+      font-family: var(--mono);
+      font-size: clamp(10.5px, 0.78vw, 12px);
+      color: var(--text-secondary);
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+
+    .download-row:hover:not(:disabled) .download-action {
+      color: var(--text);
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .download-row { transition: none; }
     }
 
     /* =========================================================
@@ -1009,15 +1123,15 @@
       <div class="hero-col">
         <section class="hero">
           <div class="eyebrow">
-            <span>Windows Installer</span>
+            <span>Windows &middot; macOS &middot; ChromeOS &middot; Linux &middot; Android &middot; iOS</span>
             <span class="sep">/</span>
-            <span class="arch">x86 &amp; x64 .zip</span>
+            <span class="arch">EXE &middot; ZIP &middot; APK &middot; IPA</span>
             <span class="sep">/</span>
             <span class="oss">Open Source on GitHub</span>
           </div>
           <h1>Turbo Sparx</h1>
           <p class="lead">
-            An <strong>automatic Sparx Maths homework completer with AI, but better</strong>. Completely open source on GitHub with built-in updates, launching as a Windows <code>.zip</code> archive containing the installer. With <strong>Mac</strong>, <strong>Android</strong> and <strong>iOS</strong> support coming later.
+            An <strong>automatic Sparx Maths homework completer with AI, but better</strong>. Completely open source on GitHub with built-in updates. Download for <strong>Windows</strong> (<code>.exe</code> and <code>.zip</code>), <strong>macOS</strong>, <strong>ChromeOS</strong>, <strong>Linux</strong>, <strong>Android</strong> (<code>.apk</code>) and <strong>iOS</strong> (<code>.ipa</code>).
           </p>
         </section>
 
@@ -1028,7 +1142,7 @@
               <path d="M7 10l5 5 5-5"></path>
               <path d="M5 20h14"></path>
             </svg>
-            <span id="dl-label">Download Installer (.zip)</span>
+            <span id="dl-label">Download for Windows (.exe)</span>
           </button>
 
           <!-- Replace href with your live GitHub repository URL -->
@@ -1038,6 +1152,44 @@
             </svg>
             <span>View on GitHub</span>
           </a>
+        </section>
+
+        <!-- Download files: EXE, ZIP, macOS, ChromeOS, Linux, Android, iOS -->
+        <section class="downloads-box" aria-label="Download files">
+          <div class="downloads-head">
+            <span>Download files</span>
+            <span class="downloads-note">Latest stable release on GitHub</span>
+          </div>
+          <div class="download-list">
+            <button class="download-row" type="button" data-asset="windows-exe" disabled aria-disabled="true">
+              <span class="download-name"><span>Windows</span> <span class="download-kind">Installer (.exe)</span></span>
+              <span class="download-action">Download</span>
+            </button>
+            <button class="download-row" type="button" data-asset="windows-zip" disabled aria-disabled="true">
+              <span class="download-name"><span>Windows</span> <span class="download-kind">Package (.zip)</span></span>
+              <span class="download-action">Download</span>
+            </button>
+            <button class="download-row" type="button" data-asset="macos" disabled aria-disabled="true">
+              <span class="download-name"><span>macOS</span> <span class="download-kind">Universal app (.zip)</span></span>
+              <span class="download-action">Download</span>
+            </button>
+            <button class="download-row" type="button" data-asset="chromeos" disabled aria-disabled="true">
+              <span class="download-name"><span>ChromeOS</span> <span class="download-kind">Linux container package (.zip)</span></span>
+              <span class="download-action">Download</span>
+            </button>
+            <button class="download-row" type="button" data-asset="linux" disabled aria-disabled="true">
+              <span class="download-name"><span>Linux</span> <span class="download-kind">Desktop package (.tar.gz)</span></span>
+              <span class="download-action">Download</span>
+            </button>
+            <button class="download-row" type="button" data-asset="android" disabled aria-disabled="true">
+              <span class="download-name"><span>Android</span> <span class="download-kind">Companion app (.apk)</span></span>
+              <span class="download-action">Download</span>
+            </button>
+            <button class="download-row" type="button" data-asset="ios" disabled aria-disabled="true">
+              <span class="download-name"><span>iOS</span> <span class="download-kind">Companion app (.ipa)</span></span>
+              <span class="download-action">Download</span>
+            </button>
+          </div>
         </section>
 
         <!-- Interactive Mini-FAQ Tabs -->
@@ -1103,7 +1255,7 @@
             Includes configurable delays and natural input timing instead of instant-submitting.
           </div>
           <div id="faq-panel-updates" class="faq-panel" role="tabpanel" aria-labelledby="faq-tab-updates" hidden>
-            Checks for new versions automatically inside the app after you install.
+            Checks for new versions automatically inside the app on Windows; every platform download is on GitHub Releases.
           </div>
         </section>
       </div>
@@ -1136,16 +1288,16 @@
 
         <div class="specs">
           <div class="spec">
-            <span class="spec-k">Launch OS</span>
-            <span class="spec-v">Windows 10 / 11</span>
+            <span class="spec-k">Desktop OS</span>
+            <span class="spec-v">Windows 10/11, macOS, ChromeOS, Linux</span>
           </div>
           <div class="spec">
-            <span class="spec-k">Architecture</span>
-            <span class="spec-v mono">x86 / x64</span>
+            <span class="spec-k">Mobile Apps</span>
+            <span class="spec-v">Android (.apk), iOS (.ipa)</span>
           </div>
           <div class="spec">
-            <span class="spec-k">Package</span>
-            <span class="spec-v mono">Installer (.zip)</span>
+            <span class="spec-k">Packages</span>
+            <span class="spec-v mono">EXE · ZIP · APK · IPA</span>
           </div>
           <div class="spec">
             <span class="spec-k">License</span>
@@ -1153,48 +1305,48 @@
           </div>
         </div>
 
-        <!-- Platforms -->
+        <!-- Platforms (Windows, macOS, ChromeOS, Linux, Android, iOS) -->
         <div class="meta-bar" aria-label="Supported Platforms">
           <div class="chip-group">
             <span class="chip-heading">Platforms</span>
             <div class="chip-list">
-              <!-- Windows -->
               <span class="chip windows">
                 <svg viewBox="0 0 24 24" aria-hidden="true">
                   <path fill="currentColor" d="M3 5.45L10.94 4.3v7.23H3V5.45zm0 13.1l7.94 1.15v-7.17H3v6.02zm8.88 1.29L21 21v-8.47h-9.12v7.31zm0-15.68v7.37H21V3l-9.12 1.16z"/>
                 </svg>
                 <span>Windows</span>
               </span>
-            </div>
-          </div>
-
-          <div class="chip-group">
-            <span class="chip-heading">Later</span>
-            <div class="chip-list">
-              <!-- Android -->
-              <span class="chip upcoming android">
+              <span class="chip macos">
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <path fill="currentColor" d="M18.71 19.5c-.83 1.24-1.71 2.45-3.05 2.47-1.34.03-1.77-.79-3.29-.79-1.53 0-2 .77-3.27.82-1.31.05-2.3-1.32-3.14-2.53C4.25 17 2.94 12.45 4.7 9.39c.87-1.52 2.43-2.48 4.12-2.51 1.28-.02 2.5.87 3.29.87.78 0 2.26-1.07 3.81-.91.65.03 2.47.26 3.64 1.98-.09.06-2.17 1.28-2.15 3.81.03 3.02 2.65 4.03 2.68 4.04-.03.07-.42 1.44-1.38 2.83M13 3.5c.73-.83 1.94-1.46 2.94-1.5.13 1.17-.34 2.35-1.04 3.19-.69.85-1.83 1.51-2.95 1.42-.15-1.15.41-2.35 1.05-3.11z"/>
+                </svg>
+                <span>macOS</span>
+              </span>
+              <span class="chip chromeos">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <rect x="3" y="4" width="18" height="12" rx="1.5"/>
+                  <path d="M8 20h8M12 16v4"/>
+                </svg>
+                <span>ChromeOS</span>
+              </span>
+              <span class="chip linux">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M4 17l6-5-6-5"/>
+                  <path d="M12 19h8"/>
+                </svg>
+                <span>Linux</span>
+              </span>
+              <span class="chip android">
                 <svg viewBox="0 0 24 24" aria-hidden="true">
                   <path fill="currentColor" d="M17.523 15.341a1 1 0 1 1 0-2 1 1 0 0 1 0 2m-11.046 0a1 1 0 1 1 0-2 1 1 0 0 1 0 2m11.405-6.02 1.997-3.46a.416.416 0 0 0-.152-.567.416.416 0 0 0-.568.152L17.137 8.95a11.47 11.47 0 0 0-5.137-1.19c-1.843 0-3.588.436-5.137 1.19L4.841 5.446a.416.416 0 0 0-.568-.152.416.416 0 0 0-.152.567l1.997 3.46C2.688 11.186.343 14.658 0 18.761h24c-.344-4.103-2.688-7.575-6.118-9.44"/>
                 </svg>
                 <span>Android</span>
-                <span class="soon-tag">Soon</span>
               </span>
-              <!-- macOS -->
-              <span class="chip upcoming macos">
-                <svg viewBox="0 0 24 24" aria-hidden="true">
-                  <path fill="currentColor" d="M18.71 19.5c-.83 1.24-1.71 2.45-3.05 2.47-1.34.03-1.77-.79-3.29-.79-1.53 0-2 .77-3.27.82-1.31.05-2.3-1.32-3.14-2.53C4.25 17 2.94 12.45 4.7 9.39c.87-1.52 2.43-2.48 4.12-2.51 1.28-.02 2.5.87 3.29.87.78 0 2.26-1.07 3.81-.91.65.03 2.47.26 3.64 1.98-.09.06-2.17 1.28-2.15 3.81.03 3.02 2.65 4.03 2.68 4.04-.03.07-.42 1.44-1.38 2.83M13 3.5c.73-.83 1.94-1.46 2.94-1.5.13 1.17-.34 2.35-1.04 3.19-.69.85-1.83 1.51-2.95 1.42-.15-1.15.41-2.35 1.05-3.11z"/>
-                </svg>
-                <span>Mac</span>
-                <span class="soon-tag">Soon</span>
-              </span>
-
-              <!-- iOS -->
-              <span class="chip upcoming ios">
+              <span class="chip ios">
                 <svg viewBox="0 0 24 24" aria-hidden="true">
                   <path fill="currentColor" d="M16.37 12.6c-.02-2.3 1.88-3.4 1.96-3.45-1.07-1.56-2.73-1.78-3.32-1.8-1.41-.14-2.75.83-3.47.83-.72 0-1.82-.81-2.99-.79-1.54.02-2.96.9-3.75 2.28-1.6 2.77-.41 6.87 1.15 9.12.76 1.1 1.67 2.34 2.86 2.3 1.15-.05 1.58-.74 2.97-.74 1.38 0 1.77.74 2.98.72 1.23-.02 2.01-1.12 2.77-2.23.87-1.27 1.23-2.5 1.25-2.57-.03-.01-2.4-.92-2.41-3.67zM14.13 5.85c.63-.77 1.05-1.83.94-2.89-.91.04-2.01.61-2.66 1.37-.58.67-1.09 1.75-.95 2.79 1.01.08 2.05-.51 2.67-1.27z"/>
                 </svg>
                 <span>iOS</span>
-                <span class="soon-tag">Soon</span>
               </span>
             </div>
           </div>
@@ -2239,7 +2391,17 @@
       const DOWNLOAD_URL = "https://github.com/x3studios/home/releases/latest";
       const GITHUB_LATEST_RELEASE_API = "https://api.github.com/repos/x3studios/home/releases/latest";
       const RELEASE_ASSET_PREFIX = "https://github.com/x3studios/home/releases/download/";
-      const RELEASE_ZIP_PATTERN = /^TurboSparx-[A-Za-z0-9._-]+\.zip$/;
+      const PRIMARY_DOWNLOAD_LABEL = "Download for Windows (.exe)";
+      const RELEASE_ASSET_PATTERNS = {
+        "windows-exe": /^TurboSparx-[A-Za-z0-9._-]+\.exe$/i,
+        "windows-zip": /^TurboSparx-(?!.*-(?:macos|chromeos|linux|android|ios|manifests)\.zip$)[A-Za-z0-9._-]+\.zip$/i,
+        "macos": /^TurboSparx-[A-Za-z0-9._-]+-macos\.(?:zip|dmg)$/i,
+        "chromeos": /^TurboSparx-[A-Za-z0-9._-]+-chromeos\.(?:zip|tar\.gz)$/i,
+        "linux": /^TurboSparx-[A-Za-z0-9._-]+-linux\.(?:tar\.gz|zip|AppImage)$/i,
+        "android": /^TurboSparx-[A-Za-z0-9._-]+-android\.apk$/i,
+        "ios": /^TurboSparx-[A-Za-z0-9._-]+-ios\.ipa$/i
+      };
+      const RELEASE_ZIP_PATTERN = RELEASE_ASSET_PATTERNS["windows-zip"];
       const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
       const elDays = document.getElementById("cd-days");
@@ -2257,12 +2419,20 @@
       const dlLabel = document.getElementById("dl-label");
       const githubBtn = document.getElementById("github-btn");
       const countdownLive = document.getElementById("countdown-live");
+      const downloadRows = Array.from(document.querySelectorAll(".download-row[data-asset]"));
+      const downloadActionLabels = new Map();
+      downloadRows.forEach(function (row) {
+        const action = row.querySelector(".download-action");
+        downloadActionLabels.set(row, action ? action.textContent : "Download");
+      });
 
       let showLocalLabel = false;
       let released = false;
       let releaseCelebrated = false;
       let releaseControlsUnlocked = false;
       let downloadBusy = false;
+      let busyAsset = "";
+      let latestStableReleasePromise = null;
       const FIREWORKS_WINDOW_MS = 3 * 24 * 60 * 60 * 1000;
 
       function pad(n) {
@@ -2396,11 +2566,21 @@
         const locked = !releaseControlsUnlocked;
         dlBtn.disabled = locked || downloadBusy;
         dlBtn.setAttribute("aria-disabled", (locked || downloadBusy) ? "true" : "false");
-        dlLabel.textContent = downloadBusy ? "Finding latest release..." : "Download Installer (.zip)";
+        dlLabel.textContent = (downloadBusy && busyAsset === "windows-exe") ? "Finding latest release..." : PRIMARY_DOWNLOAD_LABEL;
+        downloadRows.forEach(function (row) {
+          const rowBusy = downloadBusy && busyAsset === row.getAttribute("data-asset");
+          row.disabled = locked || downloadBusy;
+          row.setAttribute("aria-disabled", row.disabled ? "true" : "false");
+          const action = row.querySelector(".download-action");
+          if (action) {
+            action.textContent = rowBusy ? "Finding..." : (downloadActionLabels.get(row) || "Download");
+          }
+        });
       }
 
-      function setDownloadBusy(busy) {
+      function setDownloadBusy(busy, assetKey) {
         downloadBusy = Boolean(busy);
+        busyAsset = downloadBusy ? String(assetKey || "") : "";
         applyDownloadButtonState();
       }
 
@@ -2419,38 +2599,73 @@
         applyDownloadButtonState();
       }
 
-      async function resolveLatestStableZipUrl() {
-        try {
-          const res = await fetch(GITHUB_LATEST_RELEASE_API, {
-            headers: { Accept: "application/vnd.github+json" },
-            cache: "no-store"
-          });
-          if (!res.ok) return DOWNLOAD_URL;
-          const release = await res.json();
-          if (!release || release.draft || release.prerelease) return DOWNLOAD_URL;
-          const assets = Array.isArray(release.assets) ? release.assets : [];
-          const asset = assets.find(function (item) {
-            return item
-              && typeof item.name === "string"
-              && RELEASE_ZIP_PATTERN.test(item.name)
-              && typeof item.browser_download_url === "string"
-              && item.browser_download_url.indexOf(RELEASE_ASSET_PREFIX) === 0;
-          });
-          return asset ? asset.browser_download_url : DOWNLOAD_URL;
-        } catch (e) {
-          return DOWNLOAD_URL;
+      async function getLatestStableRelease() {
+        if (!latestStableReleasePromise) {
+          latestStableReleasePromise = (async function () {
+            try {
+              const res = await fetch(GITHUB_LATEST_RELEASE_API, {
+                headers: { Accept: "application/vnd.github+json" },
+                cache: "no-store"
+              });
+              if (!res.ok) return null;
+              const release = await res.json();
+              if (!release || release.draft || release.prerelease || !Array.isArray(release.assets)) return null;
+              return release;
+            } catch (e) {
+              return null;
+            }
+          })();
         }
+        const release = await latestStableReleasePromise;
+        if (!release) {
+          latestStableReleasePromise = null;
+          return null;
+        }
+        return release;
+      }
+
+      async function resolveLatestReleaseAssetUrl(assetKey) {
+        const pattern = RELEASE_ASSET_PATTERNS[assetKey];
+        if (!pattern) return DOWNLOAD_URL;
+        const release = await getLatestStableRelease();
+        if (!release) return DOWNLOAD_URL;
+        const asset = release.assets.find(function (item) {
+          return item
+            && typeof item.name === "string"
+            && pattern.test(item.name)
+            && typeof item.browser_download_url === "string"
+            && item.browser_download_url.indexOf(RELEASE_ASSET_PREFIX) === 0;
+        });
+        return asset ? asset.browser_download_url : DOWNLOAD_URL;
+      }
+
+      async function resolveLatestStableZipUrl() {
+        return resolveLatestReleaseAssetUrl("windows-zip");
       }
 
       dlBtn.addEventListener("click", async function () {
         if (dlBtn.disabled) return;
         if (!releaseControlsUnlocked) return;
-        setDownloadBusy(true);
-        const url = await resolveLatestStableZipUrl();
+        setDownloadBusy(true, "windows-exe");
+        const url = await resolveLatestReleaseAssetUrl("windows-exe");
         window.location.href = url;
         setTimeout(function () {
-          setDownloadBusy(false);
+          setDownloadBusy(false, "");
         }, 4000);
+      });
+
+      downloadRows.forEach(function (row) {
+        row.addEventListener("click", async function () {
+          if (row.disabled || !releaseControlsUnlocked) return;
+          const assetKey = row.getAttribute("data-asset") || "";
+          if (!RELEASE_ASSET_PATTERNS[assetKey]) return;
+          setDownloadBusy(true, assetKey);
+          const url = await resolveLatestReleaseAssetUrl(assetKey);
+          window.location.href = url;
+          setTimeout(function () {
+            setDownloadBusy(false, "");
+          }, 4000);
+        });
       });
 
       githubBtn.addEventListener("click", function (event) {

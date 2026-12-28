@@ -9666,6 +9666,56 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
   initNativeSelectArrows();
   init();
   window.setTimeout(refreshUpdateStateLoop, 15000);
+
+  // Platform wording: the desktop app runs on Windows, macOS, Linux and ChromeOS.
+  // Keep Windows wording for Windows; swap it at runtime on the other systems.
+  const TS_UI_IS_WINDOWS = /Windows/i.test(
+    (navigator.userAgentData && navigator.userAgentData.platform)
+    || navigator.platform || navigator.userAgent || ''
+  );
+  const TS_PLATFORM_REPLACEMENTS = [
+    ['Automatic - Windows default (recommended)', 'Automatic - system default (recommended)'],
+    ['Windows Task Scheduler', 'your user crontab'],
+    ['Windows notification', 'desktop notification'],
+    ['register it with Windows.', 'register it with your user crontab.'],
+    ['on this Windows account.', 'in your user account.'],
+    ['Windows account', 'user account'],
+    ['the Windows default, then Edge, Chrome, Brave or the built-in Chromium backup.', 'the system default, then Chrome, Chromium, Firefox, Safari or the built-in Chromium backup.'],
+    ['Windows default', 'system default'],
+    ['Create Start Menu shortcut', 'Create app shortcut'],
+    ['Desktop or Start Menu shortcut', 'Desktop or Applications shortcut'],
+  ];
+  function tsLocalisePlatformText(root) {
+    if (TS_UI_IS_WINDOWS || !root) return;
+    const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+    let node;
+    while ((node = walker.nextNode())) {
+      let value = node.nodeValue || '';
+      let next = value;
+      for (const [from, to] of TS_PLATFORM_REPLACEMENTS) {
+        if (next.includes(from)) next = next.split(from).join(to);
+      }
+      if (next !== value) node.nodeValue = next;
+    }
+  }
+  if (!TS_UI_IS_WINDOWS) {
+    tsLocalisePlatformText(document.body);
+    try {
+      new MutationObserver((mutations) => {
+        for (const mutation of mutations) {
+          if (mutation.type === 'characterData') {
+            const parent = mutation.target.parentNode;
+            if (parent) tsLocalisePlatformText(parent);
+          } else {
+            mutation.addedNodes.forEach((added) => {
+              if (added.nodeType === 1) tsLocalisePlatformText(added);
+              else if (added.parentNode) tsLocalisePlatformText(added.parentNode);
+            });
+          }
+        }
+      }).observe(document.body, { subtree: true, childList: true, characterData: true });
+    } catch (err) {}
+  }
 </script>
 </body>
 </html>

@@ -19,7 +19,7 @@ def _read(relative: str) -> str:
 
 def test_v150_release_metadata_changelog_and_logo_assets():
     text = _read("TurboSparx/app/turbosparx_bot.py")
-    assert text.count('APP_VERSION = "1.5.4"') == 1
+    assert text.count('APP_VERSION = "1.5.5"') == 1
     assert '"1.5.0": [' in text
     for phrase in (
         "check-again",
@@ -37,13 +37,13 @@ def test_v150_release_metadata_changelog_and_logo_assets():
         end = text.index('"1.4.7": [', start)
         assert phrase.lower() in text[start:end].lower(), phrase
 
-    assert 'version = "1.5.4"' in _read("pyproject.toml")
-    assert "TurboSparx [v1.5.4] - Quick Start" in _read("TurboSparx/README.txt")
-    assert "TurboSparx [v1.5.4] - Windows package" in _read("TurboSparx/launcher/README.txt")
+    assert 'version = "1.5.5"' in _read("pyproject.toml")
+    assert "TurboSparx [v1.5.5] - Quick Start" in _read("TurboSparx/README.txt")
+    assert "TurboSparx [v1.5.5] - Windows package" in _read("TurboSparx/launcher/README.txt")
     manifest = _read("TurboSparx/launcher/INSTALLER_FILES.txt")
-    assert "TurboSparx [v1.5.4] installer package" in manifest
-    assert "v1.5.4 RELEASE DETAILS" in manifest
-    assert "TurboSparx-Setup/1.5.4" in _read("TurboSparx/launcher/download_icons.ps1")
+    assert "TurboSparx [v1.5.5] installer package" in manifest
+    assert "v1.5.5 RELEASE DETAILS" in manifest
+    assert "TurboSparx-Setup/1.5.5" in _read("TurboSparx/launcher/download_icons.ps1")
 
     # The new black rounded-square white bolt logo replaces the old artwork.
     png = (TURBOSPARX / "image.png").read_bytes()
@@ -276,20 +276,20 @@ def test_v150_release_signing_and_package_manifests_are_wired():
         "WINDOWS_PFX_PASSWORD",
         "Set-AuthenticodeSignature",
         "build_manifests.ps1",
-        "TurboSparx-$tag.sha256",
+        "TurboSparx-$TAG.sha256",
         "winget",
         "Scoop",
         "Get-FileHash",
-        "@assets",
+        "${assets[@]}",
     ):
         signed = needle if needle == "Set-AuthenticodeSignature" else needle
         haystack = _read("scripts/sign_release.ps1") if signed == "Set-AuthenticodeSignature" else release
         assert signed in haystack, needle
 
-    build_step = release[release.index("name: Build release ZIP"):release.index("name: Write checksum")]
+    build_step = release[release.index("name: Build Windows release ZIP and portable EXE"):release.index("name: Write winget manifest and Scoop manifest")]
     assert "WINDOWS_PFX_BASE64" in build_step
     assert "WINDOWS_PFX_PASSWORD" in build_step
-    assert "TurboSparx-$tag-manifests.zip" in release
+    assert "TurboSparx-$TAG-manifests.zip" in release
     signer = _read("scripts/sign_release.ps1")
     assert "WINDOWS_PFX_PASSWORD is required" in signer
     assert ".bat" not in signer.split("$extensions = @(")[1].split(")")[0]
@@ -308,7 +308,7 @@ def test_v150_release_signing_and_package_manifests_are_wired():
     assert "ManifestType: defaultLocale" in winget_locale
     assert "InstallerType: portable" in winget_installer
     assert "InstallerSha256: __EXE_SHA256__" in winget_installer
-    assert "TurboSparx-__TAG__.exe" in winget_installer
+    assert "TurboSparx-__TAG__-01-windows.exe" in winget_installer
     assert "run.bat" not in winget_installer
     for content in (winget_version, winget_installer, winget_locale):
         assert "ManifestVersion: 1.28.0" in content
@@ -317,7 +317,8 @@ def test_v150_release_signing_and_package_manifests_are_wired():
     scoop = json.loads(_read("packaging/scoop/turbosparx.json"))
     assert scoop["version"] == "__VERSION__"
     assert scoop["hash"] == "__SHA256__"
-    assert scoop["url"] == "https://github.com/x3studios/home/releases/download/__TAG__/TurboSparx-__TAG__.zip"
+    assert scoop["url"] == "https://github.com/x3studios/home/releases/download/__TAG__/TurboSparx-__TAG__-02-windows.zip"
+    assert "TurboSparx-v$version-02-windows.zip" in scoop["autoupdate"]["url"]
     assert scoop["bin"][0] == ["run.bat", "turbosparx"]
 
     assert (ROOT / "scripts/sign_release.ps1").is_file()

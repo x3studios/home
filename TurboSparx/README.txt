@@ -1,4 +1,4 @@
-TurboSparx [v1.5.4] - Quick Start
+TurboSparx [v1.5.5] - Quick Start
 ===================================
 
 HOW TO RUN
@@ -14,7 +14,7 @@ HOW TO RUN
 WHAT YOU GET
 - Gemini, OpenAI or DeepSeek with your key; provider logos show in setup,
   Settings, dashboard and AI providers.
-- Landing confetti: side cannons, bottom fans and fireworks cover every screen.
+- Landing confetti: side cannons, bottom fans and fireworks.
 - Saved profiles and queue mode: create, edit and queue them on the Profiles
   page; the dashboard shows the active profile read-only.
 - Stable updates: with Automatic updates on, the latest ZIP is
@@ -40,7 +40,7 @@ WHAT YOU GET
   log details and a Discord report button: https://discord.gg/zY4wkTTwsG
 
 GOOD TO KNOW
-- Windows 10/11; macOS, Android and iOS are planned.
+- Desktop: Windows 10/11, macOS, Linux, ChromeOS. Android and iOS: hub app.
 - run.bat fetches icons and packages at setup; no requirements.txt or
   bundled icons folder.
 - If startup fails, use the error screen or runtime\startup.log.

@@ -7,7 +7,7 @@ Commands:
   - turbosparx
 Installers:
   - Architecture: x64
-    InstallerUrl: https://github.com/x3studios/home/releases/download/__TAG__/TurboSparx-__TAG__.exe
+    InstallerUrl: https://github.com/x3studios/home/releases/download/__TAG__/TurboSparx-__TAG__-01-windows.exe
     InstallerSha256: __EXE_SHA256__
 ManifestType: installer
 ManifestVersion: 1.28.0

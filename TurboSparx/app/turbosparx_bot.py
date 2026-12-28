@@ -26,6 +26,7 @@ import getpass
 import inspect
 import platform
 import shutil
+import shlex
 import warnings
 import datetime
 import tempfile
@@ -45,6 +46,10 @@ print("  [*] Loading TurboSparx modules...", flush=True)
 
 ROOT_DIR    = Path(os.environ.get("SPARX_ROOT") or Path(__file__).parent).resolve()
 RUNTIME_DIR = ROOT_DIR / "runtime"
+IS_WINDOWS = os.name == "nt"
+IS_MACOS = sys.platform == "darwin"
+IS_LINUX = sys.platform.startswith("linux")
+IN_APP_UPDATES_SUPPORTED = os.name == "nt"
 os.environ.setdefault("PLAYWRIGHT_BROWSERS_PATH", str(RUNTIME_DIR / "browsers"))
 
 keyboard = None
@@ -60,7 +65,7 @@ def _ensure_keyboard():
         _keyboard_import_attempted = True
         try:
             import keyboard as keyboard_module
-        except ImportError:
+        except Exception:
             keyboard = None
         else:
             keyboard = keyboard_module
@@ -87,7 +92,7 @@ from pricing import (
 from theme_data import SINGLE_THEME, THEME_MODAL_PALETTES, VALID_THEMES
 
 
-APP_VERSION = "1.5.4"
+APP_VERSION = "1.5.5"
 GEMINI_PROVIDER_ICON_SVG = """<svg role="img" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg" aria-label="Google Gemini">
   <title>Google Gemini</title>
   <defs>
@@ -258,6 +263,14 @@ def _apply_update_check_to_state(update_state, result):
 
 CHANGELOG_MARKER_NAME = "last_version.txt"
 CHANGELOG_NOTES = {
+    "1.5.5": [
+        "TurboSparx now releases downloads for Windows (.exe and .zip), macOS, ChromeOS, Linux, Android (.apk) and iOS (.ipa).",
+        "The macOS, ChromeOS and Linux packages include a Python bootstrap launcher that sets up the local runtime, packages and browser engine automatically.",
+        "Browser discovery, the home page button, desktop shortcuts and scheduled runs now work on macOS and Linux too.",
+        "The website shows all supported platforms and lists downloads in order: Windows EXE, Windows ZIP, macOS, ChromeOS, Linux, Android and iOS.",
+        "Release files use numbered 01-07 prefixes so GitHub lists Windows EXE first, then Windows ZIP, macOS, ChromeOS, Linux, Android and iOS, with manifests and checksums at the bottom.",
+        "Updated the application and installer release metadata to v1.5.5.",
+    ],
     "1.5.4": [
         "The invisible button in the top-left corner now opens x3studios.github.io/home/ in your preferred browser, not in a window the size of the TurboSparx app.",
         "If your preferred browser is already open, the home page opens as a new tab in that browser.",
@@ -2182,8 +2195,27 @@ def browser_support_for_preference(preference):
 
 
 def detect_windows_default_browser():
-    """Return the Windows default https browser id from UserChoice, or None."""
+    """Return the system default https browser id, or None."""
     if os.name != "nt":
+        if platform.system().lower() == "linux":
+            xdg = shutil.which("xdg-settings")
+            if xdg:
+                try:
+                    result = subprocess.run(
+                        [xdg, "get", "default-web-browser"], capture_output=True, text=True, timeout=4,
+                    )
+                except Exception:
+                    result = None
+                name = str(getattr(result, "stdout", "") or "").strip().lower()
+                if name:
+                    if "brave" in name:
+                        return "brave"
+                    if "edge" in name:
+                        return "edge"
+                    if "chrome" in name or "chromium" in name:
+                        return "chrome"
+                    if "firefox" in name:
+                        return "firefox"
         return None
     try:
         import winreg
@@ -2323,12 +2355,89 @@ def _scheduled_task_name(schedule_id):
     return f"TurboSparx-Schedule-{schedule_id}"
 
 
+POSIX_CRON_START = "# >>> TurboSparx schedules >>>"
+POSIX_CRON_END = "# <<< TurboSparx schedules <<<"
+
+
+def _sync_posix_scheduled_tasks(schedules, root):
+    """Mirror enabled schedules into the current user's crontab on macOS and Linux."""
+    root_path = Path(root).resolve()
+    start_script = root_path / "launcher" / "unix" / "start.sh"
+    enabled = [s for s in normalise_schedules(schedules) if s.get("enabled")]
+    if enabled and not start_script.is_file():
+        return {"ok": False, "message": "TurboSparx launcher files are missing; cannot create scheduled tasks."}
+    crontab = shutil.which("crontab")
+    if not crontab:
+        if not enabled:
+            return {"ok": True, "message": "No enabled scheduled runs."}
+        return {"ok": False, "message": "Scheduled runs need the cron service on this system."}
+
+    def run(args, input_text=None):
+        return subprocess.run(args, input=input_text, capture_output=True, text=True, timeout=25)
+
+    try:
+        current_result = run([crontab, "-l"])
+    except Exception as exc:
+        return {"ok": False, "message": str(exc) or "Could not read the crontab."}
+    current = str(getattr(current_result, "stdout", "") or "")
+    if getattr(current_result, "returncode", 1) != 0:
+        detail = str(getattr(current_result, "stderr", "") or "").lower()
+        if "no crontab" in detail or (not current.strip() and getattr(current_result, "returncode", 1) == 1):
+            current = ""
+        else:
+            return {"ok": False, "message": (detail.strip() or "Could not read the crontab.")[:300]}
+
+    base = re.sub(
+        rf"\n?{re.escape(POSIX_CRON_START)}.*?{re.escape(POSIX_CRON_END)}\n?",
+        "\n",
+        current,
+        flags=re.S,
+    ).strip("\n")
+    if not enabled:
+        if base == current.strip("\n"):
+            return {"ok": True, "message": "No enabled scheduled runs."}
+        new_crontab = base + "\n" if base else ""
+        try:
+            result = run([crontab, "-"], input_text=new_crontab)
+        except Exception as exc:
+            return {"ok": False, "message": str(exc) or "Could not update the crontab."}
+        if getattr(result, "returncode", 0) != 0:
+            detail = str(getattr(result, "stderr", "") or "Could not update the crontab.").strip()
+            return {"ok": False, "message": detail[:300]}
+        return {"ok": True, "message": "No enabled scheduled runs."}
+
+    command_path = shlex.quote(str(start_script)).replace("%", "\\%")
+    lines = [POSIX_CRON_START]
+    messages = []
+    for item in enabled:
+        hour, minute = (int(part) for part in item["time"].split(":"))
+        day_field = ",".join(str(day) for day in item["days"])
+        day_names = ",".join(_WEEKDAY_NAMES[day] for day in item["days"])
+        lines.append(
+            f"{minute} {hour} * * {day_field} /bin/bash {command_path} --scheduled "
+            f"# {_scheduled_task_name(item['id'])}"
+        )
+        messages.append(f"{item['time']} on {day_names}")
+    lines.append(POSIX_CRON_END)
+    new_crontab = ((base + "\n\n") if base else "") + "\n".join(lines) + "\n"
+    try:
+        result = run([crontab, "-"], input_text=new_crontab)
+    except Exception as exc:
+        return {"ok": False, "message": str(exc) or "Could not update the crontab."}
+    if getattr(result, "returncode", 0) != 0:
+        detail = str(getattr(result, "stderr", "") or "Could not update the crontab.").strip()
+        return {"ok": False, "message": detail[:300]}
+    return {"ok": True, "message": ("Scheduled tasks updated: " + "; ".join(messages))[:400]}
+
+
 def sync_scheduled_tasks(schedules, old_schedules, root, runner=None):
-    """Mirror enabled schedules into Windows Task Scheduler.
+    """Mirror enabled schedules into Task Scheduler (Windows) or crontab (macOS/Linux).
 
     ``runner`` is injectable so tests never invoke real ``schtasks``. Returns a
     JSON-safe ``{"ok": bool, "message": str}`` result and never raises.
     """
+    if os.name != "nt" and runner is None:
+        return _sync_posix_scheduled_tasks(schedules, root)
     root_path = Path(root).resolve()
     script = root_path / "launcher" / "run_hidden.vbs"
     batch = root_path / "run.bat"
@@ -2393,19 +2502,88 @@ def sync_scheduled_tasks(schedules, old_schedules, root, runner=None):
     return {"ok": True, "message": "No enabled scheduled runs."}
 
 
+def _posix_shortcut_supported(root_path):
+    return (Path(root_path) / "launcher" / "unix" / "start.sh").is_file()
+
+
+def _create_posix_shortcut(shortcut_kind, clean_name, root_path):
+    """Create a native launcher on macOS or Linux/ChromeOS."""
+    start_script = Path(root_path).resolve() / "launcher" / "unix" / "start.sh"
+    label = "Start Menu" if shortcut_kind == "startmenu" else "Desktop"
+    display_name = (clean_name or "TurboSparx")[:80]
+    safe_file = re.sub(r"[^A-Za-z0-9._-]+", "-", display_name).strip("-") or "TurboSparx"
+    quoted_script = shlex.quote(str(start_script))
+    try:
+        if platform.system().lower() == "darwin":
+            if shortcut_kind == "startmenu":
+                dest = Path.home() / "Applications" / f"{safe_file}.app"
+                macos_dir = dest / "Contents" / "MacOS"
+                macos_dir.mkdir(parents=True, exist_ok=True)
+                (dest / "Contents" / "Info.plist").write_text(
+                    "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n"
+                    "<!DOCTYPE plist PUBLIC \"-//Apple//DTD PLIST 1.0//EN\" "
+                    "\"http://www.apple.com/DTDs/PropertyList-1.0.dtd\">\n"
+                    "<plist version=\"1.0\"><dict>\n"
+                    f"  <key>CFBundleName</key><string>{display_name}</string>\n"
+                    "  <key>CFBundleExecutable</key><string>TurboSparx</string>\n"
+                    "  <key>CFBundleIdentifier</key><string>com.x3studios.turbosparx</string>\n"
+                    "  <key>CFBundlePackageType</key><string>APPL</string>\n"
+                    "</dict></plist>\n",
+                    encoding="utf-8",
+                )
+                launcher = macos_dir / "TurboSparx"
+                launcher.write_text(f"#!/bin/bash\nexec /bin/bash {quoted_script} \"$@\"\n", encoding="utf-8")
+                launcher.chmod(0o755)
+            else:
+                dest = Path.home() / "Desktop" / f"{safe_file}.command"
+                dest.parent.mkdir(parents=True, exist_ok=True)
+                dest.write_text(f"#!/bin/bash\nexec /bin/bash {quoted_script} \"$@\"\n", encoding="utf-8")
+                dest.chmod(0o755)
+        else:
+            exec_path = str(start_script).replace("\\", "\\\\").replace('"', '\\"')
+            icon_path = str(Path(root_path).resolve() / "image.png")
+            entry = (
+                "[Desktop Entry]\n"
+                "Type=Application\n"
+                "Version=1.0\n"
+                f"Name={display_name}\n"
+                "Comment=TurboSparx study assistant\n"
+                f"Exec=/bin/bash \"{exec_path}\"\n"
+                f"Path={Path(root_path).resolve()}\n"
+                f"Icon={icon_path}\n"
+                "Terminal=false\n"
+                "Categories=Education;\n"
+                "StartupNotify=true\n"
+            )
+            if shortcut_kind == "startmenu":
+                dest = Path.home() / ".local" / "share" / "applications" / f"{safe_file.lower()}.desktop"
+                dest.parent.mkdir(parents=True, exist_ok=True)
+                dest.write_text(entry, encoding="utf-8")
+            else:
+                dest = Path.home() / "Desktop" / f"{safe_file}.desktop"
+                dest.parent.mkdir(parents=True, exist_ok=True)
+                dest.write_text(entry, encoding="utf-8")
+                dest.chmod(0o755)
+    except OSError as exc:
+        return False, str(exc)[:300] or "Could not create the shortcut."
+    return True, f"{label} shortcut created."
+
+
 def create_shortcut(kind="desktop", name="", root=None):
-    """Create a Desktop or Start Menu shortcut through the existing helper."""
+    """Create a Desktop or Start Menu shortcut on Windows, macOS or Linux."""
     root_path = Path(root) if root else APP_ROOT_DIR
+    shortcut_kind = "startmenu" if str(kind).strip().lower() in ("startmenu", "start-menu", "start_menu") else "desktop"
+    clean_name = str(name or "").strip()
+    if os.name != "nt" and _posix_shortcut_supported(root_path):
+        return _create_posix_shortcut(shortcut_kind, clean_name, root_path)
     script = root_path / "launcher" / "ensure_folder_name.ps1"
     if not script.is_file():
         return False, "Shortcut helper launcher/ensure_folder_name.ps1 is missing."
-    shortcut_kind = "startmenu" if str(kind).strip().lower() in ("startmenu", "start-menu", "start_menu") else "desktop"
     args = [
         "powershell.exe", "-NoLogo", "-NoProfile", "-ExecutionPolicy", "Bypass",
         "-WindowStyle", "Hidden", "-File", str(script), "-Root", str(root_path.resolve()),
         "-CreateShortcut", "-ShortcutKind", shortcut_kind,
     ]
-    clean_name = str(name or "").strip()
     if clean_name:
         args += ["-ShortcutName", clean_name[:80]]
     try:
@@ -2895,11 +3073,36 @@ def is_scheduled_run():
     return str(os.environ.get("TURBOSPARX_SCHEDULED", "") or "").strip().lower() in ("1", "true", "yes", "on")
 
 
+def scheduled_browser_headless():
+    """Run POSIX scheduled sessions without a display (cron has no X server)."""
+    if os.name == "nt" or not is_scheduled_run():
+        return False
+    display = str(os.environ.get("DISPLAY", "") or "").strip()
+    wayland = str(os.environ.get("WAYLAND_DISPLAY", "") or "").strip()
+    return not (display or wayland)
+
+
 def notify_scheduled_done(message="Scheduled TurboSparx queue finished."):
-    """Show a Windows balloon notification through launcher/notify_done.ps1."""
+    """Show a desktop notification for a finished scheduled run."""
     if str(os.environ.get("TURBOSPARX_DISABLE_NOTIFY", "") or "").strip().lower() in ("1", "true", "yes", "on"):
         return
     script = APP_ROOT_DIR / "launcher" / "notify_done.ps1"
+    if os.name != "nt" and not script.is_file():
+        try:
+            if IS_MACOS and shutil.which("osascript"):
+                safe = str(message)[:220].replace("\\", "\\\\").replace('"', '\\"')
+                subprocess.Popen(
+                    ["osascript", "-e", f'display notification "{safe}" with title "TurboSparx"'],
+                    stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                )
+            elif shutil.which("notify-send"):
+                subprocess.Popen(
+                    ["notify-send", "TurboSparx", str(message)[:220]],
+                    stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                )
+        except Exception:
+            pass
+        return
     if not script.is_file():
         return
     try:
@@ -3061,7 +3264,7 @@ def delete_profile_session(profile_name):
 
 
 def find_browser_paths():
-    """Find installed desktop browsers by known Windows paths and PATH entries."""
+    """Find installed desktop browsers on Windows, macOS and Linux."""
     local = Path(os.environ.get("LOCALAPPDATA", str(Path.home() / "AppData/Local")))
     pf = Path(os.environ.get("PROGRAMFILES", "C:/Program Files"))
     pf86 = Path(os.environ.get("PROGRAMFILES(X86)", "C:/Program Files (x86)"))
@@ -3088,7 +3291,10 @@ def find_browser_paths():
     def first_existing(candidates, path_names=(), registry_name=None):
         for candidate in candidates:
             try:
-                if candidate and Path(candidate).is_file():
+                if isinstance(candidate, Path):
+                    if candidate.is_file():
+                        return str(candidate)
+                elif candidate and Path(candidate).is_file():
                     return str(Path(candidate))
             except (OSError, TypeError, ValueError):
                 continue
@@ -3101,6 +3307,33 @@ def find_browser_paths():
             if found and Path(found).is_file():
                 return str(Path(found))
         return None
+
+    system = platform.system().lower()
+    if system == "darwin":
+        app_roots = [Path.home() / "Applications", Path("/Applications")]
+        mac_apps = {
+            "brave": ("Brave Browser", "Brave Browser"),
+            "edge": ("Microsoft Edge", "Microsoft Edge"),
+            "chrome": ("Google Chrome", "Google Chrome"),
+            "firefox": ("Firefox", "firefox"),
+        }
+        result = {}
+        for browser_id, (app, binary) in mac_apps.items():
+            candidates = [base / f"{app}.app/Contents/MacOS/{binary}" for base in app_roots]
+            if browser_id == "brave" and os.environ.get("BRAVE_PATH"):
+                candidates.insert(0, os.environ["BRAVE_PATH"])
+            result[browser_id] = first_existing(candidates)
+        return result
+    if system == "linux":
+        return {
+            "brave": first_existing(
+                [os.environ.get("BRAVE_PATH")],
+                ("brave-browser", "brave-browser-stable", "brave"),
+            ),
+            "edge": first_existing([], ("microsoft-edge", "microsoft-edge-stable", "microsoft-edge-beta")),
+            "chrome": first_existing([], ("google-chrome", "google-chrome-stable", "chrome")),
+            "firefox": first_existing([], ("firefox", "firefox-esr")),
+        }
 
     return {
         "brave": first_existing([
@@ -3132,18 +3365,19 @@ def playwright_engine_installed(engine):
     engine = str(engine or "").lower().strip()
     if engine not in ("chromium", "firefox"):
         return False
+    names = _playwright_engine_executable_names(engine)
     try:
         for folder in browser_root.glob(engine + "-*"):
             if not folder.is_dir():
                 continue
             if (folder / "INSTALLATION_COMPLETE").is_file():
                 return True
-            executable_name = "firefox.exe" if engine == "firefox" else "chrome.exe"
-            try:
-                if next(folder.rglob(executable_name), None) is not None:
-                    return True
-            except OSError:
-                continue
+            for executable_name in names:
+                try:
+                    if next(folder.rglob(executable_name), None) is not None:
+                        return True
+                except OSError:
+                    continue
         return False
     except OSError:
         return False
@@ -3201,13 +3435,23 @@ def find_brave():
     return find_browser_paths().get("brave")
 
 
+def _playwright_engine_executable_names(engine):
+    """Return executable file names used by a Playwright engine on each OS."""
+    engine = str(engine or "").lower().strip()
+    if engine == "firefox":
+        return ("firefox.exe", "firefox")
+    if engine == "chromium":
+        return (
+            "chrome.exe", "chrome", "Chromium", "Google Chrome for Testing",
+            "headless_shell", "chrome-headless-shell",
+        )
+    return ()
+
+
 def find_playwright_engine_executable(engine):
     """Find an installed Playwright browser executable without downloading it."""
     engine = str(engine or "").lower().strip()
-    names = {
-        "chromium": ("chrome.exe", "chrome"),
-        "firefox": ("firefox.exe", "firefox"),
-    }.get(engine)
+    names = _playwright_engine_executable_names(engine)
     if not names:
         return None
     roots = []
@@ -3523,6 +3767,21 @@ def open_home_in_preferred_browser(preference="auto", url=HOME_PAGE_URL):
                 "new_window": False,
                 "message": "Opened the TurboSparx home page in the default browser.",
             }
+        if browser_id == "auto":
+            try:
+                import webbrowser
+                if webbrowser.open(target, new=2):
+                    return {
+                        "ok": True,
+                        "browser": "default",
+                        "browser_id": "default",
+                        "url": target,
+                        "new_tab": True,
+                        "new_window": False,
+                        "message": "Opened the TurboSparx home page in the default browser.",
+                    }
+            except Exception:
+                pass
         return {
             "ok": False,
             "browser": browser_id or pref,
@@ -3726,13 +3985,25 @@ def schedule_post_exit_action(action):
     if action not in ("clear-cache", "uninstall"):
         return False, "Unknown maintenance action."
     root = APP_ROOT_DIR
-    if not (root / "run.bat").is_file() or not (root / "app" / "turbosparx_bot.py").is_file():
+    has_launcher = (root / "run.bat").is_file() or (root / "launcher" / "unix" / "start.sh").is_file()
+    if not (root / "app" / "turbosparx_bot.py").is_file() or not has_launcher:
         return False, "TurboSparx could not verify its install folder. This action is only available from a complete install."
     if len(str(root)) < 8 or root == Path(root.anchor):
         return False, "Refusing to modify a drive root."
     try:
-        from maintenance_script import _POST_EXIT_MAINTENANCE_SCRIPT
         temp_dir = Path(os.environ.get("TEMP") or tempfile.gettempdir())
+        if os.name != "nt":
+            from maintenance_script import _POSIX_POST_EXIT_MAINTENANCE_SCRIPT
+            helper = temp_dir / f"turbosparx_maintenance_{action}_{os.getpid()}.sh"
+            helper.write_text(_POSIX_POST_EXIT_MAINTENANCE_SCRIPT, encoding="utf-8")
+            helper.chmod(0o700)
+            subprocess.Popen(
+                ["/bin/sh", str(helper), action, str(os.getpid()), str(root)],
+                stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                cwd=str(temp_dir), start_new_session=True, close_fds=True,
+            )
+            return True, ""
+        from maintenance_script import _POST_EXIT_MAINTENANCE_SCRIPT
         helper = temp_dir / f"turbosparx_maintenance_{action}_{os.getpid()}.ps1"
         helper.write_text(_POST_EXIT_MAINTENANCE_SCRIPT, encoding="utf-8-sig")
         # Do not use DETACHED_PROCESS: Windows PowerShell exits immediately
@@ -3810,11 +4081,25 @@ def _stable_release_info(payload):
             continue
         if not url.startswith(GITHUB_DOWNLOAD_PREFIX):
             continue
+        lowered = name.lower()
+        if lowered.endswith(("-macos.zip", "-chromeos.zip", "-linux.zip", "-manifests.zip")):
+            continue
         candidates.append((name, url, asset))
     if not candidates:
         raise ValueError("The latest GitHub release has no downloadable TurboSparx ZIP asset.")
-    preferred_names = {f"TurboSparx-{tag}.zip", f"TurboSparx-v{version}.zip", f"TurboSparx-{version}.zip"}
-    candidates.sort(key=lambda item: (0 if item[0] in preferred_names else 1, item[0].lower()))
+    preferred_names = {
+        f"TurboSparx-{tag}.zip",
+        f"TurboSparx-v{version}.zip",
+        f"TurboSparx-{version}.zip",
+        f"TurboSparx-{tag}-02-windows.zip",
+        f"TurboSparx-v{version}-02-windows.zip",
+        f"TurboSparx-{version}-02-windows.zip",
+    }
+    candidates.sort(key=lambda item: (
+        0 if item[0] in preferred_names else 1,
+        0 if item[0].lower().endswith("-windows.zip") else 1,
+        item[0].lower(),
+    ))
     name, url, asset = candidates[0]
     try:
         asset_size = max(0, int(asset.get("size") or 0))
@@ -4399,6 +4684,12 @@ def schedule_update_install(zip_path, wait_pid=None):
     return True, ""
 
 
+POSIX_UPDATE_MESSAGE = (
+    "Automatic in-app updates apply to the Windows package. "
+    "Download the latest macOS, ChromeOS, Linux, Android or iOS build from GitHub Releases."
+)
+
+
 def apply_update(release, progress_callback=None):
     """Download, validate and persist the release ZIP for a manual restart.
 
@@ -4406,6 +4697,8 @@ def apply_update(release, progress_callback=None):
     Optional ``progress_callback(phase, done_bytes, total_bytes)`` reports
     exact byte progress while downloading and staging. Returns ``(ok, error_message)``.
     """
+    if not IN_APP_UPDATES_SUPPORTED:
+        return False, POSIX_UPDATE_MESSAGE
     work_dir = None
     try:
         if not isinstance(release, dict):
@@ -4438,6 +4731,8 @@ def apply_update(release, progress_callback=None):
 
 def restart_to_install_update():
     """Start the post-exit helper for the persisted staged update."""
+    if not IN_APP_UPDATES_SUPPORTED:
+        return False, POSIX_UPDATE_MESSAGE
     staged = load_staged_update()
     if not staged:
         return False, "No staged update is ready to install."
@@ -6505,6 +6800,8 @@ async def launch_app_screen():
         return create_shortcut(kind, name, APP_ROOT_DIR)
 
     def _auto_update_worker():
+        if os.name != "nt":
+            return
         disabled = str(os.environ.get("TURBOSPARX_DISABLE_UPDATE", "")).strip().lower()
         if disabled in ("1", "true", "yes", "on"):
             return
@@ -6564,6 +6861,10 @@ async def launch_app_screen():
             get_windows_work_area(), get_windows_dpi_scale(),
         )
 
+    posix_native = os.name != "nt"
+    if posix_native and browser_id in ("chrome", "edge") and not browser_path:
+        browser_path = find_browser_paths().get(browser_id)
+
     app_args = [
         f"--app={app_url}",
         f"--window-position={win_left},{win_top}",
@@ -6591,7 +6892,7 @@ async def launch_app_screen():
                     "headless": False, "no_viewport": True, "chromium_sandbox": True,
                     "ignore_default_args": ["--no-sandbox"], "args": app_args,
                 }
-                channel = browser_playwright_channel(browser_id, browser_path)
+                channel = None if posix_native else browser_playwright_channel(browser_id, browser_path)
                 if channel:
                     launch_kw["channel"] = channel
                 attempts = []
@@ -13049,20 +13350,21 @@ class SparxBot:
         browser_path = self.cfg.get("browser_path")
         print(f"  [i] Browser: {browser_id} · scale {target_dsf} · work area {work_w}x{work_h}.")
         add_live_log(f"Browser selected · {browser_id}", "success")
+        headless = scheduled_browser_headless()
         if browser_id == "firefox":
             # Stock Firefox ignores Chromium's --force-device-scale-factor; its own
             # device-pixels-per-CSS-pixel pref applies the same 75% page zoom.
             firefox_options = {
-                "headless": False,
+                "headless": headless,
                 "slow_mo": 50,
-                "args": ["--new-window"],
+                "args": [] if headless else ["--new-window"],
                 "firefox_user_prefs": {"layout.css.devPixelsPerPx": f"{target_dsf:.2f}"},
             }
             if browser_path:
                 firefox_options["executable_path"] = browser_path
             return await pw.firefox.launch(**firefox_options)
         args = sparx_browser_launch_args(target_dsf)
-        base = {"headless":False,"slow_mo":50,"args":args,"chromium_sandbox":True,"ignore_default_args":["--no-sandbox"]}
+        base = {"headless":headless,"slow_mo":50,"args":args,"chromium_sandbox":True,"ignore_default_args":["--no-sandbox"]}
         channel = browser_playwright_channel(browser_id, browser_path)
         if channel:
             base["channel"] = channel

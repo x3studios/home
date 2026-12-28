@@ -1,4 +1,4 @@
-TurboSparx [v1.5.4] installer package
+TurboSparx [v1.5.5] installer package
 =======================================
 
 RELEASE ZIP TOP LEVEL (exactly these five entries)
@@ -34,6 +34,11 @@ Launcher helpers (launcher/):
 - launcher/error_screen.ps1 (themed setup error screen with code, local fix steps, copyable details and Discord report button)
 - launcher/INSTALLER_FILES.txt
 - launcher/README.txt
+- launcher/unix/README.txt (macOS, ChromeOS and Linux package notes)
+- launcher/unix/bootstrap.py (POSIX runtime setup and launcher)
+- launcher/unix/start.sh (POSIX launcher entry point)
+- launcher/unix/install.sh (Linux and ChromeOS app-menu installer)
+- launcher/unix/start-turbosparx.sh (top-level launcher in macOS, ChromeOS and Linux packages)
 
 NOT BUNDLED IN THE ZIP
 - icons/ is created during setup by launcher/download_icons.ps1, which downloads the 19 Lucide interface SVGs including the new bolt logo, the 4 full-colour provider marks (Google Gemini, OpenAI, DeepSeek and Claude) plus LICENSE.txt and README.txt from https://raw.githubusercontent.com/x3studios/home/main/TurboSparx/icons into icons/. Existing files are reused on later launches only when their contents validate; provider marks must carry their full-colour gradients/fills, so older monochrome SVGs are rejected and re-downloaded. The dashboard requests provider logos with ?v=2 and the local /icons/ handler sends Cache-Control: no-store. The repository's TurboSparx/icons/ folder is the source for those downloads.
@@ -49,6 +54,13 @@ SETUP / RUNTIME
 - The Playwright Chromium backup engine is downloaded only when the chosen browser is unusable or Chromium is the selected browser; otherwise setup skips it.
 - One launcher/browser_state.ps1 probe reports the preference and installed/usable browser state for run.bat, so the "Checking browser downloads..." stage always advances and does not stall on repeated probes.
 - Python installer SHA-256 and Authenticode signer checks, get-pip.py SHA-256 pinning (commit-pinned raw GitHub URL) and Brave's Authenticode check are performed by download_file.ps1.
+
+v1.5.5 RELEASE DETAILS
+- GitHub Releases now include macOS (.zip app bundle), ChromeOS (.zip), Linux (.tar.gz), Android (.apk) and iOS (.ipa) downloads in addition to the Windows .exe and .zip.
+- The macOS, ChromeOS and Linux packages use launcher/unix/bootstrap.py to create runtime/venv, install google-genai==3.12.0 and playwright==1.66.1, download Playwright Chromium and launch the desktop app.
+- Browser discovery, home page opening, desktop shortcuts and scheduled runs (crontab) now support macOS and Linux as well as Windows.
+- Android and iOS are companion apps that open the TurboSparx website and download hub; the full study workflow runs on the desktop packages.
+- Application and installer version metadata are aligned at v1.5.5.
 
 v1.5.4 RELEASE DETAILS
 - The invisible button in the top-left corner now opens x3studios.github.io/home/ in your preferred browser, not in a window the size of the TurboSparx app.
