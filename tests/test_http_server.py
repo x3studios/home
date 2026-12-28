@@ -3005,7 +3005,7 @@ def test_changelog_api_state_and_seen_endpoint(app_env):
         assert snapshot["notes"] == bot.CHANGELOG_NOTES[bot.APP_VERSION]
         history = state_payload["changelog_history"]
         assert history[0]["version"] == bot.APP_VERSION
-        assert [item["version"] for item in history[:3]] == [bot.APP_VERSION, "1.5.4", "1.5.3"]
+        assert [item["version"] for item in history[:3]] == [bot.APP_VERSION, "1.5.5", "1.5.4"]
 
         # The endpoint requires the app token like every other POST.
         status, _, _ = _request(port, "POST", "/api/changelog/seen", body=b"{}")

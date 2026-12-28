@@ -1,4 +1,4 @@
-TurboSparx [v1.5.5] - Quick Start
+TurboSparx [v1.5.6] - Quick Start
 ===================================
 
 HOW TO RUN
@@ -40,7 +40,7 @@ WHAT YOU GET
   log details and a Discord report button: https://discord.gg/zY4wkTTwsG
 
 GOOD TO KNOW
-- Desktop: Windows 10/11, macOS, Linux, ChromeOS. Android and iOS: hub app.
+- Desktop: Windows 10/11, macOS, Linux, ChromeOS. Android and iOS: standalone apps; optional PC pairing.
 - run.bat fetches icons and packages at setup; no requirements.txt or
   bundled icons folder.
 - If startup fails, use the error screen or runtime\startup.log.

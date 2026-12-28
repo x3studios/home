@@ -1,5 +1,7 @@
 #!/usr/bin/env bash
-# Build the TurboSparx Android companion APK with the Android SDK build-tools.
+# Build the standalone TurboSparx Android APK for phones and tablets with the
+# Android SDK build-tools. The complete TurboSparx web UI is bundled into
+# assets/www inside the APK so the app runs on-device without a PC.
 # Usage: scripts/build_android_apk.sh <tag> <output.apk>
 set -euo pipefail
 
@@ -35,7 +37,7 @@ fi
 
 BUILD_TOOLS="${ANDROID_BUILD_TOOLS:-}"
 if [ -z "$BUILD_TOOLS" ]; then
-  BUILD_TOOLS="$(find "$SDK_ROOT/build-tools" -mindepth 1 -maxdepth 1 -type d 2>/dev/null | sort -V | tail -n 1)"
+  BUILD_TOOLS="$(find "$SDK_ROOT/build-tools" -mindepth 1 -maxdepth 1 -type d 2>/dev/null | sort -V | tail -n 1 || true)"
 fi
 if [ -z "$BUILD_TOOLS" ] || [ ! -d "$BUILD_TOOLS" ]; then
   echo "Android build-tools not found under $SDK_ROOT/build-tools." >&2
@@ -66,14 +68,29 @@ for tool in aapt2 d8 apksigner zipalign; do
   fi
 done
 
+PYTHON_BIN=""
+for candidate in python3 python; do
+  if command -v "$candidate" >/dev/null 2>&1 && "$candidate" -c 'import sys; raise SystemExit(0 if sys.version_info[0] >= 3 else 1)' >/dev/null 2>&1; then
+    PYTHON_BIN="$candidate"
+    break
+  fi
+done
+if [ -z "$PYTHON_BIN" ]; then
+  echo "Python 3 is required to bundle the standalone TurboSparx web app." >&2
+  exit 1
+fi
+
 WORK="$(mktemp -d "${TMPDIR:-/tmp}/turbosparx-android.XXXXXX")"
 trap 'rm -rf "$WORK"' EXIT
 
-mkdir -p "$WORK/src/com/x3studios/turbosparx" "$WORK/res/mipmap" "$WORK/classes" "$WORK/dex"
+mkdir -p "$WORK/src/com/x3studios/turbosparx" "$WORK/res/mipmap" "$WORK/classes" "$WORK/dex" "$WORK/assets/www"
 cp "$REPO_ROOT/packaging/android/src/com/x3studios/turbosparx/MainActivity.java" "$WORK/src/com/x3studios/turbosparx/MainActivity.java"
 cp "$REPO_ROOT/TurboSparx/image.png" "$WORK/res/mipmap/ic_launcher.png"
 sed -e "s/__VERSION_CODE__/$VERSION_CODE/g" -e "s/__VERSION__/$VERSION/g" \
   "$REPO_ROOT/packaging/android/AndroidManifest.xml" > "$WORK/AndroidManifest.xml"
+
+echo "Bundling standalone TurboSparx web app..."
+"$PYTHON_BIN" "$REPO_ROOT/scripts/build_mobile_bundle.py" "$WORK/assets/www"
 
 echo "Compiling Android resources..."
 "$BUILD_TOOLS/aapt2" compile --dir "$WORK/res" -o "$WORK/compiled-res.zip"
@@ -84,12 +101,21 @@ javac -source 8 -target 8 -Xlint:-options -encoding UTF-8 \
   "$WORK/src/com/x3studios/turbosparx/MainActivity.java"
 
 echo "Dexing classes..."
+CLASS_FILES=()
+while IFS= read -r class_file; do
+  CLASS_FILES+=("$class_file")
+done < <(find "$WORK/classes" -name '*.class' | sort)
+if [ "${#CLASS_FILES[@]}" -eq 0 ]; then
+  echo "No compiled Java classes found under $WORK/classes." >&2
+  exit 1
+fi
 "$BUILD_TOOLS/d8" --release --min-api 24 --lib "$ANDROID_JAR" \
-  --output "$WORK/dex" "$WORK/classes/com/x3studios/turbosparx/MainActivity.class"
+  --output "$WORK/dex" "${CLASS_FILES[@]}"
 
-echo "Linking APK resources..."
+echo "Linking APK resources and bundled assets..."
 "$BUILD_TOOLS/aapt2" link -o "$WORK/base.apk" -I "$ANDROID_JAR" \
-  --manifest "$WORK/AndroidManifest.xml" -R "$WORK/compiled-res.zip" --auto-add-overlay
+  --manifest "$WORK/AndroidManifest.xml" -R "$WORK/compiled-res.zip" \
+  -A "$WORK/assets" --auto-add-overlay
 
 cp "$WORK/base.apk" "$WORK/unsigned.apk"
 (cd "$WORK/dex" && zip -q -X "$WORK/unsigned.apk" classes.dex)
@@ -104,7 +130,20 @@ keytool -genkeypair -keystore "$WORK/debug.keystore" -storetype PKCS12 \
   --ks-pass pass:android --key-pass pass:android --ks-key-alias androiddebugkey \
   --min-sdk-version 24 --out "$WORK/TurboSparx-$TAG-android.apk" "$WORK/aligned.apk"
 "$BUILD_TOOLS/apksigner" verify --verbose --print-certs "$WORK/TurboSparx-$TAG-android.apk"
-"$BUILD_TOOLS/aapt2" dump badging "$WORK/TurboSparx-$TAG-android.apk" | head -n 5
+"$BUILD_TOOLS/aapt2" dump badging "$WORK/TurboSparx-$TAG-android.apk" | sed -n '1,5p'
+
+echo "Verifying bundled mobile app assets in APK..."
+APK_LISTING="$(unzip -l "$WORK/TurboSparx-$TAG-android.apk")"
+for entry in classes.dex assets/www/index.html assets/www/turbosparx-mobile-bridge.js assets/www/image.png; do
+  if ! printf '%s\n' "$APK_LISTING" | grep -q " $entry$"; then
+    echo "APK verification failed: missing $entry" >&2
+    exit 1
+  fi
+done
+if ! printf '%s\n' "$APK_LISTING" | grep -q " assets/www/icons/"; then
+  echo "APK verification failed: missing assets/www/icons/" >&2
+  exit 1
+fi
 
 mkdir -p "$(dirname "$OUTPUT")"
 cp "$WORK/TurboSparx-$TAG-android.apk" "$OUTPUT"

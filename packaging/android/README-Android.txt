@@ -2,18 +2,32 @@ TurboSparx for Android
 ======================
 
 WHAT THIS IS
-- TurboSparx-v1.5.5-06-android.apk is the official Android companion app for
-  TurboSparx.
-- The Android app opens the TurboSparx website and download hub
-  (https://x3studios.github.io/home/) in a full-screen WebView. Use it to read
-  the latest release notes and download the right package for each device.
-- The full automatic Sparx Maths study workflow (AI provider keys, browser
-  automation, bookwork checks, queue mode and HUD) runs in the desktop
-  packages for Windows, macOS, Linux and ChromeOS. Android WebView cannot run
-  the desktop browser automation runtime.
+- TurboSparx-v1.5.6-06-android.apk is the full standalone TurboSparx app for
+  Android phones and tablets. It is not a website wrapper and not just a
+  companion app: the complete TurboSparx dashboard is bundled inside the app
+  and runs on your device.
+- Profiles, API keys and model setup, usage, queue, history, schedules,
+  settings and local state all work on-device with no PC needed.
+- Full automatic browser-driven Sparx sessions still run in the desktop app
+  for Windows, macOS and Linux. To start them from your phone or tablet, pair
+  the app with TurboSparx on your PC over home Wi-Fi (optional, see below).
+
+OPTIONAL PC PAIRING (ON THE GO AT HOME)
+- Install and open TurboSparx on your Windows, macOS or Linux PC, then open
+  Settings > Phone & Tablet and click Generate pairing code.
+- Connect the phone/tablet and the PC to the same home Wi-Fi.
+- In the mobile app open Settings > Phone & Tablet > Connect to PC, enter the
+  PC address shown next to the code and the 6-character pairing code, then
+  click Pair with PC.
+- Paired mode forwards app actions to the PC for full automatic sessions on
+  the go at home. If your PC firewall asks, allow TurboSparx on your private
+  network.
+- The pairing code expires after about 10 minutes. You can Disconnect or
+  unpair at any time (Disconnect from PC on the phone/tablet, or Disconnect
+  all devices on the PC).
 
 HOW TO INSTALL
-1. Copy TurboSparx-v1.5.5-06-android.apk to your Android phone or tablet.
+1. Copy TurboSparx-v1.5.6-06-android.apk to your Android phone or tablet.
 2. Open the file in Files or your browser.
 3. If Android asks, allow Install unknown apps for the app you are using to
    open the APK (Settings > Apps > Special app access > Install unknown apps).
@@ -23,5 +37,6 @@ GOOD TO KNOW
 - Minimum Android version: Android 7.0 (API 24).
 - The APK is signed with a standard debug key for direct sideloading. It is
   not published on Google Play.
-- The app needs an internet connection the first time and whenever you use it.
-- Version: 1.5.5. Package name: com.x3studios.turbosparx.
+- No internet connection is needed to open the app; AI provider requests and
+  optional PC pairing use your network.
+- Version: 1.5.6. Package name: com.x3studios.turbosparx.

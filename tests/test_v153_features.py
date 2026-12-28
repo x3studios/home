@@ -20,8 +20,8 @@ def _read(relative: str) -> str:
 
 def test_v153_release_metadata_and_changelog():
     text = _read("TurboSparx/app/turbosparx_bot.py")
-    assert bot.APP_VERSION == "1.5.5"
-    assert text.count('APP_VERSION = "1.5.5"') == 1
+    assert bot.APP_VERSION == "1.5.6"
+    assert text.count('APP_VERSION = "1.5.6"') == 1
     assert '"1.5.3": [' in text
     start = text.index('"1.5.3": [')
     end = text.index('"1.5.2": [', start)
@@ -40,21 +40,21 @@ def test_v153_release_metadata_and_changelog():
         "v1.5.3",
     ):
         assert phrase in notes, phrase
-    assert 'version = "1.5.5"' in _read("pyproject.toml")
-    assert "TurboSparx [v1.5.5] - Quick Start" in _read("TurboSparx/README.txt")
-    assert "TurboSparx [v1.5.5] - Windows package" in _read("TurboSparx/launcher/README.txt")
+    assert 'version = "1.5.6"' in _read("pyproject.toml")
+    assert "TurboSparx [v1.5.6] - Quick Start" in _read("TurboSparx/README.txt")
+    assert "TurboSparx [v1.5.6] - Windows package" in _read("TurboSparx/launcher/README.txt")
     manifest = _read("TurboSparx/launcher/INSTALLER_FILES.txt")
-    assert "TurboSparx [v1.5.5] installer package" in manifest
-    assert "v1.5.5 RELEASE DETAILS" in manifest
+    assert "TurboSparx [v1.5.6] installer package" in manifest
+    assert "v1.5.6 RELEASE DETAILS" in manifest
     assert "v1.5.3 RELEASE DETAILS" in manifest
     assert "v1.5.2 RELEASE DETAILS" in manifest
     assert "v1.5.1 RELEASE DETAILS" in manifest
-    assert "TurboSparx-Setup/1.5.5" in _read("TurboSparx/launcher/download_icons.ps1")
+    assert "TurboSparx-Setup/1.5.6" in _read("TurboSparx/launcher/download_icons.ps1")
 
     history = bot.changelog_history()
-    assert history[0]["version"] == "1.5.5"
-    assert history[0]["title"] == "What's new in TurboSparx v1.5.5"
-    assert [item["version"] for item in history[:4]] == ["1.5.5", "1.5.4", "1.5.3", "1.5.2"]
+    assert history[0]["version"] == "1.5.6"
+    assert history[0]["title"] == "What's new in TurboSparx v1.5.6"
+    assert [item["version"] for item in history[:4]] == ["1.5.6", "1.5.5", "1.5.4", "1.5.3"]
 
 
 def test_v153_brand_window_handlers_and_schedule_duplicate_ui():

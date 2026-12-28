@@ -1,4 +1,4 @@
-TurboSparx [v1.5.5] installer package
+TurboSparx [v1.5.6] installer package
 =======================================
 
 RELEASE ZIP TOP LEVEL (exactly these five entries)
@@ -54,6 +54,14 @@ SETUP / RUNTIME
 - The Playwright Chromium backup engine is downloaded only when the chosen browser is unusable or Chromium is the selected browser; otherwise setup skips it.
 - One launcher/browser_state.ps1 probe reports the preference and installed/usable browser state for run.bat, so the "Checking browser downloads..." stage always advances and does not stall on repeated probes.
 - Python installer SHA-256 and Authenticode signer checks, get-pip.py SHA-256 pinning (commit-pinned raw GitHub URL) and Brave's Authenticode check are performed by download_file.ps1.
+
+v1.5.6 RELEASE DETAILS
+- Fixed the Settings icon hover glitch.
+- Removed the Close button at the bottom of Storage & Reset.
+- Converted all red errors into undo-style notification toasts with an error shake, a close button and a white right-to-left countdown timer bar.
+- Android and iOS are now full standalone mobile apps with local state and optional PC pairing by 6-character code over home Wi-Fi.
+- The macOS, ChromeOS and Linux package notes now reference the v1.5.6 asset names.
+- Updated the application and installer release metadata to v1.5.6.
 
 v1.5.5 RELEASE DETAILS
 - GitHub Releases now include macOS (.zip app bundle), ChromeOS (.zip), Linux (.tar.gz), Android (.apk) and iOS (.ipa) downloads in addition to the Windows .exe and .zip.

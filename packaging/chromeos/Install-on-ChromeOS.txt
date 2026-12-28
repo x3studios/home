@@ -5,8 +5,12 @@ WHAT YOU GET
 - ChromeOS runs Linux desktop apps in its built-in Linux development
   environment (Crostini). This package contains the Linux TurboSparx app, a
   launcher and an installer for the ChromeOS app launcher.
-- Android (.apk) and iOS (.ipa) downloads are companion mobile apps that open
-  the TurboSparx website and download hub.
+- Android (.apk) and iOS (.ipa) downloads are full standalone TurboSparx
+  mobile apps for phones and tablets with a bundled dashboard, profiles, API
+  key and model setup, usage, queue, history, schedules and local state (no PC
+  needed). They also offer optional companion pairing: connect to the
+  TurboSparx PC app with a 6-character pairing code over home Wi-Fi to run
+  sessions remotely on the go at home.
 
 SET UP THE LINUX CONTAINER ONCE
 1. Open Settings > About ChromeOS > Developers > Linux development environment.
@@ -16,7 +20,7 @@ SET UP THE LINUX CONTAINER ONCE
    sudo apt-get update && sudo apt-get install -y python3 python3-venv python3-pip
 
 INSTALL TURBOSPARX
-1. Download TurboSparx-v1.5.5-04-chromeos.zip and extract it inside the Files
+1. Download TurboSparx-v1.5.6-04-chromeos.zip and extract it inside the Files
    app (Linux files section) or with unzip in the Linux terminal.
 2. In the Linux terminal, go to the extracted TurboSparx folder:
    cd ~/Downloads/TurboSparx

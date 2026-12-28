@@ -5,9 +5,12 @@ WHAT THIS PACKAGE IS
 - The same TurboSparx desktop app and AI study workflow as the Windows ZIP.
 - The macOS, Linux and ChromeOS downloads start the dashboard with a local
   Python environment and the Playwright Chromium browser engine.
-- Android (.apk) and iOS (.ipa) are companion mobile apps that open the
-  TurboSparx website and download hub. The full study workflow runs on the
-  desktop packages (Windows, macOS, Linux and ChromeOS).
+- Android (.apk) and iOS (.ipa) are full standalone TurboSparx apps for phones
+  and tablets with a bundled dashboard, profiles, API keys, usage and local
+  state. They also offer optional PC pairing: open Settings > Phone & Tablet
+  on this desktop app, generate a pairing code, and enter it with the PC
+  address shown in the mobile app on the same home Wi-Fi to run sessions on
+  the PC on the go at home.
 
 FIRST START
 1. Keep the whole extracted folder together (app/, launcher/, icons/,

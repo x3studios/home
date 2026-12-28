@@ -4,8 +4,8 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "turbosparx"
-version = "1.5.5"
-# Keep in sync with TurboSparx/app/turbosparx_bot.py; edits here trigger the stable release workflow (current v1.5.5).
+version = "1.5.6"
+# Keep in sync with TurboSparx/app/turbosparx_bot.py; edits here trigger the stable release workflow (current v1.5.6).
 description = "Open-source, local-first Sparx Maths AI assistant for Windows, macOS, ChromeOS, Linux, Android and iOS."
 readme = "README.md"
 requires-python = ">=3.11"

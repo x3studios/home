@@ -28,6 +28,7 @@ import platform
 import plistlib
 import shutil
 import shlex
+import socket
 import warnings
 import datetime
 import tempfile
@@ -93,7 +94,7 @@ from pricing import (
 from theme_data import SINGLE_THEME, THEME_MODAL_PALETTES, VALID_THEMES
 
 
-APP_VERSION = "1.5.5"
+APP_VERSION = "1.5.6"
 GEMINI_PROVIDER_ICON_SVG = """<svg role="img" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg" aria-label="Google Gemini">
   <title>Google Gemini</title>
   <defs>
@@ -264,6 +265,14 @@ def _apply_update_check_to_state(update_state, result):
 
 CHANGELOG_MARKER_NAME = "last_version.txt"
 CHANGELOG_NOTES = {
+    "1.5.6": [
+        "Fixed the Settings icon hover glitch.",
+        "Removed the Close button from the Storage & Reset footer.",
+        "All error messages now appear as undo-style notifications with a shake, a close button and a right-to-left timer bar.",
+        "The Android and iOS apps are now full standalone apps for phones and tablets.",
+        "Added optional PC pairing by code over home Wi-Fi for Windows, macOS, ChromeOS and Linux, so the Android and iOS apps can connect to TurboSparx on your PC.",
+        "Updated the application and installer release metadata to v1.5.6.",
+    ],
     "1.5.5": [
         "TurboSparx now releases downloads for Windows (.exe and .zip), macOS, ChromeOS, Linux, Android (.apk) and iOS (.ipa).",
         "The macOS, ChromeOS and Linux packages include a Python bootstrap launcher that sets up the local runtime, packages and browser engine automatically.",
@@ -5480,6 +5489,60 @@ if ($ok -or (Test-Path -LiteralPath (Join-Path $Root 'run.bat') -PathType Leaf))
 
 
 APP_MAX_POST_BYTES = 1_048_576
+PAIRING_CODE_TTL_SECONDS = 600
+PAIRING_CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
+PAIRING_CODE_FAILURE_LIMIT = 20
+PAIRING_CODE_LOCKOUT_SECONDS = 60.0
+
+
+def _lan_ipv4_addresses():
+    """Return non-loopback IPv4 addresses for this PC, best effort.
+
+    Hostname resolution covers adapters with registered names, and a UDP
+    ``connect`` (which sends no packets) finds the outbound interface. Falls
+    back to ``127.0.0.1`` when no LAN address is available.
+    """
+    addresses = []
+
+    def _add(value):
+        text = str(value or "").strip()
+        parts = text.split(".")
+        if len(parts) != 4:
+            return
+        try:
+            octets = [int(part) for part in parts]
+        except (TypeError, ValueError):
+            return
+        if any(octet < 0 or octet > 255 for octet in octets):
+            return
+        if octets[0] in (0, 127):
+            return
+        if octets[0] == 169 and octets[1] == 254:
+            return
+        if text not in addresses:
+            addresses.append(text)
+
+    try:
+        host = socket.gethostname()
+        for info in socket.getaddrinfo(host, None, socket.AF_INET, socket.SOCK_STREAM):
+            try:
+                _add(info[4][0])
+            except (IndexError, TypeError):
+                continue
+    except OSError:
+        pass
+    try:
+        probe = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        try:
+            probe.connect(("8.8.8.8", 80))
+            _add(probe.getsockname()[0])
+        finally:
+            probe.close()
+    except OSError:
+        pass
+    if not addresses:
+        addresses.append("127.0.0.1")
+    return addresses
 
 
 def make_app_handler(store, session_store, usage_store, app_token, on_launched=None,
@@ -5491,10 +5554,13 @@ def make_app_handler(store, session_store, usage_store, app_token, on_launched=N
                      auto_resume_queue=False):
     """Build the dashboard ``BaseHTTPRequestHandler`` bound to the given state.
 
-    Every ``/api/*`` request must present the per-launch token in ``X-App-Token``;
-    state-changing POSTs must also carry a same-origin ``Origin`` header. The
-    uninstall endpoint additionally requires ``{"confirm": "UNINSTALL"}`` in the
-    body, so a stray request can never delete the install folder.
+    Every ``/api/*`` request must present the per-launch token in ``X-App-Token``
+    or a paired-device token in ``X-Pair-Token`` (obtained from the unauthenticated
+    ``/api/pair`` endpoint using a short-lived code). State-changing POSTs must
+    also carry a same-origin ``Origin`` header; paired devices may also use local
+    WebView origins or the LAN dashboard origin. The uninstall endpoint
+    additionally requires ``{"confirm": "UNINSTALL"}`` in the body, so a stray
+    request can never delete the install folder.
     """
     page_html = (
         LAUNCHER_HTML
@@ -5611,9 +5677,97 @@ def make_app_handler(store, session_store, usage_store, app_token, on_launched=N
         names = _normalised_queue() if queue_names is None else queue_names
         return bool(store.get("queue_enabled", False)) and bool(names)
 
+    # PC pairing state is scoped to this server instance: a short-lived code
+    # shown in Settings on the PC and a map of paired device token -> details.
+    pairing_lock = threading.Lock()
+    pairing_state = {"code": "", "expires_at": 0.0, "failures": 0, "locked_until": 0.0}
+    paired_devices = {}
+
+    def _pairing_iso_now():
+        return datetime.datetime.now().astimezone().isoformat(timespec="seconds")
+
+    def _normalise_pairing_code(value):
+        return re.sub(r"[^A-Z0-9]", "", str(value or "").upper())
+
+    def _generate_pairing_code():
+        raw = "".join(secrets.choice(PAIRING_CODE_ALPHABET) for _ in range(6))
+        return f"{raw[:3]}-{raw[3:]}"
+
+    def _pairing_devices_snapshot_locked():
+        return [
+            {
+                "id": device["id"],
+                "name": device["name"],
+                "created_at": device["created_at"],
+                "last_seen": device["last_seen"],
+            }
+            for device in paired_devices.values()
+        ]
+
+    def _pairing_devices_snapshot():
+        with pairing_lock:
+            return _pairing_devices_snapshot_locked()
+
+    def _pairing_addresses(port):
+        addresses = _lan_ipv4_addresses()
+        return addresses, [f"http://{address}:{port}/" for address in addresses]
+
+    def _pairing_info_payload(port):
+        now = time.time()
+        with pairing_lock:
+            if pairing_state["code"] and now >= float(pairing_state["expires_at"] or 0.0):
+                pairing_state["code"] = ""
+                pairing_state["expires_at"] = 0.0
+            code = pairing_state["code"]
+            expires_at = float(pairing_state["expires_at"]) if code else None
+            devices = _pairing_devices_snapshot_locked()
+        addresses, urls = _pairing_addresses(port)
+        return {
+            "ok": True,
+            "enabled": True,
+            "code": code,
+            "expires_at": expires_at,
+            "ttl_seconds": max(0, int(math.ceil((expires_at or 0.0) - now))) if code else 0,
+            "port": port,
+            "addresses": addresses,
+            "urls": urls,
+            "devices": devices,
+        }
+
+    def _pairing_summary(port):
+        now = time.time()
+        with pairing_lock:
+            if pairing_state["code"] and now >= float(pairing_state["expires_at"] or 0.0):
+                pairing_state["code"] = ""
+                pairing_state["expires_at"] = 0.0
+            code_active = bool(pairing_state["code"])
+            devices = _pairing_devices_snapshot_locked()
+            device_count = len(devices)
+        addresses, urls = _pairing_addresses(port)
+        return {
+            "enabled": True,
+            "port": port,
+            "addresses": addresses,
+            "urls": urls,
+            "code_active": code_active,
+            "device_count": device_count,
+            "devices": devices,
+        }
+
     class AppHandler(BaseHTTPRequestHandler):
         def log_message(self, format, *args):
             pass
+
+        def _cors_origin(self):
+            origin = (self.headers.get("Origin") or "").strip()
+            if not origin or origin.lower() == "null":
+                return "*"
+            return origin
+
+        def _send_cors_headers(self):
+            self.send_header("Access-Control-Allow-Origin", self._cors_origin())
+            self.send_header("Access-Control-Allow-Headers", "Content-Type, X-App-Token, X-Pair-Token")
+            self.send_header("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
 
         def _send_json(self, obj, code=200):
             raw = json.dumps(obj).encode("utf-8")
@@ -5622,16 +5776,88 @@ def make_app_handler(store, session_store, usage_store, app_token, on_launched=N
             self.send_header("Content-Length", str(len(raw)))
             self.send_header("Cache-Control", "no-store")
             self.send_header("X-Content-Type-Options", "nosniff")
+            self._send_cors_headers()
             self.end_headers()
             self.wfile.write(raw)
 
-        def _allowed_origins(self):
+        def _desktop_origins(self):
             port = self.server.server_address[1]
             return {f"http://127.0.0.1:{port}", f"http://localhost:{port}"}
 
-        def _has_valid_token(self):
+        def _allowed_origins(self):
+            port = self.server.server_address[1]
+            origins = set(self._desktop_origins())
+            for address in _lan_ipv4_addresses():
+                origins.add(f"http://{address}:{port}")
+            origins.update({
+                "null",
+                "file://",
+                "http://localhost",
+                "https://localhost",
+                "capacitor://localhost",
+                "https://appassets.androidplatform.net",
+            })
+            return origins
+
+        def _is_local_lan_origin(self, origin):
+            if not origin:
+                return False
+            if origin in self._allowed_origins():
+                return True
+            try:
+                parsed = urlparse(origin)
+                host = (parsed.hostname or "").lower()
+                port = parsed.port
+            except ValueError:
+                return False
+            if parsed.scheme not in ("http", "https"):
+                return False
+            if port != self.server.server_address[1] or not host:
+                return False
+            if host == "localhost" or host == socket.gethostname().lower():
+                return True
+            octets = host.split(".")
+            if len(octets) != 4:
+                return False
+            try:
+                values = [int(part) for part in octets]
+            except ValueError:
+                return False
+            if any(value < 0 or value > 255 for value in values):
+                return False
+            if values[0] == 127 or values[0] == 10:
+                return True
+            if values[0] == 192 and values[1] == 168:
+                return True
+            if values[0] == 172 and 16 <= values[1] <= 31:
+                return True
+            if values[0] == 169 and values[1] == 254:
+                return True
+            return False
+
+        def _pair_device_for_token(self):
+            supplied = (self.headers.get("X-Pair-Token") or "").strip()
+            if not supplied:
+                return None
+            now = time.time()
+            with pairing_lock:
+                for token, device in paired_devices.items():
+                    if hmac.compare_digest(supplied, token):
+                        if isinstance(device, dict):
+                            device["last_seen"] = _pairing_iso_now()
+                            return dict(device)
+                return None
+
+        def _token_kind(self):
             supplied = self.headers.get("X-App-Token", "")
-            return bool(supplied) and hmac.compare_digest(supplied, app_token)
+            if supplied and hmac.compare_digest(supplied, app_token):
+                return "app"
+            if self._pair_device_for_token() is not None:
+                return "pair"
+            return ""
+
+        def _has_valid_token(self):
+            return bool(self._token_kind())
 
         def _deny(self, code, message):
             self._send_json({"ok": False, "error": message}, code)
@@ -5659,24 +5885,128 @@ def make_app_handler(store, session_store, usage_store, app_token, on_launched=N
             except Exception:
                 pass
 
-        def _check_api_access(self, require_origin=False):
-            """Reject cross-origin, token-less or oversized API requests."""
+        def _check_api_access(self, require_origin=False, app_only=False):
+            """Reject cross-origin, token-less or oversized API requests.
+
+            ``app_only`` is used for desktop-only management actions (creating
+            pairing codes, revoking paired devices): those require the
+            per-launch app token and a strict desktop Origin, so a paired
+            phone or tablet can never mint codes or disconnect other devices.
+            """
             if require_origin:
                 origin = (self.headers.get("Origin") or "").strip()
-                if origin not in self._allowed_origins():
+                auth = self._token_kind()
+                if auth == "pair" and not app_only:
+                    # Paired mobile apps post from a local WebView or the LAN
+                    # dashboard origin; they never need a desktop Origin header.
+                    origin_ok = (
+                        not origin
+                        or origin == "null"
+                        or origin.startswith("file://")
+                        or self._is_local_lan_origin(origin)
+                    )
+                else:
+                    # App-token and unauthenticated requests keep the strict
+                    # desktop same-origin rule.
+                    origin_ok = origin in self._desktop_origins()
+                if not origin_ok:
                     self._drain_request_body()
                     self._deny(403, "Cross-origin request rejected.")
                     return False
+                if not auth or (app_only and auth != "app"):
+                    self._drain_request_body()
+                    self._deny(403, "Missing or invalid app token.")
+                    return False
+                return True
             if not self._has_valid_token():
                 self._drain_request_body()
                 self._deny(403, "Missing or invalid app token.")
                 return False
             return True
 
+        def _handle_pair_request(self, data):
+            """Exchange a valid pairing code for a long-lived device token."""
+            supplied = _normalise_pairing_code(data.get("code"))
+            raw_name = re.sub(r"[\x00-\x1f\x7f]+", " ", str(data.get("device_name") or ""))
+            device_name = raw_name.strip()[:80] or "Paired device"
+            now = time.time()
+            with pairing_lock:
+                if pairing_state["locked_until"] and now < float(pairing_state["locked_until"]):
+                    status, payload = 429, {
+                        "ok": False,
+                        "error": "Too many failed pairing attempts. Try again later.",
+                    }
+                else:
+                    active_code = ""
+                    if pairing_state["code"]:
+                        if now < float(pairing_state["expires_at"] or 0.0):
+                            active_code = pairing_state["code"]
+                        else:
+                            pairing_state["code"] = ""
+                            pairing_state["expires_at"] = 0.0
+                    valid = bool(supplied) and bool(active_code) and hmac.compare_digest(
+                        supplied, _normalise_pairing_code(active_code)
+                    )
+                    if not valid:
+                        pairing_state["failures"] = int(pairing_state.get("failures") or 0) + 1
+                        if pairing_state["failures"] >= PAIRING_CODE_FAILURE_LIMIT:
+                            pairing_state["failures"] = 0
+                            pairing_state["locked_until"] = now + PAIRING_CODE_LOCKOUT_SECONDS
+                        status, payload = 403, {
+                            "ok": False,
+                            "error": "Invalid or expired pairing code.",
+                        }
+                    else:
+                        pairing_state["failures"] = 0
+                        pairing_state["locked_until"] = 0.0
+                        device_id = secrets.token_hex(8)
+                        token = secrets.token_urlsafe(32)
+                        stamp = _pairing_iso_now()
+                        paired_devices[token] = {
+                            "id": device_id,
+                            "name": device_name,
+                            "created_at": stamp,
+                            "last_seen": stamp,
+                        }
+                        status, payload = 200, {
+                            "ok": True,
+                            "token": token,
+                            "device_id": device_id,
+                            "device_name": device_name,
+                            "server_name": "TurboSparx",
+                            "expires_in": None,
+                        }
+            self._send_json(payload, status)
+
+        def do_OPTIONS(self):
+            self.send_response(204)
+            self._send_cors_headers()
+            self.send_header("Access-Control-Max-Age", "600")
+            self.send_header("Content-Length", "0")
+            self.end_headers()
+
+        def _is_loopback_client(self):
+            host = str(self.client_address[0] if self.client_address else "")
+            return host in ("127.0.0.1", "::1", "::ffff:127.0.0.1") or host.startswith("127.")
+
         def do_GET(self):
             if self.path.startswith("/api/") and not self._check_api_access():
                 return
             if self.path == "/" or self.path.startswith("/?"):
+                if not self._is_loopback_client():
+                    # The dashboard HTML embeds the per-launch app token, so the
+                    # LAN listener only serves the pairing API; phones and tablets
+                    # use the bundled app and the unauthenticated /api/pair route.
+                    raw = (
+                        b"TurboSparx is running on the PC. Open TurboSparx on the PC and "
+                        b"generate a pairing code in Settings > Phone & Tablet."
+                    )
+                    self.send_response(403)
+                    self.send_header("Content-Type", "text/plain; charset=utf-8")
+                    self.send_header("Content-Length", str(len(raw)))
+                    self.end_headers()
+                    self.wfile.write(raw)
+                    return
                 raw = page_html.encode("utf-8")
                 self.send_response(200)
                 self.send_header("Content-Type", "text/html; charset=utf-8")
@@ -5722,6 +6052,8 @@ def make_app_handler(store, session_store, usage_store, app_token, on_launched=N
                 else:
                     self.send_response(404)
                     self.end_headers()
+            elif self.path.split("?", 1)[0] == "/api/pairing/info":
+                self._send_json(_pairing_info_payload(self.server.server_address[1]))
             elif self.path == "/api/state":
                 queue_names = _normalised_queue()
                 self._send_json({
@@ -5760,6 +6092,7 @@ def make_app_handler(store, session_store, usage_store, app_token, on_launched=N
                         "pending": bool(maintenance_state.get("pending")),
                         "error": str(maintenance_state.get("error") or ""),
                     },
+                    "pairing": _pairing_summary(self.server.server_address[1]),
                 })
             elif self.path == "/api/check_update":
                 cooldown_remaining = 0
@@ -5863,6 +6196,8 @@ def make_app_handler(store, session_store, usage_store, app_token, on_launched=N
                 self.send_header("Content-Length", str(len(body)))
                 self.send_header("Cache-Control", "no-store")
                 self.send_header("X-Content-Type-Options", "nosniff")
+                self._send_cors_headers()
+                self.send_header("Access-Control-Expose-Headers", "Content-Disposition")
                 self.end_headers()
                 self.wfile.write(body)
             else:
@@ -5870,8 +6205,12 @@ def make_app_handler(store, session_store, usage_store, app_token, on_launched=N
                 self.end_headers()
 
         def do_POST(self):
-            if self.path.startswith("/api/") and not self._check_api_access(require_origin=True):
-                return
+            path_only = self.path.split("?", 1)[0]
+            pair_request = path_only == "/api/pair"
+            if self.path.startswith("/api/") and not pair_request:
+                pairing_admin = path_only in ("/api/pairing/code", "/api/pairing/revoke")
+                if not self._check_api_access(require_origin=True, app_only=pairing_admin):
+                    return
             try:
                 length = int(self.headers.get("Content-Length", 0) or 0)
             except (TypeError, ValueError):
@@ -5888,7 +6227,30 @@ def make_app_handler(store, session_store, usage_store, app_token, on_launched=N
             if not isinstance(data, dict):
                 data = {}
 
-            if self.path == "/api/changelog/seen":
+            if pair_request:
+                self._handle_pair_request(data)
+                return
+
+            if path_only == "/api/pairing/code":
+                now = time.time()
+                code = _generate_pairing_code()
+                with pairing_lock:
+                    pairing_state["code"] = code
+                    pairing_state["expires_at"] = now + PAIRING_CODE_TTL_SECONDS
+                    pairing_state["failures"] = 0
+                    pairing_state["locked_until"] = 0.0
+                self._send_json(_pairing_info_payload(self.server.server_address[1]))
+            elif path_only == "/api/pairing/revoke":
+                device_id = str(data.get("device_id") or "").strip()
+                with pairing_lock:
+                    if device_id:
+                        for token, device in list(paired_devices.items()):
+                            if device.get("id") == device_id:
+                                paired_devices.pop(token, None)
+                    else:
+                        paired_devices.clear()
+                self._send_json({"ok": True, "devices": _pairing_devices_snapshot()})
+            elif self.path == "/api/changelog/seen":
                 self._send_json({"ok": True, "changelog": mark_changelog_seen(changelog_state)})
             elif self.path == "/api/discover_models":
                 provider = str(data.get("provider", "")).lower().strip()
@@ -6889,7 +7251,20 @@ async def launch_app_screen():
         block_on_close = False
         allow_reuse_address = True
 
-    server = DesktopHTTPServer(("127.0.0.1", 0), AppHandler)
+    # Listen on all interfaces so paired phones on the same home Wi-Fi can
+    # reach the PC. TURBOSPARX_LAN_BIND=127.0.0.1 restores loopback-only mode.
+    bind_host = str(os.environ.get("TURBOSPARX_LAN_BIND") or "0.0.0.0").strip() or "0.0.0.0"
+    bind_parts = bind_host.split(".")
+    try:
+        bind_valid = (
+            len(bind_parts) == 4
+            and all(part.isdigit() and 0 <= int(part) <= 255 for part in bind_parts)
+        )
+    except Exception:
+        bind_valid = False
+    if not bind_valid:
+        bind_host = "0.0.0.0"
+    server = DesktopHTTPServer((bind_host, 0), AppHandler)
     port = server.server_address[1]
     srv_thread = threading.Thread(target=lambda: server.serve_forever(poll_interval=1.0), daemon=True)
     srv_thread.start()

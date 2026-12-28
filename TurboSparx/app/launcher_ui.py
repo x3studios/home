@@ -1141,16 +1141,14 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
     -webkit-mask-repeat:no-repeat; mask-repeat:no-repeat;
     -webkit-mask-position:center; mask-position:center;
     -webkit-mask-size:contain; mask-size:contain;
-    filter:saturate(1.18);
-    transition:filter .22s ease,opacity .22s ease,background-color .22s ease;
+    /* Keep masked icons static: filter transitions on mask-image elements
+       caused Chromium to flash the icon away on hover until first click. */
+    filter:none;
+    transition:none;
   }
   .nav-btn,.profile-item,.model-opt,.btn-pill,.btn-launch {
     transition:background-color .22s ease,border-color .22s ease,box-shadow .22s ease,
       color .22s ease,opacity .22s ease;
-  }
-  .nav-btn:hover .icon-mask,.nav-btn.active .icon-mask,
-  .btn-pill:hover .icon-mask,.btn-launch:hover .icon-mask {
-    filter:saturate(1.18) brightness(1.14);
   }
   .nav-btn.active .icon-mask { opacity:1; }
   /* Full-colour provider artwork is shared across the picker, dashboard and setup wizard. */
@@ -2832,13 +2830,80 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
   .offline-banner[hidden] { display:none !important; }
   .offline-banner-dot { width:8px; height:8px; border-radius:50%; background:#ff6b6b; display:inline-block; }
   .offline-banner-sub { font-weight:400; color:#e0b4b4; font-size:11.5px; }
-  .undo-toast { position:fixed; left:50%; bottom:24px; transform:translate(-50%, 14px); display:flex; align-items:center; gap:10px; padding:10px 14px; background:#141414; color:#f5f5f5; border:1px solid #3a3a3a; border-radius:0; box-shadow:0 14px 38px rgba(0,0,0,.65); z-index:4000; font-family:var(--sans); font-size:12.5px; opacity:0; pointer-events:none; transition:opacity .16s ease, transform .16s ease; max-width:calc(100vw - 28px); }
+  @keyframes ts-toast-timer {
+    from { transform:scaleX(1); }
+    to { transform:scaleX(0); }
+  }
+  @keyframes ts-toast-shake {
+    0%, 100% { transform:translate(-50%, 0); }
+    12% { transform:translate(calc(-50% - 8px), 0); }
+    24% { transform:translate(calc(-50% + 8px), 0); }
+    36% { transform:translate(calc(-50% - 6px), 0); }
+    48% { transform:translate(calc(-50% + 6px), 0); }
+    60% { transform:translate(calc(-50% - 4px), 0); }
+    72% { transform:translate(calc(-50% + 4px), 0); }
+    84% { transform:translate(calc(-50% - 2px), 0); }
+  }
+  .undo-toast { position:fixed; left:50%; bottom:24px; transform:translate(-50%, 14px); display:flex; align-items:center; gap:10px; padding:10px 14px 12px; background:#141414; color:#f5f5f5; border:1px solid #3a3a3a; border-radius:0; box-shadow:0 14px 38px rgba(0,0,0,.65); z-index:4000; font-family:var(--sans); font-size:12.5px; opacity:0; pointer-events:none; transition:opacity .16s ease, transform .16s ease; max-width:calc(100vw - 28px); overflow:hidden; }
   .undo-toast.show { opacity:1; transform:translate(-50%, 0); pointer-events:auto; }
   .undo-toast[hidden] { display:none !important; }
+  .undo-toast.is-error { border-color:#f87171; }
+  .undo-toast.is-error.show { animation:ts-toast-shake .44s ease both; }
+  .undo-toast.is-success { border-color:#3c6b4a; }
   .undo-toast-icon { display:inline-flex; width:16px; height:16px; color:#f5f5f5; flex:0 0 auto; }
+  .undo-toast.is-error .undo-toast-icon { color:#f87171; }
+  .undo-toast.is-success .undo-toast-icon { color:#6bd586; }
   .undo-toast-icon svg { width:16px; height:16px; }
   .undo-toast-btn { border:1px solid #f5f5f5; background:#f5f5f5; color:#0b0b0b; padding:4px 10px; font-family:var(--sans); font-size:11.5px; font-weight:600; cursor:pointer; white-space:nowrap; }
+  .undo-toast-btn[hidden], .undo-toast-hint[hidden] { display:none !important; }
   .undo-toast-hint { font-family:var(--mono); font-size:10px; color:#9a9a9a; border:1px solid #333; padding:2px 5px; white-space:nowrap; }
+  .undo-toast-close { border:0; background:transparent; color:#a8a8a8; width:24px; height:24px; padding:0; display:inline-flex; align-items:center; justify-content:center; font-family:var(--sans); font-size:18px; line-height:1; cursor:pointer; flex:0 0 auto; }
+  .undo-toast-close:hover, .undo-toast-close:focus-visible { color:#ffffff; background:rgba(255,255,255,.12); outline:none; }
+  .undo-toast-timer { position:absolute; left:0; bottom:0; height:3px; width:100%; background:#ffffff; transform-origin:left center; transform:scaleX(1); pointer-events:none; display:block; }
+  .undo-toast.show .undo-toast-timer.is-running { animation:ts-toast-timer var(--toast-ms, 5000ms) linear forwards; }
+  @media (prefers-reduced-motion:reduce) {
+    .undo-toast.is-error.show { animation:none; }
+    .undo-toast-timer { transition:none !important; }
+  }
+  /* Red error text is replaced by the notification toast. The slots stay in the
+     DOM (and keep their error classes/colors) for status semantics. */
+  html[data-theme] .toast.err,
+  html[data-theme] .update-message.is-error, html[data-theme] .update-status-text.is-error,
+  html[data-theme] .setup-status.err, html[data-theme] .maint-error:not(:empty),
+  html[data-theme] #queue-message.err, html[data-theme] #homework-picker-status.err,
+  html[data-theme] #schedule-status.is-error {
+    position:absolute !important; width:1px !important; height:1px !important; padding:0 !important;
+    margin:-1px !important; overflow:hidden !important; clip:rect(0 0 0 0) !important;
+    clip-path:inset(50%) !important; white-space:nowrap !important; border:0 !important;
+  }
+  /* Phone & tablet pairing panel */
+  .pairing-card { border:1px solid #2a2a2a; background:#0f0f0f; padding:16px; display:flex; flex-direction:column; gap:12px; }
+  .pairing-card[hidden], .pairing-code-row[hidden], .pairing-addresses-wrap[hidden], .pairing-devices-wrap[hidden] { display:none !important; }
+  .pairing-card-title { font-size:13.5px; font-weight:600; color:#f5f5f5; }
+  .pairing-card-desc { font-size:12px; line-height:1.55; color:#808080; max-width:72ch; }
+  .pairing-code-row { display:flex; align-items:center; gap:14px; flex-wrap:wrap; }
+  .pairing-code { font-family:var(--mono); font-size:28px; letter-spacing:.12em; font-weight:600; color:#ffffff; border:1px dashed #505050; padding:8px 16px; background:#0a0a0a; user-select:all; }
+  .pairing-code-meta { display:flex; flex-direction:column; gap:3px; font-size:12px; color:#a8a8a8; line-height:1.45; }
+  .pairing-actions { display:flex; gap:8px; flex-wrap:wrap; align-items:center; }
+  .pairing-field-label { font-family:var(--sans); font-size:11.5px; color:#a8a8a8; }
+  .pairing-address-list { display:flex; flex-direction:column; gap:6px; margin:8px 0 0; padding:0; list-style:none; }
+  .pairing-address { display:flex; align-items:center; justify-content:space-between; gap:10px; border:1px solid #2a2a2a; background:#0a0a0a; padding:8px 10px; font-family:var(--mono); font-size:12px; color:#f5f5f5; }
+  .pairing-address code { font-family:var(--mono); overflow-wrap:anywhere; }
+  .pairing-copy-btn { border:1px solid #363636; background:#161616; color:#d6d6d6; font-family:var(--sans); font-size:11px; padding:4px 9px; cursor:pointer; }
+  .pairing-copy-btn:hover { color:#fff; border-color:#555; }
+  .pairing-form-grid { display:grid; grid-template-columns:minmax(0,1.4fr) minmax(0,.8fr); gap:12px; align-items:end; }
+  .pairing-field { display:flex; flex-direction:column; gap:6px; min-width:0; }
+  .pairing-devices { display:flex; flex-direction:column; gap:6px; margin-top:8px; }
+  .pairing-device { display:flex; align-items:center; justify-content:space-between; gap:10px; border:1px solid #2a2a2a; background:#0a0a0a; padding:8px 10px; font-size:12px; color:#d6d6d6; }
+  .pairing-device small { display:block; color:#808080; font-size:10.5px; margin-top:2px; }
+  .pairing-revoke-btn { border:1px solid #4a2a2a; background:#1a1010; color:#f0b7b7; font-family:var(--sans); font-size:11px; padding:4px 9px; cursor:pointer; }
+  .pairing-revoke-btn[hidden], .pairing-actions .btn-pill[hidden] { display:none !important; }
+  .pairing-status { font-size:11.5px; line-height:1.45; color:#a8a8a8; min-height:1.2em; }
+  .pairing-status.is-ok { color:#6bd586; }
+  @media (max-width:640px) {
+    .pairing-form-grid { grid-template-columns:1fr; }
+    .pairing-code { font-size:22px; }
+  }
   .homework-picker-card { margin-top:14px; }
   .homework-picker-list { display:flex; flex-direction:column; gap:6px; margin-top:10px; }
   .homework-picker-row { display:flex; align-items:center; gap:10px; padding:8px 10px; border:1px solid #2a2a2a; background:#0d0d0d; }
@@ -3202,6 +3267,7 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
             <div class="tab-bar" role="tablist">
               <button id="tab-btn-api" class="tab-btn active" type="button" data-tab="api" role="tab">AI &amp; Usage</button>
               <button id="tab-btn-storage" class="tab-btn" type="button" data-tab="storage" role="tab">Storage &amp; Reset</button>
+              <button id="tab-btn-phone" class="tab-btn" type="button" data-tab="phone" role="tab">Phone &amp; Tablet</button>
             </div>
 
             <!-- TAB 1: AI & USAGE -->
@@ -3670,10 +3736,64 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
               </div>
             </div>
 
+            <!-- TAB 3: PHONE & TABLET -->
+            <div id="tab-pane-phone" class="tab-pane">
+              <section class="settings-section">
+                <div class="section-heading">
+                  <div class="section-title">Phone &amp; tablet companion</div>
+                  <div id="pairing-section-desc" class="section-desc">Connect the standalone TurboSparx Android or iOS app to this PC with a pairing code. Both devices need to be on the same home Wi-Fi; the mobile app also works on its own without pairing.</div>
+                </div>
+                <div id="pairing-pc-panel" class="pairing-card">
+                  <div class="pairing-card-title">Pair a phone or tablet on this PC</div>
+                  <div class="pairing-card-desc">The Android and iOS apps work on their own. Pairing lets your phone or tablet control TurboSparx on this PC over home Wi-Fi when you are at home. Keep TurboSparx open on this PC and connect both devices to the same Wi-Fi network.</div>
+                  <div class="pairing-actions">
+                    <button id="btn-generate-pairing-code" class="btn-pill btn-dark" type="button">Generate pairing code</button>
+                    <span id="pairing-status" class="pairing-status" role="status"></span>
+                  </div>
+                  <div id="pairing-code-box" class="pairing-code-row" hidden>
+                    <span id="pairing-code" class="pairing-code">---</span>
+                    <div class="pairing-code-meta">
+                      <span id="pairing-code-countdown">Enter this code in the app's Settings &gt; Phone &amp; Tablet.</span>
+                      <span>Code expires after 10 minutes. Generate a new code any time.</span>
+                    </div>
+                  </div>
+                  <div id="pairing-addresses-wrap" class="pairing-addresses-wrap" hidden>
+                    <div class="pairing-field-label">PC address to enter on your phone or tablet</div>
+                    <ul id="pairing-addresses" class="pairing-address-list"></ul>
+                  </div>
+                  <div id="pairing-devices-wrap" class="pairing-devices-wrap" hidden>
+                    <div class="pairing-field-label">Paired devices</div>
+                    <div id="pairing-devices" class="pairing-devices"></div>
+                    <div class="pairing-actions">
+                      <button id="btn-revoke-pairing" class="pairing-revoke-btn" type="button" hidden>Disconnect all devices</button>
+                    </div>
+                  </div>
+                </div>
+                <div id="pairing-mobile-panel" class="pairing-card" hidden>
+                  <div class="pairing-card-title">Connect to TurboSparx on your PC</div>
+                  <div class="pairing-card-desc">This app works fully on its own. To control TurboSparx on your PC while you are at home, open Settings &gt; Phone &amp; Tablet on the PC, generate a pairing code and enter the PC address and code below. Both devices must be on the same home Wi-Fi.</div>
+                  <div class="pairing-form-grid">
+                    <div class="pairing-field">
+                      <label class="pairing-field-label" for="mobile-pairing-url">PC address</label>
+                      <input id="mobile-pairing-url" class="input" type="url" inputmode="url" placeholder="http://192.168.1.20:8765/" autocomplete="off" spellcheck="false" />
+                    </div>
+                    <div class="pairing-field">
+                      <label class="pairing-field-label" for="mobile-pairing-code">Pairing code</label>
+                      <input id="mobile-pairing-code" class="input" type="text" placeholder="ABC-DEF" maxlength="9" autocomplete="off" autocapitalize="characters" spellcheck="false" />
+                    </div>
+                  </div>
+                  <div class="pairing-actions">
+                    <button id="btn-mobile-pair" class="btn-pill btn-dark" type="button">Pair with PC</button>
+                    <button id="btn-mobile-unpair" class="btn-pill btn-soft" type="button" hidden>Disconnect from PC</button>
+                    <span id="mobile-pairing-status" class="pairing-status" role="status">Standalone: this app is working on this device and is not paired to a PC.</span>
+                  </div>
+                </div>
+              </section>
+            </div>
+
             <div class="modal-footer">
               <span id="settings-toast" class="toast"></span>
               <div class="modal-footer-actions">
-                <button id="btn-cancel-settings" class="btn-pill btn-soft" type="button">Close</button>
                 <button id="btn-save-settings" class="btn-pill btn-dark" type="button">Save changes</button>
               </div>
             </div>
@@ -3688,6 +3808,8 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
     <span id="undo-toast-text">Action done</span>
     <button id="undo-toast-btn" class="undo-toast-btn" type="button">Undo</button>
     <span class="undo-toast-hint">Ctrl+Z</span>
+    <button id="undo-toast-close" class="undo-toast-close" type="button" aria-label="Close notification" title="Close">&times;</button>
+    <span id="undo-toast-timer" class="undo-toast-timer" aria-hidden="true"></span>
   </div>
 
   <!-- Interruptible AI Launch Animation Overlay -->
@@ -4496,6 +4618,135 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
 
   // The bundled app logo keeps its black rounded-square artwork as-is.
 
+  // ---------- Toast notifications (undo / error / success / info) ----------
+  const TS_NOTIFICATION_ICONS = {
+    undo: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14 4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/></svg>',
+    error: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7.5v5.5"/><path d="M12 16.5h.01"/></svg>',
+    success: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>',
+    info: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 11v5.5"/><path d="M12 7.5h.01"/></svg>'
+  };
+  const TS_NOTIFICATION_HTML = '<span class="undo-toast-icon" aria-hidden="true"></span>'
+    + '<span class="undo-toast-text"></span>'
+    + '<button class="undo-toast-btn" type="button" hidden>Undo</button>'
+    + '<span class="undo-toast-hint" hidden>Ctrl+Z</span>'
+    + '<button class="undo-toast-close" type="button" aria-label="Close notification" title="Close">&times;</button>'
+    + '<span class="undo-toast-timer" aria-hidden="true"></span>';
+  let activeNotification = null;
+  let notificationSerial = 0;
+
+  function normaliseNotificationType(type, hasAction) {
+    const value = String(type || '').trim().toLowerCase();
+    if (value === 'error' || value === 'err' || value === 'danger') return 'error';
+    if (value === 'success' || value === 'ok') return 'success';
+    if (value === 'undo') return 'undo';
+    if (value === 'info' || value === 'message') return 'info';
+    return hasAction ? 'undo' : 'info';
+  }
+
+  function ensureNotificationStructure(el) {
+    if (!el) return;
+    if (!el.querySelector('.undo-toast-timer')) {
+      el.innerHTML = TS_NOTIFICATION_HTML;
+    }
+    const icon = el.querySelector('.undo-toast-icon');
+    if (icon && !icon.querySelector('svg')) icon.innerHTML = TS_NOTIFICATION_ICONS.undo;
+    const closeBtn = el.querySelector('.undo-toast-close');
+    if (closeBtn && !closeBtn.getAttribute('data-ts-bound')) {
+      closeBtn.setAttribute('data-ts-bound', '1');
+      closeBtn.addEventListener('click', (event) => {
+        if (event) { event.preventDefault(); event.stopPropagation(); }
+        hideNotification(el);
+      });
+    }
+  }
+
+  function hideNotification(el) {
+    const target = el || (activeNotification && activeNotification.el) || document.getElementById('undo-toast');
+    if (activeNotification && (!el || activeNotification.el === el)) {
+      if (activeNotification.timer) clearTimeout(activeNotification.timer);
+      activeNotification = null;
+    }
+    if (target) {
+      target.classList.remove('show', 'is-error', 'is-success', 'is-info');
+      const timer = target.querySelector('.undo-toast-timer');
+      if (timer) timer.classList.remove('is-running');
+      target.hidden = true;
+    }
+  }
+
+  function showNotification(message, opts) {
+    const o = opts || {};
+    const targetId = o.elementId || 'undo-toast';
+    const el = document.getElementById(targetId);
+    if (!el) return;
+    ensureNotificationStructure(el);
+    const hasAction = typeof o.onAction === 'function';
+    const type = normaliseNotificationType(o.type, hasAction);
+    const rawSeconds = Number(o.seconds);
+    const seconds = Math.max(1, Number.isFinite(rawSeconds) && rawSeconds > 0 ? rawSeconds : 5);
+    const text = message == null ? '' : String(message);
+    const actionLabel = o.actionLabel || 'Undo';
+    const sig = type + '\u0000' + text + '\u0000' + (hasAction ? actionLabel : '');
+    if (activeNotification && activeNotification.el === el && activeNotification.type === type
+        && activeNotification.sig === sig && el.classList.contains('show') && !el.hidden) {
+      return;
+    }
+    if (activeNotification && activeNotification.el !== el) {
+      hideNotification(activeNotification.el);
+    } else if (activeNotification && activeNotification.timer) {
+      clearTimeout(activeNotification.timer);
+    }
+    const token = ++notificationSerial;
+    const icon = el.querySelector('.undo-toast-icon');
+    if (icon) icon.innerHTML = TS_NOTIFICATION_ICONS[type] || TS_NOTIFICATION_ICONS.info;
+    const textEl = el.querySelector('#undo-toast-text') || el.querySelector('.undo-toast-text');
+    if (textEl) textEl.textContent = text || (type === 'undo' ? 'Action done' : '');
+    const actionBtn = el.querySelector('.undo-toast-btn');
+    const hint = el.querySelector('.undo-toast-hint');
+    const showAction = hasAction && type === 'undo';
+    if (actionBtn) {
+      actionBtn.hidden = !showAction;
+      if (hasAction) actionBtn.textContent = actionLabel;
+    }
+    if (hint) hint.hidden = !showAction;
+    el.classList.remove('show', 'is-error', 'is-success', 'is-info');
+    if (type === 'error') el.classList.add('is-error');
+    else if (type === 'success') el.classList.add('is-success');
+    else if (type === 'info') el.classList.add('is-info');
+    const timerBar = el.querySelector('.undo-toast-timer');
+    if (timerBar) timerBar.classList.remove('is-running');
+    el.style.setProperty('--toast-ms', Math.round(seconds * 1000) + 'ms');
+    activeNotification = {
+      el, type, sig, token,
+      onAction: hasAction ? o.onAction : null,
+      timer: null
+    };
+    activeNotification.timer = window.setTimeout(() => {
+      if (!activeNotification || activeNotification.token !== token) return;
+      hideNotification(el);
+    }, seconds * 1000);
+    el.hidden = false;
+    void el.offsetWidth;
+    requestAnimationFrame(() => {
+      if (!activeNotification || activeNotification.token !== token) return;
+      el.classList.add('show');
+      if (timerBar) timerBar.classList.add('is-running');
+    });
+  }
+
+  async function runActiveNotificationAction() {
+    const active = activeNotification;
+    if (!active || typeof active.onAction !== 'function') return;
+    const onAction = active.onAction;
+    hideNotification(active.el);
+    try {
+      await onAction();
+    } catch (err) {
+      setToast((err && err.message) || 'Could not undo.', true);
+    }
+  }
+  ensureNotificationStructure(document.getElementById('undo-toast'));
+
   // ---------- Transient feedback fade (warnings/guidance fade out, then return to normal) ----------
   const TS_FEEDBACK_HOLD_MS = 5200;
   const TS_FEEDBACK_FADE_MS = 700;
@@ -4515,6 +4766,10 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
     if (el.dataset && !el.dataset.tsFeedbackBase) el.dataset.tsFeedbackBase = baseClass;
     const nextClass = className || baseClass;
     const sig = msg + '\u0000' + nextClass;
+    const isErrorClass = /(^|\s)(err|is-error)(\s|$)/.test(nextClass);
+    if (msg && isErrorClass && !(opts && opts.notify === false)) {
+      if (typeof showNotification === 'function') showNotification(msg, { type: 'error' });
+    }
     if (msg && el.dataset && el.dataset.tsFeedbackSig === sig && !el.classList.contains('ts-feedback-fading')) {
       return;
     }
@@ -5033,6 +5288,19 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
     return 'Preparing ' + ver + '...';
   }
 
+  let lastUpdateErrorNotification = '';
+  function syncUpdateErrorNotification(isError, message) {
+    if (typeof showNotification !== 'function') return;
+    if (!isError) {
+      lastUpdateErrorNotification = '';
+      return;
+    }
+    const text = String(message || 'Update check failed.');
+    if (lastUpdateErrorNotification === text) return;
+    lastUpdateErrorNotification = text;
+    showNotification(text, { type: 'error' });
+  }
+
   function renderUpdateUI() {
     const u = state.update || {};
     const chip = document.getElementById('update-version-chip');
@@ -5126,12 +5394,16 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
     }
     if (statusEl) { statusEl.textContent = statusText; statusEl.className = cls; }
     const detail = u.error ? u.error : ((ready || available) ? (u.message || '') : '');
+    const hasUpdateError = Boolean(u.error || (u.checked && u.status === 'error'));
+    if (typeof syncUpdateErrorNotification === 'function') {
+      syncUpdateErrorNotification(hasUpdateError, u.error || 'Update check failed.');
+    }
     if (msgEl) {
       setFeedbackMessage(
         msgEl,
         detail,
         'update-message' + (u.error ? ' is-error' : ''),
-        { baseClass: 'update-message', resetText: '', resetClass: 'update-message' }
+        { baseClass: 'update-message', resetText: '', resetClass: 'update-message', notify: false }
       );
     }
     const cooldownUntil = (typeof updateCheckCooldownUntil === 'number') ? updateCheckCooldownUntil : 0;
@@ -5595,8 +5867,283 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
     asciiEngine.start(true);
   }
 
+  // ---------- Phone / tablet companion pairing ----------
+  let pairingInfo = null;
+  let pairingPollTimer = 0;
+  let pairingCountdownTimer = 0;
+
+  function mobilePairingApi() {
+    return (window.TurboSparxPairing && typeof window.TurboSparxPairing.getStatus === 'function')
+      ? window.TurboSparxPairing : null;
+  }
+  function isStandaloneMobileApp() {
+    return Boolean(window.__TS_MOBILE_STANDALONE__ || mobilePairingApi());
+  }
+  function stopPairingTimers() {
+    if (pairingPollTimer) { clearInterval(pairingPollTimer); pairingPollTimer = 0; }
+    if (pairingCountdownTimer) { clearInterval(pairingCountdownTimer); pairingCountdownTimer = 0; }
+  }
+  function pairingErrorToast(message) {
+    const msg = String(message || 'Pairing failed.');
+    if (typeof showNotification === 'function') showNotification(msg, { type: 'error' });
+    else setSettingsToast(msg, true);
+  }
+  function renderPairingCountdown() {
+    const meta = document.getElementById('pairing-code-countdown');
+    if (!meta) return;
+    const info = pairingInfo || {};
+    if (!info.code) return;
+    const expires = Number(info.expires_at || 0) * 1000;
+    if (!expires) return;
+    const left = Math.max(0, Math.ceil((expires - Date.now()) / 1000));
+    if (!left) {
+      meta.textContent = 'Code expired. Generate a new code.';
+      return;
+    }
+    const mins = Math.floor(left / 60);
+    const secs = left % 60;
+    meta.textContent = 'Code expires in ' + mins + ':' + String(secs).padStart(2, '0') + '. Enter it in Settings > Phone & Tablet on your phone or tablet.';
+  }
+  function renderPairingInfo(info) {
+    pairingInfo = info && typeof info === 'object' ? info : {};
+    const codeBox = document.getElementById('pairing-code-box');
+    const codeEl = document.getElementById('pairing-code');
+    const addrWrap = document.getElementById('pairing-addresses-wrap');
+    const addrList = document.getElementById('pairing-addresses');
+    const genBtn = document.getElementById('btn-generate-pairing-code');
+    const devicesWrap = document.getElementById('pairing-devices-wrap');
+    const devicesEl = document.getElementById('pairing-devices');
+    const revokeAll = document.getElementById('btn-revoke-pairing');
+    const code = String(pairingInfo.code || '');
+    if (codeEl) codeEl.textContent = code || '---';
+    if (codeBox) codeBox.hidden = !code;
+    if (genBtn) genBtn.textContent = code ? 'Generate new code' : 'Generate pairing code';
+    const urls = Array.isArray(pairingInfo.urls) ? pairingInfo.urls.slice() : [];
+    const addresses = Array.isArray(pairingInfo.addresses) ? pairingInfo.addresses : [];
+    const port = Number(pairingInfo.port || 0);
+    const displayUrls = urls.length ? urls : addresses.map(addr => 'http://' + addr + (port ? ':' + port : '') + '/');
+    if (addrList && addrWrap) {
+      addrList.innerHTML = '';
+      displayUrls.forEach(url => {
+        const li = document.createElement('li');
+        li.className = 'pairing-address';
+        const codeTag = document.createElement('code');
+        codeTag.textContent = url;
+        const copyBtn = document.createElement('button');
+        copyBtn.type = 'button';
+        copyBtn.className = 'pairing-copy-btn';
+        copyBtn.textContent = 'Copy';
+        copyBtn.addEventListener('click', () => {
+          const markCopied = () => {
+            copyBtn.textContent = 'Copied';
+            window.setTimeout(() => { copyBtn.textContent = 'Copy'; }, 1400);
+          };
+          try {
+            if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+              navigator.clipboard.writeText(url).then(markCopied, () => {});
+            }
+          } catch (e) {}
+        });
+        li.append(codeTag, copyBtn);
+        addrList.appendChild(li);
+      });
+      addrWrap.hidden = !displayUrls.length;
+    }
+    const devices = Array.isArray(pairingInfo.devices) ? pairingInfo.devices : [];
+    if (devicesEl && devicesWrap) {
+      devicesEl.innerHTML = '';
+      devices.forEach(device => {
+        const row = document.createElement('div');
+        row.className = 'pairing-device';
+        const copy = document.createElement('div');
+        const title = document.createElement('b');
+        title.textContent = String(device.name || 'Paired device');
+        const meta = document.createElement('small');
+        const stamp = value => String(value || '').replace('T', ' ').slice(0, 16);
+        meta.textContent = 'Paired ' + stamp(device.created_at) + (device.last_seen ? ' · Last seen ' + stamp(device.last_seen) : '');
+        copy.append(title, meta);
+        const removeBtn = document.createElement('button');
+        removeBtn.type = 'button';
+        removeBtn.className = 'pairing-revoke-btn';
+        removeBtn.textContent = 'Disconnect';
+        removeBtn.addEventListener('click', () => revokePairingDevice(String(device.id || '')));
+        row.append(copy, removeBtn);
+        devicesEl.appendChild(row);
+      });
+      devicesWrap.hidden = !devices.length;
+    }
+    if (revokeAll) revokeAll.hidden = !devices.length;
+    renderPairingCountdown();
+  }
+  async function loadPairingInfo(silent) {
+    if (!document.getElementById('pairing-pc-panel')) return;
+    try {
+      const res = await fetch('/api/pairing/info');
+      const data = await res.json().catch(() => null);
+      if (!res.ok || !data || !data.ok) throw new Error((data && data.error) || 'Could not load phone pairing.');
+      renderPairingInfo(data);
+    } catch (err) {
+      if (!silent) {
+        const msg = (err && err.message) || 'Could not load phone pairing.';
+        const status = document.getElementById('pairing-status');
+        if (status) status.textContent = msg;
+        pairingErrorToast(msg);
+      }
+    }
+  }
+  async function generatePairingCode() {
+    const btn = document.getElementById('btn-generate-pairing-code');
+    if (btn) btn.disabled = true;
+    try {
+      const res = await fetch('/api/pairing/code', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}'
+      });
+      const data = await res.json().catch(() => null);
+      if (!res.ok || !data || !data.ok) throw new Error((data && data.error) || 'Could not create a pairing code.');
+      renderPairingInfo(data);
+      const status = document.getElementById('pairing-status');
+      if (status) status.textContent = '';
+      if (typeof showNotification === 'function') {
+        showNotification('Pairing code ready. Enter it on your phone or tablet.', { type: 'success', seconds: 4 });
+      }
+    } catch (err) {
+      const msg = (err && err.message) || 'Could not create a pairing code.';
+      const status = document.getElementById('pairing-status');
+      if (status) status.textContent = '';
+      pairingErrorToast(msg);
+    } finally {
+      if (btn) btn.disabled = false;
+    }
+  }
+  async function revokePairingDevice(deviceId) {
+    try {
+      const payload = deviceId ? { device_id: deviceId } : {};
+      const res = await fetch('/api/pairing/revoke', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload)
+      });
+      const data = await res.json().catch(() => null);
+      if (!res.ok || !data || !data.ok) throw new Error((data && data.error) || 'Could not disconnect that device.');
+      await loadPairingInfo(true);
+      if (typeof showNotification === 'function') {
+        showNotification(deviceId ? 'Device disconnected.' : 'All paired devices disconnected.', { type: 'success', seconds: 3 });
+      }
+    } catch (err) {
+      pairingErrorToast((err && err.message) || 'Could not disconnect that device.');
+    }
+  }
+  function renderMobilePairingStatus(status) {
+    const api = mobilePairingApi();
+    let st = status;
+    if (!st && api) {
+      try { st = api.getStatus(); } catch (e) { st = null; }
+    }
+    const paired = Boolean(st && st.paired);
+    const statusEl = document.getElementById('mobile-pairing-status');
+    const pairBtn = document.getElementById('btn-mobile-pair');
+    const unpairBtn = document.getElementById('btn-mobile-unpair');
+    const urlInput = document.getElementById('mobile-pairing-url');
+    const codeInput = document.getElementById('mobile-pairing-code');
+    if (statusEl) {
+      statusEl.classList.toggle('is-ok', paired);
+      statusEl.textContent = paired
+        ? ('Paired with ' + String((st && st.serverName) || 'TurboSparx') + ' at ' + String((st && st.baseUrl) || '') + '. Commands run on your PC while it is open.')
+        : 'Standalone: this app is working on this device and is not paired to a PC.';
+    }
+    if (pairBtn) { pairBtn.hidden = paired; pairBtn.disabled = false; }
+    if (unpairBtn) unpairBtn.hidden = !paired;
+    if (urlInput) {
+      urlInput.disabled = paired;
+      if (paired && st && st.baseUrl) urlInput.value = st.baseUrl;
+    }
+    if (codeInput) {
+      codeInput.disabled = paired;
+      if (paired) codeInput.value = '';
+    }
+  }
+  function initPairingUI() {
+    const mobile = isStandaloneMobileApp();
+    const pcPanel = document.getElementById('pairing-pc-panel');
+    const mobilePanel = document.getElementById('pairing-mobile-panel');
+    const desc = document.getElementById('pairing-section-desc');
+    if (pcPanel) pcPanel.hidden = mobile;
+    if (mobilePanel) mobilePanel.hidden = !mobile;
+    if (desc) {
+      desc.textContent = mobile
+        ? 'This app is a full standalone TurboSparx app for your phone or tablet. Pair it with TurboSparx on your PC when you are at home to control the PC app with a code.'
+        : 'Connect the standalone TurboSparx Android or iOS app to this PC with a pairing code. Both devices need to be on the same home Wi-Fi; the mobile app also works on its own without pairing.';
+    }
+    if (mobile) renderMobilePairingStatus();
+    else if (state.pairing && typeof state.pairing === 'object') renderPairingInfo(state.pairing);
+  }
+  async function submitMobilePairing() {
+    const api = mobilePairingApi();
+    if (!api) return;
+    const urlInput = document.getElementById('mobile-pairing-url');
+    const codeInput = document.getElementById('mobile-pairing-code');
+    const pairBtn = document.getElementById('btn-mobile-pair');
+    const url = String((urlInput && urlInput.value) || '').trim();
+    const code = String((codeInput && codeInput.value) || '').trim();
+    if (!url) {
+      pairingErrorToast('Enter the PC address shown in Settings > Phone & Tablet on your PC.');
+      if (urlInput) urlInput.focus();
+      return;
+    }
+    if (!code) {
+      pairingErrorToast('Enter the 6-character pairing code from your PC.');
+      if (codeInput) codeInput.focus();
+      return;
+    }
+    if (pairBtn) pairBtn.disabled = true;
+    try {
+      const result = await api.pair(url, code, 'Phone or tablet');
+      if (result && result.ok) {
+        renderMobilePairingStatus(result.status || api.getStatus());
+        if (typeof showNotification === 'function') {
+          showNotification('Paired with your PC. Reloading...', { type: 'success', seconds: 3 });
+        }
+        window.setTimeout(() => { try { window.location.reload(); } catch (e) {} }, 900);
+      } else {
+        const msg = (result && result.error) || 'Could not pair with that PC.';
+        pairingErrorToast(msg);
+        if (pairBtn) pairBtn.disabled = false;
+      }
+    } catch (err) {
+      pairingErrorToast((err && err.message) || 'Could not pair with that PC.');
+      if (pairBtn) pairBtn.disabled = false;
+    }
+  }
+  async function disconnectMobilePairing() {
+    const api = mobilePairingApi();
+    if (!api) return;
+    try {
+      if (typeof api.unpair === 'function') api.unpair();
+      renderMobilePairingStatus(api.getStatus());
+      if (typeof showNotification === 'function') {
+        showNotification('Disconnected from your PC. Working on this device again.', { type: 'success', seconds: 3 });
+      }
+      window.setTimeout(() => { try { window.location.reload(); } catch (e) {} }, 900);
+    } catch (err) {
+      pairingErrorToast((err && err.message) || 'Could not disconnect from the PC.');
+    }
+  }
+  function refreshPairingTab() {
+    stopPairingTimers();
+    initPairingUI();
+    if (isStandaloneMobileApp()) {
+      renderMobilePairingStatus();
+      return;
+    }
+    loadPairingInfo(true);
+    pairingCountdownTimer = window.setInterval(renderPairingCountdown, 500);
+    pairingPollTimer = window.setInterval(() => {
+      const pane = document.getElementById('tab-pane-phone');
+      if (!pane || !pane.classList.contains('active')) { stopPairingTimers(); return; }
+      loadPairingInfo(true);
+    }, 3000);
+  }
+
   function switchSettingsTab(tabName) {
-    const tabs = ['api', 'storage'];
+    const tabs = ['api', 'storage', 'phone'];
     const active = tabs.includes(tabName) ? tabName : 'api';
     tabs.forEach(name => {
       const btn = document.getElementById('tab-btn-' + name);
@@ -5606,6 +6153,8 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
     });
     if (active === 'storage') { loadStorageInfo(); renderUpdateUI(); }
     if (active === 'api') updateModelListFade();
+    if (active === 'phone') refreshPairingTab();
+    else stopPairingTimers();
     const saveBtn = document.getElementById('btn-save-settings');
     if (saveBtn) saveBtn.hidden = active !== 'api';
   }
@@ -5658,6 +6207,7 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
   }
 
   function closeSettingsModal() {
+    stopPairingTimers();
     asciiEngine.setFps(state.asciiFps);
     const fpsInput = document.getElementById('f-ascii-fps');
     if (fpsInput) fpsInput.value = String(normaliseAsciiFps(state.asciiFps));
@@ -6251,7 +6801,7 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
         hintClass = 'validation-hint is-ready';
       }
       setFeedbackMessage(hint, hintText, hintClass, {
-        baseClass: 'validation-hint', resetText: '', resetClass: 'validation-hint'
+        baseClass: 'validation-hint', resetText: '', resetClass: 'validation-hint', notify: false
       });
     }
     return formValid;
@@ -6700,40 +7250,24 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
     }
   }
 
-  let undoToastState = null;
   function hideUndoToast() {
     const el = document.getElementById('undo-toast');
-    if (undoToastState && undoToastState.timer) clearTimeout(undoToastState.timer);
-    undoToastState = null;
-    if (el) {
+    if (activeNotification && activeNotification.el === el) hideNotification(el);
+    else if (el) {
       el.classList.remove('show');
       el.hidden = true;
     }
   }
   function showUndoToast(message, onUndo, seconds) {
-    const el = document.getElementById('undo-toast');
-    const text = document.getElementById('undo-toast-text');
-    if (!el || !text) return;
-    if (undoToastState && undoToastState.timer) clearTimeout(undoToastState.timer);
-    const secs = Math.max(1, Number(seconds) || 5);
-    undoToastState = {
-      onUndo,
-      timer: window.setTimeout(() => hideUndoToast(), secs * 1000)
-    };
-    text.textContent = message || 'Action done';
-    el.hidden = false;
-    requestAnimationFrame(() => el.classList.add('show'));
+    showNotification(message || 'Action done', {
+      type: 'undo',
+      onAction: onUndo,
+      actionLabel: 'Undo',
+      seconds: Math.max(1, Number(seconds) || 5)
+    });
   }
   async function runUndoToast() {
-    if (!undoToastState) return;
-    const onUndo = undoToastState.onUndo;
-    hideUndoToast();
-    if (typeof onUndo !== 'function') return;
-    try {
-      await onUndo();
-    } catch (err) {
-      setToast((err && err.message) || 'Could not undo.', true);
-    }
+    await runActiveNotificationAction();
   }
   async function performServerUndo(token) {
     if (!token) return;
@@ -6773,7 +7307,7 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
   const undoToastBtn = document.getElementById('undo-toast-btn');
   if (undoToastBtn) undoToastBtn.addEventListener('click', runUndoToast);
   window.addEventListener('keydown', (event) => {
-    if (!undoToastState) return;
+    if (!activeNotification || activeNotification.type !== 'undo' || typeof activeNotification.onAction !== 'function') return;
     if (!(event.ctrlKey || event.metaKey) || event.shiftKey || event.altKey) return;
     if (String(event.key || '').toLowerCase() !== 'z') return;
     const target = event.target || {};
@@ -7278,7 +7812,6 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
     setTimeout(() => document.getElementById('f-apikey').focus(), 40);
   });
   document.getElementById('btn-close-settings').addEventListener('click', closeSettingsModal);
-  document.getElementById('btn-cancel-settings').addEventListener('click', closeSettingsModal);
   document.getElementById('tab-btn-api').addEventListener('click', () => switchSettingsTab('api'));
 
   document.querySelectorAll('.chip-btn[data-tok]').forEach(btn => {
@@ -7330,6 +7863,9 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
     const kind = (tone === true || tone === 'err' || tone === 'error') ? ' err'
       : ((tone === 'ok' || tone === 'success') ? ' ok' : '');
     el.className = 'toast' + kind;
+    if (kind === ' err' && message && typeof showNotification === 'function') {
+      showNotification(message, { type: 'error' });
+    }
   }
   function refreshHomeworkPickerDirtyStatus() {
     if (homeworkPickerHasUnsavedChanges()) setHomeworkPickerStatus('Unsaved changes. Click Save homework picker.', true);
@@ -7710,7 +8246,11 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
     const el = document.getElementById('schedule-status');
     if (!el) return;
     el.textContent = message || '';
+    if (el.classList) el.classList.toggle('is-error', Boolean(isError));
     el.style.color = isError ? '#e5484d' : '';
+    if (isError && message && typeof showNotification === 'function') {
+      showNotification(message, { type: 'error' });
+    }
   }
   function newScheduleId() {
     return 's' + Date.now().toString(36) + Math.floor(Math.random() * 46656).toString(36);
@@ -9284,10 +9824,26 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
       maintState.running = false;
       btn.disabled = false;
       btn.textContent = cfg.confirmLabel;
-      document.getElementById('maint-error').textContent = (e && e.message) ? e.message : 'Could not start this action.';
+      const maintErrorText = (e && e.message) ? e.message : 'Could not start this action.';
+      document.getElementById('maint-error').textContent = maintErrorText;
+      if (typeof showNotification === 'function') showNotification(maintErrorText, { type: 'error' });
     }
   }
   document.getElementById('tab-btn-storage').addEventListener('click', () => switchSettingsTab('storage'));
+  const tabBtnPhone = document.getElementById('tab-btn-phone');
+  if (tabBtnPhone) tabBtnPhone.addEventListener('click', () => switchSettingsTab('phone'));
+  const generatePairingBtn = document.getElementById('btn-generate-pairing-code');
+  if (generatePairingBtn) generatePairingBtn.addEventListener('click', generatePairingCode);
+  const revokePairingBtn = document.getElementById('btn-revoke-pairing');
+  if (revokePairingBtn) revokePairingBtn.addEventListener('click', () => revokePairingDevice(''));
+  const mobilePairBtn = document.getElementById('btn-mobile-pair');
+  if (mobilePairBtn) mobilePairBtn.addEventListener('click', submitMobilePairing);
+  const mobileUnpairBtn = document.getElementById('btn-mobile-unpair');
+  if (mobileUnpairBtn) mobileUnpairBtn.addEventListener('click', disconnectMobilePairing);
+  const mobilePairCodeInput = document.getElementById('mobile-pairing-code');
+  if (mobilePairCodeInput) mobilePairCodeInput.addEventListener('keydown', event => {
+    if (event.key === 'Enter') { event.preventDefault(); submitMobilePairing(); }
+  });
   document.getElementById('btn-refresh-storage').addEventListener('click', loadStorageInfo);
   document.getElementById('btn-clear-cache').addEventListener('click', () => openMaintenanceModal('clear-cache'));
   document.getElementById('btn-rerun-wizard').addEventListener('click', () => {
@@ -9347,7 +9903,6 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
   window.addEventListener('pagehide', () => { reportWindowState(); });
 
   const HOME_PAGE_URL = 'https://x3studios.github.io/home/';
-  let homeOpenErrorTimer = null;
   function showHomeOpenError(message) {
     const text = String(message || 'Could not open the TurboSparx home page.');
     const settingsPage = document.getElementById('settings-page');
@@ -9368,14 +9923,7 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
       el.setAttribute('role', 'alert');
       document.body.appendChild(el);
     }
-    el.textContent = text;
-    el.hidden = false;
-    el.classList.add('show');
-    if (homeOpenErrorTimer) clearTimeout(homeOpenErrorTimer);
-    homeOpenErrorTimer = setTimeout(() => {
-      el.classList.remove('show');
-      el.hidden = true;
-    }, 5000);
+    showNotification(text, { type: 'error', elementId: 'home-open-toast', seconds: 5 });
   }
   async function openHomeWindow(event) {
     if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;

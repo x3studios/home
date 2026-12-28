@@ -27,8 +27,8 @@ def _read(relative: str) -> str:
 
 def test_v155_release_metadata_docs_and_changelog():
     text = _read("TurboSparx/app/turbosparx_bot.py")
-    assert bot.APP_VERSION == "1.5.5"
-    assert text.count('APP_VERSION = "1.5.5"') == 1
+    assert bot.APP_VERSION == "1.5.6"
+    assert text.count('APP_VERSION = "1.5.6"') == 1
     start = text.index('"1.5.5": [')
     end = text.index('"1.5.4": [', start)
     notes = text[start:end].lower()
@@ -43,7 +43,7 @@ def test_v155_release_metadata_docs_and_changelog():
         "v1.5.5",
     ):
         assert phrase in notes, phrase
-    assert 'version = "1.5.5"' in _read("pyproject.toml")
+    assert 'version = "1.5.6"' in _read("pyproject.toml")
 
     readme = _read("README.md")
     for phrase in (
@@ -56,12 +56,15 @@ def test_v155_release_metadata_docs_and_changelog():
         "TurboSparx-v<version>-06-android.apk",
         "TurboSparx-v<version>-07-ios.ipa",
         "numbered `01`–`07` filename prefixes",
-        "companion apps",
+        "full standalone TurboSparx mobile apps",
+        "optional companion pairing",
+        "6-character pairing code over home Wi-Fi",
     ):
         assert phrase in readme, phrase
 
     manifest = _read("TurboSparx/launcher/INSTALLER_FILES.txt")
     for phrase in (
+        "v1.5.6 RELEASE DETAILS",
         "v1.5.5 RELEASE DETAILS",
         "macOS (.zip app bundle)",
         "ChromeOS (.zip)",
@@ -120,15 +123,15 @@ for (const name of names) {
 console.log(JSON.stringify(found));
 """
     names = [
-        "TurboSparx-v1.5.5-01-windows.exe",
-        "TurboSparx-v1.5.5-02-windows.zip",
-        "TurboSparx-v1.5.5-03-macos.zip",
-        "TurboSparx-v1.5.5-04-chromeos.zip",
-        "TurboSparx-v1.5.5-05-linux.tar.gz",
-        "TurboSparx-v1.5.5-06-android.apk",
-        "TurboSparx-v1.5.5-07-ios.ipa",
-        "TurboSparx-v1.5.5-manifests.zip",
-        "TurboSparx-v1.5.5.sha256",
+        "TurboSparx-v1.5.6-01-windows.exe",
+        "TurboSparx-v1.5.6-02-windows.zip",
+        "TurboSparx-v1.5.6-03-macos.zip",
+        "TurboSparx-v1.5.6-04-chromeos.zip",
+        "TurboSparx-v1.5.6-05-linux.tar.gz",
+        "TurboSparx-v1.5.6-06-android.apk",
+        "TurboSparx-v1.5.6-07-ios.ipa",
+        "TurboSparx-v1.5.6-manifests.zip",
+        "TurboSparx-v1.5.6.sha256",
     ]
     runner_path = tmp_path / "asset_patterns.js"
     runner_path.write_text(runner, encoding="utf-8")
@@ -142,27 +145,27 @@ console.log(JSON.stringify(found));
     assert completed.returncode == 0, completed.stdout + completed.stderr
     found = json.loads(completed.stdout)
     expected = {
-        "TurboSparx-v1.5.5-01-windows.exe": ["windows-exe"],
-        "TurboSparx-v1.5.5-02-windows.zip": ["windows-zip"],
-        "TurboSparx-v1.5.5-03-macos.zip": ["macos"],
-        "TurboSparx-v1.5.5-04-chromeos.zip": ["chromeos"],
-        "TurboSparx-v1.5.5-05-linux.tar.gz": ["linux"],
-        "TurboSparx-v1.5.5-06-android.apk": ["android"],
-        "TurboSparx-v1.5.5-07-ios.ipa": ["ios"],
-        "TurboSparx-v1.5.5-manifests.zip": [],
-        "TurboSparx-v1.5.5.sha256": [],
+        "TurboSparx-v1.5.6-01-windows.exe": ["windows-exe"],
+        "TurboSparx-v1.5.6-02-windows.zip": ["windows-zip"],
+        "TurboSparx-v1.5.6-03-macos.zip": ["macos"],
+        "TurboSparx-v1.5.6-04-chromeos.zip": ["chromeos"],
+        "TurboSparx-v1.5.6-05-linux.tar.gz": ["linux"],
+        "TurboSparx-v1.5.6-06-android.apk": ["android"],
+        "TurboSparx-v1.5.6-07-ios.ipa": ["ios"],
+        "TurboSparx-v1.5.6-manifests.zip": [],
+        "TurboSparx-v1.5.6.sha256": [],
     }
     assert found == expected
     full_release = [
-        "TurboSparx-v1.5.5-01-windows.exe",
-        "TurboSparx-v1.5.5-02-windows.zip",
-        "TurboSparx-v1.5.5-03-macos.zip",
-        "TurboSparx-v1.5.5-04-chromeos.zip",
-        "TurboSparx-v1.5.5-05-linux.tar.gz",
-        "TurboSparx-v1.5.5-06-android.apk",
-        "TurboSparx-v1.5.5-07-ios.ipa",
-        "TurboSparx-v1.5.5-manifests.zip",
-        "TurboSparx-v1.5.5.sha256",
+        "TurboSparx-v1.5.6-01-windows.exe",
+        "TurboSparx-v1.5.6-02-windows.zip",
+        "TurboSparx-v1.5.6-03-macos.zip",
+        "TurboSparx-v1.5.6-04-chromeos.zip",
+        "TurboSparx-v1.5.6-05-linux.tar.gz",
+        "TurboSparx-v1.5.6-06-android.apk",
+        "TurboSparx-v1.5.6-07-ios.ipa",
+        "TurboSparx-v1.5.6-manifests.zip",
+        "TurboSparx-v1.5.6.sha256",
         "turbosparx.json",
         "x3studios.TurboSparx.installer.yaml",
         "x3studios.TurboSparx.locale.en-GB.yaml",
@@ -229,9 +232,9 @@ def test_v155_posix_packages_build_with_valid_layout_and_launchers(tmp_path):
         check=False,
     )
     assert completed.returncode == 0, completed.stdout + completed.stderr
-    macos = tmp_path / "TurboSparx-v1.5.5-03-macos.zip"
-    chromeos = tmp_path / "TurboSparx-v1.5.5-04-chromeos.zip"
-    linux = tmp_path / "TurboSparx-v1.5.5-05-linux.tar.gz"
+    macos = tmp_path / "TurboSparx-v1.5.6-03-macos.zip"
+    chromeos = tmp_path / "TurboSparx-v1.5.6-04-chromeos.zip"
+    linux = tmp_path / "TurboSparx-v1.5.6-05-linux.tar.gz"
     assert macos.is_file() and chromeos.is_file() and linux.is_file()
 
     with zipfile.ZipFile(macos) as archive:
@@ -438,6 +441,13 @@ def test_v155_android_and_ios_packaging_sources_and_scripts():
         "packaging/android/src/com/x3studios/turbosparx/MainActivity.java",
         "__VERSION_CODE__",
         "__VERSION__",
+        "scripts/build_mobile_bundle.py",
+        "$WORK/assets/www",
+        "-A \"$WORK/assets\"",
+        "assets/www/index.html",
+        "assets/www/turbosparx-mobile-bridge.js",
+        "assets/www/image.png",
+        "assets/www/icons/",
     ):
         assert needle in android_script, needle
     manifest = _read("packaging/android/AndroidManifest.xml")
@@ -448,22 +458,40 @@ def test_v155_android_and_ios_packaging_sources_and_scripts():
         "android.permission.INTERNET",
         'android:name=".MainActivity"',
         'android:exported="true"',
+        'android:usesCleartextTraffic="true"',
+        'android:hardwareAccelerated="true"',
+        'android:minSdkVersion="24"',
     ):
         assert needle in manifest, needle
     activity = _read("packaging/android/src/com/x3studios/turbosparx/MainActivity.java")
     for needle in (
         "package com.x3studios.turbosparx;",
-        "https://x3studios.github.io/home/",
+        "file:///android_asset/www/index.html",
+        'ASSET_BASE_URL = "file:///android_asset/www/"',
+        'JS_INTERFACE_NAME = "TurboSparxMobile"',
+        "@JavascriptInterface",
+        "addJavascriptInterface(mobileBridge, JS_INTERFACE_NAME)",
+        "webView.loadUrl(APP_URL)",
         "WebView",
+        "setJavaScriptEnabled(true)",
+        "setDomStorageEnabled(true)",
+        "setAllowFileAccessFromFileURLs(true)",
+        "setAllowUniversalAccessFromFileURLs(true)",
+        "shouldOverrideUrlLoading",
+        "openInSystemBrowser",
+        "showLoadError",
+        "onBackPressed",
+        "getPlatform()",
+    ):
+        assert needle in activity, needle
+    for removed in (
+        "https://x3studios.github.io/home/",
         "DownloadManager",
         "setDownloadListener",
         "setDestinationInExternalPublicDir",
         "Build.VERSION_CODES.Q",
-        "setJavaScriptEnabled(true)",
-        "setDomStorageEnabled(true)",
-        "onBackPressed",
     ):
-        assert needle in activity, needle
+        assert removed not in activity, removed
 
     ios_script = _read("scripts/build_ios_ipa.sh")
     for needle in (
@@ -472,7 +500,13 @@ def test_v155_android_and_ios_packaging_sources_and_scripts():
         "codesign --force --sign -",
         "packaging/ios/Info.plist",
         "packaging/ios/Sources/main.swift",
+        "scripts/build_mobile_bundle.py",
         "Payload/TurboSparx.app/TurboSparx",
+        "Payload/TurboSparx.app/Info.plist",
+        "Payload/TurboSparx.app/www/index.html",
+        "Payload/TurboSparx.app/www/turbosparx-mobile-bridge.js",
+        "Payload/TurboSparx.app/www/image.png",
+        "Payload/TurboSparx.app/www/icons/",
         "unzip -l",
     ):
         assert needle in ios_script, needle
@@ -484,21 +518,41 @@ def test_v155_android_and_ios_packaging_sources_and_scripts():
         "<key>MinimumOSVersion</key>",
         "<string>15.0</string>",
         "<string>iPhoneOS</string>",
+        "<key>NSAppTransportSecurity</key>",
+        "<key>NSAllowsArbitraryLoads</key>",
+        "<key>NSAllowsLocalNetworking</key>",
+        "<key>NSLocalNetworkUsageDescription</key>",
+        "<key>UIDeviceFamily</key>",
+        "<integer>2</integer>",
     ):
         assert needle in plist, needle
     swift = _read("packaging/ios/Sources/main.swift")
     for needle in (
         "import UIKit",
         "import WebKit",
-        "https://x3studios.github.io/home/",
         "WKWebView",
         "WKUIDelegate",
-        "releases/download/",
+        "WKScriptMessageHandler",
+        'bridgeName = "turbosparxMobile"',
+        "window.webkit.messageHandlers.turbosparxMobile.postMessage",
+        "WKUserScript",
+        "loadFileURL",
+        'forResource: "index"',
+        'subdirectory: "www"',
+        "showLoadErrorPage",
+        "openExternalURL",
         "decisionHandler(.cancel)",
-        "showOfflinePage",
         "UIApplicationMain",
     ):
         assert needle in swift, needle
+    for removed in (
+        "https://x3studios.github.io/home/",
+        "showOfflinePage",
+        "homeURL = URL(string:",
+        "WebViewController.homeURL",
+        "releases/download/",
+    ):
+        assert removed not in swift, removed
     for readme in (
         "packaging/android/README-Android.txt",
         "packaging/ios/README-iOS.txt",
@@ -507,39 +561,52 @@ def test_v155_android_and_ios_packaging_sources_and_scripts():
         "packaging/chromeos/Install-on-ChromeOS.txt",
     ):
         text = _read(readme)
-        assert "companion" in text.lower() or "TurboSparx" in text, readme
-    assert "desktop" in _read("packaging/ios/README-iOS.txt").lower()
-    assert "desktop" in _read("packaging/android/README-Android.txt").lower()
+        assert "TurboSparx" in text, readme
+    for readme in (
+        "packaging/android/README-Android.txt",
+        "packaging/ios/README-iOS.txt",
+        "packaging/chromeos/Install-on-ChromeOS.txt",
+    ):
+        text = _read(readme)
+        for phrase in ("standalone", "6-character pairing code", "home Wi-Fi"):
+            assert phrase.lower() in text.lower(), (readme, phrase)
+    for readme in (
+        "packaging/android/README-Android.txt",
+        "packaging/ios/README-iOS.txt",
+    ):
+        text = _read(readme)
+        for phrase in ("Settings > Phone & Tablet", "v1.5.6", "desktop"):
+            assert phrase.lower() in text.lower(), (readme, phrase)
 
 
 def test_v155_windows_updater_selects_numbered_windows_zip():
     assets = []
     for name in (
-        "TurboSparx-v1.5.5-03-macos.zip",
-        "TurboSparx-v1.5.5-04-chromeos.zip",
-        "TurboSparx-v1.5.5-manifests.zip",
-        "TurboSparx-v1.5.5-02-windows.zip",
-        "TurboSparx-v1.5.5-05-linux.tar.gz",
-        "TurboSparx-v1.5.5.sha256",
+        "TurboSparx-v1.5.6-03-macos.zip",
+        "TurboSparx-v1.5.6-04-chromeos.zip",
+        "TurboSparx-v1.5.6-manifests.zip",
+        "TurboSparx-v1.5.6-02-windows.zip",
+        "TurboSparx-v1.5.6-05-linux.tar.gz",
+        "TurboSparx-v1.5.6.sha256",
     ):
         assets.append({
             "name": name,
-            "browser_download_url": f"https://github.com/x3studios/home/releases/download/v1.5.5/{name}",
+            "browser_download_url": f"https://github.com/x3studios/home/releases/download/v1.5.6/{name}",
             "size": 100,
         })
     payload = {
-        "tag_name": "v1.5.5",
-        "name": "TurboSparx v1.5.5",
+        "tag_name": "v1.5.6",
+        "name": "TurboSparx v1.5.6",
         "draft": False,
         "prerelease": False,
-        "html_url": "https://github.com/x3studios/home/releases/tag/v1.5.5",
+        "html_url": "https://github.com/x3studios/home/releases/tag/v1.5.6",
         "published_at": "2027-01-09T15:00:00Z",
         "assets": assets,
     }
     info = bot._stable_release_info(payload)
-    assert info["version"] == "1.5.5"
-    assert info["asset_name"] == "TurboSparx-v1.5.5-02-windows.zip"
-    assert info["asset_url"].endswith("/TurboSparx-v1.5.5-02-windows.zip")
+    assert info["version"] == "1.5.6"
+    assert info["asset_name"] == "TurboSparx-v1.5.6-02-windows.zip"
+    assert info["asset_url"].endswith("/TurboSparx-v1.5.6-02-windows.zip")
 
 
 def test_v155_bot_platform_helpers_and_posix_update_guard(tmp_path, monkeypatch):
@@ -552,7 +619,7 @@ def test_v155_bot_platform_helpers_and_posix_update_guard(tmp_path, monkeypatch)
     monkeypatch.setattr(bot, "IN_APP_UPDATES_SUPPORTED", False)
     assert ("Windows package" in bot.POSIX_UPDATE_MESSAGE)
     assert "GitHub Releases" in bot.POSIX_UPDATE_MESSAGE
-    assert bot.apply_update({"version": "1.5.5"}) == (False, bot.POSIX_UPDATE_MESSAGE)
+    assert bot.apply_update({"version": "1.5.6"}) == (False, bot.POSIX_UPDATE_MESSAGE)
     assert bot.restart_to_install_update() == (False, bot.POSIX_UPDATE_MESSAGE)
 
     assert bot._posix_shortcut_supported(ROOT / "TurboSparx")
