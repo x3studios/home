@@ -3003,7 +3003,7 @@ def test_changelog_api_state_and_seen_endpoint(app_env):
         assert snapshot["notes"] == bot.CHANGELOG_NOTES[bot.APP_VERSION]
         history = state_payload["changelog_history"]
         assert history[0]["version"] == bot.APP_VERSION
-        assert [item["version"] for item in history[:3]] == [bot.APP_VERSION, "1.5.2", "1.5.1"]
+        assert [item["version"] for item in history[:3]] == [bot.APP_VERSION, "1.5.3", "1.5.2"]
 
         # The endpoint requires the app token like every other POST.
         status, _, _ = _request(port, "POST", "/api/changelog/seen", body=b"{}")
@@ -3537,3 +3537,68 @@ def test_v150_undo_restores_deleted_profile_and_reset_usage(server):
     assert status == 200
     assert _json(raw)["usage"]["lifetime"]["total_tokens"] == 1234
     assert bot.load_usage_store()["lifetime"]["total_tokens"] == 1234
+
+
+def test_open_home_endpoint_uses_preferred_browser_and_reports_errors(server, monkeypatch):
+    seen = []
+
+    def fake_open(preference):
+        seen.append(preference)
+        return {
+            "ok": True,
+            "browser": preference,
+            "browser_id": preference,
+            "url": bot.HOME_PAGE_URL,
+            "new_tab": True,
+            "new_window": False,
+            "message": "Opened.",
+        }
+
+    monkeypatch.setattr(bot, "open_home_in_preferred_browser", fake_open)
+    status, _, raw = _request(
+        server["port"], "POST", "/api/open_home", headers=_auth(server), body=b"{}",
+    )
+    assert status == 200
+    body = _json(raw)
+    assert body["ok"] is True
+    assert body["url"] == "https://x3studios.github.io/home/"
+    assert seen == ["auto"]
+
+    # The endpoint always uses the saved preferred browser.
+    server["store"]["preferred_browser"] = "chrome"
+    bot.save_profiles_store(server["store"])
+    status, _, raw = _request(
+        server["port"], "POST", "/api/open_home", headers=_auth(server), body=b"{}",
+    )
+    assert status == 200
+    assert _json(raw)["browser"] == "chrome"
+    assert seen == ["auto", "chrome"]
+
+    # Requests without the app token are rejected.
+    status, _, _ = _request(server["port"], "POST", "/api/open_home", body=b"{}")
+    assert status == 403
+
+    monkeypatch.setattr(
+        bot, "open_home_in_preferred_browser",
+        lambda pref: {"ok": False, "error": "No browser found."},
+    )
+    status, _, raw = _request(
+        server["port"], "POST", "/api/open_home", headers=_auth(server), body=b"{}",
+    )
+    assert status == 400
+    assert _json(raw) == {
+        "ok": False,
+        "error": "No browser found.",
+        "browser": "",
+        "url": "https://x3studios.github.io/home/",
+    }
+
+    def boom(pref):
+        raise RuntimeError("browser launch exploded")
+
+    monkeypatch.setattr(bot, "open_home_in_preferred_browser", boom)
+    status, _, raw = _request(
+        server["port"], "POST", "/api/open_home", headers=_auth(server), body=b"{}",
+    )
+    assert status == 400
+    assert _json(raw)["error"] == "browser launch exploded"

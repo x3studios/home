@@ -2869,7 +2869,7 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
 
   <div class="app-shell">
     <aside class="sidebar" aria-label="Primary navigation">
-      <a class="sidebar-brand" href="https://x3studios.github.io/home" target="_blank" rel="noopener noreferrer" aria-label="Open the TurboSparx home page">
+      <a class="sidebar-brand" href="https://x3studios.github.io/home/" target="_blank" rel="noopener noreferrer" aria-label="Open the TurboSparx home page">
         <img id="brand-img" class="brand-icon" alt="__APP_BRAND__" style="display:none;" onload="this.style.display='block';document.getElementById('brand-icon-fallback').style.display='none';var f=document.getElementById('app-favicon');if(f)f.href='/image.png';" onerror="this.style.display='none';document.getElementById('brand-icon-fallback').style.display='block';" />
         <span id="brand-icon-fallback" class="brand-icon icon-mask icon-brand" aria-hidden="true"></span>
         <div class="sidebar-brand-copy">
@@ -9346,18 +9346,51 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
   window.addEventListener('focus', scheduleWindowStateReport);
   window.addEventListener('pagehide', () => { reportWindowState(); });
 
-  const HOME_PAGE_URL = 'https://x3studios.github.io/home';
-  function openHomeWindow(event) {
+  const HOME_PAGE_URL = 'https://x3studios.github.io/home/';
+  let homeOpenErrorTimer = null;
+  function showHomeOpenError(message) {
+    const text = String(message || 'Could not open the TurboSparx home page.');
+    const settingsPage = document.getElementById('settings-page');
+    const dashboardPage = document.getElementById('dashboard-page');
+    if (settingsPage && settingsPage.classList.contains('active')) {
+      setSettingsToast(text, true);
+      return;
+    }
+    if (dashboardPage && dashboardPage.classList.contains('active')) {
+      setToast(text, true);
+      return;
+    }
+    let el = document.getElementById('home-open-toast');
+    if (!el) {
+      el = document.createElement('div');
+      el.id = 'home-open-toast';
+      el.className = 'undo-toast home-open-toast';
+      el.setAttribute('role', 'alert');
+      document.body.appendChild(el);
+    }
+    el.textContent = text;
+    el.hidden = false;
+    el.classList.add('show');
+    if (homeOpenErrorTimer) clearTimeout(homeOpenErrorTimer);
+    homeOpenErrorTimer = setTimeout(() => {
+      el.classList.remove('show');
+      el.hidden = true;
+    }, 5000);
+  }
+  async function openHomeWindow(event) {
     if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
-    const screenWidth = Math.max(640, Number(window.screen && window.screen.availWidth) || 1024);
-    const screenHeight = Math.max(480, Number(window.screen && window.screen.availHeight) || 768);
-    const features = 'width=' + screenWidth + ',height=' + screenHeight + ',left=0,top=0,'
-      + 'resizable=yes,scrollbars=yes,menubar=yes,toolbar=yes,location=yes,status=yes';
-    const win = window.open(HOME_PAGE_URL, '_blank', features);
-    if (!win) return;
     event.preventDefault();
-    try { win.opener = null; } catch (error) {}
-    try { win.focus(); } catch (error) {}
+    try {
+      const res = await fetch('/api/open_home', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: '{}'
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data.ok) throw new Error(data.error || 'Could not open the TurboSparx home page.');
+    } catch (error) {
+      showHomeOpenError(error && error.message ? error.message : 'Could not open the TurboSparx home page.');
+    }
   }
   const brandHomeLink = document.querySelector('a.sidebar-brand');
   if (brandHomeLink) brandHomeLink.addEventListener('click', openHomeWindow);

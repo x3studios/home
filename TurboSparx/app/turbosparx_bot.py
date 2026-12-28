@@ -87,7 +87,7 @@ from pricing import (
 from theme_data import SINGLE_THEME, THEME_MODAL_PALETTES, VALID_THEMES
 
 
-APP_VERSION = "1.5.3"
+APP_VERSION = "1.5.4"
 GEMINI_PROVIDER_ICON_SVG = """<svg role="img" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg" aria-label="Google Gemini">
   <title>Google Gemini</title>
   <defs>
@@ -117,6 +117,7 @@ GITHUB_REPO = "x3studios/home"
 GITHUB_LATEST_RELEASE_API = f"https://api.github.com/repos/{GITHUB_REPO}/releases/latest"
 GITHUB_RELEASES_LATEST_URL = f"https://github.com/{GITHUB_REPO}/releases/latest"
 GITHUB_DOWNLOAD_PREFIX = f"https://github.com/{GITHUB_REPO}/releases/download/"
+HOME_PAGE_URL = "https://x3studios.github.io/home/"
 MAX_UPDATE_ZIP_BYTES = 256 * 1024 * 1024
 MAX_UPDATE_UNCOMPRESSED_BYTES = 300 * 1024 * 1024
 AUTO_UPDATE_INTERVAL_SECONDS = 1800
@@ -257,6 +258,12 @@ def _apply_update_check_to_state(update_state, result):
 
 CHANGELOG_MARKER_NAME = "last_version.txt"
 CHANGELOG_NOTES = {
+    "1.5.4": [
+        "The invisible button in the top-left corner now opens x3studios.github.io/home/ in your preferred browser, not in a window the size of the TurboSparx app.",
+        "If your preferred browser is already open, the home page opens as a new tab in that browser.",
+        "If your preferred browser is not open, TurboSparx starts a new full-size maximized window with its normal border and browser controls, not borderless.",
+        "Updated the application and installer release metadata to v1.5.4.",
+    ],
     "1.5.3": [
         "Clicking the TurboSparx logo in the top-left corner now opens x3studios.github.io/home in a new full-screen-sized browser window with its normal border and browser controls, at the zoom saved in your browser.",
         "The website header logo opens x3studios.github.io/home in the same kind of new window.",
@@ -3194,6 +3201,369 @@ def find_brave():
     return find_browser_paths().get("brave")
 
 
+def find_playwright_engine_executable(engine):
+    """Find an installed Playwright browser executable without downloading it."""
+    engine = str(engine or "").lower().strip()
+    names = {
+        "chromium": ("chrome.exe", "chrome"),
+        "firefox": ("firefox.exe", "firefox"),
+    }.get(engine)
+    if not names:
+        return None
+    roots = []
+    env_root = str(os.environ.get("PLAYWRIGHT_BROWSERS_PATH") or "").strip()
+    if env_root:
+        roots.append(Path(env_root))
+    roots.append(Path(RUNTIME_DIR) / "browsers")
+    def revision_key(folder):
+        try:
+            return int(folder.name.rsplit("-", 1)[-1])
+        except (AttributeError, ValueError):
+            return -1
+
+    for root in roots:
+        try:
+            folders = sorted(root.glob(engine + "-*"), key=revision_key, reverse=True)
+        except OSError:
+            continue
+        for folder in folders:
+            if not folder.is_dir():
+                continue
+            for name in names:
+                try:
+                    found = next((path for path in folder.rglob(name) if path.is_file()), None)
+                except OSError:
+                    found = None
+                if found is not None:
+                    return str(found)
+    return None
+
+
+def resolve_home_browser(preference="auto"):
+    """Return ``(browser_id, executable)`` for opening the TurboSparx home page.
+
+    The explicit preferred browser wins when installed. Automatic follows the
+    Windows default browser, then installed fallbacks, then the app-managed
+    Chromium engine. ``executable`` is ``None`` only when no browser was found.
+    """
+    pref = normalise_browser_preference(preference)
+    paths = find_browser_paths()
+
+    def installed_default():
+        default_id = detect_windows_default_browser()
+        if default_id and paths.get(default_id):
+            return default_id, paths[default_id]
+        for browser_id in ("edge", "chrome", "brave", "firefox"):
+            if paths.get(browser_id):
+                return browser_id, paths[browser_id]
+        return None
+
+    if pref == "auto":
+        chosen = installed_default()
+        if chosen:
+            return chosen
+        engine = find_playwright_engine_executable("chromium")
+        if engine:
+            return "chromium", engine
+        return "auto", None
+
+    if pref in ("edge", "chrome", "brave", "firefox"):
+        if paths.get(pref):
+            return pref, paths[pref]
+        if pref == "firefox":
+            engine = find_playwright_engine_executable("firefox")
+            if engine:
+                return "firefox", engine
+        chosen = installed_default()
+        if chosen:
+            return chosen
+        engine = find_playwright_engine_executable("chromium")
+        if engine:
+            return "chromium", engine
+        return pref, None
+
+    if pref == "chromium":
+        engine = find_playwright_engine_executable("chromium")
+        if engine:
+            return "chromium", engine
+        chosen = installed_default()
+        if chosen:
+            return chosen
+        return "chromium", None
+
+    return installed_default() or (pref, None)
+
+
+HOME_BROWSER_LABELS = {
+    "edge": "Microsoft Edge",
+    "chrome": "Google Chrome",
+    "brave": "Brave",
+    "firefox": "Mozilla Firefox",
+    "chromium": "Chromium",
+}
+
+HOME_BROWSER_PROCESS_IMAGES = {
+    "edge": "msedge.exe",
+    "chrome": "chrome.exe",
+    "brave": "brave.exe",
+    "firefox": "firefox.exe",
+}
+
+
+def _normalised_exe_path(value):
+    return str(value or "").strip().replace("\\", "/").rstrip("/").lower()
+
+
+def _window_process_path(hwnd):
+    """Return the normalised executable path that owns a Windows window."""
+    try:
+        import ctypes
+        from ctypes import wintypes
+        user32 = ctypes.windll.user32
+        kernel32 = ctypes.windll.kernel32
+        user32.GetWindowThreadProcessId.argtypes = [wintypes.HWND, ctypes.POINTER(wintypes.DWORD)]
+        user32.GetWindowThreadProcessId.restype = wintypes.DWORD
+        pid = wintypes.DWORD(0)
+        user32.GetWindowThreadProcessId(hwnd, ctypes.byref(pid))
+        if not pid.value:
+            return ""
+        kernel32.OpenProcess.argtypes = [wintypes.DWORD, wintypes.BOOL, wintypes.DWORD]
+        kernel32.OpenProcess.restype = wintypes.HANDLE
+        handle = kernel32.OpenProcess(0x1000, False, pid.value)
+        if not handle:
+            return ""
+        try:
+            kernel32.QueryFullProcessImageNameW.argtypes = [
+                wintypes.HANDLE, wintypes.DWORD, wintypes.LPWSTR, ctypes.POINTER(wintypes.DWORD),
+            ]
+            kernel32.QueryFullProcessImageNameW.restype = wintypes.BOOL
+            size = wintypes.DWORD(1024)
+            buf = ctypes.create_unicode_buffer(size.value)
+            if kernel32.QueryFullProcessImageNameW(handle, 0, buf, ctypes.byref(size)):
+                return _normalised_exe_path(buf.value)
+        finally:
+            kernel32.CloseHandle.argtypes = [wintypes.HANDLE]
+            kernel32.CloseHandle(handle)
+    except Exception:
+        pass
+    return ""
+
+
+def browser_window_is_open(browser_id, executable=None):
+    """Return True when a normal (non-TurboSparx) window of this browser is open.
+
+    A visible browser window means the next URL can be sent to that browser
+    as a new tab. The TurboSparx dashboard window itself is ignored, because it
+    uses an app-mode profile and is not the user's normal browser window. When
+    ``executable`` is given, only windows owned by that exact browser executable
+    count, so Chromium and other Chrome-named processes stay distinct.
+    """
+    browser_id = str(browser_id or "").lower().strip()
+    if browser_id not in HOME_BROWSER_LABELS:
+        return False
+    image = HOME_BROWSER_PROCESS_IMAGES.get(browser_id)
+    wanted_exe = _normalised_exe_path(executable)
+    if os.name != "nt" or not image:
+        return False
+    class_name = "MozillaWindowClass" if browser_id == "firefox" else "Chrome_WidgetWin_1"
+    try:
+        import ctypes
+        from ctypes import wintypes
+        user32 = ctypes.windll.user32
+        enum_cb_type = ctypes.WINFUNCTYPE(ctypes.c_bool, wintypes.HWND, wintypes.LPARAM)
+        found = {"open": False}
+        app_title = APP_NAME.lower()
+
+        def _enum(hwnd, _):
+            try:
+                if not user32.IsWindowVisible(hwnd):
+                    return True
+                class_buf = ctypes.create_unicode_buffer(256)
+                if not user32.GetClassNameW(hwnd, class_buf, 256):
+                    return True
+                if class_buf.value != class_name:
+                    return True
+                length = user32.GetWindowTextLengthW(hwnd)
+                if length <= 0:
+                    return True
+                title_buf = ctypes.create_unicode_buffer(length + 1)
+                user32.GetWindowTextW(hwnd, title_buf, length + 1)
+                title = title_buf.value.strip()
+                if not title or title.lower() == app_title:
+                    return True
+                if wanted_exe:
+                    if _window_process_path(hwnd) != wanted_exe:
+                        return True
+                elif os.path.basename(_window_process_path(hwnd)) != image:
+                    return True
+                found["open"] = True
+                return False
+            except Exception:
+                return True
+
+        user32.EnumWindows(enum_cb_type(_enum), 0)
+        return bool(found["open"])
+    except Exception:
+        return False
+
+
+def home_browser_launch_args(browser_id, executable, url=HOME_PAGE_URL, browser_open=False):
+    """Build browser arguments for a new tab or a new maximized normal window."""
+    browser_id = str(browser_id or "").lower().strip()
+    target = str(url or HOME_PAGE_URL)
+    exe = str(executable)
+    if browser_open:
+        if browser_id == "firefox":
+            return [exe, "-new-tab", target]
+        return [exe, target]
+    if browser_id == "firefox":
+        # Force a brand-new window (the browser is not open normally), then
+        # maximize_new_browser_window switches it to a normal OS-maximized window.
+        return [exe, "-new-window", target]
+    # A normal OS-maximized window: title bar, borders and taskbar stay visible.
+    return [exe, "--start-maximized", target]
+
+
+def maximize_new_browser_window(prior_handles=None, timeout=3.0, executable=None, browser_id=None):
+    """Maximize a newly opened browser window as a normal OS window.
+
+    Used for brand-new Firefox windows and as a safety net for Chromium
+    browsers. ``SW_MAXIMIZE`` keeps the title bar, borders and taskbar; it is
+    never borderless fullscreen. Only a new window owned by the launched
+    browser counts. If the browser instead opened a new tab in an existing
+    window, no new window appears and this returns False quietly.
+    """
+    if os.name != "nt":
+        return False
+    wanted_exe = _normalised_exe_path(executable)
+    expected_image = HOME_BROWSER_PROCESS_IMAGES.get(str(browser_id or "").lower().strip(), "")
+    prior = set()
+    for handle in (prior_handles or ()):
+        try:
+            prior.add(int(handle))
+        except (TypeError, ValueError):
+            continue
+    try:
+        deadline = time.monotonic() + max(0.0, float(timeout))
+    except (TypeError, ValueError):
+        deadline = time.monotonic() + 1.5
+    while True:
+        try:
+            import ctypes
+            from ctypes import wintypes
+            user32 = ctypes.windll.user32
+            enum_cb_type = ctypes.WINFUNCTYPE(ctypes.c_bool, wintypes.HWND, wintypes.LPARAM)
+            target = {"hwnd": None}
+
+            def _enum(hwnd, _):
+                try:
+                    if int(hwnd) in prior or not user32.IsWindowVisible(hwnd):
+                        return True
+                    if user32.GetWindowTextLengthW(hwnd) <= 0:
+                        return True
+                    class_buf = ctypes.create_unicode_buffer(256)
+                    if not user32.GetClassNameW(hwnd, class_buf, 256):
+                        return True
+                    if class_buf.value not in ("Chrome_WidgetWin_1", "MozillaWindowClass"):
+                        return True
+                    if wanted_exe or expected_image:
+                        process_path = _window_process_path(hwnd)
+                        if wanted_exe:
+                            if process_path != wanted_exe:
+                                return True
+                        elif os.path.basename(process_path) != expected_image:
+                            return True
+                    target["hwnd"] = int(hwnd)
+                    return False
+                except Exception:
+                    return True
+
+            user32.EnumWindows(enum_cb_type(_enum), 0)
+            if target["hwnd"] is not None:
+                user32.ShowWindow(target["hwnd"], 3)  # SW_MAXIMIZE: normal window, not borderless
+                try:
+                    user32.SetForegroundWindow(target["hwnd"])
+                except Exception:
+                    pass
+                return True
+        except Exception:
+            return False
+        if time.monotonic() >= deadline:
+            return False
+        time.sleep(0.1)
+
+
+def open_home_in_preferred_browser(preference="auto", url=HOME_PAGE_URL):
+    """Open the home page in the preferred browser.
+
+    * Browser window already open: open a new tab in that browser.
+    * Browser not open: start a new full-size, normal-border, maximized window.
+      It is never sized to the TurboSparx app window and never borderless.
+    """
+    pref = normalise_browser_preference(preference)
+    target = str(url or HOME_PAGE_URL).strip() or HOME_PAGE_URL
+    browser_id, executable = resolve_home_browser(pref)
+    if not executable:
+        if os.name == "nt":
+            try:
+                os.startfile(target)  # type: ignore[attr-defined]
+            except Exception as exc:
+                return {
+                    "ok": False,
+                    "browser": browser_id or pref,
+                    "url": target,
+                    "error": str(exc) or "Could not open the TurboSparx home page.",
+                }
+            return {
+                "ok": True,
+                "browser": browser_id or "default",
+                "browser_id": browser_id or "default",
+                "url": target,
+                "new_tab": True,
+                "new_window": False,
+                "message": "Opened the TurboSparx home page in the default browser.",
+            }
+        return {
+            "ok": False,
+            "browser": browser_id or pref,
+            "url": target,
+            "error": "Could not find a browser to open the TurboSparx home page.",
+        }
+    already_open = browser_window_is_open(browser_id, executable)
+    args = home_browser_launch_args(browser_id, executable, target, browser_open=already_open)
+    before_handles = None if already_open else get_visible_window_handles()
+    try:
+        subprocess.Popen(args, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    except Exception as exc:
+        return {
+            "ok": False,
+            "browser": browser_id,
+            "url": target,
+            "error": str(exc) or "Could not open the TurboSparx home page.",
+        }
+    if not already_open:
+        try:
+            maximize_new_browser_window(
+                before_handles, executable=executable, browser_id=browser_id,
+            )
+        except Exception:
+            pass
+    label = HOME_BROWSER_LABELS.get(browser_id, "your preferred browser")
+    if already_open:
+        message = f"Opened the TurboSparx home page in a new tab in {label}."
+    else:
+        message = f"Opened the TurboSparx home page in a new full-size window in {label}."
+    return {
+        "ok": True,
+        "browser": browser_id,
+        "browser_id": browser_id,
+        "url": target,
+        "new_tab": bool(already_open),
+        "new_window": not already_open,
+        "message": message,
+    }
+
+
 async def apply_page_window_bounds(ctx, page, max_width=1200, max_height=675, fill=0.92, maximized=False, launch_handles=None):
     """Size the browser window to a centered, resizable 16:9 rectangle inside the work area.
 
@@ -4776,7 +5146,8 @@ def make_app_handler(store, session_store, usage_store, app_token, on_launched=N
                      update_checker=None, update_applier=None, on_update_started=None,
                      update_state=None, update_restarter=None,
                      schedule_registrar=None, shortcut_creator=None,
-                     changelog_state=None, auto_resume_queue=False):
+                     changelog_state=None, home_opener=None,
+                     auto_resume_queue=False):
     """Build the dashboard ``BaseHTTPRequestHandler`` bound to the given state.
 
     Every ``/api/*`` request must present the per-launch token in ``X-App-Token``;
@@ -5363,6 +5734,26 @@ def make_app_handler(store, session_store, usage_store, app_token, on_launched=N
                 store["queue_progress"] = _empty_queue_progress()
                 save_profiles_store(store)
                 self._send_json({"ok": True, "queue_progress": store["queue_progress"]})
+
+            elif self.path == "/api/open_home":
+                preference = normalise_browser_preference(store.get("preferred_browser", "auto"))
+                try:
+                    opener = home_opener or open_home_in_preferred_browser
+                    opened = opener(preference)
+                except Exception as exc:
+                    opened = {"ok": False, "error": str(exc) or "Could not open the TurboSparx home page."}
+                if not isinstance(opened, dict):
+                    opened = {"ok": False, "error": "Home page opener returned an invalid result."}
+                if opened.get("ok"):
+                    self._send_json(opened)
+                else:
+                    message = str(opened.get("error") or "Could not open the TurboSparx home page.")
+                    self._send_json({
+                        "ok": False,
+                        "error": message,
+                        "browser": opened.get("browser", ""),
+                        "url": opened.get("url", HOME_PAGE_URL),
+                    }, 400)
 
             elif self.path == "/api/window_state":
                 saved = save_window_state(data)

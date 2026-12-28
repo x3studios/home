@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import os
 import threading
+import time
 from contextlib import contextmanager
 from http.server import ThreadingHTTPServer
 
@@ -106,7 +107,8 @@ def _save_ui_ai_config():
     })
 
 
-def _start_ui_server(store, update_state=None, auto_resume_queue=False, on_launched=None, schedule_registrar=None):
+def _start_ui_server(store, update_state=None, auto_resume_queue=False, on_launched=None,
+                     schedule_registrar=None, home_opener=None):
     handler = bot.make_app_handler(
         store=store,
         session_store=bot.load_session_store(),
@@ -116,6 +118,7 @@ def _start_ui_server(store, update_state=None, auto_resume_queue=False, on_launc
         auto_resume_queue=auto_resume_queue,
         on_launched=on_launched,
         schedule_registrar=schedule_registrar,
+        home_opener=home_opener,
     )
     httpd = ThreadingHTTPServer(("127.0.0.1", 0), handler)
     thread = threading.Thread(target=httpd.serve_forever, daemon=True)
@@ -127,6 +130,15 @@ def _stop_ui_server(httpd, thread):
     httpd.shutdown()
     httpd.server_close()
     thread.join(timeout=5)
+
+
+def _wait_until(predicate, timeout=3.0):
+    deadline = time.monotonic() + timeout
+    while time.monotonic() < deadline:
+        if predicate():
+            return True
+        time.sleep(0.05)
+    return bool(predicate())
 
 
 @pytest.fixture
@@ -1138,7 +1150,7 @@ def test_ui_smoke_v151_changelog_reopen_and_version_history(ui_env):
                 modal = page.locator("#changelog-modal.open")
                 modal.wait_for(state="visible")
                 assert "v" + bot.APP_VERSION in page.locator("#changelog-title").inner_text()
-                assert "scheduled runs" in page.locator("#changelog-notes").inner_text().lower()
+                assert "preferred browser" in page.locator("#changelog-notes").inner_text().lower()
                 assert page.locator("#changelog-version").is_hidden()
                 version_select = page.locator("#changelog-version-select")
                 assert version_select.is_visible()
@@ -1146,7 +1158,7 @@ def test_ui_smoke_v151_changelog_reopen_and_version_history(ui_env):
                 labels = version_select.locator("option").all_text_contents()
                 assert len(labels) >= 10
                 assert labels[0] == "v" + bot.APP_VERSION + " (current)"
-                assert "v1.5.2" in labels and "v1.5.1" in labels and "v1.5.0" in labels and "v1.4.7" in labels
+                assert "v1.5.3" in labels and "v1.5.2" in labels and "v1.5.1" in labels and "v1.5.0" in labels and "v1.4.7" in labels
                 assert page.locator("#changelog-versions").count() == 0
                 assert page.locator(".changelog-version-btn").count() == 0
                 assert version_select.evaluate("el => getComputedStyle(el).color") == "rgb(208, 208, 208)"
@@ -1184,28 +1196,26 @@ def test_ui_smoke_v152_brand_link_and_model_fade(ui_env):
         for item in models[:6]
     ]
     bot.save_ai_config(config)
-    httpd, base_url, thread = _start_ui_server(ui_env)
+    home_calls = []
+
+    def fake_home_open(preference):
+        home_calls.append(preference)
+        return {"ok": True, "browser": preference, "url": bot.HOME_PAGE_URL, "new_tab": True, "message": "Opened."}
+
+    httpd, base_url, thread = _start_ui_server(ui_env, home_opener=fake_home_open)
     try:
         with _playwright_browser() as browser:
             context, page = _open_loaded_page(browser, base_url, 1366, 768, 1.0)
             try:
                 brand = page.locator("a.sidebar-brand")
-                assert brand.get_attribute("href") == "https://x3studios.github.io/home"
+                assert brand.get_attribute("href") == "https://x3studios.github.io/home/"
                 assert brand.get_attribute("target") == "_blank"
                 assert brand.locator(".brand-title").inner_text().strip() == "TurboSparx"
                 assert brand.evaluate("el => getComputedStyle(el).textDecorationLine") == "none"
-                context.route(
-                    "https://x3studios.github.io/**",
-                    lambda route: route.fulfill(
-                        status=200, content_type="text/html", body="<title>Home</title>ok"
-                    ),
-                )
-                with context.expect_page() as popup_info:
-                    brand.click()
-                popup = popup_info.value
-                popup.wait_for_load_state("domcontentloaded")
-                assert popup.url == "https://x3studios.github.io/home"
-                popup.close()
+                brand.click()
+                assert _wait_until(lambda: len(home_calls) == 1)
+                assert home_calls == ["auto"]
+                assert page.url == base_url
 
                 _open_settings(page)
                 metrics = page.evaluate(
@@ -1285,67 +1295,37 @@ def test_ui_smoke_v152_brand_link_and_model_fade(ui_env):
 def test_ui_smoke_v153_brand_window_and_schedule_duplicates(ui_env):
     _save_ui_ai_config()
     sync_calls = []
+    home_calls = []
 
     def fake_sync(schedules, old_schedules):
         sync_calls.append((schedules, old_schedules))
         return {"ok": True, "message": "Scheduled tasks updated."}
 
-    httpd, base_url, thread = _start_ui_server(ui_env, schedule_registrar=fake_sync)
+    def fake_home_open(preference):
+        home_calls.append(preference)
+        return {"ok": True, "browser": preference, "url": bot.HOME_PAGE_URL, "new_tab": True, "message": "Opened."}
+
+    httpd, base_url, thread = _start_ui_server(
+        ui_env, schedule_registrar=fake_sync, home_opener=fake_home_open
+    )
     try:
         with _playwright_browser() as browser:
             context, page = _open_loaded_page(browser, base_url, 1366, 768, 1.0)
             try:
                 brand = page.locator("a.sidebar-brand")
-                assert brand.get_attribute("href") == "https://x3studios.github.io/home"
+                assert brand.get_attribute("href") == "https://x3studios.github.io/home/"
                 assert brand.get_attribute("target") == "_blank"
                 page.evaluate(
                     """() => {
                         window.__tsOpenCalls = [];
-                        const realOpen = window.open.bind(window);
-                        window.open = (url, target, features) => {
-                            window.__tsOpenCalls.push({url: String(url), target: String(target || ''), features: String(features || '')});
-                            return realOpen(url, target, features);
-                        };
+                        window.open = (...args) => { window.__tsOpenCalls.push(args); return null; };
                     }"""
                 )
-                context.route(
-                    "https://x3studios.github.io/**",
-                    lambda route: route.fulfill(
-                        status=200, content_type="text/html", body="<title>Home</title>ok"
-                    ),
-                )
-                with context.expect_page() as popup_info:
-                    brand.click()
-                popup = popup_info.value
-                popup.wait_for_load_state("domcontentloaded")
-                assert popup.url == "https://x3studios.github.io/home"
-                assert popup.evaluate("() => window.opener") is None
-                popup.close()
-                open_calls = page.evaluate("() => window.__tsOpenCalls")
-                assert len(open_calls) == 1
-                call = open_calls[0]
-                assert call["url"] == "https://x3studios.github.io/home"
-                assert call["target"] == "_blank"
-                screen = page.evaluate(
-                    "() => ({w: Math.max(640, Number(window.screen && window.screen.availWidth) || 1024),"
-                    " h: Math.max(480, Number(window.screen && window.screen.availHeight) || 768)})"
-                )
-                features = call["features"]
-                assert f"width={screen['w']}" in features
-                assert f"height={screen['h']}" in features
-                assert "left=0" in features and "top=0" in features
-                for token in (
-                    "resizable=yes",
-                    "scrollbars=yes",
-                    "menubar=yes",
-                    "toolbar=yes",
-                    "location=yes",
-                    "status=yes",
-                ):
-                    assert token in features, token
-                assert "popup" not in features
-                assert "fullscreen" not in features
-                assert "zoom" not in features
+                brand.click()
+                assert _wait_until(lambda: len(home_calls) == 1)
+                assert home_calls == ["auto"]
+                assert page.evaluate("() => window.__tsOpenCalls") == []
+                assert page.url == base_url
 
                 _open_settings(page)
                 rows = page.locator("#schedule-list .schedule-row")
@@ -1401,6 +1381,89 @@ def test_ui_smoke_v153_brand_window_and_schedule_duplicates(ui_env):
                 ]
                 assert len(sync_calls) == 1
                 assert [item["id"] for item in sync_calls[0][0]] == [item["id"] for item in saved]
+            finally:
+                context.close()
+    finally:
+        _stop_ui_server(httpd, thread)
+
+
+def test_ui_smoke_v154_brand_click_uses_preferred_browser_without_window_open(ui_env):
+    _save_ui_ai_config()
+    ui_env["preferred_browser"] = "chrome"
+    bot.save_profiles_store(ui_env)
+    home_calls = []
+
+    def fake_home_open(preference):
+        home_calls.append(preference)
+        return {
+            "ok": True,
+            "browser": preference,
+            "browser_id": preference,
+            "url": bot.HOME_PAGE_URL,
+            "new_tab": False,
+            "new_window": True,
+            "message": f"Opened the TurboSparx home page in {preference}.",
+        }
+
+    httpd, base_url, thread = _start_ui_server(ui_env, home_opener=fake_home_open)
+    try:
+        with _playwright_browser() as browser:
+            context, page = _open_loaded_page(browser, base_url, 1366, 768, 1.0)
+            try:
+                brand = page.locator("a.sidebar-brand")
+                assert brand.get_attribute("href") == "https://x3studios.github.io/home/"
+                assert brand.get_attribute("target") == "_blank"
+                page.evaluate(
+                    """() => {
+                        window.__tsOpenCalls = [];
+                        window.open = (...args) => { window.__tsOpenCalls.push(args); return null; };
+                    }"""
+                )
+                requests = []
+                page.on(
+                    "request",
+                    lambda req: requests.append((req.method, req.url))
+                    if "/api/open_home" in req.url else None,
+                )
+                brand.click()
+                assert _wait_until(lambda: len(home_calls) == 1)
+                assert home_calls == ["chrome"]
+                assert page.evaluate("() => window.__tsOpenCalls") == []
+                assert page.url == base_url
+                assert any(method == "POST" and url.endswith("/api/open_home") for method, url in requests)
+
+                # A backend failure shows a clear error and never opens an app-sized window.
+                page.route(
+                    "**/api/open_home",
+                    lambda route: route.fulfill(
+                        status=400,
+                        content_type="application/json",
+                        body='{"ok": false, "error": "Could not find a browser."}',
+                    ),
+                )
+                brand.click()
+                page.wait_for_function(
+                    "() => document.getElementById('toast').textContent.includes('Could not find a browser.')"
+                )
+                assert "Could not find a browser." in page.locator("#toast").inner_text()
+                assert page.evaluate("() => window.__tsOpenCalls") == []
+                assert page.url == base_url
+                assert len(home_calls) == 1
+
+                # The same error is visible on Settings and on pages without a header toast.
+                _open_settings(page)
+                brand.click()
+                page.wait_for_function(
+                    "() => document.getElementById('settings-toast').textContent.includes('Could not find a browser.')"
+                )
+                assert page.evaluate("() => window.__tsOpenCalls") == []
+                page.locator("#btn-history-page").click()
+                brand.click()
+                fixed_toast = page.locator("#home-open-toast")
+                fixed_toast.wait_for(state="visible")
+                assert "Could not find a browser." in fixed_toast.inner_text()
+                assert page.evaluate("() => window.__tsOpenCalls") == []
+                assert page.url == base_url
             finally:
                 context.close()
     finally:
