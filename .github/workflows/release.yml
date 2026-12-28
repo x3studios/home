@@ -249,9 +249,9 @@ jobs:
   apple:
     name: Build the iOS IPA
     needs: prepare
-    # Intel macOS runners are picked up quickly; arm64 macOS runners can sit
-    # queued for 15 minutes and be cancelled during capacity shortages.
-    runs-on: macos-15-intel
+    # Intel macOS runners are picked up faster than arm64 macOS runners, which
+    # can sit queued for 15 minutes and be cancelled during capacity shortages.
+    runs-on: macos-26-intel
     steps:
       - uses: actions/checkout@v7
         with:
