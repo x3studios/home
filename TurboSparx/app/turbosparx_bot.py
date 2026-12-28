@@ -25,6 +25,7 @@ import hashlib
 import getpass
 import inspect
 import platform
+import plistlib
 import shutil
 import shlex
 import warnings
@@ -2194,10 +2195,53 @@ def browser_support_for_preference(preference):
     return []
 
 
+def _detect_macos_default_browser():
+    """Read the macOS https handler from LaunchServices, or return None."""
+    defaults = shutil.which("defaults")
+    if not defaults:
+        return None
+    try:
+        result = subprocess.run(
+            [defaults, "export", "com.apple.LaunchServices/com.apple.launchservices.secure", "-"],
+            capture_output=True, timeout=4,
+        )
+    except Exception:
+        return None
+    if getattr(result, "returncode", 1) != 0:
+        return None
+    raw = getattr(result, "stdout", b"")
+    try:
+        if isinstance(raw, str):
+            raw = raw.encode("utf-8")
+        data = plistlib.loads(raw)
+    except Exception:
+        return None
+    handlers = data.get("LSHandlers") if isinstance(data, dict) else None
+    if not isinstance(handlers, list):
+        return None
+    for handler in handlers:
+        if not isinstance(handler, dict):
+            continue
+        scheme = str(handler.get("LSHandlerURLScheme") or "").strip().lower()
+        if scheme and scheme != "https":
+            continue
+        bundle = str(handler.get("LSHandlerRoleAll") or handler.get("LSHandlerRoleViewer") or "").strip().lower()
+        if bundle.startswith("com.google.chrome"):
+            return "chrome"
+        if bundle.startswith("org.mozilla.firefox"):
+            return "firefox"
+        if bundle.startswith("com.brave"):
+            return "brave"
+        if bundle == "com.microsoft.edgemac" or bundle.startswith("com.microsoft.edge"):
+            return "edge"
+    return None
+
+
 def detect_windows_default_browser():
     """Return the system default https browser id, or None."""
     if os.name != "nt":
-        if platform.system().lower() == "linux":
+        system = platform.system().lower()
+        if system == "linux":
             xdg = shutil.which("xdg-settings")
             if xdg:
                 try:
@@ -2216,6 +2260,8 @@ def detect_windows_default_browser():
                         return "chrome"
                     if "firefox" in name:
                         return "firefox"
+        elif system == "darwin":
+            return _detect_macos_default_browser()
         return None
     try:
         import winreg

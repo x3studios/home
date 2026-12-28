@@ -373,6 +373,36 @@ def test_v155_posix_packages_build_with_valid_layout_and_launchers(tmp_path):
         assert (target / relative).read_text(encoding="utf-8") == content, relative
 
 
+def test_v155_macos_default_browser_detection(monkeypatch):
+    import plistlib
+
+    class Result:
+        returncode = 0
+        stdout = b""
+
+    def fake_run(args, **kwargs):
+        assert args[0] == "/usr/bin/defaults"
+        return Result()
+
+    monkeypatch.setattr(bot.platform, "system", lambda: "Darwin")
+    monkeypatch.setattr(bot.shutil, "which", lambda name: "/usr/bin/defaults" if name == "defaults" else None)
+    monkeypatch.setattr(bot.subprocess, "run", fake_run)
+    for bundle, expected in (
+        ("com.google.chrome", "chrome"),
+        ("org.mozilla.firefox", "firefox"),
+        ("com.brave.Browser", "brave"),
+        ("com.microsoft.edgemac", "edge"),
+        ("com.apple.Safari", None),
+    ):
+        Result.stdout = plistlib.dumps({
+            "LSHandlers": [
+                {"LSHandlerURLScheme": "mailto", "LSHandlerRoleAll": "com.apple.mail"},
+                {"LSHandlerURLScheme": "https", "LSHandlerRoleAll": bundle},
+            ]
+        })
+        assert bot.detect_windows_default_browser() == expected, bundle
+
+
 def test_v155_launcher_ui_uses_platform_wording_on_posix():
     ui = _read("TurboSparx/app/launcher_ui.py")
     for needle in (
@@ -421,6 +451,8 @@ def test_v155_android_and_ios_packaging_sources_and_scripts():
         "WebView",
         "DownloadManager",
         "setDownloadListener",
+        "setDestinationInExternalPublicDir",
+        "Build.VERSION_CODES.Q",
         "setJavaScriptEnabled(true)",
         "setDomStorageEnabled(true)",
         "onBackPressed",
