@@ -230,7 +230,7 @@
       margin: auto;
       display: grid;
       grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.25fr);
-      align-items: end;
+      align-items: stretch;
       gap: clamp(32px, 4vw, 64px);
       width: 100%;
       max-width: 1832px;
@@ -312,6 +312,8 @@
       width: 100%;
       container-type: inline-size;
       container-name: panel;
+      display: flex;
+      flex-direction: column;
     }
 
     .panel-top {
@@ -347,12 +349,17 @@
     .countdown-grid {
       display: grid;
       grid-template-columns: repeat(4, minmax(0, 1fr));
+      flex: 2 1 auto;
+      align-items: stretch;
     }
 
     .cd-cell {
       padding: clamp(20px, 3vh, 38px) 12px;
       text-align: center;
       border-right: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
     }
 
     .cd-cell:last-child {
@@ -385,6 +392,8 @@
       display: grid;
       grid-template-columns: repeat(4, minmax(0, 1fr));
       border-top: 1px solid var(--border);
+      flex: 1 1 auto;
+      align-items: stretch;
     }
 
     .spec {
@@ -392,6 +401,7 @@
       border-right: 1px solid var(--border);
       display: flex;
       flex-direction: column;
+      justify-content: center;
       gap: 4px;
       min-width: 0;
     }
@@ -431,6 +441,7 @@
       align-items: center;
       justify-content: space-between;
       gap: 14px 20px;
+      flex: 1 1 auto;
     }
 
     .chip-group {
@@ -1122,13 +1133,6 @@
     <main class="main">
       <div class="hero-col">
         <section class="hero">
-          <div class="eyebrow">
-            <span>Windows &middot; macOS &middot; ChromeOS &middot; Linux &middot; Android &middot; iOS</span>
-            <span class="sep">/</span>
-            <span class="arch">EXE &middot; ZIP &middot; APK &middot; IPA</span>
-            <span class="sep">/</span>
-            <span class="oss">Open Source on GitHub</span>
-          </div>
           <h1>Turbo Sparx</h1>
           <p class="lead">
             An <strong>automatic Sparx Maths homework completer with AI, but better</strong>. Completely open source on GitHub with built-in updates. Download for <strong>Windows</strong> (<code>.exe</code> and <code>.zip</code>), <strong>macOS</strong>, <strong>ChromeOS</strong>, <strong>Linux</strong>, <strong>Android</strong> (<code>.apk</code>) and <strong>iOS</strong> (<code>.ipa</code>).
