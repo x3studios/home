@@ -21,8 +21,8 @@ def _read(relative: str) -> str:
 
 def test_v152_release_metadata_and_changelog():
     text = _read("TurboSparx/app/turbosparx_bot.py")
-    assert bot.APP_VERSION == "1.6.1"
-    assert text.count('APP_VERSION = "1.6.1"') == 1
+    assert bot.APP_VERSION == "1.6.2"
+    assert text.count('APP_VERSION = "1.6.2"') == 1
     assert '"1.5.2": [' in text
     start = text.index('"1.5.2": [')
     end = text.index('"1.5.1": [', start)
@@ -38,21 +38,21 @@ def test_v152_release_metadata_and_changelog():
         "v1.5.2",
     ):
         assert phrase in notes, phrase
-    assert 'version = "1.6.1"' in _read("pyproject.toml")
-    assert "TurboSparx [v1.6.1] - Quick Start" in _read("TurboSparx/README.txt")
-    assert "TurboSparx [v1.6.1] - Windows package" in _read("TurboSparx/launcher/README.txt")
+    assert 'version = "1.6.2"' in _read("pyproject.toml")
+    assert "TurboSparx [v1.6.2] - Quick Start" in _read("TurboSparx/README.txt")
+    assert "TurboSparx [v1.6.2] - Windows package" in _read("TurboSparx/launcher/README.txt")
     manifest = _read("TurboSparx/launcher/INSTALLER_FILES.txt")
-    assert "TurboSparx [v1.6.1] installer package" in manifest
-    assert "v1.6.1 RELEASE DETAILS" in manifest
+    assert "TurboSparx [v1.6.2] installer package" in manifest
+    assert "v1.6.2 RELEASE DETAILS" in manifest
     assert "v1.5.3 RELEASE DETAILS" in manifest
     assert "v1.5.2 RELEASE DETAILS" in manifest
     assert "v1.5.1 RELEASE DETAILS" in manifest
-    assert "TurboSparx-Setup/1.6.1" in _read("TurboSparx/launcher/download_icons.ps1")
+    assert "TurboSparx-Setup/1.6.2" in _read("TurboSparx/launcher/download_icons.ps1")
 
     history = bot.changelog_history()
-    assert history[0]["version"] == "1.6.1"
-    assert history[0]["title"] == "What's new in TurboSparx v1.6.1"
-    assert [item["version"] for item in history[:4]] == ["1.6.1", "1.6.0", "1.5.6", "1.5.5"]
+    assert history[0]["version"] == "1.6.2"
+    assert history[0]["title"] == "What's new in TurboSparx v1.6.2"
+    assert [item["version"] for item in history[:4]] == ["1.6.2", "1.6.1", "1.6.0", "1.5.6"]
 
 
 def test_v152_ui_gradient_changelog_picker_homework_and_brand_links():
@@ -253,7 +253,7 @@ fs.writeFileSync(process.argv[3], JSON.stringify(results));
 
     changelog = results["changelog"]
     assert changelog["first"]["value"] == "1.5.0"
-    assert changelog["first"]["values"] == ["1.6.1", "1.6.0", "1.5.6", "1.5.5", "1.5.0"]
-    assert changelog["first"]["labels"] == ["v1.6.1 (current)", "v1.6.0", "v1.5.6", "v1.5.5", "v1.5.0"]
+    assert changelog["first"]["values"] == ["1.6.2", "1.6.1", "1.6.0", "1.5.6", "1.5.0"]
+    assert changelog["first"]["labels"] == ["v1.6.2 (current)", "v1.6.1", "v1.6.0", "v1.5.6", "v1.5.0"]
     assert changelog["fallback"]["value"] == "1.5.9"
     assert changelog["fallback"]["labels"][-1] == "v1.5.9"

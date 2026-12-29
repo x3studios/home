@@ -1,4 +1,4 @@
-"""Node harness tests for the standalone Android/iOS mobile bridge (v1.6.1)."""
+"""Node harness tests for the standalone Android/iOS mobile bridge (v1.6.2)."""
 
 from __future__ import annotations
 
@@ -52,11 +52,11 @@ function boot(storage, nativeFetchImpl, platform) {
   sandbox.window = sandbox;
   sandbox.globalThis = sandbox;
   sandbox.__TS_MOBILE_BOOTSTRAP__ = {
-    version: '1.6.1',
-    app_name: 'TurboSparx v1.6.1',
+    version: '1.6.2',
+    app_name: 'TurboSparx v1.6.2',
     app_brand: 'TurboSparx',
     changelog_history: [
-      { version: '1.6.1', title: "What's new in TurboSparx v1.6.1", notes: ['Standalone mobile apps.'] }
+      { version: '1.6.2', title: "What's new in TurboSparx v1.6.2", notes: ['Standalone mobile apps.'] }
     ],
     auto_resume_queue: false
   };
@@ -168,7 +168,7 @@ const results = {};
     }
     if (String(url).endsWith('/api/state')) {
       return Promise.resolve(new Response(JSON.stringify({
-        ok: true, version: '1.6.1', profiles: { 'PC Profile': {} }, active_profile: 'PC Profile',
+        ok: true, version: '1.6.2', profiles: { 'PC Profile': {} }, active_profile: 'PC Profile',
         onboarding_complete: true, pairing: { enabled: true }
       }), { status: 200, headers: { 'Content-Type': 'application/json' } }));
     }
@@ -232,14 +232,14 @@ def test_v156_mobile_bridge_standalone_first_run_and_state_masking():
     results = _run_bridge_harness()
     flags = results["flags"]
     assert flags["bridge"] is True and flags["standalone"] is True
-    assert flags["bootstrapVersion"] == "1.6.1"
+    assert flags["bootstrapVersion"] == "1.6.2"
     assert flags["pairingStatus"]["paired"] is False
     assert flags["pairingStatus"]["mode"] == "standalone"
     assert flags["pairingStatus"]["platform"] == "android"
 
     initial = results["initial"]
     assert initial["status"] == 200
-    assert initial["body"]["version"] == "1.6.1"
+    assert initial["body"]["version"] == "1.6.2"
     assert initial["body"]["onboarding_complete"] is False
     assert initial["body"]["api_key"] == ""
     assert len(initial["body"]["changelog_history"]) >= 1
@@ -358,5 +358,5 @@ def test_v156_mobile_bridge_reload_launch_undo_and_pairing():
     assert results["storedPairingKey"] is None
     # After unpairing, requests stay local (fresh standalone store, PC data no longer served).
     assert results["afterUnpairState"]["status"] == 200
-    assert results["afterUnpairState"]["body"]["version"] == "1.6.1"
+    assert results["afterUnpairState"]["body"]["version"] == "1.6.2"
     assert "PC Profile" not in results["afterUnpairState"]["body"]["profiles"]

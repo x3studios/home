@@ -1,4 +1,4 @@
-TurboSparx [v1.6.1] installer package
+TurboSparx [v1.6.2] installer package
 =======================================
 
 RELEASE ZIP TOP LEVEL (exactly these five entries)
@@ -54,6 +54,13 @@ SETUP / RUNTIME
 - The Playwright Chromium backup engine is downloaded only when the chosen browser is unusable or Chromium is the selected browser; otherwise setup skips it.
 - One launcher/browser_state.ps1 probe reports the preference and installed/usable browser state for run.bat, so the "Checking browser downloads..." stage always advances and does not stall on repeated probes.
 - Python installer SHA-256 and Authenticode signer checks, get-pip.py SHA-256 pinning (commit-pinned raw GitHub URL) and Brave's Authenticode check are performed by download_file.ps1.
+
+v1.6.2 RELEASE DETAILS
+- The top bar now works as the window title bar: minimize, maximize and close sit on the right, with Settings on their left and the update notice on the left of Settings.
+- The top bar blends with the app theme, and the update notice never goes offscreen on any window width.
+- The Save homework picker button stays in place when clicked, every click message is a notification, and notifications stack upwards.
+- Fixed bugs and glitches on Windows, macOS, ChromeOS, Linux, Android and iOS.
+- Updated the application and installer release metadata to v1.6.2.
 
 v1.6.1 RELEASE DETAILS
 - The Save homework picker button now stays in one place when clicked, with no jumping or shifting.

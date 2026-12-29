@@ -94,7 +94,7 @@ from pricing import (
 from theme_data import SINGLE_THEME, THEME_MODAL_PALETTES, VALID_THEMES
 
 
-APP_VERSION = "1.6.1"
+APP_VERSION = "1.6.2"
 GEMINI_PROVIDER_ICON_SVG = """<svg role="img" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg" aria-label="Google Gemini">
   <title>Google Gemini</title>
   <defs>
@@ -265,6 +265,14 @@ def _apply_update_check_to_state(update_state, result):
 
 CHANGELOG_MARKER_NAME = "last_version.txt"
 CHANGELOG_NOTES = {
+    "1.6.2": [
+        "The top bar now works as the window title bar: minimize, maximize and close sit on the right, with Settings on their left and the update notice on the left of Settings.",
+        "The top bar blends with the app theme, and the update notice never goes offscreen on any window width.",
+        "The Save homework picker button stays in place when clicked, every click message is a notification, and notifications stack upwards.",
+        "Kept the Settings icon static, the Storage & Reset footer clean, standalone Android and iOS apps with pairing, shake error notifications and support for Windows, macOS, ChromeOS and Linux.",
+        "Fixed bugs and glitches across Windows, macOS, ChromeOS, Linux, Android and iOS.",
+        "Updated the application and installer release metadata to v1.6.2.",
+    ],
     "1.6.1": [
         "The Save homework picker button now stays in one place when clicked, with no jumping or shifting.",
         "Every message that appears after a button click or action is now shown as a notification, including success and in-progress messages.",
@@ -982,6 +990,136 @@ STARTUP_STATUS_FILE = RUNTIME_DIR / "startup_status.txt"
 UPDATE_PENDING_FILE = RUNTIME_DIR / "update_pending.json"
 UPDATE_BACKUP_DIR = RUNTIME_DIR / "backup"
 WINDOW_STATE_FILE = RUNTIME_DIR / "window_state.json"
+_APP_WINDOW_HANDLE = None
+_APP_WINDOW_LOCK = threading.Lock()
+
+
+def _list_visible_top_windows():
+    """Return visible top-level Windows windows as (hwnd, title, class) tuples."""
+    if os.name != "nt":
+        return []
+    try:
+        import ctypes
+        from ctypes import wintypes
+        user32 = ctypes.windll.user32
+        windows = []
+
+        @ctypes.WINFUNCTYPE(ctypes.c_bool, wintypes.HWND, wintypes.LPARAM)
+        def _callback(hwnd, _lparam):
+            try:
+                if not user32.IsWindowVisible(hwnd):
+                    return True
+                length = user32.GetWindowTextLengthW(hwnd)
+                title_buf = ctypes.create_unicode_buffer(length + 1)
+                user32.GetWindowTextW(hwnd, title_buf, length + 1)
+                class_buf = ctypes.create_unicode_buffer(256)
+                user32.GetClassNameW(hwnd, class_buf, 256)
+                windows.append((int(hwnd), title_buf.value, class_buf.value))
+            except Exception:
+                pass
+            return True
+
+        user32.EnumWindows(_callback, 0)
+        return windows
+    except Exception:
+        return []
+
+
+def setup_custom_window_titlebar(existing_handles=None):
+    """Find the TurboSparx app window and use the page top bar as its title bar."""
+    global _APP_WINDOW_HANDLE
+    if os.name != "nt":
+        return None
+    existing = set(existing_handles or ())
+    hwnd = None
+    for _attempt in range(25):
+        matches = [
+            item for item in _list_visible_top_windows()
+            if item[0] not in existing
+            and "turbosparx" in (item[1] or "").lower()
+            and "chrome_widgetwin" in (item[2] or "").lower()
+        ]
+        if matches:
+            hwnd = matches[0][0]
+            break
+        time.sleep(0.2)
+    if not hwnd:
+        return None
+    try:
+        import ctypes
+        from ctypes import wintypes
+        user32 = ctypes.windll.user32
+        user32.GetWindowLongPtrW.restype = ctypes.c_ssize_t
+        user32.GetWindowLongPtrW.argtypes = [wintypes.HWND, ctypes.c_int]
+        user32.SetWindowLongPtrW.restype = ctypes.c_ssize_t
+        user32.SetWindowLongPtrW.argtypes = [wintypes.HWND, ctypes.c_int, ctypes.c_ssize_t]
+        user32.SetWindowPos.argtypes = [
+            wintypes.HWND, wintypes.HWND, ctypes.c_int, ctypes.c_int,
+            ctypes.c_int, ctypes.c_int, ctypes.c_uint,
+        ]
+        GWL_STYLE = -16
+        WS_CAPTION = 0x00C00000
+        WS_THICKFRAME = 0x00040000
+        WS_MINIMIZEBOX = 0x00020000
+        WS_MAXIMIZEBOX = 0x00010000
+        WS_SYSMENU = 0x00080000
+        SWP_NOMOVE = 0x0002
+        SWP_NOSIZE = 0x0001
+        SWP_NOZORDER = 0x0004
+        SWP_FRAMECHANGED = 0x0020
+        SWP_NOACTIVATE = 0x0010
+        style = int(user32.GetWindowLongPtrW(hwnd, GWL_STYLE))
+        new_style = (style & ~WS_CAPTION) | WS_THICKFRAME | WS_MINIMIZEBOX | WS_MAXIMIZEBOX | WS_SYSMENU
+        user32.SetWindowLongPtrW(hwnd, GWL_STYLE, new_style)
+        user32.SetWindowPos(
+            hwnd, 0, 0, 0, 0, 0,
+            SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_FRAMECHANGED | SWP_NOACTIVATE,
+        )
+    except Exception:
+        pass
+    with _APP_WINDOW_LOCK:
+        _APP_WINDOW_HANDLE = hwnd
+    return hwnd
+
+
+def window_control(action):
+    """Minimize, maximize, close or start dragging the desktop app window."""
+    name = str(action or "").strip().lower()
+    if name not in ("minimize", "maximize", "close", "drag"):
+        return {"ok": False, "error": "Unknown window action."}
+    if os.name != "nt":
+        return {"ok": False, "error": "Window controls are only available on the Windows desktop app."}
+    with _APP_WINDOW_LOCK:
+        hwnd = _APP_WINDOW_HANDLE
+    if not hwnd:
+        return {"ok": False, "error": "The desktop window is not ready."}
+    try:
+        import ctypes
+        from ctypes import wintypes
+        user32 = ctypes.windll.user32
+        if not user32.IsWindow(hwnd):
+            return {"ok": False, "error": "The desktop window is not available."}
+        SW_MINIMIZE = 6
+        SW_MAXIMIZE = 3
+        SW_RESTORE = 9
+        WM_CLOSE = 0x0010
+        WM_NCLBUTTONDOWN = 0x00A1
+        HTCAPTION = 2
+        if name == "minimize":
+            user32.ShowWindow(hwnd, SW_MINIMIZE)
+        elif name == "maximize":
+            user32.ShowWindow(hwnd, SW_RESTORE if user32.IsZoomed(hwnd) else SW_MAXIMIZE)
+        elif name == "close":
+            user32.PostMessageW(hwnd, WM_CLOSE, 0, 0)
+        elif name == "drag":
+            user32.ReleaseCapture()
+            user32.SendMessageW.argtypes = [wintypes.HWND, ctypes.c_uint, ctypes.c_ssize_t, ctypes.c_ssize_t]
+            user32.SendMessageW(hwnd, WM_NCLBUTTONDOWN, HTCAPTION, 0)
+        return {"ok": True, "action": name}
+    except Exception as exc:
+        return {"ok": False, "error": str(exc) or "Window action failed."}
+
+
 PRICING_CACHE_FILE = RUNTIME_DIR / "pricing_cache.json"
 FLOW_CHECKPOINT_FILE = RUNTIME_DIR / "flow_checkpoint.json"
 LIVE_LOG_LOCK = threading.Lock()
@@ -6545,6 +6683,13 @@ def make_app_handler(store, session_store, usage_store, app_token, on_launched=N
                 else:
                     self._send_json({"ok": True, "window_state": saved})
 
+            elif self.path == "/api/window_control":
+                result = window_control(data.get("action"))
+                if result.get("ok"):
+                    self._send_json(result)
+                else:
+                    self._send_json(result, 400)
+
             elif self.path == "/api/save_schedules":
                 old_schedules = normalise_schedules(store.get("schedules"))
                 schedules = normalise_schedules(data.get("schedules"))
@@ -7375,6 +7520,7 @@ async def launch_app_screen():
         f"--window-position={win_left},{win_top}",
         f"--window-size={win_w},{win_h}",
     ]
+    existing_windows = [item[0] for item in _list_visible_top_windows()] if os.name == "nt" else []
     ctx = None
     fallback_browser = None
     auto_update_thread = None
@@ -7445,6 +7591,11 @@ async def launch_app_screen():
             # domcontentloaded is enough for the dashboard; waiting for every
             # asset's load event can add several seconds on slower PCs.
             await page.bring_to_front()
+            if os.name == "nt":
+                try:
+                    await asyncio.to_thread(setup_custom_window_titlebar, existing_windows)
+                except Exception:
+                    pass
             try:
                 STARTUP_STATUS_FILE.parent.mkdir(parents=True, exist_ok=True)
                 STARTUP_STATUS_FILE.write_text("READY", encoding="utf-8")

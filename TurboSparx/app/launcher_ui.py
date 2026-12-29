@@ -2652,6 +2652,7 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
     html[data-theme] .sidebar .update-header-notice {
       flex:1 1 auto !important; max-width:none !important; line-height:24px !important;
     }
+    .window-controls { display:none !important; }
     html[data-theme] .sidebar-settings { margin-left:auto !important; }
     html[data-theme] .sidebar-brand-copy { display:block !important; }
     html[data-theme] .brand-title { font-size:14px !important; }
@@ -2696,8 +2697,25 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
   }
   html[data-theme] .sidebar .update-header-notice {
     display:block !important; overflow:hidden !important; text-overflow:ellipsis !important;
-    max-width:clamp(0px, calc(100vw - 760px), 330px) !important; line-height:28px !important;
+    max-width:clamp(0px, calc(100vw - 815px), 330px) !important; line-height:46px !important;
+    font-size:11px !important;
   }
+  .window-controls {
+    display:flex !important; align-items:center !important; flex:0 0 auto !important;
+    height:46px !important; margin:0 0 0 2px !important; gap:0 !important;
+  }
+  .window-control-btn {
+    appearance:none; -webkit-appearance:none; border:0 !important; border-radius:0 !important;
+    background:transparent !important; color:var(--muted) !important; box-shadow:none !important;
+    width:36px !important; height:46px !important; padding:0 !important; margin:0 !important;
+    display:inline-flex !important; align-items:center !important; justify-content:center !important;
+    cursor:pointer !important; flex:0 0 auto !important; font:inherit !important;
+  }
+  .window-control-btn svg { width:13px !important; height:13px !important; display:block !important; }
+  .window-control-btn:hover { background:rgba(255,255,255,.10) !important; color:#ffffff !important; }
+  .window-control-btn:focus-visible { outline:2px solid #f5f5f5 !important; outline-offset:-2px !important; }
+  .window-control-btn.is-close:hover { background:#c42b1c !important; color:#ffffff !important; }
+  html[data-theme] .brand-icon.icon-mask, html[data-theme] .sidebar { -webkit-user-select:none; user-select:none; }
   html[data-theme] .update-header-notice:not([disabled]):hover { color:#ffe27a !important; text-decoration:underline !important; }
   html[data-theme] .update-header-notice:focus-visible { outline:2px solid #f5c542 !important; outline-offset:2px !important; }
   html[data-theme] .update-header-notice[disabled] { cursor:default !important; opacity:.86 !important; }
@@ -3007,6 +3025,11 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
         <span class="icon-mask nav-icon icon-settings" aria-hidden="true"></span>
         <span>Settings</span>
       </button>
+      <div id="window-controls" class="window-controls" role="group" aria-label="Window controls">
+        <button id="btn-window-minimize" class="window-control-btn" type="button" aria-label="Minimize" title="Minimize"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M5 12h14"/></svg></button>
+        <button id="btn-window-maximize" class="window-control-btn" type="button" aria-label="Maximize" title="Maximize"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="5" width="14" height="14" rx="1"/></svg></button>
+        <button id="btn-window-close" class="window-control-btn is-close" type="button" aria-label="Close" title="Close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+      </div>
     </aside>
 
     <main class="main-content">
@@ -10381,6 +10404,40 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
   window.addEventListener('focus', () => { refreshUpdateState(); });
   document.addEventListener('visibilitychange', () => { if (!document.hidden) refreshUpdateState(); });
   window.__TS_AUTO_RESUME_QUEUE__ = Boolean(__AUTO_RESUME_QUEUE__);
+  function initWindowControls() {
+    const sendWindowAction = async (action) => {
+      try {
+        const res = await fetch('/api/window_control', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ action })
+        });
+        return await res.json().catch(() => ({}));
+      } catch (err) {
+        return {};
+      }
+    };
+    const minimizeBtn = document.getElementById('btn-window-minimize');
+    const maximizeBtn = document.getElementById('btn-window-maximize');
+    const closeBtn = document.getElementById('btn-window-close');
+    if (minimizeBtn) minimizeBtn.addEventListener('click', (event) => { event.preventDefault(); event.stopPropagation(); sendWindowAction('minimize'); });
+    if (maximizeBtn) maximizeBtn.addEventListener('click', (event) => { event.preventDefault(); event.stopPropagation(); sendWindowAction('maximize'); });
+    if (closeBtn) closeBtn.addEventListener('click', (event) => { event.preventDefault(); event.stopPropagation(); sendWindowAction('close'); });
+    const sidebar = document.querySelector('.sidebar');
+    if (!sidebar) return;
+    const isControl = (target) => Boolean(target && typeof target.closest === 'function' && target.closest('button, a, input, select, textarea, [role="button"]'));
+    sidebar.addEventListener('mousedown', (event) => {
+      if (event.button !== 0 || isControl(event.target)) return;
+      event.preventDefault();
+      sendWindowAction('drag');
+    });
+    sidebar.addEventListener('dblclick', (event) => {
+      if (isControl(event.target)) return;
+      event.preventDefault();
+      sendWindowAction('maximize');
+    });
+  }
+  initWindowControls();
   initNativeSelectArrows();
   init();
   window.setTimeout(refreshUpdateStateLoop, 15000);
