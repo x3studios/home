@@ -2332,6 +2332,8 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
   html[data-theme] .setup-hud-preview[data-layout="side-left"] .setup-hud-card { top:0; bottom:0; left:0; width:112px; }
   html[data-theme] .setup-hud-preview[data-layout="side-right"] .setup-hud-card { top:0; bottom:0; right:0; width:112px; }
   html[data-theme] .setup-hud-preview[data-layout="corner"] .setup-hud-card { right:8px; bottom:8px; width:158px; }
+  html[data-theme] .setup-hud-preview[data-layout="compact"] .setup-hud-card { left:50%; right:auto; bottom:8px; width:150px; transform:translateX(-50%); }
+  html[data-theme] .setup-layout-btn[data-layout="compact"] .setup-layout-glyph::after { left:4px; right:4px; bottom:1px; height:5px; }
   html[data-theme] .setup-hud-head { display:flex; align-items:center; gap:5px; min-width:0; flex:0 1 auto; }
   html[data-theme] .setup-hud-copy { display:flex; flex-direction:column; gap:1px; min-width:0; overflow:hidden; }
   html[data-theme] .setup-hud-dot { width:6px; height:6px; flex:0 0 6px; background:#ffffff; }
@@ -2913,6 +2915,15 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
   .homework-picker-order button { border:1px solid #363636; background:#161616; color:#e8e8e8; padding:3px 8px; font-family:var(--mono); font-size:11px; cursor:pointer; }
   .homework-picker-order button:disabled { opacity:.35; cursor:default; }
   .homework-picker-foot { display:flex; justify-content:space-between; align-items:center; gap:10px; margin-top:10px; }
+  .homework-picker-foot #homework-picker-status { flex:1 1 auto; min-width:0; }
+  .homework-picker-foot #btn-save-homework-picker { flex:0 0 auto; white-space:nowrap; }
+  /* v1.6: mobile HUD has one compact bottom setting that can be dragged. */
+  body.ts-mobile #hud-position-field { display:none !important; }
+  body:not(.ts-mobile) #hud-mobile-setting { display:none !important; }
+  body.ts-mobile .setup-layout-btn:not([data-layout="compact"]) { display:none !important; }
+  body:not(.ts-mobile) .setup-layout-btn[data-layout="compact"] { display:none !important; }
+  html[data-theme] #hud-mobile-setting .toggle-input-row { margin:0; }
+  html[data-theme] .schedule-foot-note { display:block !important; visibility:visible !important; }
   html[data-theme] #homework-picker-status.err { color:#f87171 !important; }
   html[data-theme] #homework-picker-status.ok { color:#6bd586 !important; }
   .profile-overrides { margin-top:12px; padding-top:12px; border-top:1px solid #2a2a2a; }
@@ -3137,7 +3148,7 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
                   <div class="field"><label class="label" for="new-profile-model-order">Model order override</label><textarea id="new-profile-model-order" class="input" rows="2" placeholder="provider:model, provider:model — empty follows global"></textarea><div class="hint-small">One provider:model per line or comma-separated. Saved fallback order stays unchanged.</div></div>
                   <div class="field"><label class="label" for="new-profile-delay-override">Delay override (seconds)</label><input id="new-profile-delay-override" class="input" type="number" min="0" max="60" step="1" placeholder="Use saved profile delay" /></div>
                   <div class="field"><label class="label" for="new-profile-hud-layout">HUD layout override</label><span class="ts-select-wrap"><select id="new-profile-hud-layout" class="input"><option value="">Use global layout</option><option value="top-wide">Top - Long</option><option value="side-left">Left sidebar</option><option value="side-right">Right sidebar</option><option value="corner">Corner</option></select><span class="ts-select-chevron" aria-hidden="true"></span></span></div>
-                  <div class="field"><label class="label" for="new-profile-browser">Browser override</label><span class="ts-select-wrap"><select id="new-profile-browser" class="input"><option value="">Use global browser</option><option value="auto">Automatic - Windows default</option><option value="edge">Microsoft Edge</option><option value="chrome">Google Chrome</option><option value="firefox">Mozilla Firefox</option><option value="brave">Brave</option><option value="chromium">Playwright Chromium</option></select><span class="ts-select-chevron" aria-hidden="true"></span></span></div>
+                  <div class="field"><label class="label" for="new-profile-browser">Browser override</label><span class="ts-select-wrap"><select id="new-profile-browser" class="input"><option value="">Use global browser</option><option value="auto">Automatic - Windows default</option><option value="edge">Microsoft Edge</option><option value="chrome">Google Chrome</option><option value="firefox">Mozilla Firefox</option><option value="brave">Brave</option><option value="safari">Safari (macOS and iOS)</option><option value="chromium">Playwright Chromium</option></select><span class="ts-select-chevron" aria-hidden="true"></span></span></div>
                   <div class="field"><label class="label" for="new-profile-study-mode">Study mode override</label><span class="ts-select-wrap"><select id="new-profile-study-mode" class="input"><option value="">Use global study mode</option><option value="true">On</option><option value="false">Off</option></select><span class="ts-select-chevron" aria-hidden="true"></span></span></div>
                 </div>
               </div>
@@ -3472,11 +3483,12 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
                         <option value="chrome">Google Chrome</option>
                         <option value="firefox">Mozilla Firefox</option>
                         <option value="brave">Brave</option>
+                        <option value="safari">Safari (macOS and iOS)</option>
                         <option value="chromium">Playwright Chromium</option>
                       </select>
                       <span class="ts-select-chevron" aria-hidden="true"></span>
                     </span>
-                    <div class="hint-small">If your chosen browser is unavailable, TurboSparx falls back to Windows default, then Edge, Chrome, Brave or the built-in Chromium backup.</div>
+                    <div class="hint-small">If your chosen browser is unavailable, TurboSparx falls back to Windows default, then Edge, Chrome, Brave, Safari or the built-in Chromium backup.</div>
                   </div>
                 </div>
               </section>
@@ -3524,10 +3536,19 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
                   <div class="section-desc">Pick where the progress panel sits while a session is running.</div>
                 </div>
                 <div class="form-grid">
-                  <div class="field">
+                  <div class="field" id="hud-position-field">
                     <label class="label" for="f-layout">Position</label>
                     <span class="ts-select-wrap"><select id="f-layout" class="input"><option value="top-wide">Top - Long</option><option value="side-left">Left sidebar</option><option value="side-right">Right sidebar</option><option value="corner">Corner</option></select><span class="ts-select-chevron" aria-hidden="true"></span></span>
                     <div class="hint-small">Applies when the next session starts.</div>
+                  </div>
+                  <div class="field" id="hud-mobile-setting" hidden>
+                    <label class="toggle-input-row" for="f-hud-compact">
+                      <span>
+                        <b>Compact HUD</b>
+                        <span class="model-note">A small compact HUD sits at the bottom of the screen. Drag it to move it.</span>
+                      </span>
+                      <input id="f-hud-compact" type="checkbox" checked />
+                    </label>
                   </div>
                   <label class="toggle-input-row" for="f-smart-save">
                     <span>
@@ -3745,7 +3766,7 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
                 </div>
                 <div id="pairing-pc-panel" class="pairing-card">
                   <div class="pairing-card-title">Pair a phone or tablet on this PC</div>
-                  <div class="pairing-card-desc">The Android and iOS apps work on their own. Pairing lets your phone or tablet control TurboSparx on this PC over home Wi-Fi when you are at home. Keep TurboSparx open on this PC and connect both devices to the same Wi-Fi network.</div>
+                  <div class="pairing-card-desc">The Android and iOS apps work on their own. Pairing lets your phone or tablet control TurboSparx on this PC over home Wi-Fi when you are at home. Pairing lasts until you disconnect. Keep TurboSparx open on this PC and connect both devices to the same Wi-Fi network.</div>
                   <div class="pairing-actions">
                     <button id="btn-generate-pairing-code" class="btn-pill btn-dark" type="button">Generate pairing code</button>
                     <span id="pairing-status" class="pairing-status" role="status"></span>
@@ -3974,6 +3995,7 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
                 <option value="chrome">Google Chrome</option>
                 <option value="firefox">Mozilla Firefox</option>
                 <option value="brave">Brave</option>
+                <option value="safari">Safari (macOS and iOS)</option>
                 <option value="chromium">Playwright Chromium</option>
               </select>
               <span class="ts-select-chevron" aria-hidden="true"></span>
@@ -3994,6 +4016,7 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
                   <button class="setup-layout-btn" type="button" data-layout="side-left"><span class="setup-layout-glyph"></span>Left sidebar</button>
                   <button class="setup-layout-btn" type="button" data-layout="side-right"><span class="setup-layout-glyph"></span>Right sidebar</button>
                   <button class="setup-layout-btn" type="button" data-layout="corner"><span class="setup-layout-glyph"></span>Corner</button>
+                  <button class="setup-layout-btn" type="button" data-layout="compact"><span class="setup-layout-glyph"></span>Compact - bottom of screen (movable)</button>
                 </div>
               </div>
               <p class="setup-note" id="setup-layout-note"></p>
@@ -5856,7 +5879,8 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
     const key = String(value || 'corner').toLowerCase().trim();
     if (key === 'side') return 'side-right';
     if (key === 'island') return 'corner';
-    return ['top-wide', 'side-left', 'side-right', 'corner'].includes(key) ? key : 'corner';
+    if (key === 'bottom' || key === 'bottom-compact' || key === 'mobile' || key === 'mini') return 'compact';
+    return ['top-wide', 'side-left', 'side-right', 'corner', 'compact'].includes(key) ? key : 'corner';
   }
 
   function applyTheme() {
@@ -5878,6 +5902,23 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
   }
   function isStandaloneMobileApp() {
     return Boolean(window.__TS_MOBILE_STANDALONE__ || mobilePairingApi());
+  }
+  function applyMobileHudUi() {
+    const mobile = isStandaloneMobileApp();
+    if (document.body) document.body.classList.toggle('ts-mobile', mobile);
+    if (!mobile) return;
+    const posField = document.getElementById('hud-position-field');
+    const mobileSetting = document.getElementById('hud-mobile-setting');
+    if (posField) posField.hidden = true;
+    if (mobileSetting) mobileSetting.hidden = false;
+    const select = document.getElementById('f-layout');
+    if (select) {
+      select.innerHTML = '<option value="compact">Compact - bottom of screen (movable)</option>';
+      select.value = 'compact';
+    }
+    const compactToggle = document.getElementById('f-hud-compact');
+    if (compactToggle) compactToggle.checked = true;
+    if (state && state.aiConfig) state.aiConfig.layout = 'compact';
   }
   function stopPairingTimers() {
     if (pairingPollTimer) { clearInterval(pairingPollTimer); pairingPollTimer = 0; }
@@ -6072,7 +6113,7 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
         ? 'This app is a full standalone TurboSparx app for your phone or tablet. Pair it with TurboSparx on your PC when you are at home to control the PC app with a code.'
         : 'Connect the standalone TurboSparx Android or iOS app to this PC with a pairing code. Both devices need to be on the same home Wi-Fi; the mobile app also works on its own without pairing.';
     }
-    if (mobile) renderMobilePairingStatus();
+    if (mobile) { applyMobileHudUi(); renderMobilePairingStatus(); }
     else if (state.pairing && typeof state.pairing === 'object') renderPairingInfo(state.pairing);
   }
   async function submitMobilePairing() {
@@ -6116,7 +6157,11 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
     const api = mobilePairingApi();
     if (!api) return;
     try {
-      if (typeof api.unpair === 'function') api.unpair();
+      if (typeof api.disconnect === 'function') {
+        try { await api.disconnect(); } catch (disconnectErr) { if (typeof api.unpair === 'function') api.unpair(); }
+      } else if (typeof api.unpair === 'function') {
+        api.unpair();
+      }
       renderMobilePairingStatus(api.getStatus());
       if (typeof showNotification === 'function') {
         showNotification('Disconnected from your PC. Working on this device again.', { type: 'success', seconds: 3 });
@@ -7864,7 +7909,8 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
       : ((tone === 'ok' || tone === 'success') ? ' ok' : '');
     el.className = 'toast' + kind;
     if (kind === ' err' && message && typeof showNotification === 'function') {
-      showNotification(message, { type: 'error' });
+      // Unsaved picker changes stay as a calm inline note, never a popup.
+      if (!/^Unsaved changes/i.test(String(message))) showNotification(message, { type: 'error' });
     }
   }
   function refreshHomeworkPickerDirtyStatus() {
@@ -8069,7 +8115,7 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
     try {
       const aiRes = await fetch('/api/save_ai_config', { method:'POST', headers:{'Content-Type':'application/json'},
         body:JSON.stringify({ provider, api_key:typedKey, model_order:state.aiConfig.model_order,
-          smart_save:document.getElementById('f-smart-save').checked, layout:document.getElementById('f-layout').value,
+          smart_save:document.getElementById('f-smart-save').checked, layout:(isStandaloneMobileApp() ? 'compact' : document.getElementById('f-layout').value),
           gemini_plan: geminiPlan, study_mode: Boolean(document.getElementById('f-study-mode')?.checked) }) });
       const aiData = await aiRes.json().catch(() => null);
       if (!aiRes.ok || !aiData || !aiData.ok) {
@@ -8761,7 +8807,7 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
     });
   });
   document.getElementById('f-layout').addEventListener('change', async () => {
-    const layout = normalizeHudLayout(document.getElementById('f-layout').value || 'corner');
+    const layout = normalizeHudLayout(isStandaloneMobileApp() ? 'compact' : (document.getElementById('f-layout').value || 'corner'));
     if (state.aiConfig) state.aiConfig.layout = layout;
     const provider = document.getElementById('f-provider').value || 'gemini';
     try {
@@ -8773,6 +8819,26 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
       if (data.ok) {
         if (data.ai_config) state.aiConfig = data.ai_config;
         setSettingsToast('HUD layout updated to "' + document.getElementById('f-layout').selectedOptions[0].textContent + '". Applies to the next session.');
+      } else setSettingsToast(data.error || 'Could not save HUD layout', true);
+    } catch (error) {
+      setSettingsToast('Could not save HUD layout', true);
+    }
+  });
+  const mobileHudToggle = document.getElementById('f-hud-compact');
+  if (mobileHudToggle) mobileHudToggle.addEventListener('change', async () => {
+    if (!isStandaloneMobileApp()) return;
+    const layout = mobileHudToggle.checked ? 'compact' : 'corner';
+    if (state.aiConfig) state.aiConfig.layout = layout;
+    const provider = document.getElementById('f-provider').value || 'gemini';
+    try {
+      const res = await fetch('/api/save_ai_config', {
+        method:'POST', headers:{'Content-Type':'application/json'},
+        body: JSON.stringify({ provider, model_order: state.aiConfig.model_order, smart_save: document.getElementById('f-smart-save').checked, layout })
+      });
+      const data = await res.json();
+      if (data.ok) {
+        if (data.ai_config) state.aiConfig = data.ai_config;
+        setSettingsToast(layout === 'compact' ? 'Compact HUD at the bottom of the screen.' : 'HUD layout updated.');
       } else setSettingsToast(data.error || 'Could not save HUD layout', true);
     } catch (error) {
       setSettingsToast('Could not save HUD layout', true);
@@ -8937,12 +9003,13 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
   // ---------- First-time setup wizard: API key -> profile -> browser -> HUD -> finish ----------
   const SETUP_STEPS = ['provider', 'profile', 'browser', 'hud', 'done'];
   const SETUP_PIP_LABELS = ['API key', 'Profile', 'Browser', 'HUD', 'Finish'];
-  const SETUP_LAYOUT_LABELS = { 'top-wide': 'Top - Long', 'side-left': 'Left sidebar', 'side-right': 'Right sidebar', 'corner': 'Corner' };
+  const SETUP_LAYOUT_LABELS = { 'top-wide': 'Top - Long', 'side-left': 'Left sidebar', 'side-right': 'Right sidebar', 'corner': 'Corner', 'compact': 'Compact - bottom of screen' };
   const SETUP_LAYOUT_NOTES = {
     'top-wide': 'A slim bar across the top of the Sparx window.',
     'side-left': 'A full-height panel on the left edge with token activity and session info.',
     'side-right': 'A full-height panel on the right edge with token activity and session info.',
-    'corner': 'A compact panel in the bottom-right corner.'
+    'corner': 'A compact panel in the bottom-right corner.',
+    'compact': 'A small compact HUD at the bottom of the screen. Drag it to move it.'
   };
   const SETUP_FOOT_NOTES = {
     provider: 'Keys are stored locally in encrypted form',
@@ -8993,6 +9060,9 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
     { key: 'password', id: 'setup-profile-password', err: 'setup-err-profile-password', msg: 'Enter your Sparx password.' }
   ];
   const setupState = { step: 0, provider: 'gemini', layout: 'corner', providerStatus: {}, busy: false, profileEditing: false, profileTouched: false, autoUpdate: true };
+  function setupDefaultLayout() {
+    return isStandaloneMobileApp() ? 'compact' : 'corner';
+  }
 
   function setupEscape(value) {
     return String(value == null ? '' : value).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
@@ -9063,8 +9133,9 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
     });
   }
   function setupRenderLayoutButtons() {
+    if (isStandaloneMobileApp()) setupState.layout = 'compact';
     document.querySelectorAll('.setup-layout-btn').forEach(btn => {
-      btn.classList.toggle('active', btn.getAttribute('data-layout') === setupState.layout);
+      btn.classList.toggle('active', btn.getAttribute('data-layout') === (isStandaloneMobileApp() ? 'compact' : setupState.layout));
     });
   }
   function setupRenderHudGraph() {
@@ -9350,7 +9421,7 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
   function setupRenderSummary() {
     const wrap = document.getElementById('setup-summary');
     if (!wrap) return;
-    const layout = normalizeHudLayout(setupState.layout || 'corner');
+    const layout = normalizeHudLayout(isStandaloneMobileApp() ? 'compact' : (setupState.layout || 'corner'));
     const layoutLabel = SETUP_LAYOUT_LABELS[layout] || 'Corner';
     const provider = setupState.provider || 'gemini';
     const providerInfo = SETUP_PROVIDERS[provider] || SETUP_PROVIDERS.gemini;
@@ -9427,7 +9498,8 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
     setupState.autoUpdate = state.autoUpdate !== false;
     const savedProvider = Object.keys((state.aiConfig && state.aiConfig.providers) || {}).find(name => state.aiConfig.providers[name] && state.aiConfig.providers[name].has_key);
     setupState.provider = savedProvider || 'gemini';
-    setupState.layout = normalizeHudLayout((state.aiConfig && state.aiConfig.layout) || 'corner');
+    setupState.layout = normalizeHudLayout(isStandaloneMobileApp() ? 'compact' : ((state.aiConfig && state.aiConfig.layout) || 'corner'));
+    if (isStandaloneMobileApp()) applyMobileHudUi();
     const keyInput = document.getElementById('setup-apikey');
     if (keyInput) { keyInput.value = ''; keyInput.type = 'password'; }
     setSetupKeyStatus(SETUP_KEY_NORMAL);
@@ -9528,7 +9600,7 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
     setupSetBusy(true);
     setupSaveMessage('Saving your setup...', 'pending');
     const provider = setupState.provider || 'gemini';
-    const layout = normalizeHudLayout(setupState.layout || 'corner');
+    const layout = normalizeHudLayout(isStandaloneMobileApp() ? 'compact' : (setupState.layout || 'corner'));
     const browserSel = document.getElementById('setup-browser');
     const preferred = (browserSel && browserSel.value) || 'auto';
     if (!state.aiConfig) state.aiConfig = { providers: {}, model_order: [], smart_save: true, layout: 'corner' };
@@ -10069,6 +10141,7 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
   });
 
   async function init() {
+    applyMobileHudUi();
     updateOfflineBanner();
     const res = await fetch('/api/state');
     const data = await res.json();
@@ -10238,6 +10311,8 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
     const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
     let node;
     while ((node = walker.nextNode())) {
+      const host = node.parentElement;
+      if (host && host.closest && host.closest('.schedule-foot-note')) continue;
       let value = node.nodeValue || '';
       let next = value;
       for (const [from, to] of TS_PLATFORM_REPLACEMENTS) {

@@ -27,8 +27,8 @@
     openai: { label: 'OpenAI API' },
     deepseek: { label: 'DeepSeek' }
   };
-  var BROWSER_SUPPORT_IDS = ['brave', 'chrome', 'firefox', 'edge'];
-  var BROWSER_PREFERENCE_IDS = ['auto', 'brave', 'chrome', 'firefox', 'edge', 'chromium'];
+  var BROWSER_SUPPORT_IDS = ['brave', 'chrome', 'firefox', 'edge', 'safari'];
+  var BROWSER_PREFERENCE_IDS = ['auto', 'brave', 'chrome', 'firefox', 'edge', 'safari', 'chromium'];
   var CURRENCY_CODES = ['USD', 'GBP', 'EUR'];
   var CURRENCY_DEFAULT_RATES = { USD: 1.0, GBP: 0.79, EUR: 0.92 };
   var DEFAULT_TASK_PICKER = [
@@ -130,7 +130,7 @@
   var existingBootstrap = (window.__TS_MOBILE_BOOTSTRAP__ && typeof window.__TS_MOBILE_BOOTSTRAP__ === 'object')
     ? window.__TS_MOBILE_BOOTSTRAP__ : {};
   var metaVersion = readMetaVersion();
-  var BOOT_VERSION = str(existingBootstrap.version || metaVersion || '1.5.6');
+  var BOOT_VERSION = str(existingBootstrap.version || metaVersion || '1.6.0');
   var BOOT_BRAND = str(existingBootstrap.app_brand || 'TurboSparx') || 'TurboSparx';
   var BOOT_APP_NAME = str(existingBootstrap.app_name || ((existingBootstrap.version || metaVersion) ? (BOOT_BRAND + ' v' + BOOT_VERSION) : 'TurboSparx')) || 'TurboSparx';
   var BOOT_CHANGELOG_HISTORY = Array.isArray(existingBootstrap.changelog_history)
@@ -287,6 +287,21 @@
     });
   }
 
+  function unpairFromServer(pair) {
+    return new Promise(function (resolve) {
+      if (!pair || !pair.baseUrl || !pair.token) { resolve(false); return; }
+      var request;
+      try {
+        request = nativeFetch(trimSlash(pair.baseUrl) + '/api/pair/disconnect', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'X-Pair-Token': pair.token },
+          body: '{}'
+        });
+      } catch (e) { resolve(false); return; }
+      Promise.resolve(request).then(function () { resolve(true); }, function () { resolve(false); });
+    });
+  }
+
   window.TurboSparxPairing = {
     getStatus: getPairingStatus,
     refreshStatus: getPairingStatus,
@@ -295,6 +310,14 @@
     unpair: function () {
       storageRemove(PAIRING_KEY);
       return { ok: true, status: getPairingStatus() };
+    },
+    // Disconnect tells the PC to forget this device, then removes the local pairing.
+    disconnect: function () {
+      var pair = loadPairing();
+      return unpairFromServer(pair).then(function () {
+        storageRemove(PAIRING_KEY);
+        return { ok: true, status: getPairingStatus() };
+      });
     }
   };
 
@@ -362,7 +385,8 @@
     var key = str(value).trim().toLowerCase();
     if (key === 'side') key = 'side-right';
     else if (key === 'island') key = 'corner';
-    return (key === 'top-wide' || key === 'side-left' || key === 'side-right' || key === 'corner') ? key : 'corner';
+    else if (key === 'bottom' || key === 'bottom-compact' || key === 'mobile' || key === 'mini') key = 'compact';
+    return (key === 'top-wide' || key === 'side-left' || key === 'side-right' || key === 'corner' || key === 'compact') ? key : 'corner';
   }
 
   function normaliseGeminiPlan(value) {
@@ -695,7 +719,9 @@
 
   function browserSupportForPreference(preference) {
     var pref = normaliseBrowserPreference(preference);
-    return BROWSER_SUPPORT_IDS.indexOf(pref) >= 0 ? [pref] : [];
+    if (BROWSER_SUPPORT_IDS.indexOf(pref) >= 0) return [pref];
+    if (pref === 'auto') return [platformName() === 'ios' ? 'safari' : 'chrome'];
+    return [];
   }
 
   function normaliseCurrency(value) {
@@ -810,7 +836,7 @@
       },
       model_order: [],
       smart_save: true,
-      layout: 'corner',
+      layout: 'compact',
       gemini_plan: 'free',
       study_mode: false
     };
@@ -878,7 +904,8 @@
     });
     out.model_order = cleanModelOrder(incoming.model_order, out.providers);
     out.smart_save = hasOwn(incoming, 'smart_save') ? Boolean(incoming.smart_save) : true;
-    out.layout = normaliseHudLayout(hasOwn(incoming, 'layout') ? incoming.layout : 'corner');
+    // The mobile app has a single HUD setting: the compact HUD at the bottom of the screen.
+    out.layout = 'compact';
     out.gemini_plan = normaliseGeminiPlan(incoming.gemini_plan);
     out.study_mode = Boolean(incoming.study_mode);
     return out;

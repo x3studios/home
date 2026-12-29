@@ -1,4 +1,4 @@
-TurboSparx [v1.5.6] installer package
+TurboSparx [v1.6.0] installer package
 =======================================
 
 RELEASE ZIP TOP LEVEL (exactly these five entries)
@@ -50,10 +50,19 @@ SETUP / RUNTIME
 - Prefers a private isolated Python environment when reusing a system Python installation.
 - Installs the pinned packages directly only when missing, plus the optional keyboard shortcut package, then downloads interface icons from GitHub at 96%. Before that download it runs launcher/download_icons.ps1 -CheckOnly, which exits 0 only when all 23 SVG icons and attribution files are present and valid and exits 1 listing anything missing or invalid, so icons are only re-downloaded when needed; stale monochrome provider SVGs fail content validation and are refreshed. After setup succeeds run.bat writes runtime/setup_ready.txt with an icons-v2 marker, and fast launches require that marker so older installs run one setup pass to refresh provider logos.
 - The setup splash (launcher/startup.ps1 / startup_splash.ps1) is started lazily by run.bat through its :ensure_splash helper, guarded by SPLASH_STARTED so it starts at most once. A normal launch with a ready runtime and valid icons never starts the splash and goes straight to the dashboard; the splash appears only when this launch actually has to install, repair or download something (legacy/broken Python, missing pip, venv creation, packages, keyboard package, chosen browser, Chromium backup or missing icons).
-- Browser choice is a single preference. Automatic follows the Windows default browser (Edge when it cannot be detected). Pinning Edge, Chrome, Firefox or Brave downloads only that browser during setup; choosing Chromium downloads the Playwright Chromium engine.
+- Browser choice is a single preference. Automatic follows the Windows default browser (Edge when it cannot be detected). Pinning Edge, Chrome, Firefox or Brave downloads only that browser during setup; Safari is available on macOS and iOS; choosing Chromium downloads the Playwright Chromium engine.
 - The Playwright Chromium backup engine is downloaded only when the chosen browser is unusable or Chromium is the selected browser; otherwise setup skips it.
 - One launcher/browser_state.ps1 probe reports the preference and installed/usable browser state for run.bat, so the "Checking browser downloads..." stage always advances and does not stall on repeated probes.
 - Python installer SHA-256 and Authenticode signer checks, get-pip.py SHA-256 pinning (commit-pinned raw GitHub URL) and Brave's Authenticode check are performed by download_file.ps1.
+
+v1.6.0 RELEASE DETAILS
+- PC pairing now lasts until you disconnect; paired devices are saved across app restarts.
+- Android and iOS can solve through paired PC sessions, and the mobile HUD has one setting: a small compact HUD at the bottom of the screen that can be moved.
+- The homework picker does not show aggressive error popups on unsaved changes, and its Save button stays in place.
+- The schedule footer keeps the text "Uses Windows Task Scheduler for every enabled run." visible.
+- Safari is supported on macOS and iOS.
+- Fixed bugs and glitches on Windows, macOS, ChromeOS, Linux, Android and iOS.
+- Updated the application and installer release metadata to v1.6.0.
 
 v1.5.6 RELEASE DETAILS
 - Fixed the Settings icon hover glitch.

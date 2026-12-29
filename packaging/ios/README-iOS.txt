@@ -2,7 +2,7 @@ TurboSparx for iOS
 ==================
 
 WHAT THIS IS
-- TurboSparx-v1.5.6-07-ios.ipa is the full standalone TurboSparx app for
+- TurboSparx-v1.6.0-07-ios.ipa is the full standalone TurboSparx app for
   iPhone and iPad. It is not a website wrapper and not just a companion app:
   the complete TurboSparx dashboard is bundled inside the app and runs
   on-device.
@@ -22,16 +22,18 @@ OPTIONAL PC PAIRING (ON THE GO AT HOME)
 - Paired mode forwards app actions to the PC for full automatic sessions on
   the go at home. If your PC firewall asks, allow TurboSparx on your private
   network.
-- The pairing code expires after about 10 minutes. You can Disconnect or
-  unpair at any time (Disconnect from PC on the iPhone/iPad, or Disconnect
-  all devices on the PC).
+- The pairing code expires after about 10 minutes, but once paired the link
+  lasts until you disconnect (Disconnect from PC on the iPhone/iPad, or
+  Disconnect all devices on the PC). Safari is the supported browser on iOS.
+- When paired, the mobile HUD uses one setting: a small compact HUD at the
+  bottom of the screen that you can drag to move.
 
 HOW TO INSTALL
 - This IPA is ad-hoc signed (not signed with a paid Apple Developer account),
   so install it with a sideloading tool that re-signs apps with your own free
   Apple ID, such as AltStore, SideStore or Sideloadly.
 - Connect your iPhone or iPad to a computer, open the sideloading tool and
-  choose TurboSparx-v1.5.6-07-ios.ipa. Follow the tool's steps to trust the
+  choose TurboSparx-v1.6.0-07-ios.ipa. Follow the tool's steps to trust the
   developer profile on your device (Settings > General > VPN & Device
   Management).
 - It is not published on the App Store. A free Apple ID re-sign usually needs
@@ -41,4 +43,4 @@ GOOD TO KNOW
 - Minimum iOS version: iOS 15.0. Devices: iPhone and iPad (arm64).
 - No internet connection is needed to open the app; AI provider requests and
   optional PC pairing use your network.
-- Version: 1.5.6. Bundle identifier: com.x3studios.turbosparx.
+- Version: 1.6.0. Bundle identifier: com.x3studios.turbosparx.

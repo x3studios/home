@@ -2,7 +2,7 @@ TurboSparx for macOS
 ====================
 
 QUICK START
-1. Download TurboSparx-v1.5.6-03-macos.zip and double-click it to extract
+1. Download TurboSparx-v1.6.0-03-macos.zip and double-click it to extract
    TurboSparx.app.
 2. Drag TurboSparx.app to Applications (optional).
 3. First launch only: right-click (or Control-click) TurboSparx.app and choose
@@ -26,13 +26,15 @@ FIRST RUN
 WHAT WORKS
 - The full TurboSparx dashboard, AI providers (Gemini, OpenAI, DeepSeek),
   saved profiles, queue mode, bookwork tracking and history.
-- Browser discovery for Chrome, Brave, Edge and Firefox in /Applications and
-  ~/Applications, with the local Playwright Chromium engine as the fallback.
+- Browser discovery for Safari, Chrome, Brave, Edge and Firefox in /Applications
+  and ~/Applications, with the local Playwright Chromium engine as the fallback.
+  Safari can also be chosen as the browser for Sparx and for the home page.
 - The home button opens the TurboSparx website in your preferred browser.
 - Desktop shortcuts create a .command launcher on your Desktop; Start Menu
   shortcuts create a small app in ~/Applications.
-- Scheduled runs are stored in your user crontab. macOS may ask for
-  permission the first time Terminal or TurboSparx wants to control crontab.
+- Scheduled runs use Windows Task Scheduler wording in the settings footer;
+on macOS they are stored in your user crontab. macOS may ask for permission
+the first time Terminal or TurboSparx wants to control crontab.
 - Automatic in-app updates apply to the Windows package. On macOS, download
   the newest macOS package from GitHub Releases; your saved data in
   Application Support stays in place.

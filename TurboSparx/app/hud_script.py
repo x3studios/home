@@ -25,7 +25,12 @@ HUD_SCRIPT = r"""
     'side-right': 'side-right',
     'side': 'side-right',
     'corner': 'corner',
-    'island': 'corner'
+    'island': 'corner',
+    'compact': 'compact',
+    'bottom': 'compact',
+    'bottom-compact': 'compact',
+    'mobile': 'compact',
+    'mini': 'compact'
   };
 
   function normalizeLayout(requested) {
@@ -110,6 +115,33 @@ HUD_SCRIPT = r"""
       #turbosparx-hud[data-layout="side-left"] #ts-drag-header,
       #turbosparx-hud[data-layout="side-right"] #ts-drag-header { padding-bottom:11px !important; }
       #turbosparx-hud[data-layout="corner"] { width:306px !important; border-radius:0 !important; padding:14px 16px !important; }
+      /* Compact bottom HUD for mobile and the mobile app: small, bottom centred and draggable. */
+      #turbosparx-hud[data-layout="compact"] {
+        width:min(320px, calc(100vw - 16px)) !important; max-width:calc(100vw - 16px) !important;
+        padding:9px 11px !important; border-radius:0 !important; gap:2px;
+      }
+      #turbosparx-hud[data-layout="compact"] #ts-drag-header { margin-bottom:6px !important; padding-bottom:6px !important; touch-action:none; cursor:grab; }
+      #turbosparx-hud[data-layout="compact"] #ts-drag-header > div:first-child { font-size:10px !important; gap:6px !important; }
+      #turbosparx-hud[data-layout="compact"] #ts-action { font-size:9.5px !important; margin-bottom:5px !important; }
+      #turbosparx-hud[data-layout="compact"] #ts-stat-grid { gap:4px !important; margin-bottom:5px !important; }
+      #turbosparx-hud[data-layout="compact"] #ts-tile-1,
+      #turbosparx-hud[data-layout="compact"] #ts-tile-2,
+      #turbosparx-hud[data-layout="compact"] #ts-tile-3 { padding:4px 6px !important; }
+      #turbosparx-hud[data-layout="compact"] #ts-lbl-1,
+      #turbosparx-hud[data-layout="compact"] #ts-lbl-2,
+      #turbosparx-hud[data-layout="compact"] #ts-lbl-3 { font-size:7.5px !important; margin-bottom:1px !important; }
+      #turbosparx-hud[data-layout="compact"] #ts-solved,
+      #turbosparx-hud[data-layout="compact"] #ts-code,
+      #turbosparx-hud[data-layout="compact"] #ts-credits { font-size:12px !important; }
+      #turbosparx-hud[data-layout="compact"] #ts-hint { font-size:8px !important; }
+      #turbosparx-hud[data-layout="compact"] #ts-btn-recapture,
+      #turbosparx-hud[data-layout="compact"] #ts-btn-skip,
+      #turbosparx-hud[data-layout="compact"] #ts-btn-pause,
+      #turbosparx-hud[data-layout="compact"] #ts-btn-terminate { padding:4px 7px !important; min-height:24px !important; font-size:8.5px !important; }
+      #turbosparx-hud[data-layout="compact"] #ts-queue-card,
+      #turbosparx-hud[data-layout="compact"] #ts-study-card { padding:6px 7px !important; margin-bottom:5px !important; }
+      #turbosparx-hud[data-layout="compact"] #ts-footer { gap:5px !important; }
+      #turbosparx-hud #ts-drag-header { touch-action:none; }
 
       /* Sidebar info cards (long sidebar layouts only) */
       #turbosparx-hud #ts-graph-card,
@@ -721,6 +753,9 @@ HUD_SCRIPT = r"""
       } else if (layout === 'side-right') {
         hud.style.top='0'; hud.style.right='0'; hud.style.left='auto'; hud.style.bottom='0';
         hud.style.width='304px'; hud.style.maxWidth='304px'; hud.style.height='100vh'; hud.style.maxHeight='100vh';
+      } else if (layout === 'compact') {
+        hud.style.top='auto'; hud.style.left='50%'; hud.style.right='auto'; hud.style.bottom='12px';
+        hud.style.transform='translateX(-50%)'; hud.style.width='min(320px, calc(100vw - 16px))'; hud.style.maxWidth='calc(100vw - 16px)';
       } else {
         hud.style.bottom='20px'; hud.style.right='20px'; hud.style.left='auto'; hud.style.top='auto'; hud.style.width='306px';
       }
@@ -871,26 +906,65 @@ HUD_SCRIPT = r"""
     }
 
     const header = document.getElementById('ts-drag-header');
-    let isDown = false, offset = [0, 0];
-    header.addEventListener('mousedown', function(e) {
-      if (e.target && e.target.id === 'ts-btn-interrupt') return;
+    let isDown = false, offset = [0, 0], dragPointerId = null;
+    function dragStart(clientX, clientY) {
       const rect = hud.getBoundingClientRect();
       isDown = true;
-      offset = [rect.left - e.clientX, rect.top - e.clientY];
+      offset = [rect.left - clientX, rect.top - clientY];
+      hud.style.transition = 'none';
       hud.style.transform = 'none';
       hud.style.left = rect.left + 'px';
       hud.style.top = rect.top + 'px';
       hud.style.right = 'auto';
       hud.style.bottom = 'auto';
+    }
+    function dragMove(clientX, clientY) {
+      if (!isDown) return;
+      const maxLeft = Math.max(0, (window.innerWidth || 0) - hud.offsetWidth - 4);
+      const maxTop = Math.max(0, (window.innerHeight || 0) - hud.offsetHeight - 4);
+      const nextLeft = Math.min(maxLeft, Math.max(4, clientX + offset[0]));
+      const nextTop = Math.min(maxTop, Math.max(4, clientY + offset[1]));
+      hud.style.left = nextLeft + 'px';
+      hud.style.top = nextTop + 'px';
+      hud.style.right = 'auto';
+      hud.style.bottom = 'auto';
+    }
+    function dragEnd() {
+      isDown = false;
+      dragPointerId = null;
+      hud.style.transition = '';
+    }
+    header.addEventListener('pointerdown', function(e) {
+      if (e.target && e.target.closest && e.target.closest('button')) return;
+      if (e.button !== undefined && e.button !== 0) return;
+      dragPointerId = e.pointerId;
+      try { header.setPointerCapture(e.pointerId); } catch (err) {}
+      dragStart(e.clientX, e.clientY);
+      e.preventDefault();
     });
-    document.addEventListener('mouseup', () => { isDown = false; });
+    header.addEventListener('pointermove', function(e) {
+      if (!isDown || (dragPointerId !== null && e.pointerId !== dragPointerId)) return;
+      dragMove(e.clientX, e.clientY);
+      e.preventDefault();
+    });
+    header.addEventListener('pointerup', dragEnd);
+    header.addEventListener('pointercancel', dragEnd);
+    // Touch fallback for older mobile WebViews without Pointer Events.
+    header.addEventListener('touchstart', function(e) {
+      if (e.target && e.target.closest && e.target.closest('button')) return;
+      if (window.PointerEvent || !e.touches || !e.touches.length) return;
+      dragStart(e.touches[0].clientX, e.touches[0].clientY);
+      e.preventDefault();
+    }, { passive: false });
+    document.addEventListener('touchmove', function(e) {
+      if (window.PointerEvent || !isDown || !e.touches || !e.touches.length) return;
+      dragMove(e.touches[0].clientX, e.touches[0].clientY);
+      e.preventDefault();
+    }, { passive: false });
+    document.addEventListener('touchend', function() { if (!window.PointerEvent) dragEnd(); });
+    document.addEventListener('mouseup', function() { if (!window.PointerEvent) dragEnd(); });
     document.addEventListener('mousemove', function(e) {
-      if (isDown) {
-        hud.style.left = (e.clientX + offset[0]) + 'px';
-        hud.style.top  = (e.clientY + offset[1]) + 'px';
-        hud.style.right = 'auto';
-        hud.style.bottom = 'auto';
-      }
+      if (!window.PointerEvent && isDown) dragMove(e.clientX, e.clientY);
     });
   }
 

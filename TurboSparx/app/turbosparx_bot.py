@@ -94,7 +94,7 @@ from pricing import (
 from theme_data import SINGLE_THEME, THEME_MODAL_PALETTES, VALID_THEMES
 
 
-APP_VERSION = "1.5.6"
+APP_VERSION = "1.6.0"
 GEMINI_PROVIDER_ICON_SVG = """<svg role="img" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg" aria-label="Google Gemini">
   <title>Google Gemini</title>
   <defs>
@@ -137,7 +137,7 @@ UPDATE_STATE_FILENAMES = frozenset({
     "profiles.json", "session.json", "usage.json", "bookwork_codes.txt",
     "ai_config.json", "apikey.enc", "apikey.txt", "recent_activity.json",
     "response_cache.json", "startup_status.txt", "window_state.json",
-    "pricing_cache.json",
+    "pricing_cache.json", "paired_devices.json",
 })
 UPDATE_STATE_LOCK = threading.Lock()
 
@@ -265,6 +265,16 @@ def _apply_update_check_to_state(update_state, result):
 
 CHANGELOG_MARKER_NAME = "last_version.txt"
 CHANGELOG_NOTES = {
+    "1.6.0": [
+        "Pairing with a phone or tablet over home Wi-Fi now lasts forever until you disconnect; paired devices are remembered across app restarts.",
+        "Android and iOS can solve sessions paired to your PC, and the HUD has only one setting on mobile: a small compact HUD at the bottom of the screen that can be moved.",
+        "The homework picker is not aggressive on unsaved changes, and the Save changes button and Save homework picker button are not moved.",
+        "The scheduled runs footer now keeps the text \"Uses Windows Task Scheduler for every enabled run.\" visible on every platform.",
+        "Safari is now supported as a browser choice on macOS and iOS.",
+        "Kept the Settings icon static, the Storage & Reset footer without a Close button, and the standalone mobile apps with shake notifications and timer bars.",
+        "Fixed bugs and glitches across Windows, macOS, ChromeOS, Linux, Android and iOS.",
+        "Updated the application and installer release metadata to v1.6.0.",
+    ],
     "1.5.6": [
         "Fixed the Settings icon hover glitch.",
         "Removed the Close button from the Storage & Reset footer.",
@@ -1731,7 +1741,7 @@ AI_PROVIDERS = {
 }
 
 
-HUD_LAYOUT_IDS = ("top-wide", "side-left", "side-right", "corner")
+HUD_LAYOUT_IDS = ("top-wide", "side-left", "side-right", "corner", "compact")
 
 
 def normalise_hud_layout(value):
@@ -1741,6 +1751,8 @@ def normalise_hud_layout(value):
         key = "side-right"
     elif key == "island":
         key = "corner"
+    elif key in ("bottom", "bottom-compact", "mobile", "mini"):
+        key = "compact"
     return key if key in HUD_LAYOUT_IDS else "corner"
 
 
@@ -2174,8 +2186,8 @@ def reset_usage_store(scope="session"):
     return store
 
 
-BROWSER_SUPPORT_IDS = ("brave", "chrome", "firefox", "edge")
-BROWSER_PREFERENCE_IDS = ("auto", "brave", "chrome", "firefox", "edge", "chromium")
+BROWSER_SUPPORT_IDS = ("brave", "chrome", "firefox", "edge", "safari")
+BROWSER_PREFERENCE_IDS = ("auto", "brave", "chrome", "firefox", "edge", "safari", "chromium")
 DEFAULT_BROWSER_SUPPORT = ["edge"]
 WINDOWS_BROWSER_USER_CHOICE_KEY = r"Software\Microsoft\Windows\Shell\Associations\UrlAssociations\https\UserChoice"
 
@@ -2243,6 +2255,8 @@ def _detect_macos_default_browser():
             return "brave"
         if bundle == "com.microsoft.edgemac" or bundle.startswith("com.microsoft.edge"):
             return "edge"
+        if bundle == "com.apple.safari" or bundle.startswith("com.apple.safari"):
+            return "safari"
     return None
 
 
@@ -3371,6 +3385,7 @@ def find_browser_paths():
             "edge": ("Microsoft Edge", "Microsoft Edge"),
             "chrome": ("Google Chrome", "Google Chrome"),
             "firefox": ("Firefox", "firefox"),
+            "safari": ("Safari", "Safari"),
         }
         result = {}
         for browser_id, (app, binary) in mac_apps.items():
@@ -3453,14 +3468,16 @@ def resolve_browser(preference="auto", browser_support=None):
         if browser_id == "firefox":
             # Playwright's Firefox runtime is patched; stock Mozilla Firefox is not compatible.
             return playwright_engine_installed("firefox")
+        if browser_id == "safari":
+            return bool(paths.get("safari"))
         if browser_id == "chromium":
             return playwright_engine_installed("chromium")
         return False
 
     def resolved(browser_id):
         # Chrome and Edge are launched through Playwright's supported channel API.
-        # Brave is launched by its detected native executable path.
-        return browser_id, paths.get(browser_id) if browser_id == "brave" else None
+        # Brave and Safari are launched by their detected native executable path.
+        return browser_id, paths.get(browser_id) if browser_id in ("brave", "safari") else None
 
     # Honour the chosen browser when its executable/engine exists.
     if preference == "chromium" and available("chromium"):
@@ -3474,7 +3491,7 @@ def resolve_browser(preference="auto", browser_support=None):
         return resolved(default_browser)
 
     # Safe installed fallbacks before the app-managed Chromium runtime.
-    for browser_id in ("edge", "chrome", "brave", "firefox"):
+    for browser_id in ("edge", "chrome", "brave", "firefox", "safari"):
         if available(browser_id):
             return resolved(browser_id)
     return "chromium", None
@@ -3566,7 +3583,7 @@ def resolve_home_browser(preference="auto"):
             return "chromium", engine
         return "auto", None
 
-    if pref in ("edge", "chrome", "brave", "firefox"):
+    if pref in ("edge", "chrome", "brave", "firefox", "safari"):
         if paths.get(pref):
             return pref, paths[pref]
         if pref == "firefox":
@@ -3598,6 +3615,7 @@ HOME_BROWSER_LABELS = {
     "chrome": "Google Chrome",
     "brave": "Brave",
     "firefox": "Mozilla Firefox",
+    "safari": "Safari",
     "chromium": "Chromium",
 }
 
@@ -3711,6 +3729,8 @@ def home_browser_launch_args(browser_id, executable, url=HOME_PAGE_URL, browser_
     browser_id = str(browser_id or "").lower().strip()
     target = str(url or HOME_PAGE_URL)
     exe = str(executable)
+    if browser_id == "safari":
+        return ["open", "-a", "Safari", target]
     if browser_open:
         if browser_id == "firefox":
             return [exe, "-new-tab", target]
@@ -5677,11 +5697,50 @@ def make_app_handler(store, session_store, usage_store, app_token, on_launched=N
         names = _normalised_queue() if queue_names is None else queue_names
         return bool(store.get("queue_enabled", False)) and bool(names)
 
-    # PC pairing state is scoped to this server instance: a short-lived code
-    # shown in Settings on the PC and a map of paired device token -> details.
+    # PC pairing state: a short-lived code shown in Settings on the PC and a
+    # map of paired device token -> details. Paired devices are saved under
+    # runtime/paired_devices.json so a pairing lasts until it is disconnected,
+    # even after the PC app restarts.
     pairing_lock = threading.Lock()
     pairing_state = {"code": "", "expires_at": 0.0, "failures": 0, "locked_until": 0.0}
     paired_devices = {}
+
+    def _paired_devices_file():
+        return Path(RUNTIME_DIR) / "paired_devices.json"
+
+    def _load_paired_devices():
+        try:
+            raw = _paired_devices_file().read_text(encoding="utf-8")
+            data = json.loads(raw)
+        except Exception:
+            return {}
+        if not isinstance(data, dict):
+            return {}
+        loaded = {}
+        for token, device in data.items():
+            token_text = str(token or "").strip()
+            if not token_text or not isinstance(device, dict):
+                continue
+            device_id = str(device.get("id") or "").strip() or secrets.token_hex(8)
+            loaded[token_text] = {
+                "id": device_id,
+                "name": str(device.get("name") or "Paired device")[:80],
+                "created_at": str(device.get("created_at") or ""),
+                "last_seen": str(device.get("last_seen") or ""),
+            }
+        return loaded
+
+    def _save_paired_devices_locked():
+        try:
+            path = _paired_devices_file()
+            path.parent.mkdir(parents=True, exist_ok=True)
+            tmp = path.with_name(path.name + ".tmp")
+            tmp.write_text(json.dumps(paired_devices, indent=2), encoding="utf-8")
+            os.replace(tmp, path)
+        except Exception:
+            pass
+
+    paired_devices.update(_load_paired_devices())
 
     def _pairing_iso_now():
         return datetime.datetime.now().astimezone().isoformat(timespec="seconds")
@@ -5968,6 +6027,7 @@ def make_app_handler(store, session_store, usage_store, app_token, on_launched=N
                             "created_at": stamp,
                             "last_seen": stamp,
                         }
+                        _save_paired_devices_locked()
                         status, payload = 200, {
                             "ok": True,
                             "token": token,
@@ -6231,6 +6291,16 @@ def make_app_handler(store, session_store, usage_store, app_token, on_launched=N
                 self._handle_pair_request(data)
                 return
 
+            if path_only == "/api/pair/disconnect":
+                supplied = (self.headers.get("X-Pair-Token") or "").strip()
+                with pairing_lock:
+                    for token in list(paired_devices.keys()):
+                        if supplied and hmac.compare_digest(supplied, token):
+                            paired_devices.pop(token, None)
+                    _save_paired_devices_locked()
+                self._send_json({"ok": True, "devices": _pairing_devices_snapshot()})
+                return
+
             if path_only == "/api/pairing/code":
                 now = time.time()
                 code = _generate_pairing_code()
@@ -6249,6 +6319,7 @@ def make_app_handler(store, session_store, usage_store, app_token, on_launched=N
                                 paired_devices.pop(token, None)
                     else:
                         paired_devices.clear()
+                    _save_paired_devices_locked()
                 self._send_json({"ok": True, "devices": _pairing_devices_snapshot()})
             elif self.path == "/api/changelog/seen":
                 self._send_json({"ok": True, "changelog": mark_changelog_seen(changelog_state)})
@@ -7177,6 +7248,10 @@ async def launch_app_screen():
     usage_store = load_usage_store()
     preferred_browser = store.get("preferred_browser", "auto")
     browser_id, browser_path = resolve_browser(preferred_browser)
+    if browser_id == "safari":
+        # Safari has no Playwright automation channel; use the bundled Chromium
+        # engine for the controlled session while keeping Safari for links.
+        browser_id, browser_path = "chromium", None
 
     result = {"cfg": None}
     launch_event = asyncio.Event()
@@ -13769,6 +13844,10 @@ class SparxBot:
         _, _, work_w, work_h = get_windows_work_area()
         browser_id = self.cfg.get("browser_id", "chromium")
         browser_path = self.cfg.get("browser_path")
+        if browser_id == "safari":
+            # Safari cannot be scripted by Playwright; run the controlled
+            # session in the bundled Chromium engine as a safe fallback.
+            browser_id, browser_path = "chromium", None
         print(f"  [i] Browser: {browser_id} · scale {target_dsf} · work area {work_w}x{work_h}.")
         add_live_log(f"Browser selected · {browser_id}", "success")
         headless = scheduled_browser_headless()

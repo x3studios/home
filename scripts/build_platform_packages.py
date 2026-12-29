@@ -298,7 +298,7 @@ def build_linux(root: Path, tag: str, output_dir: Path) -> Path:
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--tag", help="Release tag such as v1.5.6 (default: v + APP_VERSION)")
+    parser.add_argument("--tag", help="Release tag such as v1.6.0 (default: v + APP_VERSION)")
     parser.add_argument("--output-dir", type=Path, default=ROOT / "dist", help="Folder for built packages")
     parser.add_argument(
         "--targets", nargs="+", choices=("macos", "chromeos", "linux"), default=["macos", "chromeos", "linux"],

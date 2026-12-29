@@ -10,7 +10,7 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: "Tag to publish (for example v1.5.6)"
+        description: "Tag to publish (for example v1.6.0)"
         required: true
         type: string
 
@@ -56,7 +56,7 @@ jobs:
             tag="v$app_version"
           fi
           if ! [[ "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(\.[0-9]+)?$ ]]; then
-            echo "The release tag must be a stable version such as v1.5.6 (got: $tag)." >&2
+            echo "The release tag must be a stable version such as v1.6.0 (got: $tag)." >&2
             exit 1
           fi
           version="${tag#v}"
