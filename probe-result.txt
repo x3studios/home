@@ -28,3 +28,9 @@ ld64.lld: error: missing or unsupported -arch arm64
 clang: error: linker command failed with exit code 1 (use -v to see invocation)
 /tmp/app/TurboSparx: cannot open `/tmp/app/TurboSparx' (No such file or directory)
 ls: cannot access '/tmp/app/TurboSparx': No such file or directory
+ld64=/usr/bin/ld64.lld
+Ubuntu LLD 21.1.8
+compile_exit=0
+link_exit=0
+/tmp/app/TurboSparx: Mach-O 64-bit arm64 executable, flags:<NOUNDEFS|DYLDLINK|TWOLEVEL|PIE>
+-rwxr-xr-x 1 runner runner 97K Dec 29 17:31 /tmp/app/TurboSparx
