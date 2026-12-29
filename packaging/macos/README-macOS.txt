@@ -2,7 +2,7 @@ TurboSparx for macOS
 ====================
 
 QUICK START
-1. Download TurboSparx-v1.6.2-03-macos.zip and double-click it to extract
+1. Download TurboSparx-v1.6.3-03-macos.zip and double-click it to extract
    TurboSparx.app.
 2. Drag TurboSparx.app to Applications (optional).
 3. First launch only: right-click (or Control-click) TurboSparx.app and choose

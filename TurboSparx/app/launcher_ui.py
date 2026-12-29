@@ -2598,7 +2598,7 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
     display:flex !important; flex-direction:row !important; align-items:center !important;
     flex:0 0 auto !important; width:100% !important; max-width:100vw !important;
     height:46px !important; min-height:46px !important; box-sizing:border-box !important;
-    padding:0 14px !important; gap:8px !important;
+    padding:0 0 0 14px !important; gap:8px !important;
     border-right:0 !important; border-bottom:1px solid #242424 !important;
     background:#070707 !important; overflow:hidden !important;
   }
@@ -2707,11 +2707,11 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
   .window-control-btn {
     appearance:none; -webkit-appearance:none; border:0 !important; border-radius:0 !important;
     background:transparent !important; color:var(--muted) !important; box-shadow:none !important;
-    width:36px !important; height:46px !important; padding:0 !important; margin:0 !important;
+    width:40px !important; height:46px !important; padding:0 !important; margin:0 !important;
     display:inline-flex !important; align-items:center !important; justify-content:center !important;
     cursor:pointer !important; flex:0 0 auto !important; font:inherit !important;
   }
-  .window-control-btn svg { width:13px !important; height:13px !important; display:block !important; }
+  .window-control-btn svg.window-control-icon { width:12px !important; height:12px !important; display:block !important; flex:0 0 auto !important; }
   .window-control-btn:hover { background:rgba(255,255,255,.10) !important; color:#ffffff !important; }
   .window-control-btn:focus-visible { outline:2px solid #f5f5f5 !important; outline-offset:-2px !important; }
   .window-control-btn.is-close:hover { background:#c42b1c !important; color:#ffffff !important; }
@@ -3026,9 +3026,9 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
         <span>Settings</span>
       </button>
       <div id="window-controls" class="window-controls" role="group" aria-label="Window controls">
-        <button id="btn-window-minimize" class="window-control-btn" type="button" aria-label="Minimize" title="Minimize"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M5 12h14"/></svg></button>
-        <button id="btn-window-maximize" class="window-control-btn" type="button" aria-label="Maximize" title="Maximize"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="5" width="14" height="14" rx="1"/></svg></button>
-        <button id="btn-window-close" class="window-control-btn is-close" type="button" aria-label="Close" title="Close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+        <button id="btn-window-minimize" class="window-control-btn" type="button" aria-label="Minimize" title="Minimize"><svg class="window-control-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="butt" aria-hidden="true"><path d="M5 12h14"/></svg></button>
+        <button id="btn-window-maximize" class="window-control-btn" type="button" aria-label="Maximize" title="Maximize"><svg class="window-control-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="square" stroke-linejoin="miter" aria-hidden="true"><rect x="5" y="5" width="14" height="14"/></svg></button>
+        <button id="btn-window-close" class="window-control-btn is-close" type="button" aria-label="Close" title="Close"><svg class="window-control-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="square" aria-hidden="true"><path d="M5.5 5.5l13 13M18.5 5.5l-13 13"/></svg></button>
       </div>
     </aside>
 

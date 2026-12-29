@@ -94,7 +94,7 @@ from pricing import (
 from theme_data import SINGLE_THEME, THEME_MODAL_PALETTES, VALID_THEMES
 
 
-APP_VERSION = "1.6.2"
+APP_VERSION = "1.6.3"
 GEMINI_PROVIDER_ICON_SVG = """<svg role="img" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg" aria-label="Google Gemini">
   <title>Google Gemini</title>
   <defs>
@@ -265,6 +265,14 @@ def _apply_update_check_to_state(update_state, result):
 
 CHANGELOG_MARKER_NAME = "last_version.txt"
 CHANGELOG_NOTES = {
+    "1.6.3": [
+        "The native Windows title bar is now disabled, so the in-app top bar is the only title bar and no extra Windows top bar appears above it.",
+        "The minimize, maximize and close buttons now sit flush against the right edge of the app, with clear minimize, maximize and X icons.",
+        "The top bar still blends with the app theme, with the update notice and Settings to the left of the window controls, and the update notice never goes offscreen.",
+        "Kept the Save homework picker button in place, click messages as notifications, notifications stacking upwards, the Settings icon static, the Storage & Reset footer clean, standalone Android and iOS apps with pairing, shake error notifications and support for Windows, macOS, ChromeOS and Linux.",
+        "Fixed bugs and glitches across Windows, macOS, ChromeOS, Linux, Android and iOS.",
+        "Updated the application and installer release metadata to v1.6.3.",
+    ],
     "1.6.2": [
         "The top bar now works as the window title bar: minimize, maximize and close sit on the right, with Settings on their left and the update notice on the left of Settings.",
         "The top bar blends with the app theme, and the update notice never goes offscreen on any window width.",
@@ -1025,26 +1033,10 @@ def _list_visible_top_windows():
         return []
 
 
-def setup_custom_window_titlebar(existing_handles=None):
-    """Find the TurboSparx app window and use the page top bar as its title bar."""
-    global _APP_WINDOW_HANDLE
-    if os.name != "nt":
-        return None
-    existing = set(existing_handles or ())
-    hwnd = None
-    for _attempt in range(25):
-        matches = [
-            item for item in _list_visible_top_windows()
-            if item[0] not in existing
-            and "turbosparx" in (item[1] or "").lower()
-            and "chrome_widgetwin" in (item[2] or "").lower()
-        ]
-        if matches:
-            hwnd = matches[0][0]
-            break
-        time.sleep(0.2)
-    if not hwnd:
-        return None
+def _strip_native_window_caption(hwnd):
+    """Remove the native Windows caption/title bar while keeping resize and taskbar support."""
+    if os.name != "nt" or not hwnd:
+        return False
     try:
         import ctypes
         from ctypes import wintypes
@@ -1053,30 +1045,87 @@ def setup_custom_window_titlebar(existing_handles=None):
         user32.GetWindowLongPtrW.argtypes = [wintypes.HWND, ctypes.c_int]
         user32.SetWindowLongPtrW.restype = ctypes.c_ssize_t
         user32.SetWindowLongPtrW.argtypes = [wintypes.HWND, ctypes.c_int, ctypes.c_ssize_t]
+        user32.GetWindowLongW.restype = ctypes.c_long
+        user32.GetWindowLongW.argtypes = [wintypes.HWND, ctypes.c_int]
+        user32.SetWindowLongW.restype = ctypes.c_long
+        user32.SetWindowLongW.argtypes = [wintypes.HWND, ctypes.c_int, ctypes.c_long]
         user32.SetWindowPos.argtypes = [
             wintypes.HWND, wintypes.HWND, ctypes.c_int, ctypes.c_int,
             ctypes.c_int, ctypes.c_int, ctypes.c_uint,
         ]
         GWL_STYLE = -16
+        GWL_EXSTYLE = -20
         WS_CAPTION = 0x00C00000
         WS_THICKFRAME = 0x00040000
         WS_MINIMIZEBOX = 0x00020000
         WS_MAXIMIZEBOX = 0x00010000
         WS_SYSMENU = 0x00080000
+        WS_EX_APPWINDOW = 0x00040000
         SWP_NOMOVE = 0x0002
         SWP_NOSIZE = 0x0001
         SWP_NOZORDER = 0x0004
         SWP_FRAMECHANGED = 0x0020
         SWP_NOACTIVATE = 0x0010
         style = int(user32.GetWindowLongPtrW(hwnd, GWL_STYLE))
+        if style == 0:
+            style = int(user32.GetWindowLongW(hwnd, GWL_STYLE))
         new_style = (style & ~WS_CAPTION) | WS_THICKFRAME | WS_MINIMIZEBOX | WS_MAXIMIZEBOX | WS_SYSMENU
-        user32.SetWindowLongPtrW(hwnd, GWL_STYLE, new_style)
+        try:
+            user32.SetWindowLongPtrW(hwnd, GWL_STYLE, new_style)
+        except Exception:
+            user32.SetWindowLongW(hwnd, GWL_STYLE, new_style)
+        try:
+            ex_style = int(user32.GetWindowLongPtrW(hwnd, GWL_EXSTYLE))
+            user32.SetWindowLongPtrW(hwnd, GWL_EXSTYLE, ex_style | WS_EX_APPWINDOW)
+        except Exception:
+            pass
         user32.SetWindowPos(
             hwnd, 0, 0, 0, 0, 0,
             SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_FRAMECHANGED | SWP_NOACTIVATE,
         )
+        return True
     except Exception:
-        pass
+        return False
+
+
+def setup_custom_window_titlebar(existing_handles=None):
+    """Find the TurboSparx app window and use the page top bar as its title bar."""
+    global _APP_WINDOW_HANDLE
+    if os.name != "nt":
+        return None
+    with _APP_WINDOW_LOCK:
+        current = _APP_WINDOW_HANDLE
+    if current:
+        try:
+            import ctypes
+            if ctypes.windll.user32.IsWindow(current):
+                _strip_native_window_caption(current)
+                return current
+        except Exception:
+            pass
+    existing = set(existing_handles or ())
+    hwnd = None
+    for _attempt in range(25):
+        windows = _list_visible_top_windows()
+        matches = [
+            item for item in windows
+            if item[0] not in existing
+            and "turbosparx" in (item[1] or "").lower()
+            and "chrome_widgetwin" in (item[2] or "").lower()
+        ]
+        if not matches:
+            matches = [
+                item for item in windows
+                if item[0] not in existing
+                and "turbosparx" in (item[1] or "").lower()
+            ]
+        if matches:
+            hwnd = matches[0][0]
+            break
+        time.sleep(0.2)
+    if not hwnd:
+        return None
+    _strip_native_window_caption(hwnd)
     with _APP_WINDOW_LOCK:
         _APP_WINDOW_HANDLE = hwnd
     return hwnd
@@ -7519,6 +7568,7 @@ async def launch_app_screen():
         f"--app={app_url}",
         f"--window-position={win_left},{win_top}",
         f"--window-size={win_w},{win_h}",
+        "--disable-features=Windows10CustomTitlebar,Windows11CustomTitlebar",
     ]
     existing_windows = [item[0] for item in _list_visible_top_windows()] if os.name == "nt" else []
     ctx = None
@@ -7609,6 +7659,11 @@ async def launch_app_screen():
             if saved_window:
                 try:
                     await apply_saved_window_bounds(ctx, page, saved_window)
+                except Exception:
+                    pass
+            if os.name == "nt":
+                try:
+                    await asyncio.to_thread(setup_custom_window_titlebar, existing_windows)
                 except Exception:
                     pass
             apply_window_icon_by_title(APP_NAME, ICON_FILE)

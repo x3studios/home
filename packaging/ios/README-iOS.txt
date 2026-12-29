@@ -2,7 +2,7 @@ TurboSparx for iOS
 ==================
 
 WHAT THIS IS
-- TurboSparx-v1.6.2-07-ios.ipa is the full standalone TurboSparx app for
+- TurboSparx-v1.6.3-07-ios.ipa is the full standalone TurboSparx app for
   iPhone and iPad. It is not a website wrapper and not just a companion app:
   the complete TurboSparx dashboard is bundled inside the app and runs
   on-device.
@@ -33,7 +33,7 @@ HOW TO INSTALL
   so install it with a sideloading tool that re-signs apps with your own free
   Apple ID, such as AltStore, SideStore or Sideloadly.
 - Connect your iPhone or iPad to a computer, open the sideloading tool and
-  choose TurboSparx-v1.6.2-07-ios.ipa. Follow the tool's steps to trust the
+  choose TurboSparx-v1.6.3-07-ios.ipa. Follow the tool's steps to trust the
   developer profile on your device (Settings > General > VPN & Device
   Management).
 - It is not published on the App Store. A free Apple ID re-sign usually needs
@@ -43,4 +43,4 @@ GOOD TO KNOW
 - Minimum iOS version: iOS 15.0. Devices: iPhone and iPad (arm64).
 - No internet connection is needed to open the app; AI provider requests and
   optional PC pairing use your network.
-- Version: 1.6.2. Bundle identifier: com.x3studios.turbosparx.
+- Version: 1.6.3. Bundle identifier: com.x3studios.turbosparx.

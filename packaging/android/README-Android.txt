@@ -2,7 +2,7 @@ TurboSparx for Android
 ======================
 
 WHAT THIS IS
-- TurboSparx-v1.6.2-06-android.apk is the full standalone TurboSparx app for
+- TurboSparx-v1.6.3-06-android.apk is the full standalone TurboSparx app for
   Android phones and tablets. It is not a website wrapper and not just a
   companion app: the complete TurboSparx dashboard is bundled inside the app
   and runs on your device.
@@ -28,7 +28,7 @@ OPTIONAL PC PAIRING (ON THE GO AT HOME)
   compact HUD at the bottom of the screen that you can drag to move.
 
 HOW TO INSTALL
-1. Copy TurboSparx-v1.6.2-06-android.apk to your Android phone or tablet.
+1. Copy TurboSparx-v1.6.3-06-android.apk to your Android phone or tablet.
 2. Open the file in Files or your browser.
 3. If Android asks, allow Install unknown apps for the app you are using to
    open the APK (Settings > Apps > Special app access > Install unknown apps).
@@ -40,4 +40,4 @@ GOOD TO KNOW
   not published on Google Play.
 - No internet connection is needed to open the app; AI provider requests and
   optional PC pairing use your network.
-- Version: 1.6.2. Package name: com.x3studios.turbosparx.
+- Version: 1.6.3. Package name: com.x3studios.turbosparx.
