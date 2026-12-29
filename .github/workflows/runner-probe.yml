@@ -8,7 +8,7 @@ permissions:
   contents: write
 jobs:
   probe:
-    name: Probe Linux iOS ObjC build 3
+    name: Probe Linux iOS ObjC build 4
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -32,8 +32,9 @@ jobs:
           mkdir -p /tmp/app /tmp/linkbin
           ln -sf "$(which ld64.lld)" /tmp/linkbin/ld
           ln -sf "$(which ld64.lld)" /tmp/linkbin/ld64.lld
+          RES="$(clang -print-resource-dir)"
           PATH="/tmp/linkbin:$PATH" clang \
-            -target arm64-apple-ios15.0 -isysroot "$SDK" -nostdinc -isystem "$SDK/usr/include" \
+            -target arm64-apple-ios15.0 -isysroot "$SDK" -nostdinc -isystem "$SDK/usr/include" -isystem "$RES/include" \
             -F "$SDK/System/Library/Frameworks" \
             -fno-modules -fno-implicit-modules -fno-implicit-module-maps -fobjc-arc -fblocks -O2 \
             -framework Foundation -framework UIKit -framework WebKit \
