@@ -249,13 +249,26 @@ jobs:
   apple:
     name: Build the iOS IPA
     needs: prepare
-    # Intel macOS runners are picked up faster than arm64 macOS runners, which
-    # can sit queued for 15 minutes and be cancelled during capacity shortages.
-    runs-on: macos-26-intel
+    # Build the IPA on Ubuntu with clang, ld64.lld and zsign. Hosted macOS
+    # runners can sit queued for 15+ minutes or fail to start during capacity
+    # shortages, which previously blocked the whole release. The iOS build
+    # script still uses Xcode when run locally on macOS.
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
         with:
           ref: ${{ github.ref }}
+      - name: Install the Mach-O linker
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq lld
+      - name: Cache the iOS SDK and signer
+        uses: actions/cache@v4
+        with:
+          path: |
+            ${{ runner.temp }}/turbosparx-ios-sdk
+            ${{ runner.temp }}/turbosparx-zsign
+          key: ios-linux-sdk-18.6-zsign-1.1.3-v1
       - name: Build and ad-hoc sign the standalone iOS IPA
         run: |
           bash scripts/build_ios_ipa.sh "${{ needs.prepare.outputs.tag }}" "dist/TurboSparx-${{ needs.prepare.outputs.tag }}-07-ios.ipa"
