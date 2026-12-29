@@ -21,15 +21,14 @@ jobs:
           ld64.lld --version || true
       - name: Get iOS SDK
         run: |
-          git clone --depth 1 --filter=blob:none --sparse https://github.com/theos/sdks.git /tmp/theos-sdks
-          cd /tmp/theos-sdks
-          git sparse-checkout set iPhoneOS15.6.sdk
-          du -sh iPhoneOS15.6.sdk
-          ls iPhoneOS15.6.sdk/usr/lib/libSystem.tbd iPhoneOS15.6.sdk/System/Library/Frameworks/UIKit.framework/UIKit.tbd
+          git clone --depth 1 --filter=blob:none --sparse https://github.com/xybp888/iOS-SDKs.git /tmp/ios-sdks
+          cd /tmp/ios-sdks
+          git sparse-checkout set iPhoneOS18.6.sdk
+          du -sh iPhoneOS18.6.sdk
       - name: Compile app
         run: |
           set +e
-          SDK=/tmp/theos-sdks/iPhoneOS15.6.sdk
+          SDK=/tmp/ios-sdks/iPhoneOS18.6.sdk
           mkdir -p /tmp/app
           swiftc -target arm64-apple-ios15.0 -sdk "$SDK" -module-name TurboSparx \
             -framework Foundation -framework UIKit -framework WebKit \
@@ -37,10 +36,9 @@ jobs:
             -o /tmp/app/TurboSparx packaging/ios/Sources/main.swift > /tmp/compile.log 2>&1
           code=$?
           echo "compile_exit=$code" > probe-result.txt
-          cat /tmp/compile.log >> probe-result.txt
+          head -200 /tmp/compile.log >> probe-result.txt
           file /tmp/app/TurboSparx >> probe-result.txt 2>&1
           ls -lh /tmp/app/TurboSparx >> probe-result.txt 2>&1
-          ls -la /tmp/app > /tmp/applist.txt 2>&1
       - name: Upload compile artifacts
         if: always()
         uses: actions/upload-artifact@v4
