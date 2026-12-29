@@ -2617,6 +2617,17 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
   html[data-theme] .sidebar-settings.active { box-shadow:none !important; }
   html[data-theme] .sidebar-spacer { display:block !important; flex:1 1 auto !important; height:1px; }
   html[data-theme] .sidebar-settings { margin:0 !important; flex:0 0 auto !important; }
+  /* The top bar uses the app surface and theme colours, stays above content and blends with the cards. */
+  html[data-theme] .sidebar {
+    position:sticky !important; top:0 !important; z-index:50 !important;
+    background:var(--card) !important; border-bottom:1px solid var(--card-border) !important;
+    box-shadow:0 8px 24px rgba(0,0,0,.38) !important;
+    backdrop-filter:blur(16px) !important; -webkit-backdrop-filter:blur(16px) !important;
+  }
+  html[data-theme] .topbar {
+    background:var(--card) !important; border:1px solid var(--card-border) !important; color:var(--text) !important;
+    box-shadow:0 8px 24px rgba(0,0,0,.38) !important; backdrop-filter:blur(16px) !important; -webkit-backdrop-filter:blur(16px) !important;
+  }
   html[data-theme] .main-content {
     flex:1 1 auto !important; min-height:0 !important; height:auto !important;
     overflow-y:auto !important; overflow-x:hidden !important;
@@ -2846,6 +2857,9 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
     72% { transform:translate(calc(-50% + 4px), 0); }
     84% { transform:translate(calc(-50% - 2px), 0); }
   }
+  .notification-stack { position:fixed; left:50%; bottom:24px; transform:translateX(-50%); display:flex; flex-direction:column; align-items:center; justify-content:flex-end; gap:10px; z-index:4000; pointer-events:none; width:min(calc(100vw - 28px), 560px); }
+  .notification-stack .undo-toast { position:relative; left:auto; bottom:auto; transform:translateY(14px); max-width:100%; }
+  .notification-stack .undo-toast.show { transform:translateY(0); }
   .undo-toast { position:fixed; left:50%; bottom:24px; transform:translate(-50%, 14px); display:flex; align-items:center; gap:10px; padding:10px 14px 12px; background:#141414; color:#f5f5f5; border:1px solid #3a3a3a; border-radius:0; box-shadow:0 14px 38px rgba(0,0,0,.65); z-index:4000; font-family:var(--sans); font-size:12.5px; opacity:0; pointer-events:none; transition:opacity .16s ease, transform .16s ease; max-width:calc(100vw - 28px); overflow:hidden; }
   .undo-toast.show { opacity:1; transform:translate(-50%, 0); pointer-events:auto; }
   .undo-toast[hidden] { display:none !important; }
@@ -2914,9 +2928,9 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
   .homework-picker-order { display:flex; gap:5px; }
   .homework-picker-order button { border:1px solid #363636; background:#161616; color:#e8e8e8; padding:3px 8px; font-family:var(--mono); font-size:11px; cursor:pointer; }
   .homework-picker-order button:disabled { opacity:.35; cursor:default; }
-  .homework-picker-foot { display:flex; justify-content:space-between; align-items:center; gap:10px; margin-top:10px; }
+  .homework-picker-foot { position:relative; display:flex; justify-content:flex-end; align-items:center; gap:10px; margin-top:10px; min-height:36px; }
   .homework-picker-foot #homework-picker-status { flex:1 1 auto; min-width:0; }
-  .homework-picker-foot #btn-save-homework-picker { flex:0 0 auto; white-space:nowrap; }
+  .homework-picker-foot #btn-save-homework-picker { flex:0 0 auto; white-space:nowrap; margin-left:auto; }
   /* v1.6: mobile HUD has one compact bottom setting that can be dragged. */
   body.ts-mobile #hud-position-field { display:none !important; }
   body:not(.ts-mobile) #hud-mobile-setting { display:none !important; }
@@ -3824,13 +3838,15 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
     </main>
   </div><!-- /.app-shell -->
 
-  <div id="undo-toast" class="undo-toast" role="status" aria-live="polite" hidden>
-    <span class="undo-toast-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14 4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/></svg></span>
-    <span id="undo-toast-text">Action done</span>
-    <button id="undo-toast-btn" class="undo-toast-btn" type="button">Undo</button>
-    <span class="undo-toast-hint">Ctrl+Z</span>
-    <button id="undo-toast-close" class="undo-toast-close" type="button" aria-label="Close notification" title="Close">&times;</button>
-    <span id="undo-toast-timer" class="undo-toast-timer" aria-hidden="true"></span>
+  <div id="notification-stack" class="notification-stack" aria-live="polite">
+    <div id="undo-toast" class="undo-toast" role="status" aria-live="polite" hidden>
+      <span class="undo-toast-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14 4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/></svg></span>
+      <span id="undo-toast-text">Action done</span>
+      <button id="undo-toast-btn" class="undo-toast-btn" type="button">Undo</button>
+      <span class="undo-toast-hint">Ctrl+Z</span>
+      <button id="undo-toast-close" class="undo-toast-close" type="button" aria-label="Close notification" title="Close">&times;</button>
+      <span id="undo-toast-timer" class="undo-toast-timer" aria-hidden="true"></span>
+    </div>
   </div>
 
   <!-- Interruptible AI Launch Animation Overlay -->
@@ -4656,6 +4672,7 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
     + '<span class="undo-toast-timer" aria-hidden="true"></span>';
   let activeNotification = null;
   let notificationSerial = 0;
+  const notificationCloneRecords = new WeakMap();
 
   function normaliseNotificationType(type, hasAction) {
     const value = String(type || '').trim().toLowerCase();
@@ -4685,6 +4702,11 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
 
   function hideNotification(el) {
     const target = el || (activeNotification && activeNotification.el) || document.getElementById('undo-toast');
+    const cloneRecord = target ? notificationCloneRecords.get(target) : null;
+    if (cloneRecord) {
+      if (cloneRecord.timer) clearTimeout(cloneRecord.timer);
+      notificationCloneRecords.delete(target);
+    }
     if (activeNotification && (!el || activeNotification.el === el)) {
       if (activeNotification.timer) clearTimeout(activeNotification.timer);
       activeNotification = null;
@@ -4694,7 +4716,55 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
       const timer = target.querySelector('.undo-toast-timer');
       if (timer) timer.classList.remove('is-running');
       target.hidden = true;
+      if (target.id !== 'undo-toast' && target.classList.contains('undo-toast-stacked')) {
+        target.remove();
+      }
     }
+  }
+
+  function demoteNotification(el) {
+    const active = activeNotification;
+    if (!active || active.el !== el) return;
+    const stack = document.getElementById('notification-stack');
+    if (!stack || !stack.contains(el) || el.hidden || !el.classList.contains('show')) return;
+    if (active.timer) { clearTimeout(active.timer); active.timer = null; }
+    const clone = el.cloneNode(true);
+    clone.removeAttribute('id');
+    clone.querySelectorAll('[id]').forEach(node => node.removeAttribute('id'));
+    clone.hidden = false;
+    clone.classList.remove('show');
+    clone.classList.add('undo-toast-stacked');
+    const timerBar = clone.querySelector('.undo-toast-timer');
+    if (timerBar) timerBar.classList.remove('is-running');
+    clone.style.setProperty('--toast-ms', Math.round(active.seconds * 1000) + 'ms');
+    const closeBtn = clone.querySelector('.undo-toast-close');
+    if (closeBtn) closeBtn.addEventListener('click', (event) => {
+      if (event) { event.preventDefault(); event.stopPropagation(); }
+      hideNotification(clone);
+    });
+    const actionBtn = clone.querySelector('.undo-toast-btn');
+    if (actionBtn && typeof active.onAction === 'function') {
+      actionBtn.addEventListener('click', async (event) => {
+        if (event) { event.preventDefault(); event.stopPropagation(); }
+        const onAction = active.onAction;
+        hideNotification(clone);
+        try { await onAction(); } catch (err) { setToast((err && err.message) || 'Could not undo.', true); }
+      });
+    }
+    // Older notifications sit above the newest one, so the stack grows upwards.
+    stack.insertBefore(clone, el);
+    const record = { el: clone, timer: null, token: active.token };
+    notificationCloneRecords.set(clone, record);
+    void clone.offsetWidth;
+    requestAnimationFrame(() => {
+      if (!notificationCloneRecords.has(clone)) return;
+      clone.classList.add('show');
+      const bar = clone.querySelector('.undo-toast-timer');
+      if (bar) bar.classList.add('is-running');
+    });
+    record.timer = window.setTimeout(() => {
+      if (notificationCloneRecords.has(clone)) hideNotification(clone);
+    }, active.seconds * 1000);
   }
 
   function showNotification(message, opts) {
@@ -4716,8 +4786,12 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
     }
     if (activeNotification && activeNotification.el !== el) {
       hideNotification(activeNotification.el);
-    } else if (activeNotification && activeNotification.timer) {
-      clearTimeout(activeNotification.timer);
+    } else if (activeNotification && activeNotification.el === el) {
+      if (el.hidden || !el.classList.contains('show')) {
+        if (activeNotification.timer) clearTimeout(activeNotification.timer);
+      } else {
+        demoteNotification(el);
+      }
     }
     const token = ++notificationSerial;
     const icon = el.querySelector('.undo-toast-icon');
@@ -4740,7 +4814,7 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
     if (timerBar) timerBar.classList.remove('is-running');
     el.style.setProperty('--toast-ms', Math.round(seconds * 1000) + 'ms');
     activeNotification = {
-      el, type, sig, token,
+      el, type, sig, token, seconds,
       onAction: hasAction ? o.onAction : null,
       timer: null
     };
@@ -4792,6 +4866,12 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
     const isErrorClass = /(^|\s)(err|is-error)(\s|$)/.test(nextClass);
     if (msg && isErrorClass && !(opts && opts.notify === false)) {
       if (typeof showNotification === 'function') showNotification(msg, { type: 'error' });
+    }
+    if (msg && !isErrorClass && !(opts && opts.notify === false)) {
+      if (typeof showNotification === 'function') {
+        const notifyType = /^(saving|loading|checking|please wait|restarting|downloading|preparing|finishing)\b/i.test(msg) ? 'info' : 'success';
+        showNotification(msg, { type: (opts && opts.type) || notifyType });
+      }
     }
     if (msg && el.dataset && el.dataset.tsFeedbackSig === sig && !el.classList.contains('ts-feedback-fading')) {
       return;
@@ -7911,6 +7991,9 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
     if (kind === ' err' && message && typeof showNotification === 'function') {
       // Unsaved picker changes stay as a calm inline note, never a popup.
       if (!/^Unsaved changes/i.test(String(message))) showNotification(message, { type: 'error' });
+    } else if (message && kind !== ' err' && typeof showNotification === 'function') {
+      const notifyType = /^Saving\b/i.test(String(message)) ? 'info' : 'success';
+      showNotification(message, { type: notifyType });
     }
   }
   function refreshHomeworkPickerDirtyStatus() {
@@ -8296,6 +8379,9 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
     el.style.color = isError ? '#e5484d' : '';
     if (isError && message && typeof showNotification === 'function') {
       showNotification(message, { type: 'error' });
+    } else if (message && !isError && typeof showNotification === 'function') {
+      const notifyType = /^(Saving|Adding|Removing|Updating)\b/i.test(String(message)) ? 'info' : 'success';
+      showNotification(message, { type: notifyType });
     }
   }
   function newScheduleId() {

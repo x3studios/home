@@ -130,7 +130,7 @@
   var existingBootstrap = (window.__TS_MOBILE_BOOTSTRAP__ && typeof window.__TS_MOBILE_BOOTSTRAP__ === 'object')
     ? window.__TS_MOBILE_BOOTSTRAP__ : {};
   var metaVersion = readMetaVersion();
-  var BOOT_VERSION = str(existingBootstrap.version || metaVersion || '1.6.0');
+  var BOOT_VERSION = str(existingBootstrap.version || metaVersion || '1.6.1');
   var BOOT_BRAND = str(existingBootstrap.app_brand || 'TurboSparx') || 'TurboSparx';
   var BOOT_APP_NAME = str(existingBootstrap.app_name || ((existingBootstrap.version || metaVersion) ? (BOOT_BRAND + ' v' + BOOT_VERSION) : 'TurboSparx')) || 'TurboSparx';
   var BOOT_CHANGELOG_HISTORY = Array.isArray(existingBootstrap.changelog_history)

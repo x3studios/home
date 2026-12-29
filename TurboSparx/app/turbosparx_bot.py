@@ -94,7 +94,7 @@ from pricing import (
 from theme_data import SINGLE_THEME, THEME_MODAL_PALETTES, VALID_THEMES
 
 
-APP_VERSION = "1.6.0"
+APP_VERSION = "1.6.1"
 GEMINI_PROVIDER_ICON_SVG = """<svg role="img" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg" aria-label="Google Gemini">
   <title>Google Gemini</title>
   <defs>
@@ -265,6 +265,15 @@ def _apply_update_check_to_state(update_state, result):
 
 CHANGELOG_MARKER_NAME = "last_version.txt"
 CHANGELOG_NOTES = {
+    "1.6.1": [
+        "The Save homework picker button now stays in one place when clicked, with no jumping or shifting.",
+        "Every message that appears after a button click or action is now shown as a notification, including success and in-progress messages.",
+        "Notifications now stack upwards so several messages are readable at the same time instead of replacing each other.",
+        "The top bar now uses the app theme, sits above the content and blends with the rest of the app.",
+        "Kept the Settings icon static, the Storage & Reset footer clean, standalone Android and iOS apps with pairing, shake error notifications and support for Windows, macOS, ChromeOS and Linux.",
+        "Fixed bugs and glitches across Windows, macOS, ChromeOS, Linux, Android and iOS.",
+        "Updated the application and installer release metadata to v1.6.1.",
+    ],
     "1.6.0": [
         "Pairing with a phone or tablet over home Wi-Fi now lasts forever until you disconnect; paired devices are remembered across app restarts.",
         "Android and iOS can solve sessions paired to your PC, and the HUD has only one setting on mobile: a small compact HUD at the bottom of the screen that can be moved.",
