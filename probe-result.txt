@@ -1,7 +1,9 @@
 compile_exit=1
-packaging/ios/Sources/main.m:1:9: fatal error: 'Foundation/Foundation.h' file not found
-    1 | #import <Foundation/Foundation.h>
-      |         ^~~~~~~~~~~~~~~~~~~~~~~~~
+In file included from packaging/ios/Sources/main.m:1:
+In file included from /tmp/ios-sdks/iPhoneOS18.6.sdk/System/Library/Frameworks/Foundation.framework/Headers/Foundation.h:6:
+/tmp/ios-sdks/iPhoneOS18.6.sdk/System/Library/Frameworks/CoreFoundation.framework/Headers/CoreFoundation.h:19:10: fatal error: 'stdarg.h' file not found
+   19 | #include <stdarg.h>
+      |          ^~~~~~~~~~
 1 error generated.
 /tmp/app/TurboSparx: cannot open `/tmp/app/TurboSparx' (No such file or directory)
 ls: cannot access '/tmp/app/TurboSparx': No such file or directory
