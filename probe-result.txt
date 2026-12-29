@@ -20,7 +20,7 @@ ld: error: cannot open /tmp/ios-sdks/iPhoneOS18.6.sdk: Is a directory
 ld: error: cannot open Foundation: No such file or directory
 ld: error: cannot open UIKit: No such file or directory
 ld: error: cannot open WebKit: No such file or directory
-ld: error: /tmp/main-c439b5.o: unknown file type
+ld: error: /tmp/main-3ebca5.o: unknown file type
 ld: error: cannot open Foundation: No such file or directory
 ld: error: unable to find library -lobjc
 ld: error: unable to find library -lSystem
