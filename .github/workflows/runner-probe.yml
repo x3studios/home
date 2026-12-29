@@ -8,25 +8,54 @@ permissions:
   contents: write
 jobs:
   probe:
-    name: Probe ubuntu iOS tools
+    name: Probe Linux iOS build
     runs-on: ubuntu-latest
-    timeout-minutes: 8
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
-      - run: |
+      - name: Install linker
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq lld
+          which ld64.lld
+          ld64.lld --version || true
+      - name: Get iOS SDK
+        run: |
+          git clone --depth 1 --filter=blob:none --sparse https://github.com/theos/sdks.git /tmp/theos-sdks
+          cd /tmp/theos-sdks
+          git sparse-checkout set iPhoneOS15.6.sdk
+          du -sh iPhoneOS15.6.sdk
+          ls iPhoneOS15.6.sdk/usr/lib/libSystem.tbd iPhoneOS15.6.sdk/System/Library/Frameworks/UIKit.framework/UIKit.tbd
+      - name: Compile app
+        run: |
           set +e
-          {
-            uname -m
-            swiftc --version
-            clang --version | head -1
-            ld64.lld --version
-            lld --version | head -1
-            which ldid zsign cargo cmake
-            apt-cache policy ldid zsign | head -20
-            echo done
-          } > probe-result.txt 2>&1
+          SDK=/tmp/theos-sdks/iPhoneOS15.6.sdk
+          mkdir -p /tmp/app
+          swiftc -target arm64-apple-ios15.0 -sdk "$SDK" -module-name TurboSparx \
+            -framework Foundation -framework UIKit -framework WebKit \
+            -Xlinker -rpath -Xlinker /usr/lib/swift \
+            -o /tmp/app/TurboSparx packaging/ios/Sources/main.swift > /tmp/compile.log 2>&1
+          code=$?
+          echo "compile_exit=$code" > probe-result.txt
+          cat /tmp/compile.log >> probe-result.txt
+          file /tmp/app/TurboSparx >> probe-result.txt 2>&1
+          ls -lh /tmp/app/TurboSparx >> probe-result.txt 2>&1
+          ls -la /tmp/app > /tmp/applist.txt 2>&1
+      - name: Upload compile artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: probe-compile
+          path: |
+            probe-result.txt
+            /tmp/compile.log
+            /tmp/app/TurboSparx
+          if-no-files-found: warn
+      - name: Save result
+        if: always()
+        run: |
           git config user.name "github-actions"
           git config user.email "github-actions@users.noreply.github.com"
-          git add probe-result.txt
-          git commit -m "Probe result [skip ci]"
-          git push origin HEAD:main
+          git add probe-result.txt || true
+          git commit -m "Probe result [skip ci]" || true
+          git push origin HEAD:main || true
