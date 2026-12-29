@@ -5,20 +5,28 @@ on:
     paths:
       - ".github/workflows/runner-probe.yml"
 permissions:
-  contents: read
+  contents: write
 jobs:
   probe:
     name: Probe ubuntu iOS tools
     runs-on: ubuntu-latest
     timeout-minutes: 8
     steps:
+      - uses: actions/checkout@v7
       - run: |
           set +e
-          uname -m
-          swiftc --version
-          clang --version | head -1
-          ld64.lld --version
-          lld --version | head -1
-          which ldid zsign cargo cmake
-          apt-cache policy ldid zsign | head -20
-          echo done
+          {
+            uname -m
+            swiftc --version
+            clang --version | head -1
+            ld64.lld --version
+            lld --version | head -1
+            which ldid zsign cargo cmake
+            apt-cache policy ldid zsign | head -20
+            echo done
+          } > probe-result.txt 2>&1
+          git config user.name "github-actions"
+          git config user.email "github-actions@users.noreply.github.com"
+          git add probe-result.txt
+          git commit -m "Probe result [skip ci]"
+          git push origin HEAD:main
