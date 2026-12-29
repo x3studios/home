@@ -21,3 +21,10 @@ ld: error: unable to find library -lSystem
 clang: error: linker command failed with exit code 1 (use -v to see invocation)
 /tmp/app/TurboSparx: cannot open `/tmp/app/TurboSparx' (No such file or directory)
 ls: cannot access '/tmp/app/TurboSparx': No such file or directory
+ld64=/usr/bin/ld64.lld
+compile_exit=1
+ld64.lld: error: must specify -platform_version
+ld64.lld: error: missing or unsupported -arch arm64
+clang: error: linker command failed with exit code 1 (use -v to see invocation)
+/tmp/app/TurboSparx: cannot open `/tmp/app/TurboSparx' (No such file or directory)
+ls: cannot access '/tmp/app/TurboSparx': No such file or directory
