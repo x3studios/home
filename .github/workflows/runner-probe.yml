@@ -13,12 +13,15 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
-      - name: Install linker
+      - name: Install linker and Swift 6.1.2
         run: |
           sudo apt-get update -qq
           sudo apt-get install -y -qq lld
           which ld64.lld
-          ld64.lld --version || true
+          curl -fsSL -o /tmp/swift.tar.gz "https://download.swift.org/swift-6.1.2-release/ubuntu2404/swift-6.1.2-RELEASE/swift-6.1.2-RELEASE-ubuntu24.04.tar.gz"
+          mkdir -p /tmp/swift
+          tar -xzf /tmp/swift.tar.gz -C /tmp/swift --strip-components=1
+          /tmp/swift/usr/bin/swiftc --version
       - name: Get iOS SDK
         run: |
           git clone --depth 1 --filter=blob:none --sparse https://github.com/xybp888/iOS-SDKs.git /tmp/ios-sdks
@@ -29,8 +32,12 @@ jobs:
         run: |
           set +e
           SDK=/tmp/ios-sdks/iPhoneOS18.6.sdk
-          mkdir -p /tmp/app
-          swiftc -target arm64-apple-ios15.0 -sdk "$SDK" -resource-dir "$SDK/usr/lib/swift" -module-name TurboSparx \
+          mkdir -p /tmp/app /tmp/linkbin
+          ln -sf "$(which ld64.lld)" /tmp/linkbin/ld
+          ln -sf "$(which ld64.lld)" /tmp/linkbin/ld64.lld
+          PATH="/tmp/linkbin:/tmp/swift/usr/bin:$PATH" swiftc \
+            -target arm64-apple-ios15.0 -sdk "$SDK" -resource-dir "$SDK/usr/lib/swift" -module-name TurboSparx \
+            -Xcc -I"$SDK/usr/lib/swift/shims" \
             -framework Foundation -framework UIKit -framework WebKit \
             -Xlinker -rpath -Xlinker /usr/lib/swift \
             -o /tmp/app/TurboSparx packaging/ios/Sources/main.swift > /tmp/compile.log 2>&1
