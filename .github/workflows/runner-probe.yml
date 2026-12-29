@@ -30,7 +30,7 @@ jobs:
           set +e
           SDK=/tmp/ios-sdks/iPhoneOS18.6.sdk
           mkdir -p /tmp/app
-          swiftc -target arm64-apple-ios15.0 -sdk "$SDK" -module-name TurboSparx \
+          swiftc -target arm64-apple-ios15.0 -sdk "$SDK" -resource-dir "$SDK/usr/lib/swift" -module-name TurboSparx \
             -framework Foundation -framework UIKit -framework WebKit \
             -Xlinker -rpath -Xlinker /usr/lib/swift \
             -o /tmp/app/TurboSparx packaging/ios/Sources/main.swift > /tmp/compile.log 2>&1
