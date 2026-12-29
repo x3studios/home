@@ -2596,26 +2596,30 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
   html[data-theme] .sidebar {
     position:relative !important; top:auto !important;
     display:flex !important; flex-direction:row !important; align-items:center !important;
-    flex:0 0 auto !important; width:100% !important; height:62px !important; min-height:62px !important;
-    padding:0 22px !important; gap:16px !important;
+    flex:0 0 auto !important; width:100% !important; max-width:100vw !important;
+    height:46px !important; min-height:46px !important; box-sizing:border-box !important;
+    padding:0 14px !important; gap:8px !important;
     border-right:0 !important; border-bottom:1px solid #242424 !important;
-    background:#070707 !important; overflow:visible !important;
+    background:#070707 !important; overflow:hidden !important;
   }
-  html[data-theme] .sidebar-brand { padding:0 !important; gap:10px !important; flex:0 0 auto !important; }
+  html[data-theme] .sidebar-brand { padding:0 !important; gap:8px !important; flex:0 0 auto !important; }
   html[data-theme] .sidebar-brand .brand-sub { display:none !important; }
   html[data-theme] .brand-icon.icon-mask { background-color:#f5f5f5 !important; }
   html[data-theme] .sidebar-nav {
     display:flex !important; flex-direction:row !important; align-items:center !important;
-    flex-wrap:nowrap !important; gap:4px !important; margin-left:8px !important;
+    flex-wrap:nowrap !important; gap:2px !important; margin-left:4px !important;
+    flex:0 0 auto !important;
   }
   html[data-theme] .sidebar-nav .nav-btn,
   html[data-theme] .sidebar-settings {
-    width:auto !important; flex:0 0 auto !important; min-height:34px !important; padding:0 12px !important; gap:8px !important;
-    white-space:nowrap; box-shadow:none !important;
+    width:auto !important; flex:0 0 auto !important; min-height:28px !important; padding:0 8px !important; gap:6px !important;
+    font-size:12.5px !important; white-space:nowrap; box-shadow:none !important;
   }
+  html[data-theme] .sidebar-nav .nav-btn .nav-icon,
+  html[data-theme] .sidebar-nav .nav-btn .icon-mask { width:15px !important; height:15px !important; }
   html[data-theme] .sidebar-nav .nav-btn.active { box-shadow:inset 0 -2px 0 #f2f2f2 !important; }
   html[data-theme] .sidebar-settings.active { box-shadow:none !important; }
-  html[data-theme] .sidebar-spacer { display:block !important; flex:1 1 auto !important; height:1px; }
+  html[data-theme] .sidebar-spacer { display:block !important; flex:1 1 0 !important; min-width:0 !important; height:1px; }
   html[data-theme] .sidebar-settings { margin:0 !important; flex:0 0 auto !important; }
   /* The top bar uses the app surface and theme colours, stays above content and blends with the cards. */
   html[data-theme] .sidebar {
@@ -2639,11 +2643,14 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
     html[data-theme] .sidebar {
       position:sticky !important; top:0 !important; z-index:30 !important;
       flex-wrap:wrap !important; height:auto !important; min-height:0 !important;
-      padding:9px 14px !important; gap:6px 10px !important;
+      padding:7px 12px !important; gap:6px 8px !important; overflow:visible !important;
     }
     html[data-theme] .sidebar-nav {
       order:3 !important; flex:0 0 100% !important; width:100% !important;
       margin-left:0 !important; flex-wrap:wrap !important;
+    }
+    html[data-theme] .sidebar .update-header-notice {
+      flex:1 1 auto !important; max-width:none !important; line-height:24px !important;
     }
     html[data-theme] .sidebar-settings { margin-left:auto !important; }
     html[data-theme] .sidebar-brand-copy { display:block !important; }
@@ -2680,12 +2687,16 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
   .update-header-notice.is-current { color:var(--muted); }
   .update-header-notice[hidden] { display:none !important; }
   html[data-theme] .update-header-notice {
-    display:inline-flex !important; align-items:center !important; flex:0 0 auto !important;
-    order:0; margin:0 2px 0 8px !important; padding:6px 8px !important;
+    display:inline-flex !important; align-items:center !important; flex:0 1 auto !important;
+    min-width:0 !important; order:0; margin:0 0 0 4px !important; padding:0 6px !important;
     border:0 !important; border-radius:0 !important; background:transparent !important; box-shadow:none !important;
-    color:#f5c542 !important; font-family:var(--sans) !important; font-size:12.5px !important;
+    color:#f5c542 !important; font-family:var(--sans) !important; font-size:11.5px !important;
     font-weight:600 !important; line-height:1.2 !important; white-space:nowrap !important;
     text-align:right !important; cursor:pointer !important;
+  }
+  html[data-theme] .sidebar .update-header-notice {
+    display:block !important; overflow:hidden !important; text-overflow:ellipsis !important;
+    max-width:clamp(0px, calc(100vw - 760px), 330px) !important; line-height:28px !important;
   }
   html[data-theme] .update-header-notice:not([disabled]):hover { color:#ffe27a !important; text-decoration:underline !important; }
   html[data-theme] .update-header-notice:focus-visible { outline:2px solid #f5c542 !important; outline-offset:2px !important; }
