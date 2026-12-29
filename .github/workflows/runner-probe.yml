@@ -8,20 +8,17 @@ permissions:
   contents: write
 jobs:
   probe:
-    name: Probe Linux iOS build
+    name: Probe Linux iOS ObjC build
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v7
-      - name: Install linker and Swift 6.1.2
+      - name: Install linker
         run: |
           sudo apt-get update -qq
           sudo apt-get install -y -qq lld
           which ld64.lld
-          curl -fsSL -o /tmp/swift.tar.gz "https://download.swift.org/swift-6.1.2-release/ubuntu2404/swift-6.1.2-RELEASE/swift-6.1.2-RELEASE-ubuntu24.04.tar.gz"
-          mkdir -p /tmp/swift
-          tar -xzf /tmp/swift.tar.gz -C /tmp/swift --strip-components=1
-          /tmp/swift/usr/bin/swiftc --version
+          clang --version | head -1
       - name: Get iOS SDK
         run: |
           git clone --depth 1 --filter=blob:none --sparse https://github.com/xybp888/iOS-SDKs.git /tmp/ios-sdks
@@ -35,15 +32,13 @@ jobs:
           mkdir -p /tmp/app /tmp/linkbin
           ln -sf "$(which ld64.lld)" /tmp/linkbin/ld
           ln -sf "$(which ld64.lld)" /tmp/linkbin/ld64.lld
-          PATH="/tmp/linkbin:/tmp/swift/usr/bin:$PATH" swiftc \
-            -target arm64-apple-ios15.0 -sdk "$SDK" -resource-dir "$SDK/usr/lib/swift" -module-name TurboSparx \
-            -Xcc -I"$SDK/usr/lib/swift/shims" \
+          PATH="/tmp/linkbin:$PATH" clang \
+            -target arm64-apple-ios15.0 -isysroot "$SDK" -fobjc-arc -fblocks -O2 \
             -framework Foundation -framework UIKit -framework WebKit \
-            -Xlinker -rpath -Xlinker /usr/lib/swift \
-            -o /tmp/app/TurboSparx packaging/ios/Sources/main.swift > /tmp/compile.log 2>&1
+            -o /tmp/app/TurboSparx packaging/ios/Sources/main.m > /tmp/compile.log 2>&1
           code=$?
           echo "compile_exit=$code" > probe-result.txt
-          head -200 /tmp/compile.log >> probe-result.txt
+          head -120 /tmp/compile.log >> probe-result.txt
           file /tmp/app/TurboSparx >> probe-result.txt 2>&1
           ls -lh /tmp/app/TurboSparx >> probe-result.txt 2>&1
       - name: Upload compile artifacts
