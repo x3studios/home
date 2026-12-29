@@ -1,16 +1,203 @@
 compile_exit=1
-/tmp/ios-sdks/iPhoneOS18.6.sdk/usr/lib/swift/Swift.swiftmodule/arm64-apple-ios.swiftinterface:5:8: error: no such module 'SwiftShims'
-    3 | // swift-module-flags: -disable-objc-attr-requires-foundation-module -target arm64-apple-ios18.5 -enable-objc-interop -enable-library-evolution -module-link-name swiftCore -parse-stdlib -swift-version 5 -O -library-level api -enforce-exclusivity=unchecked -enable-experimental-concise-pound-file -target-min-inlining-version min -enable-experimental-feature NoncopyableGenerics2 -enable-experimental-feature SuppressedAssociatedTypes -enable-experimental-feature SE427NoInferenceOnExtension -enable-experimental-feature AllowUnsafeAttribute -enable-experimental-feature NonescapableTypes -enable-experimental-feature LifetimeDependence -enable-experimental-feature ExtensionImportVisiblity -enable-experimental-feature Macros -enable-experimental-feature FreestandingMacros -enable-experimental-feature Extern -enable-experimental-feature BitwiseCopyable -user-module-version 6.1.2.1.2 -module-name Swift
-    4 | // swift-module-flags-ignorable: -enable-lexical-lifetimes=false -enable-ossa-modules -interface-compiler-version 6.1.2
-    5 | import SwiftShims
-      |        `- error: no such module 'SwiftShims'
-    6 | @inlinable public func min<T>(_ x: T, _ y: T) -> T where T : Swift.Comparable {
-    7 |    
+/tmp/ios-sdks/iPhoneOS18.6.sdk/usr/include/copyfile.h:35:10: note: while building module 'DarwinFoundation' imported from /tmp/ios-sdks/iPhoneOS18.6.sdk/usr/include/copyfile.h:35:
+ 33 | 
+ 34 | /* private */
+ 35 | #include <sys/cdefs.h>
+    |          `- note: while building module 'DarwinFoundation' imported from /tmp/ios-sdks/iPhoneOS18.6.sdk/usr/include/copyfile.h:35:
+ 36 | #include <stdint.h>
+ 37 | 
 
-/tmp/ios-sdks/iPhoneOS18.6.sdk/usr/lib/swift/Swift.swiftmodule/arm64-apple-ios.swiftinterface:1:1: error: failed to build module 'Swift'; this SDK is not supported by the compiler (the SDK is built with 'Apple Swift version 6.1.2 effective-5.10 (swiftlang-6.1.2.1.2 clang-1700.0.13.5)', while this compiler is 'Swift version 6.4.3 (swift-6.4.3-RELEASE)'). Please select a toolchain which matches the SDK.
-    1 | // swift-interface-format-version: 1.0
-      | `- error: failed to build module 'Swift'; this SDK is not supported by the compiler (the SDK is built with 'Apple Swift version 6.1.2 effective-5.10 (swiftlang-6.1.2.1.2 clang-1700.0.13.5)', while this compiler is 'Swift version 6.4.3 (swift-6.4.3-RELEASE)'). Please select a toolchain which matches the SDK.
-    2 | // swift-compiler-version: Apple Swift version 6.1.2 effective-5.10 (swiftlang-6.1.2.1.2 clang-1700.0.13.5)
-    3 | // swift-module-flags: -disable-objc-attr-requires-foundation-module -target arm64-apple-ios18.5 -enable-objc-interop -enable-library-evolution -module-link-name swiftCore -parse-stdlib -swift-version 5 -O -library-level api -enforce-exclusivity=unchecked -enable-experimental-concise-pound-file -target-min-inlining-version min -enable-experimental-feature NoncopyableGenerics2 -enable-experimental-feature SuppressedAssociatedTypes -enable-experimental-feature SE427NoInferenceOnExtension -enable-experimental-feature AllowUnsafeAttribute -enable-experimental-feature NonescapableTypes -enable-experimental-feature LifetimeDependence -enable-experimental-feature ExtensionImportVisiblity -enable-experimental-feature Macros -enable-experimental-feature FreestandingMacros -enable-experimental-feature Extern -enable-experimental-feature BitwiseCopyable -user-module-version 6.1.2.1.2 -module-name Swift
+/tmp/ios-sdks/iPhoneOS18.6.sdk/usr/include/module.modulemap:45:1: note: in file included from /tmp/ios-sdks/iPhoneOS18.6.sdk/usr/include/module.modulemap:45:
+ 43 | // C Standard Library. When building with C++, these modules will also
+ 44 | // import the corresponding C++ library modules.
+ 45 | extern module assert_h "c_standard_library.modulemap"
+    | `- note: in file included from /tmp/ios-sdks/iPhoneOS18.6.sdk/usr/include/module.modulemap:45:
+ 46 | extern module complex_h "c_standard_library.modulemap"
+ 47 | extern module ctype_h "c_standard_library.modulemap"
+
+/tmp/ios-sdks/iPhoneOS18.6.sdk/usr/include/c_standard_library.modulemap:313:8: error: module '_stddef' requires feature 'found_incompatible_headers__check_search_paths'
+311 | // will instead include this header and create a cycle. This module is here
+312 | // to generate early errors if client search paths are set up incorrectly.
+313 | module _stddef [system] {
+    |        `- error: module '_stddef' requires feature 'found_incompatible_headers__check_search_paths'
+314 |   requires found_incompatible_headers__check_search_paths
+315 |   header "stddef.h"
+
+/tmp/ios-sdks/iPhoneOS18.6.sdk/usr/include/sys/_types/_ptrdiff_t.h:41:10: note: submodule of top-level module '_stddef' implicitly imported here
+39 | 
+40 | #define __need_ptrdiff_t
+41 | #include <stddef.h>
+   |          `- note: submodule of top-level module '_stddef' implicitly imported here
+42 | #undef __need_ptrdiff_t
+43 | 
+
+/tmp/ios-sdks/iPhoneOS18.6.sdk/usr/include/copyfile.h:35:10: note: while building module 'DarwinFoundation' imported from /tmp/ios-sdks/iPhoneOS18.6.sdk/usr/include/copyfile.h:35:
+ 33 | 
+ 34 | /* private */
+ 35 | #include <sys/cdefs.h>
+    |          `- note: while building module 'DarwinFoundation' imported from /tmp/ios-sdks/iPhoneOS18.6.sdk/usr/include/copyfile.h:35:
+ 36 | #include <stdint.h>
+ 37 | 
+
+/tmp/ios-sdks/iPhoneOS18.6.sdk/usr/include/module.modulemap:45:1: note: in file included from /tmp/ios-sdks/iPhoneOS18.6.sdk/usr/include/module.modulemap:45:
+ 43 | // C Standard Library. When building with C++, these modules will also
+ 44 | // import the corresponding C++ library modules.
+ 45 | extern module assert_h "c_standard_library.modulemap"
+    | `- note: in file included from /tmp/ios-sdks/iPhoneOS18.6.sdk/usr/include/module.modulemap:45:
+ 46 | extern module complex_h "c_standard_library.modulemap"
+ 47 | extern module ctype_h "c_standard_library.modulemap"
+
+/tmp/ios-sdks/iPhoneOS18.6.sdk/usr/include/c_standard_library.modulemap:313:8: error: module '_stddef' requires feature 'found_incompatible_headers__check_search_paths'
+311 | // will instead include this header and create a cycle. This module is here
+312 | // to generate early errors if client search paths are set up incorrectly.
+313 | module _stddef [system] {
+    |        `- error: module '_stddef' requires feature 'found_incompatible_headers__check_search_paths'
+314 |   requires found_incompatible_headers__check_search_paths
+315 |   header "stddef.h"
+
+/tmp/ios-sdks/iPhoneOS18.6.sdk/usr/include/sys/_types/_size_t.h:40:10: note: submodule of top-level module '_stddef' implicitly imported here
+38 | 
+39 | #define __need_size_t
+40 | #include <stddef.h>
+   |          `- note: submodule of top-level module '_stddef' implicitly imported here
+41 | #undef __need_size_t
+42 | 
+
+/tmp/ios-sdks/iPhoneOS18.6.sdk/usr/include/copyfile.h:35:10: note: while building module 'DarwinFoundation' imported from /tmp/ios-sdks/iPhoneOS18.6.sdk/usr/include/copyfile.h:35:
+ 33 | 
+ 34 | /* private */
+ 35 | #include <sys/cdefs.h>
+    |          `- note: while building module 'DarwinFoundation' imported from /tmp/ios-sdks/iPhoneOS18.6.sdk/usr/include/copyfile.h:35:
+ 36 | #include <stdint.h>
+ 37 | 
+
+<module-includes>:5:9: note: in file included from <module-includes>:5:
+ 3 | #import "sys/cdefs.h"
+ 4 | #import "sys/qos.h"
+ 5 | #import "machine/endian.h"
+   |         `- note: in file included from <module-includes>:5:
+ 6 | #import "arm/endian.h"
+ 7 | #import "sys/_endian.h"
+
+/tmp/ios-sdks/iPhoneOS18.6.sdk/usr/include/machine/endian.h:35:10: note: in file included from /tmp/ios-sdks/iPhoneOS18.6.sdk/usr/include/machine/endian.h:35:
+33 | 
+34 | #if   defined (__arm__) || defined (__arm64__)
+35 | #include "arm/endian.h"
+   |          `- note: in file included from /tmp/ios-sdks/iPhoneOS18.6.sdk/usr/include/machine/endian.h:35:
+36 | #else
+37 | #error architecture not supported
+
+/tmp/ios-sdks/iPhoneOS18.6.sdk/usr/include/arm/endian.h:61:10: note: in file included from /tmp/ios-sdks/iPhoneOS18.6.sdk/usr/include/arm/endian.h:61:
+59 | #if     defined(KERNEL) || (!defined(_POSIX_C_SOURCE) || defined(_DARWIN_C_SOURCE))
+60 | 
+61 | #include <sys/_endian.h>
+   |          `- note: in file included from /tmp/ios-sdks/iPhoneOS18.6.sdk/usr/include/arm/endian.h:61:
+62 | 
+63 | #endif /* defined(KERNEL) || (!defined(_POSIX_C_SOURCE) || defined(_DARWIN_C_SOURCE)) */
+
+/tmp/ios-sdks/iPhoneOS18.6.sdk/usr/include/sys/_endian.h:131:10: note: in file included from /tmp/ios-sdks/iPhoneOS18.6.sdk/usr/include/sys/_endian.h:131:
+129 | #else   /* __DARWIN_BYTE_ORDER == __DARWIN_LITTLE_ENDIAN */
+130 | 
+131 | #include <libkern/_OSByteOrder.h>
+    |          `- note: in file included from /tmp/ios-sdks/iPhoneOS18.6.sdk/usr/include/sys/_endian.h:131:
+132 | 
+133 | #define ntohs(x)        __DARWIN_OSSwapInt16(x)
+
+/tmp/ios-sdks/iPhoneOS18.6.sdk/usr/include/libkern/_OSByteOrder.h:32:10: note: in file included from /tmp/ios-sdks/iPhoneOS18.6.sdk/usr/include/libkern/_OSByteOrder.h:32:
+30 | #define _OS__OSBYTEORDER_H
+31 | 
+32 | #include <sys/_types.h>
+   |          `- note: in file included from /tmp/ios-sdks/iPhoneOS18.6.sdk/usr/include/libkern/_OSByteOrder.h:32:
+33 | 
+34 | /* Macros for swapping constant values in the preprocessing stage. */
+
+/tmp/ios-sdks/iPhoneOS18.6.sdk/usr/include/sys/_types.h:33:10: note: in file included from /tmp/ios-sdks/iPhoneOS18.6.sdk/usr/include/sys/_types.h:33:
+ 31 | 
+ 32 | #include <sys/cdefs.h>
+ 33 | #include <machine/_types.h>
+    |          `- note: in file included from /tmp/ios-sdks/iPhoneOS18.6.sdk/usr/include/sys/_types.h:33:
+ 34 | 
+ 35 | #if defined(__has_feature) && __has_feature(modules)
+
+/tmp/ios-sdks/iPhoneOS18.6.sdk/usr/include/machine/_types.h:32:10: note: in file included from /tmp/ios-sdks/iPhoneOS18.6.sdk/usr/include/machine/_types.h:32:
+30 | 
+31 | #if   defined (__arm__) || defined (__arm64__)
+32 | #include "arm/_types.h"
+   |          `- note: in file included from /tmp/ios-sdks/iPhoneOS18.6.sdk/usr/include/machine/_types.h:32:
+33 | #else
+34 | #error architecture not supported
+
+/tmp/ios-sdks/iPhoneOS18.6.sdk/usr/include/arm/_types.h:18:10: note: in file included from /tmp/ios-sdks/iPhoneOS18.6.sdk/usr/include/arm/_types.h:18:
+ 16 | #include <sys/_types/_ptrdiff_t.h>
+ 17 | #include <sys/_types/_size_t.h>
+ 18 | #include <sys/_types/_va_list.h>
+    |          `- note: in file included from /tmp/ios-sdks/iPhoneOS18.6.sdk/usr/include/arm/_types.h:18:
+ 19 | #include <sys/_types/_wchar_t.h>
+ 20 | #endif
+
+/tmp/ios-sdks/iPhoneOS18.6.sdk/usr/include/sys/_types/_va_list.h:40:10: error: 'stdarg.h' file not found
+38 | #if USE_CLANG_STDARG
+39 | #define __need_va_list
+40 | #include <stdarg.h>
+   |          `- error: 'stdarg.h' file not found
+41 | #undef __need_va_list
+42 | #else
+
+<module-includes>:1:9: note: in file included from <module-includes>:1:
+  1 | #import "copyfile.h"
+    |         `- note: in file included from <module-includes>:1:
+  2 | #import "err.h"
+  3 | #import "readpassphrase.h"
+
+/tmp/ios-sdks/iPhoneOS18.6.sdk/usr/include/copyfile.h:35:10: error: could not build module 'DarwinFoundation'
+ 33 | 
+ 34 | /* private */
+ 35 | #include <sys/cdefs.h>
+    |          `- error: could not build module 'DarwinFoundation'
+ 36 | #include <stdint.h>
+    |          `- note: while building module '_stdint' imported from /tmp/ios-sdks/iPhoneOS18.6.sdk/usr/include/copyfile.h:36:
+ 37 | 
+ 38 | __BEGIN_DECLS
+
+<module-includes>:1:9: note: in file included from <module-includes>:1:
+1 | #import "stdint.h"
+  |         `- note: in file included from <module-includes>:1:
+2 | 
+
+/tmp/ios-sdks/iPhoneOS18.6.sdk/usr/include/stdint.h:18:10: error: could not build module 'DarwinFoundation'
+ 16 | 
+ 17 | /* 7.18.1.1 Exact-width integer types */
+ 18 | #include <sys/_types/_int8_t.h>
+    |          `- error: could not build module 'DarwinFoundation'
+ 19 | #include <sys/_types/_int16_t.h>
+ 20 | #include <sys/_types/_int32_t.h>
+
+/tmp/ios-sdks/iPhoneOS18.6.sdk/usr/include/util.h:64:10: note: while building module 'sys_types' imported from /tmp/ios-sdks/iPhoneOS18.6.sdk/usr/include/util.h:64:
+ 62 | #include <sys/cdefs.h>
+ 63 | #include <sys/ttycom.h>
+ 64 | #include <sys/types.h>
+    |          `- note: while building module 'sys_types' imported from /tmp/ios-sdks/iPhoneOS18.6.sdk/usr/include/util.h:64:
+ 65 | #include <stdio.h>
+ 66 | #include <pwd.h>
+
+<module-includes>:1:9: note: in file included from <module-includes>:1:
+ 1 | #import "sys/types.h"
+   |         `- note: in file included from <module-includes>:1:
+ 2 | #import "sys/_types/_blkcnt_t.h"
+ 3 | #import "sys/_types/_blksize_t.h"
+
+/tmp/ios-sdks/iPhoneOS18.6.sdk/usr/include/sys/types.h:72:10: error: could not build module 'DarwinFoundation'
+ 70 | #define _SYS_TYPES_H_
+ 71 | 
+ 72 | #include <sys/appleapiopts.h>
+    |          `- error: could not build module 'DarwinFoundation'
+ 73 | 
+ 74 | #ifndef __ASSEMBLER__
+    :
+111 | #include <sys/_types/_blksize_t.h>
+112 | #include <sys/_types/_gid_t.h>
+113 | #include <sys/_types/_in_addr_t.h>
+    |          `- note: while building module 'netinet_in' imported from /tmp/ios-sdks/iPhoneOS18.6.sdk/usr/include/sys/types.h:113:
+114 | #include <sys/_types/_in_port_t.h>
 /tmp/app/TurboSparx: cannot open `/tmp/app/TurboSparx' (No such file or directory)
 ls: cannot access '/tmp/app/TurboSparx': No such file or directory
