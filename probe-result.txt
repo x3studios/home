@@ -1,0 +1,9 @@
+x86_64
+Swift version 6.4.3 (swift-6.4.3-RELEASE)
+Target: x86_64-unknown-linux-gnu
+Ubuntu clang version 21.1.8 (6ubuntu1)
+/home/runner/work/_temp/c917e058-3306-4133-b853-bb648791e21a.sh: line 6: ld64.lld: command not found
+/home/runner/work/_temp/c917e058-3306-4133-b853-bb648791e21a.sh: line 7: lld: command not found
+/home/runner/.cargo/bin/cargo
+/usr/local/bin/cmake
+done
