@@ -1,29 +1,7 @@
 compile_exit=1
-packaging/ios/Sources/main.m:68:31: warning: 'javaScriptEnabled' is deprecated: first deprecated in iOS 14.0 - Use WKWebpagePreferences.allowsContentJavaScript to disable content JavaScript on a per-navigation basis [-Wdeprecated-declarations]
-   68 |     configuration.preferences.javaScriptEnabled = YES;
-      |                               ^
-/tmp/ios-sdks/iPhoneOS18.6.sdk/System/Library/Frameworks/WebKit.framework/Headers/WKPreferences.h:110:28: note: 'javaScriptEnabled' has been explicitly marked deprecated here
-  110 | @property (nonatomic) BOOL javaScriptEnabled API_DEPRECATED("Use WKWebpagePreferences.allowsContentJavaScript to disable content JavaScript on a per-navigation basis", macos(10.10, 11.0), ios(8.0, 14.0));
-      |                            ^
-1 warning generated.
-ld: error: unknown argument '-dynamic', did you mean '-Bdynamic'
-ld: error: unknown argument '-arch'
-ld: error: unknown argument '-iphoneos_version_min'
-ld: error: unknown argument '-syslibroot'
-ld: error: unknown argument '-framework'
-ld: error: unknown argument '-framework'
-ld: error: unknown argument '-framework'
-ld: error: unknown argument '-framework'
-ld: error: cannot open arm64: No such file or directory
-ld: error: cannot open 15.0.0: No such file or directory
-ld: error: cannot open /tmp/ios-sdks/iPhoneOS18.6.sdk: Is a directory
-ld: error: cannot open Foundation: No such file or directory
-ld: error: cannot open UIKit: No such file or directory
-ld: error: cannot open WebKit: No such file or directory
-ld: error: /tmp/main-3ebca5.o: unknown file type
-ld: error: cannot open Foundation: No such file or directory
-ld: error: unable to find library -lobjc
-ld: error: unable to find library -lSystem
-clang: error: linker command failed with exit code 1 (use -v to see invocation)
+packaging/ios/Sources/main.m:1:9: fatal error: 'Foundation/Foundation.h' file not found
+    1 | #import <Foundation/Foundation.h>
+      |         ^~~~~~~~~~~~~~~~~~~~~~~~~
+1 error generated.
 /tmp/app/TurboSparx: cannot open `/tmp/app/TurboSparx' (No such file or directory)
 ls: cannot access '/tmp/app/TurboSparx': No such file or directory
