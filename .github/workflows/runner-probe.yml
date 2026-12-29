@@ -8,7 +8,7 @@ permissions:
   contents: write
 jobs:
   probe:
-    name: Probe Linux iOS ObjC build 7
+    name: Probe full Linux iOS IPA build
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -17,49 +17,23 @@ jobs:
         run: |
           sudo apt-get update -qq
           sudo apt-get install -y -qq lld
-          which ld64.lld
-          clang --version | head -1
-      - name: Get iOS SDK
-        run: |
-          git clone --depth 1 --filter=blob:none --sparse https://github.com/xybp888/iOS-SDKs.git /tmp/ios-sdks
-          cd /tmp/ios-sdks
-          git sparse-checkout set iPhoneOS18.6.sdk
-          du -sh iPhoneOS18.6.sdk
-      - name: Compile app
+      - name: Build IPA
         run: |
           set +e
-          SDK=/tmp/ios-sdks/iPhoneOS18.6.sdk
-          mkdir -p /tmp/app /tmp/linkbin
-          ln -sf "$(which ld64.lld)" /tmp/linkbin/ld
-          ln -sf "$(which ld64.lld)" /tmp/linkbin/ld64.lld
-          RES="$(clang -print-resource-dir)"
-          LLD64="$(which ld64.lld)"
-          echo "ld64=$LLD64" >> probe-result.txt
-          "$LLD64" --version >> probe-result.txt 2>&1
-          clang -c \
-            -target arm64-apple-ios15.0 -isysroot "$SDK" -nostdinc -isystem "$SDK/usr/include" -isystem "$RES/include" \
-            -F "$SDK/System/Library/Frameworks" \
-            -fno-modules -fno-implicit-modules -fno-implicit-module-maps -fobjc-arc -fblocks -O2 -w \
-            -o /tmp/app/main.o packaging/ios/Sources/main.m > /tmp/compile.log 2>&1
+          bash scripts/build_ios_ipa.sh v1.6.0 /tmp/TurboSparx-v1.6.0-07-ios.ipa > /tmp/build.log 2>&1
           code=$?
-          echo "compile_exit=$code" >> probe-result.txt
-          "$LLD64" -arch arm64 -platform_version ios 15.0 15.0 -syslibroot "$SDK" -L "$SDK/usr/lib" \
-            -F "$SDK/System/Library/Frameworks" -framework Foundation -framework UIKit -framework WebKit \
-            -lobjc -lSystem -o /tmp/app/TurboSparx /tmp/app/main.o >> /tmp/compile.log 2>&1
-          code=$?
-          echo "link_exit=$code" >> probe-result.txt
-          tail -120 /tmp/compile.log >> probe-result.txt
-          file /tmp/app/TurboSparx >> probe-result.txt 2>&1
-          ls -lh /tmp/app/TurboSparx >> probe-result.txt 2>&1
-      - name: Upload compile artifacts
+          echo "build_exit=$code" > probe-result.txt
+          tail -80 /tmp/build.log >> probe-result.txt
+          ls -lh /tmp/TurboSparx-v1.6.0-07-ios.ipa >> probe-result.txt 2>&1
+          unzip -l /tmp/TurboSparx-v1.6.0-07-ios.ipa >> probe-result.txt 2>&1
+      - name: Upload IPA
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: probe-compile
+          name: probe-ipa
           path: |
             probe-result.txt
-            /tmp/compile.log
-            /tmp/app/TurboSparx
+            /tmp/TurboSparx-v1.6.0-07-ios.ipa
           if-no-files-found: warn
       - name: Save result
         if: always()
