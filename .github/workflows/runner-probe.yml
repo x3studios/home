@@ -8,7 +8,7 @@ permissions:
   contents: write
 jobs:
   probe:
-    name: Probe Linux iOS ObjC build 5
+    name: Probe Linux iOS ObjC build 6
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -33,14 +33,16 @@ jobs:
           ln -sf "$(which ld64.lld)" /tmp/linkbin/ld
           ln -sf "$(which ld64.lld)" /tmp/linkbin/ld64.lld
           RES="$(clang -print-resource-dir)"
-          PATH="/tmp/linkbin:$PATH" clang \
+          LLD64="$(which ld64.lld)"
+          echo "ld64=$LLD64" >> probe-result.txt
+          clang --ld-path="$LLD64" \
             -target arm64-apple-ios15.0 -isysroot "$SDK" -nostdinc -isystem "$SDK/usr/include" -isystem "$RES/include" \
             -F "$SDK/System/Library/Frameworks" \
             -fno-modules -fno-implicit-modules -fno-implicit-module-maps -fobjc-arc -fblocks -O2 -w \
             -framework Foundation -framework UIKit -framework WebKit \
             -o /tmp/app/TurboSparx packaging/ios/Sources/main.m > /tmp/compile.log 2>&1
           code=$?
-          echo "compile_exit=$code" > probe-result.txt
+          echo "compile_exit=$code" >> probe-result.txt
           tail -120 /tmp/compile.log >> probe-result.txt
           file /tmp/app/TurboSparx >> probe-result.txt 2>&1
           ls -lh /tmp/app/TurboSparx >> probe-result.txt 2>&1
