@@ -8,7 +8,7 @@ permissions:
   contents: write
 jobs:
   probe:
-    name: Probe Linux iOS ObjC build 2
+    name: Probe Linux iOS ObjC build 3
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -34,6 +34,7 @@ jobs:
           ln -sf "$(which ld64.lld)" /tmp/linkbin/ld64.lld
           PATH="/tmp/linkbin:$PATH" clang \
             -target arm64-apple-ios15.0 -isysroot "$SDK" -nostdinc -isystem "$SDK/usr/include" \
+            -F "$SDK/System/Library/Frameworks" \
             -fno-modules -fno-implicit-modules -fno-implicit-module-maps -fobjc-arc -fblocks -O2 \
             -framework Foundation -framework UIKit -framework WebKit \
             -o /tmp/app/TurboSparx packaging/ios/Sources/main.m > /tmp/compile.log 2>&1
