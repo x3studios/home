@@ -1,123 +1,23 @@
 compile_exit=1
-In file included from packaging/ios/Sources/main.m:2:
-In file included from /tmp/ios-sdks/iPhoneOS18.6.sdk/System/Library/Frameworks/UIKit.framework/Headers/UIKit.h:9:
-In file included from /tmp/ios-sdks/iPhoneOS18.6.sdk/System/Library/Frameworks/UIKit.framework/Headers/UIKitCore.h:13:
-In file included from /tmp/ios-sdks/iPhoneOS18.6.sdk/System/Library/Frameworks/UIKit.framework/Headers/UIColor.h:13:
-In file included from /tmp/ios-sdks/iPhoneOS18.6.sdk/System/Library/Frameworks/CoreImage.framework/Headers/CoreImage.h:13:
-In file included from /tmp/ios-sdks/iPhoneOS18.6.sdk/System/Library/Frameworks/CoreImage.framework/Headers/CIImage.h:15:
-In file included from /tmp/ios-sdks/iPhoneOS18.6.sdk/System/Library/Frameworks/CoreVideo.framework/Headers/CoreVideo.h:29:
-In file included from /tmp/ios-sdks/iPhoneOS18.6.sdk/System/Library/Frameworks/CoreVideo.framework/Headers/CVPixelBuffer.h:23:
-/tmp/ios-sdks/iPhoneOS18.6.sdk/System/Library/Frameworks/CoreVideo.framework/Headers/CVImageBuffer.h:130:17: warning: pointer is missing a nullability type specifier (_Nonnull, _Nullable, or _Null_unspecified) [-Wnullability-completeness]
-  130 | CV_EXPORT const CFStringRef kCVImageBufferPostDecodeProcessingSequenceMetadataKey API_AVAILABLE(macos(15.0)) API_UNAVAILABLE(ios, watchos, tvos, visionos);     // CFDictionary
-      |                 ^
-/tmp/ios-sdks/iPhoneOS18.6.sdk/System/Library/Frameworks/CoreVideo.framework/Headers/CVImageBuffer.h:130:17: note: insert '_Nullable' if the pointer may be null
-  130 | CV_EXPORT const CFStringRef kCVImageBufferPostDecodeProcessingSequenceMetadataKey API_AVAILABLE(macos(15.0)) API_UNAVAILABLE(ios, watchos, tvos, visionos);     // CFDictionary
-      |                 ^
-      |                             _Nullable
-/tmp/ios-sdks/iPhoneOS18.6.sdk/System/Library/Frameworks/CoreVideo.framework/Headers/CVImageBuffer.h:130:17: note: insert '_Nonnull' if the pointer should never be null
-  130 | CV_EXPORT const CFStringRef kCVImageBufferPostDecodeProcessingSequenceMetadataKey API_AVAILABLE(macos(15.0)) API_UNAVAILABLE(ios, watchos, tvos, visionos);     // CFDictionary
-      |                 ^
-      |                             _Nonnull
-/tmp/ios-sdks/iPhoneOS18.6.sdk/System/Library/Frameworks/CoreVideo.framework/Headers/CVImageBuffer.h:131:17: warning: pointer is missing a nullability type specifier (_Nonnull, _Nullable, or _Null_unspecified) [-Wnullability-completeness]
-  131 | CV_EXPORT const CFStringRef kCVImageBufferPostDecodeProcessingFrameMetadataKey API_AVAILABLE(macos(15.0)) API_UNAVAILABLE(ios, watchos, tvos, visionos);        // CFDictionary
-      |                 ^
-/tmp/ios-sdks/iPhoneOS18.6.sdk/System/Library/Frameworks/CoreVideo.framework/Headers/CVImageBuffer.h:131:17: note: insert '_Nullable' if the pointer may be null
-  131 | CV_EXPORT const CFStringRef kCVImageBufferPostDecodeProcessingFrameMetadataKey API_AVAILABLE(macos(15.0)) API_UNAVAILABLE(ios, watchos, tvos, visionos);        // CFDictionary
-      |                 ^
-      |                             _Nullable
-/tmp/ios-sdks/iPhoneOS18.6.sdk/System/Library/Frameworks/CoreVideo.framework/Headers/CVImageBuffer.h:131:17: note: insert '_Nonnull' if the pointer should never be null
-  131 | CV_EXPORT const CFStringRef kCVImageBufferPostDecodeProcessingFrameMetadataKey API_AVAILABLE(macos(15.0)) API_UNAVAILABLE(ios, watchos, tvos, visionos);        // CFDictionary
-      |                 ^
-      |                             _Nonnull
-In file included from packaging/ios/Sources/main.m:2:
-In file included from /tmp/ios-sdks/iPhoneOS18.6.sdk/System/Library/Frameworks/UIKit.framework/Headers/UIKit.h:9:
-In file included from /tmp/ios-sdks/iPhoneOS18.6.sdk/System/Library/Frameworks/UIKit.framework/Headers/UIKitCore.h:34:
-In file included from /tmp/ios-sdks/iPhoneOS18.6.sdk/System/Library/Frameworks/UIKit.framework/Headers/UIAccessibility.h:15:
-In file included from /tmp/ios-sdks/iPhoneOS18.6.sdk/System/Library/Frameworks/UIKit.framework/Headers/UIAccessibilityAdditions.h:11:
-In file included from /tmp/ios-sdks/iPhoneOS18.6.sdk/System/Library/Frameworks/UIKit.framework/Headers/UIPickerView.h:11:
-In file included from /tmp/ios-sdks/iPhoneOS18.6.sdk/System/Library/Frameworks/UIKit.framework/Headers/UIView.h:18:
-/tmp/ios-sdks/iPhoneOS18.6.sdk/System/Library/Frameworks/UIKit.framework/Headers/UIFocus.h:126:33: warning: 'UIFocusItemDeferralMode' is only available on iOS 18.0 or newer [-Wunguarded-availability-new]
-  126 | @property (nonatomic, readonly) UIFocusItemDeferralMode focusItemDeferralMode;
-      |                                 ^
-/tmp/ios-sdks/iPhoneOS18.6.sdk/System/Library/Frameworks/UIKit.framework/Headers/UIFocus.h:29:28: note: 'UIFocusItemDeferralMode' has been marked as being introduced in iOS 18.0 here, but the deployment target is iOS 15.0.0
-   29 | typedef NS_ENUM(NSInteger, UIFocusItemDeferralMode) {
-      |                            ^
-/tmp/ios-sdks/iPhoneOS18.6.sdk/System/Library/Frameworks/UIKit.framework/Headers/UIFocus.h:102:11: note: annotate 'UIFocusItem' with an availability attribute to silence this warning
-  102 | @protocol UIFocusItem <UIFocusEnvironment>
-      |           ^
-In file included from packaging/ios/Sources/main.m:2:
-In file included from /tmp/ios-sdks/iPhoneOS18.6.sdk/System/Library/Frameworks/UIKit.framework/Headers/UIKit.h:9:
-In file included from /tmp/ios-sdks/iPhoneOS18.6.sdk/System/Library/Frameworks/UIKit.framework/Headers/UIKitCore.h:34:
-In file included from /tmp/ios-sdks/iPhoneOS18.6.sdk/System/Library/Frameworks/UIKit.framework/Headers/UIAccessibility.h:19:
-In file included from /tmp/ios-sdks/iPhoneOS18.6.sdk/System/Library/Frameworks/UIKit.framework/Headers/UIAccessibilityCustomRotor.h:10:
-/tmp/ios-sdks/iPhoneOS18.6.sdk/System/Library/Frameworks/UIKit.framework/Headers/UITextInput.h:264:59: warning: availability does not match previous declaration [-Wavailability]
-  264 | - (void)insertAttributedText:(NSAttributedString *)string API_AVAILABLE(ios(12.0), tvos(12.0), watchos(5.0), macos(10.14), visionos(1.0)) API_UNAVAILABLE(watchos);
-      |                                                           ^
-/tmp/ios-sdks/iPhoneOS18.6.sdk/usr/include/os/availability.h:104:272: note: expanded from macro 'API_AVAILABLE'
-  104 |     #define API_AVAILABLE(...) __API_AVAILABLE_GET_MACRO_93585900(__VA_ARGS__,__API_AVAILABLE15,__API_AVAILABLE14,__API_AVAILABLE13,__API_AVAILABLE12,__API_AVAILABLE11,__API_AVAILABLE10,__API_AVAILABLE9,__API_AVAILABLE8,__API_AVAILABLE7,__API_AVAILABLE6,__API_AVAILABLE5,__API_AVAILABLE4,__API_AVAILABLE3,__API_AVAILABLE2,__API_AVAILABLE1,__API_AVAILABLE0,0)(__VA_ARGS__)
-      |                                                                                                                                                                                                                                                                                ^
-/tmp/ios-sdks/iPhoneOS18.6.sdk/System/Library/Frameworks/UIKit.framework/Headers/UITextInput.h:264:139: note: previous attribute is here
-  264 | - (void)insertAttributedText:(NSAttributedString *)string API_AVAILABLE(ios(12.0), tvos(12.0), watchos(5.0), macos(10.14), visionos(1.0)) API_UNAVAILABLE(watchos);
-      |                                                                                                                                           ^
-/tmp/ios-sdks/iPhoneOS18.6.sdk/usr/include/os/availability.h:172:374: note: expanded from macro 'API_UNAVAILABLE'
-  172 |     #define API_UNAVAILABLE(...) __API_UNAVAILABLE_GET_MACRO_93585900(__VA_ARGS__,__API_UNAVAILABLE15,__API_UNAVAILABLE14,__API_UNAVAILABLE13,__API_UNAVAILABLE12,__API_UNAVAILABLE11,__API_UNAVAILABLE10,__API_UNAVAILABLE9,__API_UNAVAILABLE8,__API_UNAVAILABLE7,__API_UNAVAILABLE6,__API_UNAVAILABLE5,__API_UNAVAILABLE4,__API_UNAVAILABLE3,__API_UNAVAILABLE2,__API_UNAVAILABLE1,__API_UNAVAILABLE0,0)(__VA_ARGS__)
-      |                                                                                                                                                                                                                                                                                                                                                                                      ^
-In file included from packaging/ios/Sources/main.m:2:
-In file included from /tmp/ios-sdks/iPhoneOS18.6.sdk/System/Library/Frameworks/UIKit.framework/Headers/UIKit.h:9:
-In file included from /tmp/ios-sdks/iPhoneOS18.6.sdk/System/Library/Frameworks/UIKit.framework/Headers/UIKitCore.h:35:
-In file included from /tmp/ios-sdks/iPhoneOS18.6.sdk/System/Library/Frameworks/UIKit.framework/Headers/UIAccessibilityContentSizeCategoryImageAdjusting.h:11:
-/tmp/ios-sdks/iPhoneOS18.6.sdk/System/Library/Frameworks/UIKit.framework/Headers/UIImageView.h:50:42: warning: 'UIImageDynamicRange' is only available on iOS 17.0 or newer [-Wunguarded-availability-new]
-   50 | @property (nonatomic, readwrite, assign) UIImageDynamicRange preferredImageDynamicRange;
-      |                                          ^
-/tmp/ios-sdks/iPhoneOS18.6.sdk/System/Library/Frameworks/UIKit.framework/Headers/UIInterface.h:91:28: note: 'UIImageDynamicRange' has been marked as being introduced in iOS 17.0 here, but the deployment target is iOS 15.0.0
-   91 | typedef NS_ENUM(NSInteger, UIImageDynamicRange) {
-      |                            ^
-/tmp/ios-sdks/iPhoneOS18.6.sdk/System/Library/Frameworks/UIKit.framework/Headers/UIImageView.h:21:12: note: annotate 'UIImageView' with an availability attribute to silence this warning
-   21 | @interface UIImageView : UIView 
-      |            ^
-/tmp/ios-sdks/iPhoneOS18.6.sdk/System/Library/Frameworks/UIKit.framework/Headers/UIImageView.h:52:42: warning: 'UIImageDynamicRange' is only available on iOS 17.0 or newer [-Wunguarded-availability-new]
-   52 | @property (nonatomic, readonly , assign) UIImageDynamicRange imageDynamicRange;
-      |                                          ^
-/tmp/ios-sdks/iPhoneOS18.6.sdk/System/Library/Frameworks/UIKit.framework/Headers/UIInterface.h:91:28: note: 'UIImageDynamicRange' has been marked as being introduced in iOS 17.0 here, but the deployment target is iOS 15.0.0
-   91 | typedef NS_ENUM(NSInteger, UIImageDynamicRange) {
-      |                            ^
-/tmp/ios-sdks/iPhoneOS18.6.sdk/System/Library/Frameworks/UIKit.framework/Headers/UIImageView.h:21:12: note: annotate 'UIImageView' with an availability attribute to silence this warning
-   21 | @interface UIImageView : UIView 
-      |            ^
-In file included from packaging/ios/Sources/main.m:2:
-In file included from /tmp/ios-sdks/iPhoneOS18.6.sdk/System/Library/Frameworks/UIKit.framework/Headers/UIKit.h:9:
-In file included from /tmp/ios-sdks/iPhoneOS18.6.sdk/System/Library/Frameworks/UIKit.framework/Headers/UIKitCore.h:131:
-/tmp/ios-sdks/iPhoneOS18.6.sdk/System/Library/Frameworks/UIKit.framework/Headers/UINavigationBar.h:161:4: warning: 'UINavigationBarNSToolbarSection' is only available on iOS 16.0 or newer [-Wunguarded-availability-new]
-  161 | - (UINavigationBarNSToolbarSection)navigationBarNSToolbarSection:(UINavigationBar *)navigationBar API_UNAVAILABLE(watchos);
-      |    ^
-/tmp/ios-sdks/iPhoneOS18.6.sdk/System/Library/Frameworks/UIKit.framework/Headers/UINavigationBar.h:24:28: note: 'UINavigationBarNSToolbarSection' has been marked as being introduced in iOS 16.0 here, but the deployment target is iOS 15.0.0
-   24 | typedef NS_ENUM(NSInteger, UINavigationBarNSToolbarSection) {
-      |                            ^
-/tmp/ios-sdks/iPhoneOS18.6.sdk/System/Library/Frameworks/UIKit.framework/Headers/UINavigationBar.h:161:1: note: annotate 'navigationBarNSToolbarSection:' with an availability attribute to silence this warning
-  161 | - (UINavigationBarNSToolbarSection)navigationBarNSToolbarSection:(UINavigationBar *)navigationBar API_UNAVAILABLE(watchos);
-      | ^
-In file included from packaging/ios/Sources/main.m:2:
-In file included from /tmp/ios-sdks/iPhoneOS18.6.sdk/System/Library/Frameworks/UIKit.framework/Headers/UIKit.h:9:
-In file included from /tmp/ios-sdks/iPhoneOS18.6.sdk/System/Library/Frameworks/UIKit.framework/Headers/UIKitCore.h:185:
-/tmp/ios-sdks/iPhoneOS18.6.sdk/System/Library/Frameworks/UIKit.framework/Headers/UITextCursorDropPositionAnimator.h:21:58: warning: pointer is missing a nullability type specifier (_Nonnull, _Nullable, or _Null_unspecified) [-Wnullability-completeness]
-   21 | @property (nonatomic, readonly) UIView<UITextCursorView> *cursorView;
-      |                                                          ^
-/tmp/ios-sdks/iPhoneOS18.6.sdk/System/Library/Frameworks/UIKit.framework/Headers/UITextCursorDropPositionAnimator.h:21:58: note: insert '_Nullable' if the pointer may be null
-   21 | @property (nonatomic, readonly) UIView<UITextCursorView> *cursorView;
-      |                                                          ^
-      |                                                            _Nullable 
-/tmp/ios-sdks/iPhoneOS18.6.sdk/System/Library/Frameworks/UIKit.framework/Headers/UITextCursorDropPositionAnimator.h:21:58: note: insert '_Nonnull' if the pointer should never be null
-   21 | @property (nonatomic, readonly) UIView<UITextCursorView> *cursorView;
-      |                                                          ^
-      |                                                            _Nonnull 
-/tmp/ios-sdks/iPhoneOS18.6.sdk/System/Library/Frameworks/UIKit.framework/Headers/UITextCursorDropPositionAnimator.h:38:4: warning: pointer is missing a nullability type specifier (_Nonnull, _Nullable, or _Null_unspecified) [-Wnullability-completeness]
-   38 | - (instancetype)init NS_UNAVAILABLE;
-      |    ^
-/tmp/ios-sdks/iPhoneOS18.6.sdk/System/Library/Frameworks/UIKit.framework/Headers/UITextCursorDropPositionAnimator.h:38:4: note: insert '_Nullable' if the pointer may be null
-   38 | - (instancetype)init NS_UNAVAILABLE;
-      |    ^           
-      |                 _Nullable 
-/tmp/ios-sdks/iPhoneOS18.6.sdk/System/Library/Frameworks/UIKit.framework/Headers/UITextCursorDropPositionAnimator.h:38:4: note: insert '_Nonnull' if the pointer should never be null
-   38 | - (instancetype)init NS_UNAVAILABLE;
+ld: error: unknown argument '-dynamic', did you mean '-Bdynamic'
+ld: error: unknown argument '-arch'
+ld: error: unknown argument '-iphoneos_version_min'
+ld: error: unknown argument '-syslibroot'
+ld: error: unknown argument '-framework'
+ld: error: unknown argument '-framework'
+ld: error: unknown argument '-framework'
+ld: error: unknown argument '-framework'
+ld: error: unknown argument '-F/tmp/ios-sdks/iPhoneOS18.6.sdk/System/Library/Frameworks'
+ld: error: cannot open arm64: No such file or directory
+ld: error: cannot open 15.0.0: No such file or directory
+ld: error: cannot open /tmp/ios-sdks/iPhoneOS18.6.sdk: Is a directory
+ld: error: cannot open Foundation: No such file or directory
+ld: error: cannot open UIKit: No such file or directory
+ld: error: cannot open WebKit: No such file or directory
+ld: error: /tmp/main-0a7d84.o: unknown file type
+ld: error: cannot open Foundation: No such file or directory
+ld: error: unable to find library -lobjc
+ld: error: unable to find library -lSystem
+clang: error: linker command failed with exit code 1 (use -v to see invocation)
 /tmp/app/TurboSparx: cannot open `/tmp/app/TurboSparx' (No such file or directory)
 ls: cannot access '/tmp/app/TurboSparx': No such file or directory
