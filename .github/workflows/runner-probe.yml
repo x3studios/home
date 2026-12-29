@@ -8,7 +8,7 @@ permissions:
   contents: write
 jobs:
   probe:
-    name: Probe Linux iOS ObjC build 4
+    name: Probe Linux iOS ObjC build 5
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -36,12 +36,12 @@ jobs:
           PATH="/tmp/linkbin:$PATH" clang \
             -target arm64-apple-ios15.0 -isysroot "$SDK" -nostdinc -isystem "$SDK/usr/include" -isystem "$RES/include" \
             -F "$SDK/System/Library/Frameworks" \
-            -fno-modules -fno-implicit-modules -fno-implicit-module-maps -fobjc-arc -fblocks -O2 \
+            -fno-modules -fno-implicit-modules -fno-implicit-module-maps -fobjc-arc -fblocks -O2 -w \
             -framework Foundation -framework UIKit -framework WebKit \
             -o /tmp/app/TurboSparx packaging/ios/Sources/main.m > /tmp/compile.log 2>&1
           code=$?
           echo "compile_exit=$code" > probe-result.txt
-          head -120 /tmp/compile.log >> probe-result.txt
+          tail -120 /tmp/compile.log >> probe-result.txt
           file /tmp/app/TurboSparx >> probe-result.txt 2>&1
           ls -lh /tmp/app/TurboSparx >> probe-result.txt 2>&1
       - name: Upload compile artifacts
