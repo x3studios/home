@@ -1,0 +1,37 @@
+name: Runner probe
+on:
+  push:
+    branches: ["main"]
+    paths:
+      - ".github/workflows/runner-probe.yml"
+permissions:
+  contents: read
+jobs:
+  probe:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - label: macos-13
+            arch: intel
+          - label: macos-14
+            arch: arm64
+          - label: macos-15
+            arch: arm64
+          - label: macos-15-intel
+            arch: intel
+          - label: macos-26
+            arch: arm64
+          - label: macos-26-intel
+            arch: intel
+          - label: macos-latest
+            arch: auto
+    name: Probe ${{ matrix.label }}
+    runs-on: ${{ matrix.label }}
+    timeout-minutes: 6
+    steps:
+      - run: |
+          uname -m
+          xcode-select -p
+          xcrun --sdk iphoneos --show-sdk-path
+          xcrun swiftc --version
