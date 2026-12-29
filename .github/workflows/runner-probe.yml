@@ -33,7 +33,7 @@ jobs:
           ln -sf "$(which ld64.lld)" /tmp/linkbin/ld
           ln -sf "$(which ld64.lld)" /tmp/linkbin/ld64.lld
           PATH="/tmp/linkbin:$PATH" clang \
-            -target arm64-apple-ios15.0 -isysroot "$SDK" -fobjc-arc -fblocks -O2 \
+            -target arm64-apple-ios15.0 -isysroot "$SDK" -fno-modules -fobjc-arc -fblocks -O2 \
             -framework Foundation -framework UIKit -framework WebKit \
             -o /tmp/app/TurboSparx packaging/ios/Sources/main.m > /tmp/compile.log 2>&1
           code=$?
