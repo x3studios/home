@@ -1,0 +1,32 @@
+name: iOS IPA runner probe
+
+on:
+  push:
+    branches: ["ios-build"]
+
+permissions:
+  contents: read
+
+jobs:
+  ios:
+    name: Build iOS IPA (${{ matrix.label }})
+    strategy:
+      fail-fast: false
+      max-parallel: 6
+      matrix:
+        label: [macos-26-intel, macos-26, macos-15, macos-15-intel, macos-14, macos-13]
+    runs-on: ${{ matrix.label }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: v1.5.6
+      - name: Build the standalone iOS IPA
+        run: |
+          bash scripts/build_ios_ipa.sh v1.5.6 dist/TurboSparx-v1.5.6-07-ios.ipa
+          ls -la dist
+      - name: Upload iOS IPA
+        uses: actions/upload-artifact@v4
+        with:
+          name: ios-${{ matrix.label }}
+          path: dist/TurboSparx-v1.5.6-07-ios.ipa
+          if-no-files-found: error
