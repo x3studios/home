@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Build the standalone TurboSparx iOS IPA for iPhone and iPad.
 #
-# On macOS it compiles packaging/ios/Sources/main.swift with Xcode command
+# On macOS it compiles packaging/ios/Sources/main.m with Xcode command
 # line tools. On Linux it cross-compiles packaging/ios/Sources/main.m with
 # clang and ld64.lld against an open iPhoneOS SDK, then ad-hoc signs the IPA
 # with zsign. The Linux path keeps releases fast when macOS runners are busy.
@@ -59,14 +59,13 @@ build_with_xcode() {
   cp "$REPO_ROOT/TurboSparx/image.png" "$APP/AppIcon.png"
 
   echo "Compiling TurboSparx for iOS (arm64)..."
-  xcrun --sdk iphoneos swiftc \
+  xcrun --sdk iphoneos clang \
     -target arm64-apple-ios15.0 \
-    -sdk "$SDK_PATH" \
-    -module-name TurboSparx \
+    -isysroot "$SDK_PATH" \
+    -fobjc-arc -fblocks \
     -framework Foundation -framework UIKit -framework WebKit \
-    -Xlinker -rpath -Xlinker /usr/lib/swift \
     -o "$APP/TurboSparx" \
-    "$REPO_ROOT/packaging/ios/Sources/main.swift"
+    "$REPO_ROOT/packaging/ios/Sources/main.m"
 
   echo "Signing app ad-hoc for sideloading..."
   codesign --force --sign - --timestamp=none "$APP"

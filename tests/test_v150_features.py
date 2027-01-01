@@ -19,7 +19,7 @@ def _read(relative: str) -> str:
 
 def test_v150_release_metadata_changelog_and_logo_assets():
     text = _read("TurboSparx/app/turbosparx_bot.py")
-    assert text.count('APP_VERSION = "1.7.0"') == 1
+    assert text.count('APP_VERSION = "1.7.1"') == 1
     assert '"1.5.0": [' in text
     for phrase in (
         "check-again",
@@ -37,13 +37,13 @@ def test_v150_release_metadata_changelog_and_logo_assets():
         end = text.index('"1.4.7": [', start)
         assert phrase.lower() in text[start:end].lower(), phrase
 
-    assert 'version = "1.7.0"' in _read("pyproject.toml")
-    assert "TurboSparx [v1.7.0] - Quick Start" in _read("TurboSparx/README.txt")
-    assert "TurboSparx [v1.7.0] - Windows package" in _read("TurboSparx/launcher/README.txt")
+    assert 'version = "1.7.1"' in _read("pyproject.toml")
+    assert "TurboSparx [v1.7.1] - Quick Start" in _read("TurboSparx/README.txt")
+    assert "TurboSparx [v1.7.1] - Windows package" in _read("TurboSparx/launcher/README.txt")
     manifest = _read("TurboSparx/launcher/INSTALLER_FILES.txt")
-    assert "TurboSparx [v1.7.0] installer package" in manifest
-    assert "v1.7.0 RELEASE DETAILS" in manifest
-    assert "TurboSparx-Setup/1.7.0" in _read("TurboSparx/launcher/download_icons.ps1")
+    assert "TurboSparx [v1.7.1] installer package" in manifest
+    assert "v1.7.1 RELEASE DETAILS" in manifest
+    assert "TurboSparx-Setup/1.7.1" in _read("TurboSparx/launcher/download_icons.ps1")
 
     # The new black rounded-square white bolt logo replaces the old artwork.
     png = (TURBOSPARX / "image.png").read_bytes()

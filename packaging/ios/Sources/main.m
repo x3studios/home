@@ -26,6 +26,7 @@ static NSString *const TurboSparxBridgeScript =
      "        });\n"
      "      } catch (err) {}\n"
      "    },\n"
+     "    session: function (op, value) { window.webkit.messageHandlers.turbosparxMobile.postMessage({action:'session', op:op, value:value}); },\n"
      "    getPlatform: function () { return 'ios'; }\n"
      "  };\n"
      "})();";
@@ -53,8 +54,10 @@ static NSString *const TurboSparxBridgeScript =
 }
 @end
 
-@interface TurboSparxWebViewController : UIViewController <WKNavigationDelegate, WKUIDelegate, WKScriptMessageHandler>
+@interface TurboSparxWebViewController : UIViewController <WKNavigationDelegate, WKUIDelegate, WKScriptMessageHandler, NSURLSessionTaskDelegate>
 @property (strong, nonatomic) WKWebView *webView;
+@property (strong, nonatomic) WKWebView *study;
+@property (strong, nonatomic) UIButton *stopButton;
 @end
 
 @implementation TurboSparxWebViewController
@@ -131,6 +134,91 @@ static NSString *const TurboSparxBridgeScript =
     return YES;
 }
 
+- (void)viewDidLayoutSubviews {
+    [super viewDidLayoutSubviews];
+    if (!self.study) return;
+    CGRect box = self.view.safeAreaLayoutGuide.layoutFrame;
+    self.stopButton.frame = CGRectMake(box.origin.x,box.origin.y,box.size.width,48);
+    self.study.frame = CGRectMake(box.origin.x,box.origin.y+48,box.size.width,MAX(0,box.size.height-48));
+}
+
+- (void)stopSession {
+    [self.study stopLoading];
+    [self.study removeFromSuperview];
+    [self.stopButton removeFromSuperview];
+    self.study = nil;
+    self.stopButton = nil;
+    [self.webView evaluateJavaScript:@"window.tsSessionResult('closed')" completionHandler:nil];
+}
+
+// Provider requests stay in the local dashboard. Never forward keys on redirects.
+- (void)URLSession:(NSURLSession *)session task:(NSURLSessionTask *)task
+ willPerformHTTPRedirection:(NSHTTPURLResponse *)response newRequest:(NSURLRequest *)request
+ completionHandler:(void (^)(NSURLRequest *))completionHandler {
+    completionHandler(nil);
+}
+
+- (void)requestAnswer:(NSString *)value {
+    NSDictionary *args = [NSJSONSerialization JSONObjectWithData:[value dataUsingEncoding:NSUTF8StringEncoding] options:0 error:nil];
+    if (![args isKindOfClass:NSDictionary.class] || ![args[@"url"] isKindOfClass:NSString.class] ||
+        ![args[@"body"] isKindOfClass:NSString.class] || ![args[@"id"] isKindOfClass:NSNumber.class] ||
+        ![args[@"headers"] isKindOfClass:NSDictionary.class]) return;
+    NSURL *url = [NSURL URLWithString:args[@"url"]];
+    if (![url.scheme isEqualToString:@"https"] || !url.host || url.port || url.user || url.password ||
+        ![@[@"generativelanguage.googleapis.com",@"api.openai.com",@"api.deepseek.com"] containsObject:url.host]) return;
+    NSMutableURLRequest *request = [NSMutableURLRequest requestWithURL:url];
+    request.HTTPMethod = @"POST";
+    request.timeoutInterval = 28;
+    request.HTTPBody = [args[@"body"] dataUsingEncoding:NSUTF8StringEncoding];
+    [request setValue:@"application/json" forHTTPHeaderField:@"Content-Type"];
+    NSString *field = [url.host isEqualToString:@"generativelanguage.googleapis.com"] ? @"x-goog-api-key" : @"Authorization";
+    NSString *key = args[@"headers"][field];
+    if (![key isKindOfClass:NSString.class] || [key rangeOfCharacterFromSet:NSCharacterSet.newlineCharacterSet].location != NSNotFound) return;
+    [request setValue:key forHTTPHeaderField:field];
+    NSURLSession *client = [NSURLSession sessionWithConfiguration:NSURLSessionConfiguration.ephemeralSessionConfiguration delegate:self delegateQueue:NSOperationQueue.mainQueue];
+    WKWebView *active = self.study;
+    [[client dataTaskWithRequest:request completionHandler:^(NSData *data, NSURLResponse *response, NSError *error) {
+        if (self.study != active) return;
+        NSInteger status = [(NSHTTPURLResponse *)response statusCode];
+        NSString *encoded = (data && data.length < 1048576) ? [data base64EncodedStringWithOptions:0] : @"";
+        NSString *reply = [NSString stringWithFormat:@"window.tsProviderResult(%ld,%ld,'%@')",(long)[args[@"id"] integerValue],(long)status,encoded];
+        [self.webView evaluateJavaScript:reply completionHandler:nil];
+    }] resume];
+    [client finishTasksAndInvalidate];
+}
+
+- (void)sessionAction:(NSString *)op value:(NSString *)value {
+    if ([op isEqualToString:@"open"] && !self.study) {
+        self.study = [[WKWebView alloc] initWithFrame:CGRectZero configuration:[WKWebViewConfiguration new]];
+        self.study.navigationDelegate = self;
+        self.stopButton = [UIButton buttonWithType:UIButtonTypeSystem];
+        self.stopButton.backgroundColor = TurboSparxBackground();
+        [self.stopButton setTitle:@"Stop  ·  Sign in and open a task" forState:UIControlStateNormal];
+        [self.stopButton addTarget:self action:@selector(stopSession) forControlEvents:UIControlEventTouchUpInside];
+        [self.view addSubview:self.study];
+        [self.view addSubview:self.stopButton];
+        [self.view setNeedsLayout];
+        [self.study loadRequest:[NSURLRequest requestWithURL:[NSURL URLWithString:@"https://maths.sparx-learning.com/"]]];
+    } else if ([op isEqualToString:@"answer"] && self.study) {
+        [self requestAnswer:value];
+    } else if ([op isEqualToString:@"status"] && self.study) {
+        [self.stopButton setTitle:[@"Stop  ·  " stringByAppendingString:value] forState:UIControlStateNormal];
+    } else if ([op isEqualToString:@"step"] && self.study) {
+        WKWebView *active = self.study;
+        if (UIApplication.sharedApplication.applicationState != UIApplicationStateActive ||
+            ![active.URL.absoluteString hasPrefix:@"https://maths.sparx-learning.com/"]) {
+            [self.webView evaluateJavaScript:@"window.tsSessionResult(null)" completionHandler:nil];
+            return;
+        }
+        [active evaluateJavaScript:value completionHandler:^(id result, NSError *error) {
+            if (self.study != active) return;
+            NSData *data = [NSJSONSerialization dataWithJSONObject:@[result ?: NSNull.null] options:0 error:nil];
+            NSString *json = [[NSString alloc] initWithData:data encoding:NSUTF8StringEncoding];
+            [self.webView evaluateJavaScript:[NSString stringWithFormat:@"window.tsSessionResult((%@)[0])",json] completionHandler:nil];
+        }];
+    }
+}
+
 // MARK: - WKScriptMessageHandler (window.TurboSparxMobile bridge)
 
 - (void)userContentController:(WKUserContentController *)userContentController
@@ -140,6 +228,12 @@ static NSString *const TurboSparxBridgeScript =
     }
     NSDictionary *body = (NSDictionary *)message.body;
     NSString *action = [body[@"action"] isKindOfClass:[NSString class]] ? body[@"action"] : nil;
+    if ([action isEqualToString:@"session"]) {
+        if (message.frameInfo.isMainFrame && [self isLocalAppURL:self.webView.URL] &&
+            [body[@"op"] isKindOfClass:NSString.class] && [body[@"value"] isKindOfClass:NSString.class])
+            [self sessionAction:body[@"op"] value:body[@"value"]];
+        return;
+    }
     if ([action isEqualToString:@"openExternal"]) {
         NSString *rawURL = [body[@"url"] isKindOfClass:[NSString class]] ? body[@"url"] : nil;
         if (rawURL) {
@@ -231,6 +325,10 @@ static NSString *const TurboSparxBridgeScript =
     decidePolicyForNavigationAction:(WKNavigationAction *)navigationAction
     decisionHandler:(void (^)(WKNavigationActionPolicy))decisionHandler {
     NSURL *url = navigationAction.request.URL;
+    if (webView == self.study) {
+        decisionHandler([url.scheme.lowercaseString isEqualToString:@"https"] ? WKNavigationActionPolicyAllow : WKNavigationActionPolicyCancel);
+        return;
+    }
     if (!url) {
         decisionHandler(WKNavigationActionPolicyAllow);
         return;
@@ -266,14 +364,18 @@ static NSString *const TurboSparxBridgeScript =
 }
 
 - (void)webView:(WKWebView *)webView didFailProvisionalNavigation:(WKNavigation *)navigation withError:(NSError *)error {
+    if (webView == self.study) return;
     [self handleNavigationFailure:error];
 }
 
 - (void)webView:(WKWebView *)webView didFailNavigation:(WKNavigation *)navigation withError:(NSError *)error {
+    if (webView == self.study) return;
     [self handleNavigationFailure:error];
 }
 
 - (void)webViewWebContentProcessDidTerminate:(WKWebView *)webView {
+    if (self.study) [self stopSession];
+    if (webView != self.webView) return;
     [self loadApp];
 }
 

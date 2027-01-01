@@ -41,6 +41,71 @@ public class MainActivity extends Activity {
     private WebView webView;
     private TextView errorView;
     private MobileBridge mobileBridge;
+    private WebView study;
+    private android.widget.LinearLayout sessionPanel;
+    private TextView sessionStatus;
+
+    private void closeSession() {
+        if (study == null) return;
+        WebView old = study;
+        study = null;
+        ((android.view.ViewGroup) sessionPanel.getParent()).removeView(sessionPanel);
+        sessionPanel.removeAllViews();
+        sessionPanel = null;
+        sessionStatus = null;
+        old.stopLoading();
+        old.destroy();
+        webView.evaluateJavascript("window.tsSessionResult('closed')", null);
+    }
+
+    private void sessionAction(String action, String value) {
+        if (webView == null || !isLocalAssetUrl(webView.getUrl())) return;
+        if ("open".equals(action) && study == null) {
+            sessionPanel = new android.widget.LinearLayout(this);
+            sessionPanel.setOrientation(android.widget.LinearLayout.VERTICAL);
+            sessionPanel.setBackgroundColor(BACKGROUND);
+            sessionStatus = new TextView(this);
+            sessionStatus.setTextColor(Color.WHITE);
+            sessionStatus.setPadding(24,28,24,28);
+            sessionStatus.setOnClickListener(new View.OnClickListener() {
+                @Override public void onClick(View view) { closeSession(); }
+            });
+            sessionPanel.addView(sessionStatus);
+            study = new WebView(this);
+            study.getSettings().setJavaScriptEnabled(true);
+            study.getSettings().setDomStorageEnabled(true);
+            study.getSettings().setAllowFileAccess(false);
+            study.getSettings().setAllowContentAccess(false);
+            study.getSettings().setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
+            study.setWebViewClient(new WebViewClient() {
+                @Override public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest req) {
+                    return !"https".equalsIgnoreCase(req.getUrl().getScheme());
+                }
+            });
+            sessionPanel.addView(study,new android.widget.LinearLayout.LayoutParams(-1,0,1));
+            ((FrameLayout) webView.getParent()).addView(sessionPanel,new FrameLayout.LayoutParams(-1,-1));
+            sessionStatus.setText("Stop  ·  Sign in and open a task");
+            study.loadUrl("https://maths.sparx-learning.com/");
+        } else if (study != null && "status".equals(action)) {
+            sessionStatus.setText("Stop  ·  " + value);
+        } else if (study != null && "step".equals(action)) {
+            final WebView active = study;
+            if (!active.hasWindowFocus() || active.getUrl() == null ||
+                !active.getUrl().startsWith("https://maths.sparx-learning.com/")) {
+                webView.evaluateJavascript("window.tsSessionResult(null)", null);
+                return;
+            }
+            active.evaluateJavascript(value, new android.webkit.ValueCallback<String>() {
+                @Override public void onReceiveValue(String result) {
+                    if (study == active && webView != null) {
+                        String data = org.json.JSONObject.quote(result == null ? "null" : result);
+                        webView.evaluateJavascript("window.tsSessionResult(JSON.parse(" + data + "))", null);
+                    }
+                }
+            });
+        }
+    }
+
 
     @SuppressWarnings("deprecation")
     @Override
@@ -369,6 +434,13 @@ public class MainActivity extends Activity {
         }
 
         @JavascriptInterface
+        public void session(final String action, final String value) {
+            runOnUiThread(new Runnable() {
+                @Override public void run() { sessionAction(action, value); }
+            });
+        }
+
+        @JavascriptInterface
         public String getPlatform() {
             return "android";
         }
@@ -385,6 +457,7 @@ public class MainActivity extends Activity {
     @Override
     @SuppressWarnings("deprecation")
     public void onBackPressed() {
+        if (study != null) { closeSession(); return; }
         if (webView != null && webView.canGoBack()) {
             webView.goBack();
         } else {
@@ -394,6 +467,7 @@ public class MainActivity extends Activity {
 
     @Override
     protected void onDestroy() {
+        closeSession();
         if (webView != null) {
             webView.removeJavascriptInterface(JS_INTERFACE_NAME);
             webView.destroy();

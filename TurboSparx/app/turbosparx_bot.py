@@ -94,7 +94,7 @@ from pricing import (
 from theme_data import SINGLE_THEME, THEME_MODAL_PALETTES, VALID_THEMES
 
 
-APP_VERSION = "1.7.0"
+APP_VERSION = "1.7.1"
 GEMINI_PROVIDER_ICON_SVG = """<svg role="img" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg" aria-label="Google Gemini">
   <title>Google Gemini</title>
   <defs>
@@ -265,6 +265,11 @@ def _apply_update_check_to_state(update_state, result):
 
 CHANGELOG_MARKER_NAME = "last_version.txt"
 CHANGELOG_NOTES = {
+    "1.7.1": [
+        "Android and iOS can run supported single-answer tasks locally after sign-in.",
+        "Windows portable EXE withheld pending investigation of a reported detection.",
+        "Queues and advanced sessions still require pairing with Windows, macOS or Linux.",
+    ],
     "1.7.0": [
         "The dashboard redraws only changed background tiles and starts loading state earlier.",
         "v1.7.0 improves profile storage on Windows, macOS, ChromeOS and Linux.",

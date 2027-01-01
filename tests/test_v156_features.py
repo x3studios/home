@@ -1,4 +1,4 @@
-"""Feature tests for the v1.7.0 notifications, settings cleanup and mobile pairing release."""
+"""Feature tests for the v1.7.1 notifications, settings cleanup and mobile pairing release."""
 
 from __future__ import annotations
 
@@ -33,29 +33,16 @@ def _read(relative: str) -> str:
 # ---------------------------------------------------------------------------
 
 def test_v156_release_metadata_and_changelog():
-    assert bot.APP_VERSION == "1.7.0"
+    assert bot.APP_VERSION == "1.7.1"
     source = _read("TurboSparx/app/turbosparx_bot.py")
-    assert source.count('APP_VERSION = "1.7.0"') == 1
-    assert 'version = "1.7.0"' in _read("pyproject.toml")
+    assert source.count('APP_VERSION = "1.7.1"') == 1
+    assert 'version = "1.7.1"' in _read("pyproject.toml")
 
     history = bot.changelog_history()
-    assert history[0]["version"] == "1.7.0"
-    assert history[0]["title"] == "What's new in TurboSparx v1.7.0"
+    assert history[0]["version"] == "1.7.1"
+    assert history[0]["title"] == "What's new in TurboSparx v1.7.1"
     notes = "\n".join(history[0]["notes"]).lower()
-    for phrase in (
-        "settings icon",
-        "storage & reset",
-        "notifications",
-        "shake",
-        "standalone",
-        "android and ios",
-        "pairing",
-        "windows",
-        "macos",
-        "chromeos",
-        "linux",
-        "v1.7.0",
-    ):
+    for phrase in ("android and ios", "single-answer", "windows", "detection"):
         assert phrase in notes, phrase
 
 
@@ -674,9 +661,9 @@ def test_mobile_bundle_builder_outputs_standalone_assets(tmp_path):
         assert placeholder not in index, placeholder
     assert "standalone-mobile" in index
     assert "window.__TS_MOBILE_BOOTSTRAP__" in index
-    assert '"version":"1.7.0"' in index
+    assert '"version":"1.7.1"' in index
     assert 'src="turbosparx-mobile-bridge.js"' in index
-    assert '"1.7.0"' in index and "What's new in TurboSparx v1.7.0" in index
+    assert '"1.7.1"' in index and "What's new in TurboSparx v1.7.1" in index
 
     # No root-absolute asset URLs remain in the bundle.
     assert not re.search(r"""(?<![\w./:-])/(?:icons/|image\.png)""", index)

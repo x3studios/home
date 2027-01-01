@@ -12,7 +12,7 @@
   <meta property="og:type" content="website" />
   <meta property="og:site_name" content="Turbo Sparx" />
   <meta property="og:title" content="Turbo Sparx - Automatic Sparx Maths AI assistant" />
-  <meta property="og:description" content="Free and open source on GitHub. Automatic Sparx Maths homework help with your own AI key. Downloads for Windows (.exe and .zip), macOS, ChromeOS, Linux, Android (.apk) and iOS (.ipa) launching Saturday 9th January 2027 15:00 GMT." />
+  <meta property="og:description" content="Free and open source on GitHub. Automatic Sparx Maths homework help with your own AI key. Downloads for Windows (.zip), macOS, ChromeOS, Linux, Android (.apk) and iOS (.ipa) launching Saturday 9th January 2027 15:00 GMT." />
   <meta property="og:url" content="https://x3studios.github.io/home/" />
   <meta name="twitter:card" content="summary" />
   <meta name="twitter:title" content="Turbo Sparx - Automatic Sparx Maths AI assistant" />
@@ -1146,7 +1146,7 @@
               <path d="M7 10l5 5 5-5"></path>
               <path d="M5 20h14"></path>
             </svg>
-            <span id="dl-label">Download for Windows (.exe)</span>
+            <span id="dl-label">Download for Windows (.zip)</span>
           </button>
 
           <!-- Replace href with your live GitHub repository URL -->
@@ -1165,10 +1165,6 @@
             <span class="downloads-note" id="downloads-note">Latest stable release on GitHub</span>
           </div>
           <div class="download-list">
-            <button class="download-row" type="button" data-asset="windows-exe" disabled aria-disabled="true">
-              <span class="download-name"><span>Windows</span> <span class="download-kind">Installer (.exe)</span></span>
-              <span class="download-action">Download</span>
-            </button>
             <button class="download-row" type="button" data-asset="windows-zip" disabled aria-disabled="true">
               <span class="download-name"><span>Windows</span> <span class="download-kind">Package (.zip)</span></span>
               <span class="download-action">Download</span>
@@ -2395,7 +2391,7 @@
       const DOWNLOAD_URL = "https://github.com/x3studios/home/releases/latest";
       const GITHUB_LATEST_RELEASE_API = "https://api.github.com/repos/x3studios/home/releases/latest";
       const RELEASE_ASSET_PREFIX = "https://github.com/x3studios/home/releases/download/";
-      const PRIMARY_DOWNLOAD_LABEL = "Download for Windows (.exe)";
+      const PRIMARY_DOWNLOAD_LABEL = "Download for Windows (.zip)";
       const RELEASE_ASSET_PATTERNS = {
         "windows-exe": /^TurboSparx-[A-Za-z0-9._-]+\.exe$/i,
         "windows-zip": /^TurboSparx-(?!.*-(?:macos|chromeos|linux|android|ios|manifests)\.zip$)[A-Za-z0-9._-]+\.zip$/i,
@@ -2574,7 +2570,7 @@
         const locked = !releaseControlsUnlocked;
         dlBtn.disabled = locked || downloadBusy;
         dlBtn.setAttribute("aria-disabled", (locked || downloadBusy) ? "true" : "false");
-        dlLabel.textContent = (downloadBusy && busyAsset === "windows-exe") ? "Finding latest release..." : PRIMARY_DOWNLOAD_LABEL;
+        dlLabel.textContent = (downloadBusy && busyAsset === "windows-zip") ? "Finding latest release..." : PRIMARY_DOWNLOAD_LABEL;
         downloadRows.forEach(function (row) {
           const rowBusy = downloadBusy && busyAsset === row.getAttribute("data-asset");
           row.disabled = locked || downloadBusy;
@@ -2668,8 +2664,8 @@
       dlBtn.addEventListener("click", async function () {
         if (dlBtn.disabled) return;
         if (!releaseControlsUnlocked) return;
-        setDownloadBusy(true, "windows-exe");
-        const url = await resolveLatestReleaseAssetUrl("windows-exe");
+        setDownloadBusy(true, "windows-zip");
+        const url = await resolveLatestStableZipUrl();
         window.location.href = url;
         setTimeout(function () {
           setDownloadBusy(false, "");

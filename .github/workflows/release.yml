@@ -2,7 +2,7 @@ name: Release
 
 on:
   push:
-    branches: ["main", "fix/v1.7.0"]
+    branches: ["main", "fix/v1.7.1"]
     tags: ["v*"]
     paths:
       - "pyproject.toml"
@@ -10,7 +10,7 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: "Tag to publish (for example v1.7.0)"
+        description: "Tag to publish (for example v1.7.1)"
         required: true
         type: string
 
@@ -56,7 +56,7 @@ jobs:
             tag="v$app_version"
           fi
           if ! [[ "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(\.[0-9]+)?$ ]]; then
-            echo "The release tag must be a stable version such as v1.7.0 (got: $tag)." >&2
+            echo "The release tag must be a stable version such as v1.7.1 (got: $tag)." >&2
             exit 1
           fi
           version="${tag#v}"
@@ -188,14 +188,13 @@ jobs:
         with:
           name: windows-exe-zip
           path: |
-            TurboSparx-${{ needs.prepare.outputs.tag }}-01-windows.exe
             TurboSparx-${{ needs.prepare.outputs.tag }}-02-windows.zip
           if-no-files-found: error
       - name: Upload winget and Scoop manifests
         uses: actions/upload-artifact@v4
         with:
           name: windows-manifests
-          path: dist/manifests
+          path: dist/manifests/scoop
           if-no-files-found: error
 
   unix:
@@ -233,7 +232,7 @@ jobs:
           distribution: temurin
           java-version: "17"
       - name: Build isolated Android preview for the candidate branch
-        if: github.ref == 'refs/heads/fix/v1.7.0'
+        if: github.ref == 'refs/heads/fix/v1.7.1'
         run: |
           set -euo pipefail
           umask 077
@@ -246,14 +245,14 @@ jobs:
           sed -i 's/package="com.x3studios.turbosparx"/package="com.x3studios.turbosparx.preview"/;s/android:name=".MainActivity"/android:name="com.x3studios.turbosparx.MainActivity"/;s/android:label="TurboSparx"/android:label="TurboSparx Preview"/' packaging/android/AndroidManifest.xml
           bash scripts/build_android_apk.sh "${{ needs.prepare.outputs.tag }}" "dist/TurboSparx-${{ needs.prepare.outputs.tag }}-preview.apk"
       - name: Upload isolated preview APK
-        if: github.ref == 'refs/heads/fix/v1.7.0'
+        if: github.ref == 'refs/heads/fix/v1.7.1'
         uses: actions/upload-artifact@v4
         with:
           name: android-preview
           path: dist/*-preview.apk
           if-no-files-found: error
       - name: Build and sign the standalone Android APK
-        if: github.ref != 'refs/heads/fix/v1.7.0'
+        if: github.ref != 'refs/heads/fix/v1.7.1'
         env:
           ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
@@ -280,7 +279,7 @@ jobs:
           bash scripts/build_android_apk.sh "${{ needs.prepare.outputs.tag }}" "dist/TurboSparx-${{ needs.prepare.outputs.tag }}-06-android.apk"
           ls -la dist
       - name: Upload Android APK
-        if: github.ref != 'refs/heads/fix/v1.7.0'
+        if: github.ref != 'refs/heads/fix/v1.7.1'
         uses: actions/upload-artifact@v4
         with:
           name: android-files
@@ -346,7 +345,17 @@ jobs:
         uses: actions/download-artifact@v4
         with:
           name: windows-manifests
-          path: release/manifests
+          path: release/manifests/scoop
+      - name: Scan staged downloads before publication
+        shell: bash
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq clamav
+          sudo systemctl stop clamav-freshclam || true
+          sudo freshclam
+          clamscan --recursive --infected --alert-exceeds-max=yes release
+          test ! -e "release/TurboSparx-$TAG-01-windows.exe"
       - name: Build checksum and manifest bundle
         shell: bash
         run: |
@@ -355,10 +364,8 @@ jobs:
           ls -la
           rustc --edition=2021 ../scripts/verify_release.rs -o "$RUNNER_TEMP/verify-release"
           "$RUNNER_TEMP/verify-release" "$TAG"
-          test -d manifests/winget
           test -d manifests/scoop
           sha256sum \
-            "TurboSparx-$TAG-01-windows.exe" \
             "TurboSparx-$TAG-02-windows.zip" \
             "TurboSparx-$TAG-03-macos.zip" \
             "TurboSparx-$TAG-04-chromeos.zip" \
@@ -378,7 +385,6 @@ jobs:
           # the desktop and mobile downloads first in the required order, with
           # checksums, manifests, YAML/JSON and source archives below them.
           assets=(
-            "TurboSparx-$TAG-01-windows.exe"
             "TurboSparx-$TAG-02-windows.zip"
             "TurboSparx-$TAG-03-macos.zip"
             "TurboSparx-$TAG-04-chromeos.zip"
@@ -389,7 +395,6 @@ jobs:
             "TurboSparx-$TAG.sha256"
           )
           expected_names=(
-            "TurboSparx-$TAG-01-windows.exe"
             "TurboSparx-$TAG-02-windows.zip"
             "TurboSparx-$TAG-03-macos.zip"
             "TurboSparx-$TAG-04-chromeos.zip"
@@ -415,7 +420,7 @@ jobs:
               gh release delete-asset "$TAG" "$name" --repo "$repo" --yes
             done
           else
-            gh release create "$TAG" --repo "$repo" --target main --title "TurboSparx $TAG" --generate-notes --notes "Dashboard rendering and startup improvements, profile recovery and update verification. Android users should keep their old installation until setup is complete. Standalone builds install separately and do not migrate data. The iOS IPA requires re-signing. Automatic mobile sessions require a paired desktop."
+            gh release create "$TAG" --repo "$repo" --target main --title "TurboSparx $TAG" --generate-notes --notes "Experimental standalone mobile sessions for single numeric answers after sign-in and task selection. Keep the app open. Unsupported questions need manual input. The Windows EXE and winget installer are withheld while a previous detection is investigated. Android users should keep their old installation until setup is complete. Standalone builds install separately and do not migrate data. The iOS IPA requires re-signing. Queues and advanced automation still require a desktop."
           fi
           # Upload one file per request so GitHub keeps this exact order.
           for asset in "${assets[@]}"; do

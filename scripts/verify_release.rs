@@ -1,8 +1,7 @@
 // Build-time package checks. Run from the staging directory before publication.
 use std::{env, fs::File, io::{self, Read}, process::ExitCode};
 
-const PACKAGES: [(&str, &[u8]); 7] = [
-    ("01-windows.exe", b"MZ"),
+const PACKAGES: [(&str, &[u8]); 6] = [
     ("02-windows.zip", b"PK\x03\x04"),
     ("03-macos.zip", b"PK\x03\x04"),
     ("04-chromeos.zip", b"PK\x03\x04"),

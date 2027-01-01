@@ -49,8 +49,8 @@ def test_corrupt_update_is_discarded(tmp_path, monkeypatch):
 
     monkeypatch.setattr(bot, "_download_url", fake_download)
     release = {
-        "asset_name": "TurboSparx-v1.7.0.zip",
-        "asset_url": bot.GITHUB_DOWNLOAD_PREFIX + "v1.7.0/TurboSparx-v1.7.0.zip",
+        "asset_name": "TurboSparx-v1.7.1.zip",
+        "asset_url": bot.GITHUB_DOWNLOAD_PREFIX + "v1.7.1/TurboSparx-v1.7.1.zip",
         "digest": "sha256:" + "0" * 64,
     }
     with pytest.raises(ValueError, match="checksum"):

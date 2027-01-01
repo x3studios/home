@@ -2,8 +2,8 @@ TurboSparx for Linux
 ====================
 
 QUICK START
-1. Extract TurboSparx-v1.7.0-05-linux.tar.gz to a writable folder:
-   tar -xzf TurboSparx-v1.7.0-05-linux.tar.gz
+1. Extract TurboSparx-v1.7.1-05-linux.tar.gz to a writable folder:
+   tar -xzf TurboSparx-v1.7.1-05-linux.tar.gz
    cd TurboSparx
 2. Start TurboSparx:
    ./start-turbosparx.sh

@@ -5190,7 +5190,7 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
       else sub.textContent = queue.length + (queue.length === 1 ? ' profile' : ' profiles') + ' queued. Switch on to run them in order.';
     }
     if (label) label.textContent = enabled ? ('Start queue (' + queue.length + ')') : 'Start session';
-    if (label && isStandaloneMobileApp() && !mobilePairingApi()?.getStatus().paired) label.textContent = enabled ? 'Pair a PC to run queue' : 'Open Sparx manually';
+    if (label && isStandaloneMobileApp() && !mobilePairingApi()?.getStatus().paired) label.textContent = enabled ? 'Pair a PC to run queue' : (window.TurboSparxMobileApi?.canRun ? 'Start session' : 'Open Sparx manually');
   }
 
   function renderQueuePage() {
@@ -6962,7 +6962,7 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
     const queueReady = !queueEnabled || (queue.length > 0 && queueIncomplete.length === 0);
     const launchLabel = document.getElementById('btn-launch-label');
     if (launchLabel) launchLabel.textContent = queueEnabled ? ('Start queue (' + queue.length + ')') : 'Start session';
-    if (launchLabel && isStandaloneMobileApp() && !mobilePairingApi()?.getStatus().paired) launchLabel.textContent = queueEnabled ? 'Pair a PC to run queue' : 'Open Sparx manually';
+    if (launchLabel && isStandaloneMobileApp() && !mobilePairingApi()?.getStatus().paired) launchLabel.textContent = queueEnabled ? 'Pair a PC to run queue' : (window.TurboSparxMobileApi?.canRun ? 'Start session' : 'Open Sparx manually');
     const launchBtn = document.getElementById('btn-launch');
     const hint = document.getElementById('dashboard-validation-hint');
     if (launchBtn) launchBtn.disabled = queueSaving || !(formValid && aiReady && queueReady);
@@ -6973,7 +6973,7 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
       if (queueSaving) {
         hintText = 'Saving queue...';
       } else if (isStandaloneMobileApp() && !mobilePairingApi()?.getStatus().paired) {
-        hintText = 'Automatic sessions require a paired computer. Connect in Settings > Phone & Tablet.';
+        hintText = window.TurboSparxMobileApi?.canRun ? 'Sign in and open a task. Keep the app open for automatic single-answer questions.' : 'Open Sparx manually or pair with a computer.';
       } else if (!profile) {
         hintText = 'Create or select a profile on the Profiles page to continue.';
         hintClass = 'validation-hint is-error';
@@ -9106,6 +9106,16 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
     if (isStandaloneMobileApp() && !mobilePairingApi()?.getStatus().paired) {
       if (state.queueEnabled) {
         setToast('Pair a PC in Settings > Phone & Tablet to run a queue.', true);
+        return;
+      }
+      if (window.TurboSparxMobileApi?.canRun) {
+        if (!Object.values(state.aiConfig.providers || {}).some(p => p?.has_key) || !state.aiConfig.model_order?.length) {
+          openSettingsModal('Add a provider key and load a model first', true, 'api');
+          return;
+        }
+        if (window.confirm('After you sign in and open a task, TurboSparx will send supported question text to your configured AI provider and submit answers automatically. Answers may be wrong and API charges may apply. Continue?')) {
+          window.TurboSparxMobileApi.startSession();
+        }
         return;
       }
       if (!window.TurboSparxMobileApi?.openExternal('https://www.sparx.co.uk/login')) setToast('Could not open Sparx.', true);

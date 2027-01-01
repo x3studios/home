@@ -18,7 +18,7 @@ import pytest
 import turbosparx_bot as bot
 
 ROOT = Path(__file__).resolve().parents[1]
-DOWNLOAD_ORDER = ["windows-exe", "windows-zip", "macos", "chromeos", "linux", "android", "ios"]
+DOWNLOAD_ORDER = ["windows-zip", "macos", "chromeos", "linux", "android", "ios"]
 
 
 def _read(relative: str) -> str:
@@ -27,8 +27,8 @@ def _read(relative: str) -> str:
 
 def test_v155_release_metadata_docs_and_changelog():
     text = _read("TurboSparx/app/turbosparx_bot.py")
-    assert bot.APP_VERSION == "1.7.0"
-    assert text.count('APP_VERSION = "1.7.0"') == 1
+    assert bot.APP_VERSION == "1.7.1"
+    assert text.count('APP_VERSION = "1.7.1"') == 1
     start = text.index('"1.5.5": [')
     end = text.index('"1.5.4": [', start)
     notes = text[start:end].lower()
@@ -43,7 +43,7 @@ def test_v155_release_metadata_docs_and_changelog():
         "v1.5.5",
     ):
         assert phrase in notes, phrase
-    assert 'version = "1.7.0"' in _read("pyproject.toml")
+    assert 'version = "1.7.1"' in _read("pyproject.toml")
 
     readme = _read("README.md")
     for phrase in (
@@ -64,7 +64,7 @@ def test_v155_release_metadata_docs_and_changelog():
 
     manifest = _read("TurboSparx/launcher/INSTALLER_FILES.txt")
     for phrase in (
-        "v1.7.0 RELEASE DETAILS",
+        "v1.7.1 RELEASE DETAILS",
         "v1.5.5 RELEASE DETAILS",
         "macOS (.zip app bundle)",
         "ChromeOS (.zip)",
@@ -89,7 +89,7 @@ def test_v155_website_lists_platforms_and_downloads_in_order():
     assert "updateDownloadsNote(release)" in html
     assert 'DOWNLOADS_NOTE_FALLBACK + " · " + tag' in html
     assert "getLatestStableRelease();" in html
-    assert '<span id="dl-label">Download for Windows (.exe)</span>' in html
+    assert '<span id="dl-label">Download for Windows (.zip)</span>' in html
     for name in ("Windows", "macOS", "ChromeOS", "Linux", "Android", "iOS"):
         assert f"<span>{name}</span>" in html, name
     for slug in ("windows", "macos", "chromeos", "linux", "android", "ios"):
@@ -123,15 +123,15 @@ for (const name of names) {
 console.log(JSON.stringify(found));
 """
     names = [
-        "TurboSparx-v1.7.0-01-windows.exe",
-        "TurboSparx-v1.7.0-02-windows.zip",
-        "TurboSparx-v1.7.0-03-macos.zip",
-        "TurboSparx-v1.7.0-04-chromeos.zip",
-        "TurboSparx-v1.7.0-05-linux.tar.gz",
-        "TurboSparx-v1.7.0-06-android.apk",
-        "TurboSparx-v1.7.0-07-ios.ipa",
-        "TurboSparx-v1.7.0-manifests.zip",
-        "TurboSparx-v1.7.0.sha256",
+        "TurboSparx-v1.7.1-01-windows.exe",
+        "TurboSparx-v1.7.1-02-windows.zip",
+        "TurboSparx-v1.7.1-03-macos.zip",
+        "TurboSparx-v1.7.1-04-chromeos.zip",
+        "TurboSparx-v1.7.1-05-linux.tar.gz",
+        "TurboSparx-v1.7.1-06-android.apk",
+        "TurboSparx-v1.7.1-07-ios.ipa",
+        "TurboSparx-v1.7.1-manifests.zip",
+        "TurboSparx-v1.7.1.sha256",
     ]
     runner_path = tmp_path / "asset_patterns.js"
     runner_path.write_text(runner, encoding="utf-8")
@@ -145,27 +145,27 @@ console.log(JSON.stringify(found));
     assert completed.returncode == 0, completed.stdout + completed.stderr
     found = json.loads(completed.stdout)
     expected = {
-        "TurboSparx-v1.7.0-01-windows.exe": ["windows-exe"],
-        "TurboSparx-v1.7.0-02-windows.zip": ["windows-zip"],
-        "TurboSparx-v1.7.0-03-macos.zip": ["macos"],
-        "TurboSparx-v1.7.0-04-chromeos.zip": ["chromeos"],
-        "TurboSparx-v1.7.0-05-linux.tar.gz": ["linux"],
-        "TurboSparx-v1.7.0-06-android.apk": ["android"],
-        "TurboSparx-v1.7.0-07-ios.ipa": ["ios"],
-        "TurboSparx-v1.7.0-manifests.zip": [],
-        "TurboSparx-v1.7.0.sha256": [],
+        "TurboSparx-v1.7.1-01-windows.exe": ["windows-exe"],
+        "TurboSparx-v1.7.1-02-windows.zip": ["windows-zip"],
+        "TurboSparx-v1.7.1-03-macos.zip": ["macos"],
+        "TurboSparx-v1.7.1-04-chromeos.zip": ["chromeos"],
+        "TurboSparx-v1.7.1-05-linux.tar.gz": ["linux"],
+        "TurboSparx-v1.7.1-06-android.apk": ["android"],
+        "TurboSparx-v1.7.1-07-ios.ipa": ["ios"],
+        "TurboSparx-v1.7.1-manifests.zip": [],
+        "TurboSparx-v1.7.1.sha256": [],
     }
     assert found == expected
     full_release = [
-        "TurboSparx-v1.7.0-01-windows.exe",
-        "TurboSparx-v1.7.0-02-windows.zip",
-        "TurboSparx-v1.7.0-03-macos.zip",
-        "TurboSparx-v1.7.0-04-chromeos.zip",
-        "TurboSparx-v1.7.0-05-linux.tar.gz",
-        "TurboSparx-v1.7.0-06-android.apk",
-        "TurboSparx-v1.7.0-07-ios.ipa",
-        "TurboSparx-v1.7.0-manifests.zip",
-        "TurboSparx-v1.7.0.sha256",
+        "TurboSparx-v1.7.1-01-windows.exe",
+        "TurboSparx-v1.7.1-02-windows.zip",
+        "TurboSparx-v1.7.1-03-macos.zip",
+        "TurboSparx-v1.7.1-04-chromeos.zip",
+        "TurboSparx-v1.7.1-05-linux.tar.gz",
+        "TurboSparx-v1.7.1-06-android.apk",
+        "TurboSparx-v1.7.1-07-ios.ipa",
+        "TurboSparx-v1.7.1-manifests.zip",
+        "TurboSparx-v1.7.1.sha256",
         "turbosparx.json",
         "x3studios.TurboSparx.installer.yaml",
         "x3studios.TurboSparx.locale.en-GB.yaml",
@@ -177,7 +177,6 @@ console.log(JSON.stringify(found));
 def test_v155_release_workflow_builds_all_platforms_and_publishes_in_order():
     workflow = _read(".github/workflows/release.yml")
     expected_assets = [
-        "TurboSparx-$TAG-01-windows.exe",
         "TurboSparx-$TAG-02-windows.zip",
         "TurboSparx-$TAG-03-macos.zip",
         "TurboSparx-$TAG-04-chromeos.zip",
@@ -190,6 +189,8 @@ def test_v155_release_workflow_builds_all_platforms_and_publishes_in_order():
     assets_match = re.search(r"\n          assets=\(\n(.*?)\n          \)", workflow, re.S)
     expected_match = re.search(r"\n          expected_names=\(\n(.*?)\n          \)", workflow, re.S)
     assert assets_match and expected_match
+    assert "clamscan --recursive" in workflow
+    assert "01-windows.exe" not in assets_match.group(1)
     assert re.findall(r'"([^"]+)"', assets_match.group(1)) == expected_assets
     assert re.findall(r'"([^"]+)"', expected_match.group(1)) == expected_assets
 
@@ -232,9 +233,9 @@ def test_v155_posix_packages_build_with_valid_layout_and_launchers(tmp_path):
         check=False,
     )
     assert completed.returncode == 0, completed.stdout + completed.stderr
-    macos = tmp_path / "TurboSparx-v1.7.0-03-macos.zip"
-    chromeos = tmp_path / "TurboSparx-v1.7.0-04-chromeos.zip"
-    linux = tmp_path / "TurboSparx-v1.7.0-05-linux.tar.gz"
+    macos = tmp_path / "TurboSparx-v1.7.1-03-macos.zip"
+    chromeos = tmp_path / "TurboSparx-v1.7.1-04-chromeos.zip"
+    linux = tmp_path / "TurboSparx-v1.7.1-05-linux.tar.gz"
     assert macos.is_file() and chromeos.is_file() and linux.is_file()
 
     with zipfile.ZipFile(macos) as archive:
@@ -495,11 +496,11 @@ def test_v155_android_and_ios_packaging_sources_and_scripts():
 
     ios_script = _read("scripts/build_ios_ipa.sh")
     for needle in (
-        "xcrun --sdk iphoneos swiftc",
+        "xcrun --sdk iphoneos clang",
         "arm64-apple-ios15.0",
         "codesign --force --sign -",
         "packaging/ios/Info.plist",
-        "packaging/ios/Sources/main.swift",
+        "packaging/ios/Sources/main.m",
         "scripts/build_mobile_bundle.py",
         "Payload/TurboSparx.app/TurboSparx",
         "Payload/TurboSparx.app/Info.plist",
@@ -575,38 +576,38 @@ def test_v155_android_and_ios_packaging_sources_and_scripts():
         "packaging/ios/README-iOS.txt",
     ):
         text = _read(readme)
-        for phrase in ("Settings > Phone & Tablet", "v1.7.0", "desktop"):
+        for phrase in ("Settings > Phone & Tablet", "v1.7.1", "desktop"):
             assert phrase.lower() in text.lower(), (readme, phrase)
 
 
 def test_v155_windows_updater_selects_numbered_windows_zip():
     assets = []
     for name in (
-        "TurboSparx-v1.7.0-03-macos.zip",
-        "TurboSparx-v1.7.0-04-chromeos.zip",
-        "TurboSparx-v1.7.0-manifests.zip",
-        "TurboSparx-v1.7.0-02-windows.zip",
-        "TurboSparx-v1.7.0-05-linux.tar.gz",
-        "TurboSparx-v1.7.0.sha256",
+        "TurboSparx-v1.7.1-03-macos.zip",
+        "TurboSparx-v1.7.1-04-chromeos.zip",
+        "TurboSparx-v1.7.1-manifests.zip",
+        "TurboSparx-v1.7.1-02-windows.zip",
+        "TurboSparx-v1.7.1-05-linux.tar.gz",
+        "TurboSparx-v1.7.1.sha256",
     ):
         assets.append({
             "name": name,
-            "browser_download_url": f"https://github.com/x3studios/home/releases/download/v1.7.0/{name}",
+            "browser_download_url": f"https://github.com/x3studios/home/releases/download/v1.7.1/{name}",
             "size": 100,
         })
     payload = {
-        "tag_name": "v1.7.0",
-        "name": "TurboSparx v1.7.0",
+        "tag_name": "v1.7.1",
+        "name": "TurboSparx v1.7.1",
         "draft": False,
         "prerelease": False,
-        "html_url": "https://github.com/x3studios/home/releases/tag/v1.7.0",
+        "html_url": "https://github.com/x3studios/home/releases/tag/v1.7.1",
         "published_at": "2027-01-09T15:00:00Z",
         "assets": assets,
     }
     info = bot._stable_release_info(payload)
-    assert info["version"] == "1.7.0"
-    assert info["asset_name"] == "TurboSparx-v1.7.0-02-windows.zip"
-    assert info["asset_url"].endswith("/TurboSparx-v1.7.0-02-windows.zip")
+    assert info["version"] == "1.7.1"
+    assert info["asset_name"] == "TurboSparx-v1.7.1-02-windows.zip"
+    assert info["asset_url"].endswith("/TurboSparx-v1.7.1-02-windows.zip")
 
 
 def test_v155_bot_platform_helpers_and_posix_update_guard(tmp_path, monkeypatch):
@@ -619,7 +620,7 @@ def test_v155_bot_platform_helpers_and_posix_update_guard(tmp_path, monkeypatch)
     monkeypatch.setattr(bot, "IN_APP_UPDATES_SUPPORTED", False)
     assert ("Windows package" in bot.POSIX_UPDATE_MESSAGE)
     assert "GitHub Releases" in bot.POSIX_UPDATE_MESSAGE
-    assert bot.apply_update({"version": "1.7.0"}) == (False, bot.POSIX_UPDATE_MESSAGE)
+    assert bot.apply_update({"version": "1.7.1"}) == (False, bot.POSIX_UPDATE_MESSAGE)
     assert bot.restart_to_install_update() == (False, bot.POSIX_UPDATE_MESSAGE)
 
     assert bot._posix_shortcut_supported(ROOT / "TurboSparx")
