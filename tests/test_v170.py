@@ -56,3 +56,25 @@ def test_corrupt_update_is_discarded(tmp_path, monkeypatch):
     with pytest.raises(ValueError, match="checksum"):
         bot.download_update_zip(release, tmp_path)
     assert not list(tmp_path.iterdir())
+
+
+def test_runtime_cache_rechecks_changed_and_missing_files(tmp_path):
+    import runpy
+    from pathlib import Path
+
+    bootstrap = Path(__file__).resolve().parents[1] / "TurboSparx" / "launcher" / "unix" / "bootstrap.py"
+    api = runpy.run_path(str(bootstrap))
+    paths = [tmp_path / name for name in ("python", "stamp", "genai", "playwright", "browser")]
+    for path in paths:
+        path.write_bytes(b"test")
+        path.chmod(0o755)
+    cache = tmp_path / "cache.json"
+    cache.write_text(json.dumps(api["runtime_signature"](paths)))
+    valid = api["cached_runtime_valid"]
+    assert valid(cache, paths[0])
+    paths[-1].write_bytes(b"changed")
+    assert not valid(cache, paths[0])
+    paths[-1].unlink()
+    assert not valid(cache, paths[0])
+    cache.write_text("{")
+    assert not valid(cache, paths[0])

@@ -262,6 +262,21 @@ jobs:
           ANDROID_HOME: /usr/local/lib/android/sdk
           ANDROID_SDK_ROOT: /usr/local/lib/android/sdk
         run: |
+          set -euo pipefail
+          # Older published APKs used disposable keys. Never replace an existing
+          # installation with an incompatible signature or silently erase data.
+          if [[ -z "$ANDROID_KEYSTORE_BASE64" && -z "$ANDROID_KEY_ALIAS" && -z "$ANDROID_STORE_PASSWORD" && -z "$ANDROID_KEY_PASSWORD" ]]; then
+            umask 077
+            export ANDROID_STORE_PASSWORD="$(openssl rand -hex 32)"
+            export ANDROID_KEY_ALIAS=standalone
+            key="$(mktemp -d)/standalone.p12"
+            trap 'rm -f "$key"' EXIT
+            keytool -genkeypair -keystore "$key" -storetype PKCS12 -storepass:env ANDROID_STORE_PASSWORD -alias standalone -keyalg RSA -keysize 3072 -validity 10000 -dname "CN=TurboSparx Standalone"
+            export ANDROID_KEYSTORE_BASE64="$(base64 -w0 "$key")"
+            version="${{ needs.prepare.outputs.version }}"
+            sed -i "s/package=\"com.x3studios.turbosparx\"/package=\"com.x3studios.turbosparx.v${version//./_}\"/;s/android:name=\".MainActivity\"/android:name=\"com.x3studios.turbosparx.MainActivity\"/" packaging/android/AndroidManifest.xml
+            echo "::warning::Standalone Android package with a unique app ID and one-build signing key"
+          fi
           bash scripts/build_android_apk.sh "${{ needs.prepare.outputs.tag }}" "dist/TurboSparx-${{ needs.prepare.outputs.tag }}-06-android.apk"
           ls -la dist
       - name: Upload Android APK
@@ -399,7 +414,7 @@ jobs:
               gh release delete-asset "$TAG" "$name" --repo "$repo" --yes
             done
           else
-            gh release create "$TAG" --repo "$repo" --target main --title "TurboSparx $TAG" --generate-notes
+            gh release create "$TAG" --repo "$repo" --target main --title "TurboSparx $TAG" --generate-notes --notes "Dashboard rendering and startup improvements, profile recovery and update verification. Android users should keep their old installation until setup is complete. Standalone builds install separately and do not migrate data. The iOS IPA requires re-signing. Automatic mobile sessions require a paired desktop."
           fi
           # Upload one file per request so GitHub keeps this exact order.
           for asset in "${assets[@]}"; do

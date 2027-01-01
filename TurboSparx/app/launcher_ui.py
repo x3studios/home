@@ -30,6 +30,10 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
     } catch (err) {}
     return rawFetch(input, init);
   };
+  // Overlap desktop state loading with parsing the rest of the document.
+  if (location.hostname === '127.0.0.1' && !window.__TS_MOBILE_STANDALONE__) {
+    window.__initialState = fetch('/api/state').then(r => r.ok ? r.json() : null).catch(() => null);
+  }
 })();
 </script>
 <title>__APP_NAME__</title>
@@ -2501,12 +2505,12 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
   html[data-theme] #bg-ascii-canvas { opacity:1 !important; }
   html[data-theme] .sidebar {
     background:rgba(7,7,7,.78) !important;
-    backdrop-filter:blur(2px); -webkit-backdrop-filter:blur(2px);
+    backdrop-filter:none; -webkit-backdrop-filter:none;
   }
   html[data-theme] .card, html[data-theme] .grid > .card, html[data-theme] .settings-card,
   html[data-theme] .usage-page > .card, html[data-theme] .profiles-page > .card {
     background:rgba(10,10,10,.80) !important;
-    backdrop-filter:blur(2px); -webkit-backdrop-filter:blur(2px);
+    backdrop-filter:none; -webkit-backdrop-filter:none;
   }
   html[data-theme] .input, html[data-theme] .search-input, html[data-theme] select, html[data-theme] textarea, html[data-theme] .provider-row input,
   html[data-theme] .setup-window select.setup-select, html[data-theme] .setup-window input.setup-input,
@@ -2521,7 +2525,7 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
   html[data-theme] .maint-dialog, html[data-theme] .activity-dialog, html[data-theme] .ai-launch-card,
   html[data-theme] .ai-launch-dialog {
     background:rgba(14,14,14,.78) !important;
-    backdrop-filter:blur(2px); -webkit-backdrop-filter:blur(2px);
+    backdrop-filter:none; -webkit-backdrop-filter:none;
   }
   html[data-theme] .setup-window { background:rgba(9,9,9,.86) !important; backdrop-filter:blur(4px); -webkit-backdrop-filter:blur(4px); }
   html[data-theme] .setup-hud-preview { background:rgba(5,5,5,.86) !important; }
@@ -4281,6 +4285,7 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
     let colWave = null;
     let rowWave = null;
     let diagWave = null;
+    let cells = null;
     let atlas = null;
     let atlasInverted = null;
     let pointerX = window.innerWidth * 0.5;
@@ -4350,6 +4355,7 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
       }
       cols = Math.ceil(w / CELL_W) + 1;
       rows = Math.ceil(h / CELL_H) + 1;
+      cells = new Int16Array(cols * rows);
       colWave = new Float64Array(cols);
       rowWave = new Float64Array(rows);
       diagWave = new Float64Array(cols + rows);
@@ -4396,10 +4402,6 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
         return;
       }
 
-      const w = window.innerWidth;
-      const h = window.innerHeight;
-      ctx.clearRect(0, 0, w, h);
-
       const t = ts * 0.00055;
       // One trig call per column, row and diagonal instead of three per cell.
       for (let c = 0; c < cols; c++) colWave[c] = Math.sin(c * 0.16 + t * 1.3);
@@ -4443,7 +4445,14 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
             v += Math.sin(distance * 0.045 - t * 5) * 0.38 * pointerInfluence;
           }
           const norm = (v + 1) * 0.5;
-          if (norm < 0.28) continue;
+          const cell = r * cols + c;
+          if (norm < 0.28) {
+            if (cells[cell] !== 0) {
+              cells[cell] = 0;
+              ctx.clearRect(c * CELL_W, y, CELL_W, CELL_H);
+            }
+            continue;
+          }
           let idx = (norm * glyphCount) | 0;
           if (idx >= glyphCount) idx = glyphCount - 1;
           if (idx < MIN_GLYPH_IDX) continue;
@@ -4453,6 +4462,11 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
           }
           let level = (alpha * 100 + 0.5) | 0;
           if (level >= ALPHA_LEVELS) level = ALPHA_LEVELS - 1;
+          // Each atlas tile has an exact glyph and opacity. Preserve unchanged pixels.
+          const tile = level * glyphCount + idx;
+          if (cells[cell] === tile) continue;
+          cells[cell] = tile;
+          ctx.clearRect(c * CELL_W, y, CELL_W, CELL_H);
           ctx.drawImage(
             atlas,
             (idx - MIN_GLYPH_IDX) * CELL_W,
@@ -4470,6 +4484,7 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
     }
 
     function drawStaticField(seedT, threshold, alphaBoost) {
+      cells.fill(-1);
       const w = window.innerWidth;
       const h = window.innerHeight;
       const glyphCount = glyphs.length;
@@ -10301,8 +10316,9 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
   async function init() {
     applyMobileHudUi();
     updateOfflineBanner();
-    const res = await fetch('/api/state');
-    const data = await res.json();
+    const initial = window.__initialState;
+    delete window.__initialState;
+    const data = (await initial) || await (await fetch('/api/state')).json();
     if (data.has_app_image) document.getElementById('brand-img').src = '/image.png';
     state.profiles = data.profiles || {};
     state.taskPicker = normaliseTaskPickerClient(data.task_picker);
@@ -10364,7 +10380,9 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
     applyTheme();
     refreshApiKeyBadge();
     renderModelOrder();
-    refreshModelsAutomatically();
+    if (Object.values(state.aiConfig.providers || {}).some(provider => provider?.has_key)) {
+      refreshModelsAutomatically();
+    }
     refreshUsageUI();
 
     document.getElementById('f-apikey').value = '';
@@ -10503,9 +10521,10 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
     const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
     let node;
     while ((node = walker.nextNode())) {
+      const value = node.nodeValue || '';
+      if (!value.includes('Windows') && !value.includes('Start Menu')) continue;
       const host = node.parentElement;
-      if (host && host.closest && host.closest('.schedule-foot-note')) continue;
-      let value = node.nodeValue || '';
+      if (host && host.closest('script,style,.schedule-foot-note')) continue;
       let next = value;
       for (const [from, to] of TS_PLATFORM_REPLACEMENTS) {
         if (next.includes(from)) next = next.split(from).join(to);
@@ -10517,17 +10536,19 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
     tsLocalisePlatformText(document.body);
     try {
       new MutationObserver((mutations) => {
+        const changed = new Set();
         for (const mutation of mutations) {
           if (mutation.type === 'characterData') {
             const parent = mutation.target.parentNode;
-            if (parent) tsLocalisePlatformText(parent);
+            if (parent) changed.add(parent);
           } else {
             mutation.addedNodes.forEach((added) => {
-              if (added.nodeType === 1) tsLocalisePlatformText(added);
-              else if (added.parentNode) tsLocalisePlatformText(added.parentNode);
+              if (added.nodeType === 1) changed.add(added);
+              else if (added.parentNode) changed.add(added.parentNode);
             });
           }
         }
+        changed.forEach(tsLocalisePlatformText);
       }).observe(document.body, { subtree: true, childList: true, characterData: true });
     } catch (err) {}
   }

@@ -266,6 +266,7 @@ def _apply_update_check_to_state(update_state, result):
 CHANGELOG_MARKER_NAME = "last_version.txt"
 CHANGELOG_NOTES = {
     "1.7.0": [
+        "The dashboard redraws only changed background tiles and starts loading state earlier.",
         "v1.7.0 improves profile storage on Windows, macOS, ChromeOS and Linux.",
         "Standalone Android and iOS now report storage and launch errors. Automatic sessions require desktop pairing.",
         "Retains the static Settings icon, Storage & Reset controls and shake notifications.",
@@ -3404,7 +3405,7 @@ def _atomic_json(path, value):
         fd, temp = tempfile.mkstemp(dir=path.parent, prefix="." + path.name + "-")
         try:
             with os.fdopen(fd, "w", encoding="utf-8") as handle:
-                json.dump(value, handle, indent=2)
+                handle.write(json.dumps(value, ensure_ascii=True, separators=(",", ":")))
                 handle.flush()
                 os.fsync(handle.fileno())
             os.replace(temp, path)
@@ -5872,7 +5873,7 @@ def make_app_handler(store, session_store, usage_store, app_token, on_launched=N
         .replace("__APP_NAME__", APP_NAME)
         .replace("__APP_BRAND__", APP_BRAND)
         .replace("__AUTO_RESUME_QUEUE__", "true" if auto_resume_queue else "false")
-    )
+    ).encode("utf-8")
     schedule_action = schedule_action or schedule_post_exit_action
     update_checker = update_checker or check_for_update_fast
     update_applier = update_applier or apply_update
@@ -6356,7 +6357,7 @@ def make_app_handler(store, session_store, usage_store, app_token, on_launched=N
                     self.end_headers()
                     self.wfile.write(raw)
                     return
-                raw = page_html.encode("utf-8")
+                raw = page_html
                 self.send_response(200)
                 self.send_header("Content-Type", "text/html; charset=utf-8")
                 self.send_header("Content-Length", str(len(raw)))
@@ -7749,7 +7750,19 @@ async def launch_app_screen():
                     detail = " | ".join(x.strip().replace("\n", " ") for x in launch_errors[-3:] if x.strip())
                     raise RuntimeError("Could not open the TurboSparx window. " + (detail or "Browser startup failed."))
                 page = ctx.pages[0] if ctx.pages else await ctx.new_page()
-                await page.goto(app_url, wait_until="domcontentloaded", timeout=30000)
+                # Chromium may already have loaded --app. Never reuse a stale
+                # dashboard from the persistent profile or a previous session.
+                loaded = False
+                if page.url == app_url:
+                    try:
+                        await page.wait_for_load_state("domcontentloaded", timeout=5000)
+                        loaded = await page.evaluate(
+                            """() => document.querySelector('meta[name="app-token"]')?.content"""
+                        ) == app_token
+                    except Exception:
+                        pass
+                if not loaded:
+                    await page.goto(app_url, wait_until="domcontentloaded", timeout=30000)
 
             # domcontentloaded is enough for the dashboard; waiting for every
             # asset's load event can add several seconds on slower PCs.

@@ -9,6 +9,7 @@ Later launches reuse the runtime and start immediately.
 
 from __future__ import annotations
 
+import json
 import os
 import re
 import shutil
@@ -89,6 +90,23 @@ def python_has_pip(python: str) -> bool:
     return result.returncode == 0
 
 
+def runtime_signature(paths):
+    # Validate the same interpreter, SDK and browser on every warm start.
+    return [[str(path), path.stat().st_size, path.stat().st_mtime_ns] for path in paths]
+
+
+def cached_runtime_valid(cache, python):
+    try:
+        records = json.loads(cache.read_text(encoding="utf-8"))
+        if len(records) != 5 or records[0][0] != str(python):
+            return False
+        paths = [Path(record[0]) for record in records]
+        return (all(path.is_file() for path in paths) and os.access(paths[-1], os.X_OK)
+                and runtime_signature(paths) == records)
+    except (OSError, ValueError, TypeError, IndexError, KeyError):
+        return False
+
+
 def ready_interpreter(root: Path, runtime: Path, app_file: Path) -> tuple[str, str] | None:
     """Return ``(python, extra_pythonpath)`` when the runtime is ready, else None."""
     stamp = runtime / "setup_ready.txt"
@@ -108,16 +126,26 @@ def ready_interpreter(root: Path, runtime: Path, app_file: Path) -> tuple[str, s
         return None
     venv_python = runtime / "venv" / "bin" / "python"
     if venv_python.is_file():
+        cache = runtime / "verified_runtime.json"
+        if cached_runtime_valid(cache, venv_python):
+            return str(venv_python), ""
         try:
             check = subprocess.run(
                 [str(venv_python), "-c",
                  "from google import genai; from playwright.sync_api import sync_playwright; "
-                 "from pathlib import Path; p=sync_playwright().start(); "
-                 "ok=Path(p.chromium.executable_path).is_file(); p.stop(); raise SystemExit(int(not ok))"],
+                 "import json, playwright.sync_api, pathlib; p=sync_playwright().start(); "
+                 "exe=pathlib.Path(p.chromium.executable_path); p.stop(); "
+                 "print(json.dumps([genai.__file__,playwright.sync_api.__file__,str(exe)])); "
+                 "raise SystemExit(int(not exe.is_file()))"],
                 env={**os.environ, "PLAYWRIGHT_BROWSERS_PATH": str(runtime / "browsers")},
                 capture_output=True, timeout=20,
             )
             if check.returncode == 0:
+                try:
+                    paths = [venv_python, stamp, *map(Path, json.loads(check.stdout.splitlines()[-1]))]
+                    cache.write_text(json.dumps(runtime_signature(paths)), encoding="utf-8")
+                except (OSError, ValueError, TypeError, IndexError):
+                    pass
                 return str(venv_python), ""
         except (OSError, subprocess.TimeoutExpired):
             pass
@@ -207,7 +235,8 @@ def main() -> int:
     base_env = os.environ.copy()
     base_env["SPARX_ROOT"] = str(root)
     base_env["PLAYWRIGHT_BROWSERS_PATH"] = str(runtime / "browsers")
-    base_env["PYTHONDONTWRITEBYTECODE"] = "1"
+    # Keep compiled modules for subsequent launches in the private runtime.
+    base_env["PYTHONPYCACHEPREFIX"] = str(runtime / "pycache")
 
     ready = ready_interpreter(root, runtime, app_file)
     if ready is not None:
