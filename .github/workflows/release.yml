@@ -232,7 +232,28 @@ jobs:
         with:
           distribution: temurin
           java-version: "17"
+      - name: Build isolated Android preview for the candidate branch
+        if: github.ref == 'refs/heads/fix/v1.7.0'
+        run: |
+          set -euo pipefail
+          umask 077
+          export ANDROID_STORE_PASSWORD="$(openssl rand -hex 32)"
+          export ANDROID_KEY_ALIAS=preview
+          key="$(mktemp -d)/preview.p12"
+          trap 'rm -f "$key"' EXIT
+          keytool -genkeypair -keystore "$key" -storetype PKCS12 -storepass:env ANDROID_STORE_PASSWORD -alias preview -keyalg RSA -keysize 3072 -validity 3650 -dname "CN=TurboSparx Preview"
+          export ANDROID_KEYSTORE_BASE64="$(base64 -w0 "$key")"
+          sed -i 's/package="com.x3studios.turbosparx"/package="com.x3studios.turbosparx.preview"/;s/android:name=".MainActivity"/android:name="com.x3studios.turbosparx.MainActivity"/;s/android:label="TurboSparx"/android:label="TurboSparx Preview"/' packaging/android/AndroidManifest.xml
+          bash scripts/build_android_apk.sh "${{ needs.prepare.outputs.tag }}" "dist/TurboSparx-${{ needs.prepare.outputs.tag }}-preview.apk"
+      - name: Upload isolated preview APK
+        if: github.ref == 'refs/heads/fix/v1.7.0'
+        uses: actions/upload-artifact@v4
+        with:
+          name: android-preview
+          path: dist/*-preview.apk
+          if-no-files-found: error
       - name: Build and sign the standalone Android APK
+        if: github.ref != 'refs/heads/fix/v1.7.0'
         env:
           ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
@@ -244,6 +265,7 @@ jobs:
           bash scripts/build_android_apk.sh "${{ needs.prepare.outputs.tag }}" "dist/TurboSparx-${{ needs.prepare.outputs.tag }}-06-android.apk"
           ls -la dist
       - name: Upload Android APK
+        if: github.ref != 'refs/heads/fix/v1.7.0'
         uses: actions/upload-artifact@v4
         with:
           name: android-files
@@ -253,11 +275,14 @@ jobs:
   apple:
     name: Build the iOS IPA
     needs: prepare
-    runs-on: macos-latest
+    runs-on: ${{ github.ref == 'refs/heads/fix/v1.7.0' && 'ubuntu-latest' || 'macos-latest' }}
     steps:
       - uses: actions/checkout@v7
         with:
           ref: ${{ github.ref }}
+      - name: Install the Mach-O linker on Linux
+        if: runner.os == 'Linux'
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq lld
       - name: Build and ad-hoc sign the standalone iOS IPA
         run: |
           bash scripts/build_ios_ipa.sh "${{ needs.prepare.outputs.tag }}" "dist/TurboSparx-${{ needs.prepare.outputs.tag }}-07-ios.ipa"
