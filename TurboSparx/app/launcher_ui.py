@@ -4338,6 +4338,7 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
     function ensureAtlas() {
       if (atlas && atlasInverted === inverted) return;
       atlas = buildAtlas(inverted);
+      if (cells) cells.fill(-1);
       atlasInverted = inverted;
     }
 
