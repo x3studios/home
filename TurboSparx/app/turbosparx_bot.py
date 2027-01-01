@@ -1591,6 +1591,17 @@ def get_windows_work_area():
                 return rect.left, rect.top, w, h
         except Exception:
             pass
+    if os.name != "nt" and (IS_MACOS or os.environ.get("DISPLAY")):
+        try:
+            import tkinter
+            root = tkinter.Tk()
+            try:
+                root.withdraw()
+                return 0, 0, root.winfo_screenwidth(), root.winfo_screenheight()
+            finally:
+                root.destroy()
+        except Exception:
+            pass
     return 0, 0, 1920, 1040
 
 

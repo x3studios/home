@@ -5174,6 +5174,7 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
       else sub.textContent = queue.length + (queue.length === 1 ? ' profile' : ' profiles') + ' queued. Switch on to run them in order.';
     }
     if (label) label.textContent = enabled ? ('Start queue (' + queue.length + ')') : 'Start session';
+    if (label && isStandaloneMobileApp() && !mobilePairingApi()?.getStatus().paired) label.textContent = enabled ? 'Pair a PC to run queue' : 'Open Sparx manually';
   }
 
   function renderQueuePage() {
@@ -5669,6 +5670,7 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
       setUpdateCheckCooldown(data.ok ? UPDATE_CHECK_COOLDOWN_SECONDS : UPDATE_CHECK_RETRY_SECONDS);
       if (!silent) {
         if (!data.ok) setSettingsToast(data.message || 'Could not check for updates.', true);
+        else if (data.status === 'mobile') setSettingsToast(data.message);
         else if (data.status === 'ready') setSettingsToast('Update staged. Click Restart to install it.');
         else if (data.available) setSettingsToast('Update v' + data.latest_version + ' is available. Click Update now to download it.');
         // Nothing is shown when already on the latest release.
@@ -5687,6 +5689,10 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
   async function applyPendingUpdate() {
     if (!state.update || !state.update.available) return;
     if (state.update.checking || state.update.applying || state.update.restarting) return;
+    if (state.update.status === 'mobile' && window.TurboSparxMobileApi) {
+      window.TurboSparxMobileApi.openExternal('https://github.com/x3studios/home/releases/latest');
+      return;
+    }
     updateApplyInFlight = true;
     state.update = Object.assign({}, state.update, {
       applying: true, error: '', status: 'applying',
@@ -5859,6 +5865,10 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
     }
     const hint = document.getElementById('key-masked-hint');
     if (hint) hint.innerText = hasKey ? 'Provider keys are stored encrypted on this computer.' : 'Add a provider key and use Verify & load to fetch available models.';
+    if (isStandaloneMobileApp() && !mobilePairingApi()?.getStatus().paired && hasKey) {
+      if (badge) { badge.innerText = 'Device storage'; badge.classList.remove('is-encrypted'); }
+      if (hint) hint.innerText = 'Keys are saved in this app’s local web storage. Only use a trusted device.';
+    }
     const provider = document.getElementById('f-provider')?.value || 'gemini';
     const logoKey = (provider === 'openai' || provider === 'deepseek') ? provider : 'gemini';
     const keyLogo = document.getElementById('key-provider-logo');
@@ -6272,7 +6282,14 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
     if (!api) return;
     try {
       if (typeof api.disconnect === 'function') {
-        try { await api.disconnect(); } catch (disconnectErr) { if (typeof api.unpair === 'function') api.unpair(); }
+        const result = await api.disconnect();
+        if (!result || !result.ok) {
+          if (!window.confirm((result && result.error || 'Could not reach the PC.') + ' Forget this PC locally? You must also revoke this device on the PC.')) return;
+          api.unpair();
+          if (api.getStatus().paired) throw new Error('Could not clear local pairing.');
+          window.location.reload();
+          return;
+        }
       } else if (typeof api.unpair === 'function') {
         api.unpair();
       }
@@ -6929,14 +6946,18 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
     const queueReady = !queueEnabled || (queue.length > 0 && queueIncomplete.length === 0);
     const launchLabel = document.getElementById('btn-launch-label');
     if (launchLabel) launchLabel.textContent = queueEnabled ? ('Start queue (' + queue.length + ')') : 'Start session';
+    if (launchLabel && isStandaloneMobileApp() && !mobilePairingApi()?.getStatus().paired) launchLabel.textContent = queueEnabled ? 'Pair a PC to run queue' : 'Open Sparx manually';
     const launchBtn = document.getElementById('btn-launch');
     const hint = document.getElementById('dashboard-validation-hint');
     if (launchBtn) launchBtn.disabled = queueSaving || !(formValid && aiReady && queueReady);
+    if (launchBtn && isStandaloneMobileApp() && !mobilePairingApi()?.getStatus().paired) launchBtn.disabled = queueSaving;
     if (hint) {
       let hintText = '';
       let hintClass = 'validation-hint';
       if (queueSaving) {
         hintText = 'Saving queue...';
+      } else if (isStandaloneMobileApp() && !mobilePairingApi()?.getStatus().paired) {
+        hintText = 'Automatic sessions require a paired computer. Connect in Settings > Phone & Tablet.';
       } else if (!profile) {
         hintText = 'Create or select a profile on the Profiles page to continue.';
         hintClass = 'validation-hint is-error';
@@ -9066,6 +9087,14 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
   document.getElementById('btn-cancel-launch').addEventListener('click', cancelLaunchAnimation);
 
   async function startSessionLaunch(opts = {}) {
+    if (isStandaloneMobileApp() && !mobilePairingApi()?.getStatus().paired) {
+      if (state.queueEnabled) {
+        setToast('Pair a PC in Settings > Phone & Tablet to run a queue.', true);
+        return;
+      }
+      if (!window.TurboSparxMobileApi?.openExternal('https://www.sparx.co.uk/login')) setToast('Could not open Sparx.', true);
+      return;
+    }
     if (!state.active_profile || !state.profiles[state.active_profile]) {
       setToast('Create or select a profile before starting a session.', true);
       showPage('profiles');

@@ -353,8 +353,7 @@
     } catch (e2) {}
     try {
       if (typeof window.open === 'function') {
-        window.open(text, '_blank');
-        return true;
+        return Boolean(window.open(text, '_blank'));
       }
     } catch (e3) {}
     return false;
@@ -949,7 +948,7 @@
     return {
       has_key: Boolean(key),
       masked: maskApiKey(key),
-      storage: key ? 'Local Encrypted (apikey.enc)' : 'Not Configured'
+      storage: key ? 'Device web storage' : 'Not Configured'
     };
   }
 
