@@ -290,7 +290,7 @@ jobs:
   apple:
     name: Build the iOS IPA
     needs: prepare
-    runs-on: ${{ github.ref == 'refs/heads/fix/v1.7.0' && 'ubuntu-latest' || 'macos-latest' }}
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
         with:
