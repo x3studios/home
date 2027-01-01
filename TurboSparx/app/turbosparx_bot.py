@@ -94,7 +94,7 @@ from pricing import (
 from theme_data import SINGLE_THEME, THEME_MODAL_PALETTES, VALID_THEMES
 
 
-APP_VERSION = "1.6.3"
+APP_VERSION = "1.7.0"
 GEMINI_PROVIDER_ICON_SVG = """<svg role="img" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg" aria-label="Google Gemini">
   <title>Google Gemini</title>
   <defs>
@@ -134,7 +134,7 @@ UPDATE_STAGING_DIRNAME = "update_staging"
 UPDATE_STAGED_ZIP_NAME = "pending-update.zip"
 UPDATE_STAGED_META_NAME = "pending-update.json"
 UPDATE_STATE_FILENAMES = frozenset({
-    "profiles.json", "session.json", "usage.json", "bookwork_codes.txt",
+    "profiles.json", "profiles.json.bak", "session.json", "usage.json", "bookwork_codes.txt",
     "ai_config.json", "apikey.enc", "apikey.txt", "recent_activity.json",
     "response_cache.json", "startup_status.txt", "window_state.json",
     "pricing_cache.json", "paired_devices.json",
@@ -265,6 +265,11 @@ def _apply_update_check_to_state(update_state, result):
 
 CHANGELOG_MARKER_NAME = "last_version.txt"
 CHANGELOG_NOTES = {
+    "1.7.0": [
+        "v1.7.0 improves profile storage on Windows, macOS, ChromeOS and Linux.",
+        "Standalone Android and iOS now report storage and launch errors. Automatic sessions require desktop pairing.",
+        "Retains the static Settings icon, Storage & Reset controls and shake notifications.",
+    ],
     "1.6.3": [
         "The native Windows title bar is now disabled, so the in-app top bar is the only title bar and no extra Windows top bar appears above it.",
         "The minimize, maximize and close buttons now sit flush against the right edge of the app, with clear minimize, maximize and X icons.",
@@ -1211,9 +1216,7 @@ def save_recent_activity_entry(entry):
     items = load_recent_activity()
     if isinstance(entry, dict):
         items.append(entry)
-    RECENT_ACTIVITY_FILE.write_text(
-        json.dumps(items, indent=2), encoding="utf-8"
-    )
+    _atomic_json(RECENT_ACTIVITY_FILE, items)
 
 SPARX_URL     = "https://maths.sparx-learning.com/"
 DAILY_LIMIT   = 1500
@@ -2057,7 +2060,7 @@ def save_ai_config(config):
                 "tier": model_access_tier(provider, model),
             })
     stored["layout"] = normalise_hud_layout(stored.get("layout"))
-    AI_CONFIG_FILE.write_text(json.dumps(stored, indent=2), encoding="utf-8")
+    _atomic_json(AI_CONFIG_FILE, stored)
     try:
         os.chmod(AI_CONFIG_FILE, 0o600)
     except Exception:
@@ -2369,7 +2372,7 @@ def load_usage_store():
 
 
 def save_usage_store(store):
-    USAGE_FILE.write_text(json.dumps(store, indent=2), encoding="utf-8")
+    _atomic_json(USAGE_FILE, store)
 
 
 def reset_usage_store(scope="session"):
@@ -3381,6 +3384,65 @@ def notify_scheduled_done(message="Scheduled TurboSparx queue finished."):
         pass
 
 
+_state_lock = threading.RLock()
+
+
+def _atomic_json(path, value):
+    path = Path(path)
+    with _state_lock:
+        fd, temp = tempfile.mkstemp(dir=path.parent, prefix="." + path.name + "-")
+        try:
+            with os.fdopen(fd, "w", encoding="utf-8") as handle:
+                json.dump(value, handle, indent=2)
+                handle.flush()
+                os.fsync(handle.fileno())
+            os.replace(temp, path)
+        finally:
+            Path(temp).unlink(missing_ok=True)
+
+
+def _profile_payload(store):
+    payload = copy.deepcopy(store)
+    for profile in payload.get("profiles", {}).values():
+        if not isinstance(profile, dict):
+            raise ValueError("Invalid profile record")
+        password = profile.pop("password", "")
+        if password:
+            profile["password_enc"] = _encrypt_secret_local(json.dumps(password))
+        elif "password_enc" not in profile:
+            profile["password"] = ""
+    return payload
+
+
+def _read_profiles():
+    with _state_lock:
+        for path in (PROFILES_FILE, PROFILES_FILE.with_suffix(".json.bak")):
+            if not path.exists():
+                continue
+            try:
+                data = json.loads(path.read_text(encoding="utf-8"))
+                if not isinstance(data, dict) or not isinstance(data.get("profiles", {}), dict):
+                    raise ValueError("Invalid profile file")
+                migrate = False
+                for profile in data.get("profiles", {}).values():
+                    if not isinstance(profile, dict):
+                        raise ValueError("Invalid profile record")
+                    if "password_enc" in profile:
+                        raw = _decrypt_secret_local(profile["password_enc"])
+                        if not raw:
+                            raise RuntimeError("Saved credentials unavailable. Restore the original installation folder or account.")
+                        profile["password"] = json.loads(raw)
+                        del profile["password_enc"]
+                    elif profile.get("password"):
+                        migrate = True
+            except (ValueError, TypeError, UnicodeError):
+                continue
+            if migrate or path != PROFILES_FILE:
+                _atomic_json(PROFILES_FILE, _profile_payload(data))
+            return data
+        raise RuntimeError("Unable to read profiles or backup. Original files were preserved.")
+
+
 def load_profiles_store():
     default = {"theme": SINGLE_THEME, "active_profile": "", "profiles": {}, "preferred_browser": "auto",
                "browser_support": [], "accent_color": "", "onboarding_complete": False,
@@ -3390,9 +3452,9 @@ def load_profiles_store():
                "hotkeys": dict(DEFAULT_HOTKEYS), "schedules": [],
                "queue_progress": _empty_queue_progress(),
                "task_picker": [dict(item) for item in DEFAULT_TASK_PICKER]}
-    if PROFILES_FILE.exists():
+    if PROFILES_FILE.exists() or PROFILES_FILE.with_suffix(".json.bak").exists():
+        data = _read_profiles()
         try:
-            data = json.loads(PROFILES_FILE.read_text(encoding="utf-8"))
             if isinstance(data, dict):
                 default["theme"] = normalize_theme(data.get("theme"), SINGLE_THEME)
                 default["active_profile"] = str(data.get("active_profile", ""))
@@ -3453,7 +3515,13 @@ def load_profiles_store():
 
 
 def save_profiles_store(store):
-    PROFILES_FILE.write_text(json.dumps(store, indent=2), encoding="utf-8")
+    with _state_lock:
+        payload = _profile_payload(store)
+        _atomic_json(PROFILES_FILE, payload)
+        try:
+            _atomic_json(PROFILES_FILE.with_suffix(".json.bak"), payload)
+        except OSError as exc:
+            print(f"[Storage] Could not refresh profile backup: {exc}")
 
 
 def _normalize_session_entry(entry):
@@ -3492,7 +3560,7 @@ def load_session_store():
 
 
 def save_session_store(store):
-    SESSION_FILE.write_text(json.dumps(store, indent=2), encoding="utf-8")
+    _atomic_json(SESSION_FILE, store)
 
 
 def get_profile_session(session_store, profile_name=""):
@@ -4232,7 +4300,7 @@ def get_storage_report():
 
     kept_specs = [
         ("profiles", "Profiles & Sparx logins", "profiles.json, session.json, bookwork_codes.txt",
-         [PROFILES_FILE, SESSION_FILE, BOOKWORK_FILE]),
+         [PROFILES_FILE, PROFILES_FILE.with_suffix(".json.bak"), SESSION_FILE, BOOKWORK_FILE]),
         ("keys", "API keys & provider settings", "ai_config.json, apikey.enc, apikey.txt",
          [AI_CONFIG_FILE, API_KEY_ENC_FILE, API_KEY_FILE]),
         ("stats", "Usage & activity history", "usage.json, recent_activity.json",
@@ -4385,6 +4453,7 @@ def _stable_release_info(payload):
         "asset_name": name,
         "asset_url": url,
         "asset_size": asset_size,
+        "digest": str(asset.get("digest") or ""),
     }
 
 
@@ -4763,6 +4832,13 @@ def download_update_zip(release, dest_dir=None, timeout=30, max_bytes=MAX_UPDATE
     target = dest_dir / name
     _download_url(url, target, timeout=timeout, max_bytes=max_bytes,
                   progress_callback=progress_callback)
+    digest = release.get("digest")
+    if digest:
+        with target.open("rb") as stream:
+            actual = "sha256:" + hashlib.file_digest(stream, "sha256").hexdigest()
+        if actual != digest:
+            target.unlink(missing_ok=True)
+            raise ValueError("Update checksum mismatch. Download discarded.")
     return target
 
 
@@ -5256,7 +5332,7 @@ $ZipPath = [System.IO.Path]::GetFullPath($ZipPath)
 $rootPrefix = $Root + '\'
 $allowedRootFiles = @('README.md', 'image.png', 'run.bat')
 $allowedRootDirs = @('app', 'launcher')
-$protectedStateNames = @('profiles.json', 'session.json', 'usage.json', 'bookwork_codes.txt', 'ai_config.json', 'apikey.enc', 'apikey.txt', 'recent_activity.json', 'response_cache.json', 'startup_status.txt')
+$protectedStateNames = @('profiles.json', 'profiles.json.bak', 'session.json', 'usage.json', 'bookwork_codes.txt', 'ai_config.json', 'apikey.enc', 'apikey.txt', 'recent_activity.json', 'response_cache.json', 'startup_status.txt')
 $manifestDir = Join-Path $Root 'runtime'
 $manifestPath = Join-Path $manifestDir 'update_manifest.txt'
 $backupDir = Join-Path $manifestDir 'backup'
@@ -6025,6 +6101,12 @@ def make_app_handler(store, session_store, usage_store, app_token, on_launched=N
             self.send_header("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
 
         def _send_json(self, obj, code=200):
+            if isinstance(obj, dict) and "profiles" in obj and self._token_kind() == "pair":
+                obj = copy.deepcopy(obj)
+                for profile in obj["profiles"].values():
+                    if isinstance(profile, dict):
+                        profile["has_password"] = bool(profile.pop("password", None))
+                        profile.pop("password_enc", None)
             raw = json.dumps(obj).encode("utf-8")
             self.send_response(code)
             self.send_header("Content-Type", "application/json; charset=utf-8")
@@ -6309,7 +6391,10 @@ def make_app_handler(store, session_store, usage_store, app_token, on_launched=N
                     self.send_response(404)
                     self.end_headers()
             elif self.path.split("?", 1)[0] == "/api/pairing/info":
-                self._send_json(_pairing_info_payload(self.server.server_address[1]))
+                if self._token_kind() == "pair":
+                    self._send_json(_pairing_summary(self.server.server_address[1]))
+                else:
+                    self._send_json(_pairing_info_payload(self.server.server_address[1]))
             elif self.path == "/api/state":
                 queue_names = _normalised_queue()
                 self._send_json({
@@ -7542,7 +7627,24 @@ async def launch_app_screen():
         bind_valid = False
     if not bind_valid:
         bind_host = "0.0.0.0"
-    server = DesktopHTTPServer((bind_host, 0), AppHandler)
+    # Preserve the pairing address across dashboard reopen and application restarts.
+    port_file = RUNTIME_DIR / "dashboard.port"
+    try:
+        preferred = int(port_file.read_text(encoding="ascii"))
+        if not 1024 <= preferred <= 65535:
+            raise ValueError
+    except (ValueError, OSError):
+        preferred = 0
+    try:
+        server = DesktopHTTPServer((bind_host, preferred), AppHandler)
+    except OSError:
+        if not preferred:
+            raise
+        server = DesktopHTTPServer((bind_host, 0), AppHandler)
+    try:
+        port_file.write_text(str(server.server_address[1]), encoding="ascii")
+    except OSError:
+        print("[Pairing] Could not persist the dashboard port.")
     port = server.server_address[1]
     srv_thread = threading.Thread(target=lambda: server.serve_forever(poll_interval=1.0), daemon=True)
     srv_thread.start()

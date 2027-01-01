@@ -2,7 +2,7 @@ TurboSparx for macOS
 ====================
 
 QUICK START
-1. Download TurboSparx-v1.6.3-03-macos.zip and double-click it to extract
+1. Download TurboSparx-v1.7.0-03-macos.zip and double-click it to extract
    TurboSparx.app.
 2. Drag TurboSparx.app to Applications (optional).
 3. First launch only: right-click (or Control-click) TurboSparx.app and choose
@@ -28,7 +28,7 @@ WHAT WORKS
   saved profiles, queue mode, bookwork tracking and history.
 - Browser discovery for Safari, Chrome, Brave, Edge and Firefox in /Applications
   and ~/Applications, with the local Playwright Chromium engine as the fallback.
-  Safari can also be chosen as the browser for Sparx and for the home page.
+  Safari opens home links. Controlled sessions use Chromium when Safari is selected.
 - The home button opens the TurboSparx website in your preferred browser.
 - Desktop shortcuts create a .command launcher on your Desktop; Start Menu
   shortcuts create a small app in ~/Applications.

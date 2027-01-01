@@ -1135,7 +1135,7 @@
         <section class="hero">
           <h1>Turbo Sparx</h1>
           <p class="lead">
-            An <strong>automatic Sparx Maths homework completer with AI, but better</strong>. Completely open source on GitHub with built-in updates. Download for <strong>Windows</strong> (<code>.exe</code> and <code>.zip</code>), <strong>macOS</strong>, <strong>ChromeOS</strong>, <strong>Linux</strong>, <strong>Android</strong> (<code>.apk</code>) and <strong>iOS</strong> (<code>.ipa</code>). The Android and iOS apps are full standalone mobile apps for phones and tablets, with optional PC pairing by 6-character code over home Wi-Fi.
+            An <strong>automatic Sparx Maths homework completer with AI, but better</strong>. Completely open source on GitHub with built-in updates. Download for <strong>Windows</strong> (<code>.exe</code> and <code>.zip</code>), <strong>macOS</strong>, <strong>ChromeOS</strong>, <strong>Linux</strong>, <strong>Android</strong> (<code>.apk</code>) and <strong>iOS</strong> (<code>.ipa</code>). Android and iOS include a standalone dashboard. Automatic sessions and queues require desktop pairing over home Wi-Fi.
           </p>
         </section>
 
@@ -2439,6 +2439,7 @@
       let downloadBusy = false;
       let busyAsset = "";
       let latestStableReleasePromise = null;
+      let releaseFetchedAt = 0;
       const FIREWORKS_WINDOW_MS = 3 * 24 * 60 * 60 * 1000;
 
       function pad(n) {
@@ -2556,9 +2557,10 @@
 
       tick();
       armExactUnlockTimer();
-      setInterval(function () {
+      const countdownTimer = setInterval(function () {
         tick();
         if (!released) armExactUnlockTimer();
+        else clearInterval(countdownTimer);
       }, COUNTDOWN_TICK_MS);
       // Catch up immediately if the tab was throttled, hidden, asleep or offline at release time.
       document.addEventListener("visibilitychange", function () {
@@ -2614,7 +2616,9 @@
       }
 
       async function getLatestStableRelease() {
+        if (Date.now() - releaseFetchedAt > 60000) latestStableReleasePromise = null;
         if (!latestStableReleasePromise) {
+          releaseFetchedAt = Date.now();
           latestStableReleasePromise = (async function () {
             try {
               const res = await fetch(GITHUB_LATEST_RELEASE_API, {

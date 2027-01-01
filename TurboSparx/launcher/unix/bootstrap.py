@@ -108,7 +108,20 @@ def ready_interpreter(root: Path, runtime: Path, app_file: Path) -> tuple[str, s
         return None
     venv_python = runtime / "venv" / "bin" / "python"
     if venv_python.is_file():
-        return str(venv_python), ""
+        try:
+            check = subprocess.run(
+                [str(venv_python), "-c",
+                 "from google import genai; from playwright.sync_api import sync_playwright; "
+                 "from pathlib import Path; p=sync_playwright().start(); "
+                 "ok=Path(p.chromium.executable_path).is_file(); p.stop(); raise SystemExit(int(not ok))"],
+                env={**os.environ, "PLAYWRIGHT_BROWSERS_PATH": str(runtime / "browsers")},
+                capture_output=True, timeout=20,
+            )
+            if check.returncode == 0:
+                return str(venv_python), ""
+        except (OSError, subprocess.TimeoutExpired):
+            pass
+        return None
     site_packages = runtime / "site-packages"
     if (site_packages / "playwright").is_dir():
         return sys.executable, str(site_packages)

@@ -20,7 +20,7 @@ SET UP THE LINUX CONTAINER ONCE
    sudo apt-get update && sudo apt-get install -y python3 python3-venv python3-pip
 
 INSTALL TURBOSPARX
-1. Download TurboSparx-v1.6.3-04-chromeos.zip and extract it inside the Files
+1. Download TurboSparx-v1.7.0-04-chromeos.zip and extract it inside the Files
    app (Linux files section) or with unzip in the Linux terminal.
 2. In the Linux terminal, go to the extracted TurboSparx folder:
    cd ~/Downloads/TurboSparx

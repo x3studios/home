@@ -70,7 +70,7 @@ build_with_xcode() {
 
   echo "Signing app ad-hoc for sideloading..."
   codesign --force --sign - --timestamp=none "$APP"
-  codesign --verify --verbose=2 "$APP" || true
+  codesign --verify --strict --verbose=2 "$APP"
 
   mkdir -p "$(dirname "$OUTPUT")"
   rm -f "$WORK/TurboSparx-$TAG-ios.ipa"

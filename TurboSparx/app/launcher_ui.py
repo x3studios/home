@@ -4976,7 +4976,7 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
   function profileDetailsComplete(profile) {
     if (!profile || !String(profile.school || '').trim()) return false;
     if (normaliseLoginMode(profile.login_mode) === 'microsoft') return true;
-    return Boolean(String(profile.username || '').trim()) && Boolean(String(profile.password || ''));
+    return Boolean(String(profile.username || '').trim()) && (profile.has_password || Boolean(String(profile.password || '')));
   }
 
   function queuedProfileIncomplete(name) {
@@ -7246,7 +7246,7 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
     const extraSchools = profile ? profileSchoolListClient(profile).filter(s => s.toLowerCase() !== String(profile.school || '').toLowerCase()) : [];
     const moreSchoolsEl = document.getElementById('new-profile-schools');
     if (moreSchoolsEl) moreSchoolsEl.value = extraSchools.join('\n');
-    document.getElementById('new-profile-password').type = editing ? 'text' : 'password';
+    document.getElementById('new-profile-password').type = 'password';
     const loginSelect = document.getElementById('new-profile-login-mode');
     if (loginSelect) {
       loginSelect.value = profile ? normaliseLoginMode(profile.login_mode) : 'password';
@@ -9103,6 +9103,8 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
     await new Promise(r => setTimeout(r, 420));
     if (state.launchCancelled) return;
 
+    const overlay = document.getElementById('launch-ai-overlay');
+    try {
     const res = await fetch('/api/launch', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -9112,10 +9114,17 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
     if (!data.ok) {
       document.getElementById('launch-ai-overlay').classList.remove('open');
       setToast(data.error || 'Could not launch', true);
+    } else if (data.mobile) {
+      overlay.classList.remove('open');
+      setToast('Opened Sparx for manual use. Pair with your computer for automatic sessions.');
     } else if (payload.queue_mode) {
       state.queueResumeHidden = true;
       renderQueueResumeBanner();
       setToast(payload.resume_queue ? 'Resuming the queue' : 'Queue launched');
+    }
+    } catch (error) {
+      overlay.classList.remove('open');
+      setToast('Could not reach TurboSparx. Check your connection and try again.', true);
     }
   }
   document.getElementById('btn-launch').addEventListener('click', () => startSessionLaunch());

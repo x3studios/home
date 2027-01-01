@@ -130,7 +130,7 @@
   var existingBootstrap = (window.__TS_MOBILE_BOOTSTRAP__ && typeof window.__TS_MOBILE_BOOTSTRAP__ === 'object')
     ? window.__TS_MOBILE_BOOTSTRAP__ : {};
   var metaVersion = readMetaVersion();
-  var BOOT_VERSION = str(existingBootstrap.version || metaVersion || '1.6.3');
+  var BOOT_VERSION = str(existingBootstrap.version || metaVersion || '1.7.0');
   var BOOT_BRAND = str(existingBootstrap.app_brand || 'TurboSparx') || 'TurboSparx';
   var BOOT_APP_NAME = str(existingBootstrap.app_name || ((existingBootstrap.version || metaVersion) ? (BOOT_BRAND + ' v' + BOOT_VERSION) : 'TurboSparx')) || 'TurboSparx';
   var BOOT_CHANGELOG_HISTORY = Array.isArray(existingBootstrap.changelog_history)
@@ -258,13 +258,18 @@
         return readResponseJson(res).then(function (json) {
           var status = res && typeof res.status === 'number' ? res.status : (res && res.ok === false ? 0 : 200);
           if (status === 200 && json && json.ok && json.token) {
-            savePairing({
+            var persisted = savePairing({
               baseUrl: baseUrl,
               token: String(json.token),
               deviceName: json.device_name || requestedName,
               serverName: json.server_name || 'TurboSparx',
               pairedAt: Date.now()
             });
+            if (!persisted) {
+              unpairFromServer({baseUrl: baseUrl, token: json.token});
+              resolve({ok:false, error:'Could not save pairing. Check device storage.'});
+              return;
+            }
             resolve({ ok: true, status: getPairingStatus() });
             return;
           }
@@ -292,13 +297,13 @@
       if (!pair || !pair.baseUrl || !pair.token) { resolve(false); return; }
       var request;
       try {
-        request = nativeFetch(trimSlash(pair.baseUrl) + '/api/pair/disconnect', {
+        request = fetchWithTimeout(trimSlash(pair.baseUrl) + '/api/pair/disconnect', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json', 'X-Pair-Token': pair.token },
           body: '{}'
-        });
+        }, 8000);
       } catch (e) { resolve(false); return; }
-      Promise.resolve(request).then(function () { resolve(true); }, function () { resolve(false); });
+      Promise.resolve(request).then(function (res) { resolve(Boolean(res && res.ok)); }, function () { resolve(false); });
     });
   }
 
@@ -314,7 +319,8 @@
     // Disconnect tells the PC to forget this device, then removes the local pairing.
     disconnect: function () {
       var pair = loadPairing();
-      return unpairFromServer(pair).then(function () {
+      return unpairFromServer(pair).then(function (revoked) {
+        if (pair && !revoked) return {ok:false, error:'PC did not confirm disconnection. Reconnect or revoke on the PC.'};
         storageRemove(PAIRING_KEY);
         return { ok: true, status: getPairingStatus() };
       });
@@ -1176,9 +1182,9 @@
   }
 
   function saveStore(store) {
-    try {
-      storageSet(STORE_KEY, JSON.stringify(store));
-    } catch (e) {}
+    if (!storageSet(STORE_KEY, JSON.stringify(store))) {
+      throw new Error('Changes could not be saved. Check available device storage.');
+    }
   }
 
   function normalisedQueue(store) {
@@ -1386,7 +1392,7 @@
       var timer = setTimeout(function () {
         if (settled) return;
         settled = true;
-        reject(new Error('Provider connection timed out.'));
+        reject(new Error('Connection timed out.'));
       }, timeoutMs);
       var request;
       try {
@@ -1793,15 +1799,19 @@
     }
     if (pathname === '/api/storage') return jsonResponse(storageResponse());
     if (pathname === '/api/check_update') {
-      return jsonResponse({
-        ok: true,
-        status: 'mobile',
-        current_version: APP_VERSION,
-        latest_version: APP_VERSION,
-        available: false,
-        release: null,
-        message: 'Mobile app updates are installed from the TurboSparx release page.'
-      });
+      return fetchWithTimeout('https://api.github.com/repos/x3studios/home/releases/latest', {cache:'no-store'}, 10000)
+        .then(function(res) { if (!res.ok) throw new Error(); return res.json(); })
+        .then(function(release) {
+          var latest = str(release.tag_name).replace(/^v/, '');
+          if (!/^\d+\.\d+\.\d+(?:\.\d+)?$/.test(latest) || release.prerelease || release.draft) throw new Error();
+          var a = latest.split('.'), b = APP_VERSION.split('.'), newer = false;
+          for (var k=0; k<4; k++) {
+            var delta = Number(a[k] || 0) - Number(b[k] || 0);
+            if (delta) { newer = delta > 0; break; }
+          }
+          return jsonResponse({ok:true, status:'mobile', current_version:APP_VERSION, latest_version:latest,
+            available:newer, release:null, message:newer ? 'Download v' + latest + ' from GitHub Releases.' : 'Up to date.'});
+        }).catch(function() { return errorResponse('Could not check GitHub Releases.', 503); });
     }
     if (pathname === '/api/pairing/info') {
       return jsonResponse({
@@ -2310,6 +2320,7 @@
     if (!pname || !hasOwn(profiles, pname)) {
       return errorResponse('Create or select a saved profile before starting a session.', 400);
     }
+    if (data.queue_mode) return errorResponse('Pair with the desktop app to run a queue.', 409);
     var savedProfile = (profiles[pname] && typeof profiles[pname] === 'object' && !Array.isArray(profiles[pname]))
       ? profiles[pname] : {};
     var missing = profileMissingLoginFields(savedProfile);
@@ -2325,56 +2336,14 @@
     store.active_profile = pname;
     store.auto_update = store.auto_update !== false;
 
-    var cfg = cleanAiConfig(store.ai_config);
-    var selectedModel = str(data.model).trim();
-    if (!selectedModel) {
-      if (cfg.model_order.length) selectedModel = cfg.model_order[0].provider + ':' + cfg.model_order[0].model;
-      else if (str(savedProfile.model).trim()) selectedModel = str(savedProfile.model).trim();
-      else selectedModel = 'Unknown model';
-    }
-    var nowIso = isoNow();
-    var nowMs = Date.now();
-    var queueMode = Boolean(data.queue_mode);
-    var activityEntry = {
-      id: String(nowMs),
-      profile: pname,
-      solved: 0,
-      duration_sec: 0,
-      started_at: nowIso,
-      model: selectedModel,
-      created_at: nowIso,
-      queue_mode: queueMode,
-      queue_run_id: queueMode ? ('mobile-' + nowMs) : '',
-      queue_index: queueMode ? 0 : -1,
-      queue_total: queueMode && Array.isArray(data.queue) ? data.queue.length : 0,
-      study_mode: Boolean(cfg.study_mode),
-      attempts: [],
-      bookwork: [],
-      logs: []
-    };
-    if (!Array.isArray(store.recent_activity)) store.recent_activity = [];
-    store.recent_activity.push(activityEntry);
-    if (store.recent_activity.length > 200) store.recent_activity = store.recent_activity.slice(-200);
-    store.last_launch = {
-      at: nowIso,
-      profile: pname,
-      model: selectedModel,
-      school: str(data.school).trim() || str(savedProfile.school).trim(),
-      mobile: true,
-      login_url: SPARX_LOGIN_URL
-    };
-    if (store.pending_retry && typeof store.pending_retry === 'object') {
-      var retryProfile = str(store.pending_retry.profile).trim();
-      if (!retryProfile || retryProfile === pname) delete store.pending_retry;
-    }
     saveStore(store);
-    openExternal(SPARX_LOGIN_URL);
+    if (!openExternal(SPARX_LOGIN_URL)) return errorResponse('Unable to open Sparx.', 500);
     return jsonResponse({
       ok: true,
       launched: true,
       mobile: true,
       closing: false,
-      queue_mode: queueMode,
+      queue_mode: false,
       queue_count: 1,
       queue_start_index: 0,
       profile: pname,
@@ -2570,7 +2539,7 @@
       var forwardInit = buildForwardInit(init, input, pair.token);
       var targetUrl = trimSlash(pair.baseUrl) + apiPath;
       try {
-        return nativeFetch(targetUrl, forwardInit);
+        return fetchWithTimeout(targetUrl, forwardInit, 30000);
       } catch (syncErr) {
         return Promise.reject(syncErr);
       }

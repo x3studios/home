@@ -122,12 +122,16 @@ cp "$WORK/base.apk" "$WORK/unsigned.apk"
 
 echo "Aligning and signing APK..."
 "$BUILD_TOOLS/zipalign" -f -p 4 "$WORK/unsigned.apk" "$WORK/aligned.apk"
-keytool -genkeypair -keystore "$WORK/debug.keystore" -storetype PKCS12 \
-  -storepass android -keypass android -alias androiddebugkey \
-  -keyalg RSA -keysize 2048 -validity 10000 \
-  -dname "CN=TurboSparx, OU=Mobile, O=x3studios, L=London, C=GB" >/dev/null 2>&1
-"$BUILD_TOOLS/apksigner" sign --ks "$WORK/debug.keystore" \
-  --ks-pass pass:android --key-pass pass:android --ks-key-alias androiddebugkey \
+# Never sign an upgrade with an ephemeral key.
+: "${ANDROID_KEYSTORE_BASE64:?Configure the persistent Android release keystore}"
+: "${ANDROID_KEY_ALIAS:?Configure the signing alias}"
+: "${ANDROID_STORE_PASSWORD:?Configure the keystore password}"
+export ANDROID_KEY_PASSWORD="${ANDROID_KEY_PASSWORD:-$ANDROID_STORE_PASSWORD}"
+umask 077
+printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$WORK/release.keystore"
+unset ANDROID_KEYSTORE_BASE64
+"$BUILD_TOOLS/apksigner" sign --ks "$WORK/release.keystore" \
+  --ks-pass env:ANDROID_STORE_PASSWORD --key-pass env:ANDROID_KEY_PASSWORD --ks-key-alias "$ANDROID_KEY_ALIAS" \
   --min-sdk-version 24 --out "$WORK/TurboSparx-$TAG-android.apk" "$WORK/aligned.apk"
 "$BUILD_TOOLS/apksigner" verify --verbose --print-certs "$WORK/TurboSparx-$TAG-android.apk"
 "$BUILD_TOOLS/aapt2" dump badging "$WORK/TurboSparx-$TAG-android.apk" | sed -n '1,5p'

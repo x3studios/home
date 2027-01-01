@@ -2,7 +2,7 @@ name: CI
 
 on:
   push:
-    branches: [main]
+    branches: [main, "fix/**"]
   pull_request:
   workflow_dispatch:
   schedule:
@@ -13,11 +13,12 @@ permissions:
 
 jobs:
   test:
-    name: Tests (Windows, Python ${{ matrix.python-version }})
-    runs-on: windows-latest
+    name: Tests (${{ matrix.os }}, Python ${{ matrix.python-version }})
+    runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
       matrix:
+        os: [windows-latest, ubuntu-latest, macos-latest]
         python-version: ["3.12", "3.13"]
     steps:
       - uses: actions/checkout@v7
@@ -39,6 +40,7 @@ jobs:
       - name: Byte-compile application and tests
         run: python -m compileall -q TurboSparx/app scripts tests
       - name: Parse PowerShell launcher scripts
+        if: runner.os == 'Windows'
         shell: pwsh
         run: |
           $failed = $false

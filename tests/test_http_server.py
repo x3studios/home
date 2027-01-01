@@ -612,6 +612,7 @@ def test_detect_windows_default_browser_maps_user_choice(monkeypatch):
 
     monkeypatch.setattr(bot, "os", types.SimpleNamespace(name="posix"))
     FakeWinreg.prog_id = "ChromeHTML"
+    monkeypatch.setattr(bot.platform, "system", lambda: "Unknown")
     assert bot.detect_windows_default_browser() is None
 
 
@@ -3005,7 +3006,7 @@ def test_changelog_api_state_and_seen_endpoint(app_env):
         assert snapshot["notes"] == bot.CHANGELOG_NOTES[bot.APP_VERSION]
         history = state_payload["changelog_history"]
         assert history[0]["version"] == bot.APP_VERSION
-        assert [item["version"] for item in history[:3]] == [bot.APP_VERSION, "1.6.2", "1.6.1"]
+        assert [item["version"] for item in history[:4]] == [bot.APP_VERSION, "1.6.3", "1.6.2", "1.6.1"]
 
         # The endpoint requires the app token like every other POST.
         status, _, _ = _request(port, "POST", "/api/changelog/seen", body=b"{}")

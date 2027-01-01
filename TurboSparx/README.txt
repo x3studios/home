@@ -1,4 +1,4 @@
-TurboSparx [v1.6.3] - Quick Start
+TurboSparx [v1.7.0] - Quick Start
 ===================================
 
 HOW TO RUN
