@@ -9652,15 +9652,15 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
     if (key === 'done') setupRenderSummary();
     setupRenderChrome();
     const body = document.getElementById('setup-body'); if (body) body.scrollTop = 0;
+    // Focus before returning control. A delayed focus can steal fast input
+    // from the next field or a password manager.
     if (key === 'provider') {
-      setTimeout(() => { try { document.getElementById('setup-apikey').focus({ preventScroll: true }); } catch (e) {} }, 50);
+      document.getElementById('setup-apikey')?.focus({ preventScroll: true });
     }
     if (key === 'profile') {
-      setTimeout(() => {
-        const form = document.getElementById('setup-profile-form');
-        const target = (form && !form.hidden) ? document.getElementById('setup-profile-name') : document.getElementById('setup-profile-add');
-        try { if (target && !target.hidden) target.focus({ preventScroll: true }); } catch (e) {}
-      }, 50);
+      const form = document.getElementById('setup-profile-form');
+      const target = (form && !form.hidden) ? document.getElementById('setup-profile-name') : document.getElementById('setup-profile-add');
+      if (target && !target.hidden) target.focus({ preventScroll: true });
     }
   }
   function setupOpen() {
@@ -9870,7 +9870,7 @@ LAUNCHER_HTML = r"""<!DOCTYPE html>
     setupState.profileTouched = false;
     setupProfileMessage('');
     setupRenderProfileStep();
-    setTimeout(() => { try { document.getElementById('setup-profile-name').focus(); } catch (e) {} }, 30);
+    document.getElementById('setup-profile-name')?.focus();
   });
   const setupLoginSelect = document.getElementById('setup-profile-login-mode');
   if (setupLoginSelect) setupLoginSelect.addEventListener('change', () => {

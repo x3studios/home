@@ -289,6 +289,7 @@ jobs:
 
   apple:
     name: Build the iOS IPA
+    # Cross-compile with the same toolchain used by candidate builds.
     needs: prepare
     runs-on: ubuntu-latest
     steps:

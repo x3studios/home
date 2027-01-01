@@ -447,10 +447,13 @@ def test_ui_smoke_setup_saves_key_profile_and_choices(ui_env, monkeypatch):
                 page.locator("#setup-apikey").fill("AIzaSySETUPKEY_0123456789")
                 page.locator("#setup-next").click()
                 page.locator("#setup-profile-name").wait_for(state="visible")
+                assert page.evaluate("document.activeElement.id") == "setup-profile-name"
                 page.locator("#setup-profile-name").fill("Alex")
                 page.locator("#setup-profile-school").fill("Northgate High School")
                 page.locator("#setup-profile-username").fill("alex.student")
                 page.locator("#setup-profile-password").fill(" pass with spaces ")
+                assert page.locator("#setup-profile-school").input_value() == "Northgate High School"
+                assert page.locator("#setup-profile-username").input_value() == "alex.student"
                 page.locator("#setup-next").click()
                 page.locator("#setup-browser").wait_for(state="visible")
                 page.locator("#setup-browser").select_option("chrome")
