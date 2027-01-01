@@ -63,7 +63,7 @@ build_with_xcode() {
     -target arm64-apple-ios15.0 \
     -isysroot "$SDK_PATH" \
     -fobjc-arc -fblocks \
-    -framework Foundation -framework UIKit -framework WebKit \
+    -framework Foundation -framework UIKit -framework WebKit -framework CoreGraphics \
     -o "$APP/TurboSparx" \
     "$REPO_ROOT/packaging/ios/Sources/main.m"
 
@@ -163,7 +163,7 @@ build_on_linux() {
     -fno-modules -fno-implicit-modules -fno-implicit-module-maps -fobjc-arc -fblocks -O2 -w \
     -o "$WORK/main.o" "$REPO_ROOT/packaging/ios/Sources/main.m"
   "$LLD64" -arch arm64 -platform_version ios 15.0 15.0 -syslibroot "$SDK" -L "$SDK/usr/lib" \
-    -F "$SDK/System/Library/Frameworks" -framework Foundation -framework UIKit -framework WebKit \
+    -F "$SDK/System/Library/Frameworks" -framework Foundation -framework UIKit -framework WebKit -framework CoreGraphics \
     -lobjc -lSystem -o "$APP/TurboSparx" "$WORK/main.o"
 
   echo "Signing app ad-hoc for sideloading..."

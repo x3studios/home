@@ -6,6 +6,7 @@ on:
     tags: ["v*"]
     paths:
       - "pyproject.toml"
+      - "scripts/build_ios_ipa.sh"
       - ".github/workflows/release.yml"
   workflow_dispatch:
     inputs:
