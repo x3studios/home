@@ -967,7 +967,10 @@ def test_ui_smoke_v150_undo_toast_bottom_middle_button_and_ctrl_z(ui_env):
                 page.locator("#profiles-page.active").wait_for(state="visible")
                 page.once("dialog", lambda dialog: dialog.accept())
                 page.locator("#btn-delete-profile-page").click()
-                toast.wait_for(state="visible")
+                # The earlier usage notification may still be visible during the delete request.
+                page.locator("#undo-toast-text").filter(has_text='Deleted "Test"').wait_for(
+                    state="visible", timeout=5000
+                )
                 assert 'Deleted "Test"' in page.locator("#undo-toast-text").inner_text()
                 deadline = 5.0
                 while deadline > 0 and "Test" in bot.load_profiles_store()["profiles"]:
